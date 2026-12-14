@@ -60,5 +60,11 @@ public sealed class GameFunctions
     private static object? Get(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value : null;
     private static long Version(TableEntity entity) => Get(entity, "Version") is long value ? value : 0;
     private static HttpResponseData Error(HttpRequestData req, HttpStatusCode status, string message) { var r = req.CreateResponse(status); r.WriteString(JsonSerializer.Serialize(new { error = message })); return r; }
-    private static async Task<HttpResponseData> Json(HttpRequestData req, HttpStatusCode status, object value) { var r = req.CreateResponse(status); await r.WriteAsJsonAsync(value); return r; }
+    private static Task<HttpResponseData> Json(HttpRequestData req, HttpStatusCode status, object value)
+    {
+        var r = req.CreateResponse(status);
+        r.Headers.Add("Content-Type", "application/json; charset=utf-8");
+        r.WriteString(JsonSerializer.Serialize(value, JsonOptions));
+        return Task.FromResult(r);
+    }
 }
