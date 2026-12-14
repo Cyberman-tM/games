@@ -55,7 +55,17 @@ public sealed class GameFunctions
 
     private static string Query(HttpRequestData req, string name) => req.Url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && x[0] == name).Select(x => Uri.UnescapeDataString(x[1])).FirstOrDefault() ?? "";
     private async Task<string> NewCode() { const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; while (true) { var c = string.Concat(Enumerable.Range(0, 6).Select(_ => chars[Random.Shared.Next(chars.Length)])); if (!(await rooms.GetEntityIfExistsAsync<TableEntity>("room", c)).HasValue) return c; } }
-    private async Task Touch(string code, string id) { if (string.IsNullOrWhiteSpace(id)) return; var r = await participants.GetEntityIfExistsAsync<TableEntity>(code, id); if (r.HasValue) { var entity = r.Value!; entity["LastSeen"] = DateTimeOffset.UtcNow; await participants.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace); } }
+    private async Task Touch(string code, string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return;
+        var r = await participants.GetEntityIfExistsAsync<TableEntity>(code, id);
+        if (!r.HasValue) return;
+        var entity = r.Value!;
+        var lastSeen = Get(entity, "LastSeen") is DateTimeOffset timestamp ? timestamp : DateTimeOffset.MinValue;
+        if (DateTimeOffset.UtcNow - lastSeen < TimeSpan.FromSeconds(10)) return;
+        entity["LastSeen"] = DateTimeOffset.UtcNow;
+        await participants.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace);
+    }
     private async Task<RoomStateDto> State(string code) { var r = (await rooms.GetEntityAsync<TableEntity>("room", code)).Value; var ps = new List<ParticipantDto>(); await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code)) { var seen = Get(p, "LastSeen") is DateTimeOffset d ? d : DateTimeOffset.MinValue; ps.Add(new(p.RowKey, (string?)Get(p, "DisplayName") ?? "", (string?)Get(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow)); } return new(code, Version(r), Get(r, "LastRoll") is int roll ? roll : Get(r, "LastRoll") is long longRoll ? (int)longRoll : null, (string?)Get(r, "LastRoller"), ps); }
     private static object? Get(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value : null;
     private static long Version(TableEntity entity) => Get(entity, "Version") is long value ? value : 0;
