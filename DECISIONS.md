@@ -2,7 +2,7 @@
 
 ## REST plus Polling
 
-Die Spiele sind rundenbasiert. Ein dreisekündiges Polling ist für den PoC ausreichend, leicht zu debuggen und verursacht im Leerlauf keine dauerhaft geöffnete Verbindung.
+Die Spiele sind rundenbasiert. Der PoC verwendet ein einsekündiges Polling, damit Würfe für andere Browser unmittelbar wirken. Das Intervall bleibt leicht änderbar; bei höherer Teilnehmerzahl kann es aus Kostengründen wieder erhöht oder später durch Echtzeitkommunikation ersetzt werden.
 
 ## Azure Functions plus Table Storage
 

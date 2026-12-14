@@ -9,7 +9,7 @@ Implementiert:
 - Teilnehmerliste mit aktivem/inaktivem Status
 - Serverseitiger Würfelwurf von 1 bis 6
 - Letztes Ergebnis, auslösender Spieler und monoton steigende Versionsnummer
-- Polling standardmäßig alle drei Sekunden
+- Polling standardmäßig alle eine Sekunde
 - Zuschauer können nicht würfeln
 - Optimistische ETag-Aktualisierung verhindert verlorene parallele Würfe
 - Verschiedene Räume sind voneinander getrennt
