@@ -1,5 +1,6 @@
 bin/
 obj/
+api/output/
 node_modules/
 local.settings.json
 .azure/
