@@ -1,0 +1,28 @@
+# Klingonische Online-Spiele
+
+PoC 01 prüft die gemeinsame Verwaltung eines serverseitigen Spielzustands: Mehrere Browser teilen sich einen Würfelraum, Spieler dürfen würfeln und Zuschauer dürfen nur zusehen.
+
+## Status
+
+Die PoC-Implementierung ist lokal testbar. Die Azure-Functions-API nutzt in der Zielumgebung Azure Table Storage; der lokale Node-Testserver verwendet bewusst nur den Arbeitsspeicher. Online-Bereitstellung und Mehrbrowser-Test gegen Azure sind noch offen.
+
+## Schnellstart lokal
+
+Voraussetzungen: Node.js 20 oder neuer.
+
+```powershell
+node local-dev/server.mjs
+```
+
+Danach `http://localhost:7071/frontend/` öffnen. Zwei weitere private Browserfenster können denselben Raum über den angezeigten Raumcode betreten. Die Daten des lokalen Servers gehen beim Neustart verloren.
+
+## Azure Functions
+
+Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für Azure werden `AzureWebJobsStorage`, `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated` und `AllowedOrigins` benötigt. Secrets gehören ausschließlich in Azure Application Settings oder lokale, nicht versionierte Einstellungen.
+
+## Dokumentation
+
+- [REQUIREMENTS.md](REQUIREMENTS.md) – Anforderungen und Abnahmestatus
+- [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
+- [AGENTS.md](AGENTS.md) – Arbeitsanweisungen
+- [OPEN_ISSUES.md](OPEN_ISSUES.md) – offene Punkte

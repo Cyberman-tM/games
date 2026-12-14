@@ -1,0 +1,7 @@
+bin/
+obj/
+node_modules/
+local.settings.json
+.azure/
+*.user
+.dotnet-home/
