@@ -8,6 +8,8 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 - Scrabble und Scrabble Dice als getrennte Spielvarianten.
 - Boggle als eigene geplante Spielvariante beziehungsweise gleicher-Würfel-Spielmodus.
+- Das nachgezeichnete Spielbrett wird ausschließlich für Scrabble verwendet.
+- Spielsteine werden bei Scrabble und Scrabble Dice verwendet; bei Dice benötigen sie eine größere Darstellung.
 - Spielende, wenn keine Steine mehr verfügbar sind oder ein Punkteziel erreicht wurde.
 - Bei Dice viele kurze Runden; in einer typischen Runde mit vier Spielern kommt jeder Spieler genau einmal dran.
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
