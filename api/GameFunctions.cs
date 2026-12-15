@@ -15,6 +15,7 @@ public sealed class GameFunctions
 {
     private readonly TableClient rooms = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Rooms");
     private readonly TableClient participants = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Participants");
+    private readonly TableClient managedAvatars = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "ManagedProfiles");
     private readonly BlobContainerClient? signals;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
@@ -25,12 +26,32 @@ public sealed class GameFunctions
     {
         rooms.CreateIfNotExists();
         participants.CreateIfNotExists();
+        managedAvatars.CreateIfNotExists();
         var connection = Environment.GetEnvironmentVariable("SignalStorageConnection");
         if (!string.IsNullOrWhiteSpace(connection))
         {
             signals = new BlobContainerClient(connection, "signals");
             signals.CreateIfNotExists();
         }
+    }
+
+    [Function("ClaimManagedAvatar")]
+    public async Task<HttpResponseData> ClaimManagedAvatar([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "managed/{id}/claim")] HttpRequestData req, string id)
+    {
+        var input = await JsonSerializer.DeserializeAsync<ManagedAvatarClaimRequest>(req.Body, JsonOptions) ?? new();
+        if (string.IsNullOrWhiteSpace(input.ClaimCode)) return Error(req, HttpStatusCode.BadRequest, "managed_claim_invalid");
+        var row = await managedAvatars.GetEntityIfExistsAsync<TableEntity>("managed", id);
+        if (!row.HasValue) return Error(req, HttpStatusCode.NotFound, "managed_claim_invalid");
+        var entity = row.Value!;
+        if (Text(entity, "Status") == "disabled" || !CryptographicEquals(Text(entity, "ClaimCodeHash"), Hash(input.ClaimCode.Trim())))
+            return Error(req, HttpStatusCode.NotFound, "managed_claim_invalid");
+        var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(entity, "ProfileJson") ?? "{}", JsonOptions);
+        if (profile is null || string.IsNullOrWhiteSpace(profile.Name)) return Error(req, HttpStatusCode.InternalServerError, "managed_profile_invalid");
+        var url = Text(entity, "AvatarUrl");
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var avatarUrl) || avatarUrl.Scheme != Uri.UriSchemeHttps)
+            return Error(req, HttpStatusCode.InternalServerError, "managed_profile_invalid");
+        var avatar = new AvatarConfig("managed", ManagedId: id, Url: url, Proof: ManagedProof(profile.Name, id, url));
+        return await Json(req, HttpStatusCode.OK, new ManagedAvatarClaimResponse(profile with { Avatar = avatar }));
     }
 
     [Function("CreateRoom")]
@@ -254,7 +275,15 @@ public sealed class GameFunctions
         return (players, spectators);
     }
 
-    private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 40 && profile.Language.Trim().Length is >= 2 and <= 8;
+    private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 40 && profile.Language.Trim().Length is >= 2 and <= 8 && ValidManagedAvatar(profile);
+    private static bool ValidManagedAvatar(ParticipantProfile profile)
+    {
+        var avatar = profile.Avatar;
+        if (avatar is null || avatar.Type != "managed") return true;
+        return !string.IsNullOrWhiteSpace(avatar.ManagedId) && Uri.TryCreate(avatar.Url, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps && CryptographicEquals(avatar.Proof, ManagedProof(profile.Name, avatar.ManagedId!, avatar.Url!));
+    }
+    private static string ManagedProof(string name, string id, string url) => Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Environment.GetEnvironmentVariable("AzureWebJobsStorage") ?? "development-only"), Encoding.UTF8.GetBytes($"{name}\n{id}\n{url}")));
+    private static bool CryptographicEquals(string? left, string? right) => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(left), Encoding.UTF8.GetBytes(right));
     private static bool ValidRoomName(string name) => name.Length is > 0 and <= 60;
     private static int PlayerSlots(TableEntity room) => room.TryGetValue("PlayerSlots", out var value) && value is int slots ? slots : 6;
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

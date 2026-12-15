@@ -9,10 +9,13 @@ localStorage.removeItem('klingon-session');
 let session = null;
 let sessionRun = 0;
 let roomListTimer = null;
+let savedGravatarHash = null;
+let managedAvatar = null;
+let managedName = null;
 const $ = id => document.getElementById(id);
 
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name ist zu lang.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.'};
+const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name ist zu lang.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.',managed_claim_invalid:'Der Managed-Avatar-Link ist ungültig.',managed_profile_invalid:'Das Managed-Profil ist momentan nicht verfügbar.'};
 function errorText(error) { return errorTexts[error.message] || error.message || 'Die Anfrage konnte nicht verarbeitet werden.'; }
 function markInvalid(id) { const field=$(id); field.classList.add('invalid'); field.setAttribute('aria-invalid','true'); field.focus(); }
 function clearInvalid(id) { const field=$(id); field.classList.remove('invalid'); field.removeAttribute('aria-invalid'); }
@@ -34,22 +37,37 @@ async function call(path, options = {}, authSession = session) {
 function setError(message, room = false) { $(room ? 'error' : 'landingError').textContent = message || ''; }
 function fillProfile(profile) {
   if (!profile) return;
+  const avatar=profile.avatar||{};
+  savedGravatarHash = avatar.gravatarHash || null;
+  managedAvatar = avatar.type === 'managed' ? avatar : null;
+  managedName = managedAvatar ? profile.name || null : null;
   $('name').value = profile.name || '';
-  $('avatar').value = profile.avatar || '';
+  $('avatarType').value = avatar.type || 'none';
+  $('initials').value = avatar.initials || '';
+  $('initialsFont').value = avatar.font || 'normal';
+  $('avatarBackground').value = avatar.background || 'steel';
+  $('avatarDecoration').value = avatar.decoration || 'none';
+  $('avatarDecorationPosition').value = avatar.decorationPosition || 'top-right';
+  $('avatarDecorationSize').value = avatar.decorationSize || 'medium';
+  $('gravatarEmail').value = '';
   $('discord').value = profile.discord || '';
   $('color').value = profile.color || '';
   $('language').value = profile.language || 'de';
   $('country').value = profile.country || '';
+  $('name').disabled = avatar.type === 'managed';
 }
-function profile() { return {name:$('name').value.trim(),avatar:$('avatar').value.trim()||null,discord:$('discord').value.trim()||null,color:$('color').value||null,language:$('language').value,country:$('country').value.trim()||null}; }
+function installAvatarFontSelect() { const input=$('initials'); if(!input||$('initialsFont')) return; const label=document.createElement('label'); label.textContent='Initialen-Schrift'; const select=document.createElement('select'); select.id='initialsFont'; for(const [value,text] of [['normal','Normal'],['lexend','Lexend'],['piqad','pIqaD']]){const option=document.createElement('option');option.value=value;option.textContent=text;select.appendChild(option);} label.appendChild(select); input.closest('label').after(label); }
+async function gravatarHash(email) { const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase())); return [...new Uint8Array(data)].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
+async function profile() { const type=$('avatarType').value; const email=$('gravatarEmail').value.trim(); const hash=type==='gravatar'?(email?await gravatarHash(email):savedGravatarHash):null; const avatar=type==='managed'&&managedAvatar?managedAvatar:{type,gravatarHash:hash||null,initials:type==='initials'?$('initials').value.trim().toUpperCase().slice(0,3):null,font:$('initialsFont')?.value||'normal',background:$('avatarBackground').value,decoration:$('avatarDecoration').value,decorationPosition:$('avatarDecorationPosition').value,decorationSize:$('avatarDecorationSize').value}; return {name:type==='managed'&&managedName?managedName:$('name').value.trim(),avatar,discord:$('discord').value.trim()||null,color:$('color').value||null,language:$('language').value,country:$('country').value.trim()||null}; }
 function selectedRole() { return document.querySelector('input[name="role"]:checked')?.value || 'player'; }
-function saveProfile() { if ($('rememberProfile').checked) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile())); else localStorage.removeItem(PROFILE_KEY); }
+function saveProfile(profileValue) { if ($('rememberProfile').checked) localStorage.setItem(PROFILE_KEY, JSON.stringify(profileValue)); else localStorage.removeItem(PROFILE_KEY); }
+function avatarMarkup(profile) { const avatar=profile?.avatar||{}; if((avatar.type==='gravatar'&&/^[a-f0-9]{64}$/.test(avatar.gravatarHash||''))||(avatar.type==='managed'&&/^https:\/\//.test(avatar.url||'')))return `<img class="avatar" src="${escapeHtml(avatar.type==='managed'?avatar.url:`https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=64&d=mp`)}" alt="">`; if(avatar.type!=='initials')return ''; const backgrounds=['steel','crimson','gold','void'];const positions=['top-left','top-right','bottom-left','bottom-right'];const sizes=['small','medium','large'];const fonts=['normal','lexend','piqad'];const background=backgrounds.includes(avatar.background)?avatar.background:'steel';const position=positions.includes(avatar.decorationPosition)?avatar.decorationPosition:'top-right';const size=sizes.includes(avatar.decorationSize)?avatar.decorationSize:'medium';const font=fonts.includes(avatar.font)?avatar.font:'normal';const decorations={blade:'⚔',star:'✦',crest:'◈'};const decoration=decorations[avatar.decoration]||'';const initials=font==='piqad'?klingonToPiqad(avatar.initials||''):avatar.initials||'';return `<span class="avatar-badge avatar-bg-${background} avatar-font-${font}">${escapeHtml(initials).slice(0,3)}${decoration?`<span class="avatar-decoration avatar-pos-${position} avatar-size-${size}">${decoration}</span>`:''}</span>`; }
 function show(state) {
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('code').textContent = state.roomCode;
   $('version').textContent = state.version;
   $('result').textContent = state.lastRoll ? `${state.lastRoll} – ${state.lastRoller}` : 'Noch kein Wurf';
-  $('participants').innerHTML = state.participants.map(p => `<li class="${p.online?'active':'inactive'}">${escapeHtml(p.displayName)} (${p.role === 'player' ? 'Spieler' : 'Zuschauer'}) – ${p.online ? 'online' : 'offline'}</li>`).join('');
+  $('participants').innerHTML = state.participants.map(p => `<li class="${p.online?'active':'inactive'}">${avatarMarkup(p.profile)}${escapeHtml(p.displayName)} (${p.role === 'player' ? 'Spieler' : 'Zuschauer'}) – ${p.online ? 'online' : 'offline'}</li>`).join('');
 }
 function stopPolling() { sessionRun++; }
 function showLanding() { $('setup').hidden=false; $('room').hidden=true; setError('', true); loadRooms(); }
@@ -62,11 +80,11 @@ function fail(error, run = sessionRun) {
 function startPolling() { const run = ++sessionRun; heartbeat(run); pollSignal(run); }
 async function enter(path, role = selectedRole(), roomName = '') {
   stopPolling();
-  saveProfile();
   clearInvalid('name');
   if (!$('name').value.trim()) { markInvalid('name'); setError(errorTexts.display_name_required); return; }
   try {
-    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:profile(), role, roomName})}, null);
+    const currentProfile=await profile(); saveProfile(currentProfile);
+    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName})}, null);
     session = nextSession;
     $('setup').hidden=true; $('room').hidden=false; $('roll').disabled = role !== 'player';
     setError(''); show(session.state); startPolling();
@@ -94,20 +112,22 @@ async function pollSignal(run) {
   if(run===sessionRun&&session)setTimeout(()=>pollSignal(run),SIGNAL_INTERVAL_MS);
 }
 async function loadRooms() {
-  try { const rooms=await call('/api/rooms',{},null); $('roomCount').textContent=`${rooms.length} von 10 Räumen`; $('roomList').innerHTML=rooms.length?rooms.map(room=>`<li><div><strong>${escapeHtml(room.roomName)}</strong><small>${escapeHtml(room.roomCode)} · ${room.players}/${room.playerSlots} Spieler · ${room.spectators} Zuschauer</small></div><span><button data-join="${escapeHtml(room.roomCode)}" data-role="spectator">Zuschauen</button><button data-join="${escapeHtml(room.roomCode)}" data-role="player" ${room.players>=room.playerSlots?'disabled':''}>Als Spieler</button></span></li>`).join(''):'<li class="empty">Keine Räume verfügbar</li>'; }
+  try { const rooms=await call('/api/rooms',{},null); $('roomCount').textContent=`${rooms.length} von 10 Räumen`; $('roomList').innerHTML=rooms.length?rooms.map(room=>`<li><div><strong>${escapeHtml(room.roomName)}</strong><small>${escapeHtml(room.roomCode)} · ${room.players}/${room.playerSlots} Spieler · ${room.spectators} Zuschauer</small></div><span><button data-join="${escapeHtml(room.roomCode)}" data-role="spectator">Zuschauen</button><button data-join="${escapeHtml(room.roomCode)}" data-role="player" ${room.players>=room.playerSlots?'disabled':''}>Als Spieler</button></span></li>`).join(''):''; }
   catch(e) { $('roomList').innerHTML='<li class="empty">Räume konnten nicht geladen werden</li>'; }
 }
 function startRoomListPolling(){loadRooms();if(roomListTimer)clearInterval(roomListTimer);roomListTimer=setInterval(()=>{if(!session)loadRooms();},ROOM_LIST_INTERVAL_MS);}
-$('create').onclick=()=>enter('/api/rooms',$('role').value,$('roomName').value.trim());
+$('create').onclick=()=>enter('/api/rooms',selectedRole(),$('roomName').value.trim());
+$('avatarType').onchange=()=>{const managed=$('avatarType').value==='managed';if(!managed){managedAvatar=null;managedName=null;}$('name').disabled=managed;};
 $('joinByCode').onclick=()=>{clearInvalid('roomCode');const code=$('roomCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){markInvalid('roomCode');setError('Bitte gib einen sechsstelligen Raumcode ein.');return;}enter(`/api/rooms/${encodeURIComponent(code)}/participants`,selectedRole());};
 $('refreshRooms').onclick=loadRooms;
 $('roomList').onclick=event=>{const button=event.target.closest('[data-join]');if(button)enter(`/api/rooms/${encodeURIComponent(button.dataset.join)}/participants`,button.dataset.role);};
 $('roll').onclick=async()=>{const current=session;try{session={...current,state:await call(`/api/rooms/${current.roomCode}/roll`,{method:'POST'},current)};show(session.state);}catch(e){fail(e);}};
 $('leave').onclick=async()=>{const current=session;stopPolling();try{await call(`/api/rooms/${current.roomCode}/leave`,{method:'POST'},current);}catch(e){if(e.status!==401&&e.status!==410){fail(e);return;}}finally{session=null;showLanding();}};
-$('clearLocalData').onclick=()=>{if(!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;fillProfile({});$('rememberProfile').checked=false;$('piqadDecoration').checked=false;renderPiqadDecoration();showLanding();};
+$('clearLocalData').onclick=()=>{if(!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;savedGravatarHash=null;managedAvatar=null;managedName=null;fillProfile({});$('name').disabled=false;$('rememberProfile').checked=false;$('piqadDecoration').checked=false;renderPiqadDecoration();showLanding();};
 $('rememberProfile').onchange=saveProfile;
 $('piqadDecoration').onchange=event=>{localStorage.setItem(PIQAD_KEY,event.target.checked?'1':'0');renderPiqadDecoration();};
-const storedProfile=readStoredProfile();if(storedProfile){fillProfile(storedProfile);$('rememberProfile').checked=true;$('extraProfile').open=false;}
+async function claimManagedAvatar() { const params=new URLSearchParams(location.hash.slice(1)); const id=params.get('managed'); const claim=params.get('claim'); if(!id||!claim)return; try { const result=await call(`/api/managed/${encodeURIComponent(id)}/claim`,{method:'POST',body:JSON.stringify({claimCode:claim})},null); fillProfile(result.profile); $('rememberProfile').checked=true; localStorage.setItem(PROFILE_KEY,JSON.stringify(result.profile)); $('extraProfile').open=false; history.replaceState(null,'',location.pathname+location.search); setError('Managed-Avatar wurde übernommen.'); } catch(e) { setError(errorText(e)); } }
+installAvatarFontSelect();const storedProfile=readStoredProfile();if(storedProfile){fillProfile(storedProfile);$('rememberProfile').checked=true;$('extraProfile').open=false;}
 const storedPiqad=localStorage.getItem(PIQAD_KEY)==='1';$('piqadDecoration').checked=storedPiqad;renderPiqadDecoration();
 if($('appRevision'))$('appRevision').textContent=window.APP_REVISION||'unbekannt';
-startRoomListPolling();
+startRoomListPolling();claimManagedAvatar();
