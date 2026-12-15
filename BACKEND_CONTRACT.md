@@ -24,9 +24,19 @@ Der Raum verweist auf die aktuelle Spielinstanz:
 
 Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spielinstanz erhält eine eigene `gameId` und eine eigene Historie.
 
+Räume haben einen frei wählbaren `roomName`. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
+
+Die LandingPage kann bis zu zehn offene Räume über einen öffentlichen Endpunkt laden:
+
+```text
+GET /rooms
+```
+
+Die Antwort enthält nur Raumname, Raumcode, Spieler-/Zuschauerzahlen, Spielerlimit und Status. Räume ohne aktuell aktive Teilnehmer werden nicht gelistet.
+
 ## Session und Heartbeat
 
-Beim Beitritt stellt die API eine `participantId` und ein zufälliges `sessionToken` aus. Das Backend speichert nur den Token-Hash. Das Token wird mit dem `Authorization`-Header übertragen:
+Beim Beitritt stellt die API eine `participantId` und ein zufälliges `sessionToken` aus. Das Backend speichert nur den Token-Hash. Das Token wird nur im laufenden Frontend-Prozess gehalten und nicht dauerhaft in `localStorage` gespeichert. Es wird mit dem `Authorization`-Header übertragen:
 
 ```http
 Authorization: Bearer <sessionToken>

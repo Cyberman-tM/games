@@ -2,10 +2,17 @@ const base = (window.API_BASE_URL || '').replace(/\/$/, '');
 const signalBase = (window.SIGNAL_BASE_URL || '/signals').replace(/\/$/, '');
 const SIGNAL_INTERVAL_MS = 1000;
 const HEARTBEAT_INTERVAL_MS = 5000;
-let session = JSON.parse(localStorage.getItem('klingon-session') || 'null');
+const ROOM_LIST_INTERVAL_MS = 10000;
+const PROFILE_KEY = 'klingon-profile';
+const PIQAD_KEY = 'klingon-piqad-decoration';
+localStorage.removeItem('klingon-session');
+let session = null;
 let sessionRun = 0;
+let roomListTimer = null;
 const $ = id => document.getElementById(id);
-if ($('appRevision')) $('appRevision').textContent = window.APP_REVISION || 'unbekannt';
+
+function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function readStoredProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { localStorage.removeItem(PROFILE_KEY); return null; } }
 function authHeaders(authSession) { return authSession?.sessionToken ? {authorization:`Bearer ${authSession.sessionToken}`} : {}; }
 async function call(path, options = {}, authSession = session) {
   const response = await fetch(base + path, {headers:{'content-type':'application/json', ...authHeaders(authSession), ...(options.headers||{})}, ...options});
@@ -13,62 +20,80 @@ async function call(path, options = {}, authSession = session) {
   if (!response.ok) { const error = new Error(data.error || 'request_failed'); error.status = response.status; throw error; }
   return data;
 }
+function setError(message, room = false) { $(room ? 'error' : 'landingError').textContent = message || ''; }
+function fillProfile(profile) {
+  if (!profile) return;
+  $('name').value = profile.name || '';
+  $('avatar').value = profile.avatar || '';
+  $('discord').value = profile.discord || '';
+  $('color').value = profile.color || '';
+  $('language').value = profile.language || 'de';
+  $('country').value = profile.country || '';
+}
+function profile() { return {name:$('name').value.trim(),avatar:$('avatar').value.trim()||null,discord:$('discord').value.trim()||null,color:$('color').value||null,language:$('language').value,country:$('country').value.trim()||null}; }
+function saveProfile() { if ($('rememberProfile').checked) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile())); else localStorage.removeItem(PROFILE_KEY); }
 function show(state) {
+  $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('code').textContent = state.roomCode;
   $('version').textContent = state.version;
   $('result').textContent = state.lastRoll ? `${state.lastRoll} – ${state.lastRoller}` : 'Noch kein Wurf';
   $('participants').innerHTML = state.participants.map(p => `<li class="${p.online?'active':'inactive'}">${escapeHtml(p.displayName)} (${p.role === 'player' ? 'Spieler' : 'Zuschauer'}) – ${p.online ? 'online' : 'offline'}</li>`).join('');
 }
-function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function stopPolling() { sessionRun++; }
+function showLanding() { $('setup').hidden=false; $('room').hidden=true; setError('', true); loadRooms(); }
 function fail(error, run = sessionRun) {
   if (run !== sessionRun) return;
-  if (error.status === 401 || error.status === 410) { stopPolling(); localStorage.removeItem('klingon-session'); session = null; $('setup').hidden = false; $('room').hidden = true; }
-  $('error').textContent = error.message;
-  $('connection').textContent = 'Fehler';
+  if (error.status === 401 || error.status === 410) { stopPolling(); session=null; showLanding(); }
+  setError(error.message, !$('room').hidden);
+  if (!$('room').hidden) $('connection').textContent = 'Fehler';
 }
-function profile() { return {name:$('name').value.trim(),language:'de'}; }
 function startPolling() { const run = ++sessionRun; heartbeat(run); pollSignal(run); }
-async function enter(path) {
+async function enter(path, role = $('role').value, roomName = '') {
   stopPolling();
+  saveProfile();
   try {
-    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:profile(), role:$('role').value})}, null);
+    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:profile(), role, roomName})}, null);
     session = nextSession;
-    localStorage.setItem('klingon-session', JSON.stringify(session));
-    $('setup').hidden = true;
-    $('room').hidden = false;
-    $('roll').disabled = $('role').value !== 'player';
-    show(session.state);
-    startPolling();
+    $('setup').hidden=true; $('room').hidden=false; $('roll').disabled = role !== 'player';
+    setError(''); show(session.state); startPolling();
   } catch(e) { fail(e); }
 }
 async function heartbeat(run) {
-  const current = session;
-  if (!current || run !== sessionRun) return;
+  const current=session; if (!current || run!==sessionRun) return;
   try {
-    const info = await call(`/api/rooms/${current.roomCode}/heartbeat`, {method:'POST', body:JSON.stringify({roomVersion:current.state?.version ?? 0,clientVersion:'frontend-dev'})}, current);
-    if (run !== sessionRun) return;
-    if (info.roomVersion > (current.state?.version ?? 0)) { const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current); if (run !== sessionRun) return; session = {...current,state}; localStorage.setItem('klingon-session', JSON.stringify(session)); show(state); }
-    $('connection').textContent = 'verbunden';
-  } catch(e) { fail(e, run); }
-  if (run === sessionRun && session) setTimeout(() => heartbeat(run), HEARTBEAT_INTERVAL_MS);
+    const info=await call(`/api/rooms/${current.roomCode}/heartbeat`,{method:'POST',body:JSON.stringify({roomVersion:current.state?.version??0,clientVersion:window.APP_REVISION||'unknown'})},current);
+    if(run!==sessionRun)return;
+    if(info.roomVersion>(current.state?.version??0)){const state=await call(`/api/rooms/${current.roomCode}/state`,{},current);if(run!==sessionRun)return;session={...current,state};show(state);}
+    $('connection').textContent='verbunden';
+  } catch(e){fail(e,run);}
+  if(run===sessionRun&&session)setTimeout(()=>heartbeat(run),HEARTBEAT_INTERVAL_MS);
 }
 async function pollSignal(run) {
-  const current = session;
-  if (!current || run !== sessionRun) return;
+  const current=session;if(!current||run!==sessionRun)return;
   try {
-    const response = await fetch(`${signalBase}/${encodeURIComponent(current.roomCode)}.json`, {cache:'no-store'});
-    if (response.status === 404) { const error = new Error('room_not_found'); error.status = 410; throw error; }
-    if (!response.ok) throw new Error('signal_unavailable');
-    const version = Number((await response.text()).trim());
-    if (run !== sessionRun) return;
-    if (version > (current.state?.version ?? 0)) { const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current); if (run !== sessionRun) return; session = {...current,state}; localStorage.setItem('klingon-session', JSON.stringify(session)); show(state); }
-  } catch(e) { fail(e, run); }
-  if (run === sessionRun && session) setTimeout(() => pollSignal(run), SIGNAL_INTERVAL_MS);
+    const response=await fetch(`${signalBase}/${encodeURIComponent(current.roomCode)}.json`,{cache:'no-store'});
+    if(response.status===404){const error=new Error('room_not_found');error.status=410;throw error;}
+    if(!response.ok)throw new Error('signal_unavailable');
+    const version=Number((await response.text()).trim());if(run!==sessionRun)return;
+    if(version>(current.state?.version??0)){const state=await call(`/api/rooms/${current.roomCode}/state`,{},current);if(run!==sessionRun)return;session={...current,state};show(state);}
+  }catch(e){fail(e,run);}
+  if(run===sessionRun&&session)setTimeout(()=>pollSignal(run),SIGNAL_INTERVAL_MS);
 }
-$('create').onclick = () => enter('/api/rooms');
-$('join').onclick = () => enter(`/api/rooms/${$('roomCode').value.trim().toUpperCase()}/participants`);
-$('roll').onclick = async () => { const current = session; try { session = {...current,state:await call(`/api/rooms/${current.roomCode}/roll`, {method:'POST'}, current)}; localStorage.setItem('klingon-session', JSON.stringify(session)); show(session.state); } catch(e) { fail(e); } };
-$('leave').onclick = async () => { const current = session; stopPolling(); try { await call(`/api/rooms/${current.roomCode}/leave`, {method:'POST'}, current); } catch(e) { if (e.status !== 401 && e.status !== 410) { fail(e); return; } } finally { localStorage.removeItem('klingon-session'); session = null; $('setup').hidden = false; $('room').hidden = true; $('connection').textContent = ''; $('error').textContent = ''; } };
-$('clearLocalData').onclick = () => { if (!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.')) return; stopPolling(); for (const key of Object.keys(localStorage)) if (key.startsWith('klingon-')) localStorage.removeItem(key); session = null; $('setup').hidden = false; $('room').hidden = true; $('connection').textContent = ''; $('error').textContent = ''; };
-if (session?.state) { $('setup').hidden=true; $('room').hidden=false; $('roll').disabled=session.state.participants?.find(p=>p.id===session.participantId)?.role!=='player'; show(session.state); startPolling(); }
+async function loadRooms() {
+  try { const rooms=await call('/api/rooms',{},null); $('roomList').innerHTML=rooms.length?rooms.map(room=>`<li><div><strong>${escapeHtml(room.roomName)}</strong><small>${escapeHtml(room.roomCode)} · ${room.players}/${room.playerSlots} Spieler · ${room.spectators} Zuschauer</small></div><span><button data-join="${escapeHtml(room.roomCode)}" data-role="spectator">Zuschauen</button><button data-join="${escapeHtml(room.roomCode)}" data-role="player" ${room.players>=room.playerSlots?'disabled':''}>Als Spieler</button></span></li>`).join(''):'<li class="empty">Keine offenen Räume</li>'; }
+  catch(e) { $('roomList').innerHTML='<li class="empty">Räume konnten nicht geladen werden</li>'; }
+}
+function startRoomListPolling(){loadRooms();if(roomListTimer)clearInterval(roomListTimer);roomListTimer=setInterval(()=>{if(!session)loadRooms();},ROOM_LIST_INTERVAL_MS);}
+$('create').onclick=()=>enter('/api/rooms',$('role').value,$('roomName').value.trim());
+$('joinByCode').onclick=()=>enter(`/api/rooms/${encodeURIComponent($('roomCode').value.trim().toUpperCase())}/participants`,$('role').value);
+$('refreshRooms').onclick=loadRooms;
+$('roomList').onclick=event=>{const button=event.target.closest('[data-join]');if(button)enter(`/api/rooms/${encodeURIComponent(button.dataset.join)}/participants`,button.dataset.role);};
+$('roll').onclick=async()=>{const current=session;try{session={...current,state:await call(`/api/rooms/${current.roomCode}/roll`,{method:'POST'},current)};show(session.state);}catch(e){fail(e);}};
+$('leave').onclick=async()=>{const current=session;stopPolling();try{await call(`/api/rooms/${current.roomCode}/leave`,{method:'POST'},current);}catch(e){if(e.status!==401&&e.status!==410){fail(e);return;}}finally{session=null;showLanding();}};
+$('clearLocalData').onclick=()=>{if(!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;fillProfile({});$('rememberProfile').checked=false;$('piqadDecoration').checked=false;$('pageTitle').classList.remove('piqad');showLanding();};
+$('rememberProfile').onchange=saveProfile;
+$('piqadDecoration').onchange=event=>{const enabled=event.target.checked;$('pageTitle').classList.toggle('piqad',enabled);localStorage.setItem(PIQAD_KEY,enabled?'1':'0');};
+const storedProfile=readStoredProfile();if(storedProfile){fillProfile(storedProfile);$('rememberProfile').checked=true;}
+const storedPiqad=localStorage.getItem(PIQAD_KEY)==='1';$('piqadDecoration').checked=storedPiqad;if(storedPiqad)$('pageTitle').classList.add('piqad');
+if($('appRevision'))$('appRevision').textContent=window.APP_REVISION||'unbekannt';
+startRoomListPolling();

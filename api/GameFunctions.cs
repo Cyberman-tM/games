@@ -36,6 +36,21 @@ public sealed class GameFunctions
     [Function("CreateRoom")]
     public Task<HttpResponseData> Create([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms")] HttpRequestData req) => CreateOrJoin(req, null);
 
+    [Function("ListRooms")]
+    public async Task<HttpResponseData> ListRooms([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms")] HttpRequestData req)
+    {
+        var list = new List<RoomListItemDto>();
+        await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
+        {
+            if (Lifecycle(room) != "open") continue;
+            var counts = await Counts(room.RowKey);
+            if (counts.players + counts.spectators == 0) continue;
+            list.Add(new(room.RowKey, Text(room, "RoomName") ?? $"Raum {room.RowKey}", counts.players, PlayerSlots(room), counts.spectators, Lifecycle(room), GameStatus(room)));
+            if (list.Count == 10) break;
+        }
+        return await Json(req, HttpStatusCode.OK, list);
+    }
+
     [Function("JoinRoom")]
     public Task<HttpResponseData> Join([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/participants")] HttpRequestData req, string code) => CreateOrJoin(req, code.ToUpperInvariant());
 
@@ -109,7 +124,9 @@ public sealed class GameFunctions
         {
             code = await NewCode();
             var id = Guid.NewGuid().ToString("N");
-            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
+            var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
+            if (!ValidRoomName(roomName)) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
             return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, token, await State(code, (await rooms.GetEntityAsync<TableEntity>("room", code)).Value), ApiVersion, BackendVersion));
@@ -117,6 +134,7 @@ public sealed class GameFunctions
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         if (Lifecycle(room) is "expired" or "deleted") return Error(req, HttpStatusCode.Gone, "room_expired");
+        if (input.Role == "player" && (await Counts(code)).players >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var participantId = Guid.NewGuid().ToString("N");
         var sessionToken = await AddParticipant(code, participantId, profile, input.Role);
         room = await BumpRoom(code);
@@ -218,10 +236,25 @@ public sealed class GameFunctions
             list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, profile));
         }
         var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
-        return new(code, Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"));
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"));
+    }
+
+    private async Task<(int players, int spectators)> Counts(string code)
+    {
+        var players = 0;
+        var spectators = 0;
+        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        {
+            var seen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
+            if (DateTimeOffset.UtcNow - seen >= OnlineWindow) continue;
+            if (Text(participant, "Role") == "player") players++; else spectators++;
+        }
+        return (players, spectators);
     }
 
     private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 40 && profile.Language.Trim().Length is >= 2 and <= 8;
+    private static bool ValidRoomName(string name) => name.Length is > 0 and <= 60;
+    private static int PlayerSlots(TableEntity room) => room.TryGetValue("PlayerSlots", out var value) && value is int slots ? slots : 6;
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
     private static long Version(TableEntity entity) => entity.TryGetValue("Version", out var value) && value is long version ? version : 0;
