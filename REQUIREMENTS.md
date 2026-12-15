@@ -4,8 +4,8 @@
 
 Implementiert:
 
-- Räume erstellen und per sechsstelliger Raumkennung beitreten
-- Anzeigename sowie Rolle Spieler/Zuschauer
+- Räume über einen gemeinsamen Einstieg erstellen oder per Raumname/sechsstelliger Raumkennung beitreten
+- Spielername mit maximal 30 Zeichen sowie Rolle Spieler/Zuschauer
 - Teilnehmerliste mit aktivem/inaktivem Status
 - Serverseitiger Würfelwurf von 1 bis 6
 - Letztes Ergebnis, auslösender Spieler und monoton steigende Versionsnummer
@@ -16,7 +16,7 @@ Implementiert:
 
 ## Teststatus
 
-Lokal implementiert und durch statische Prüfung verifiziert. Ein tatsächlicher Test mit mehreren Browsern und Azure-Deployment steht noch aus.
+Lokal implementiert und gegen Azure deploybar. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
 ## Nicht Teil dieses PoC
 
@@ -30,13 +30,15 @@ Die LandingPage soll bieten:
 
 - lokales Speichern des öffentlichen Profils auf ausdrückliche Zustimmung des Nutzers
 - ausdrücklichen Hinweis, Session-Tokens nicht dauerhaft zu speichern
-- Erstellen eines Raums mit frei wählbarem Namen
-- automatischen Raumcode als Standardvorschlag für den Raumname, falls kein Name eingegeben wird
+- Erstellen eines Raums mit frei wählbarem, serverweit eindeutigem Namen
+- automatisch generierten Raumnamen, falls kein Name eingegeben wird
+- Auswahl der Rolle Spieler/Zuschauer für den jeweiligen Beitritt oder die Raumerstellung
 - Liste der bis zu zehn aktuell verfügbaren Räume
 - Beitritt als Zuschauer oder als Spieler, sofern ein Spielerplatz frei ist
 - maximal sechs aktive Spieler pro Raum als Standardgrenze
 - Möglichkeit, lokale Anwendungsdaten zu löschen
 - Hinweis auf gespeicherte und nicht gespeicherte Daten
 - Anzeige der Frontend-Revision während der Entwicklung
+- öffentliche Profilfelder für Kommunikationssprache, Land und optionale Avatar-Daten
 
-Ein Raumname ist eine Anzeigeinformation. Der technische Raumcode bleibt die interne und öffentliche Kurzkennung des Raums.
+Ein Raumname ist eine serverweit eindeutige Anzeigeinformation. Der technische Raumcode bleibt die öffentliche Kurzkennung des Raums und wird beim direkten Beitritt weiterhin unterstützt.

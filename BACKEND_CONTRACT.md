@@ -24,15 +24,20 @@ Der Raum verweist auf die aktuelle Spielinstanz:
 
 Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spielinstanz erhält eine eigene `gameId` und eine eigene Historie.
 
-Räume haben einen frei wählbaren `roomName`. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
+Räume haben einen frei wählbaren, serverweit eindeutigen `roomName`. Wird kein Name angegeben, erzeugt der Server einen Namen aus dem Raumcode. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
 
 Die LandingPage kann bis zu zehn offene Räume über einen öffentlichen Endpunkt laden:
 
 ```text
 GET /rooms
+GET /rooms?name=<roomName>
 ```
 
 Die Antwort enthält nur Raumname, Raumcode, Spieler-/Zuschauerzahlen, Spielerlimit und Status. Räume ohne aktuell aktive Teilnehmer werden nicht gelistet.
+
+Die Namenssuche liefert passende aktive Räume und wird beim gemeinsamen Einstieg verwendet. Aktive Teilnehmernamen sind serverweit eindeutig, unabhängig von Raum und Rolle. Aktive Raumnamen sind ebenfalls serverweit eindeutig.
+
+Spielernamen sind auf 30 Zeichen begrenzt. Die Teilnehmerdarstellung verwendet feste Spalten; längere bestehende Namen werden im Client gekürzt dargestellt.
 
 ## Session und Heartbeat
 
@@ -135,6 +140,8 @@ forbidden
 room_not_found
 version_conflict
 room_expired
+name_taken
+room_name_taken
 payload_too_large
 rate_limited
 ```

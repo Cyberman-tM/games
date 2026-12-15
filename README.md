@@ -4,7 +4,7 @@ PoC 01 prüft die gemeinsame Verwaltung eines serverseitigen Spielzustands: Mehr
 
 ## Status
 
-Die PoC-Implementierung ist lokal testbar. Die Azure-Functions-API nutzt in der Zielumgebung Azure Table Storage; der lokale Node-Testserver verwendet bewusst nur den Arbeitsspeicher. Online-Bereitstellung und Mehrbrowser-Test gegen Azure sind noch offen.
+Die PoC-Implementierung ist lokal testbar und nach Azure deploybar. Die Azure-Functions-API nutzt Azure Table Storage; der lokale Node-Testserver verwendet bewusst nur den Arbeitsspeicher. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
 ## Schnellstart lokal
 
@@ -14,7 +14,7 @@ Voraussetzungen: Node.js 20 oder neuer.
 node local-dev/server.mjs
 ```
 
-Danach `http://localhost:7071/frontend/` öffnen. Zwei weitere private Browserfenster können denselben Raum über den angezeigten Raumcode betreten. Die Daten des lokalen Servers gehen beim Neustart verloren.
+Danach `http://localhost:7071/frontend/` öffnen. Ein Raum kann ohne Namen automatisch erzeugt werden; bestehende Räume lassen sich über Raumname oder sechsstelligen Raumcode betreten. Die Daten des lokalen Servers gehen beim Neustart verloren.
 
 ## Azure Functions
 
