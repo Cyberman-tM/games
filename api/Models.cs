@@ -1,6 +1,6 @@
 namespace KlingonGames.Api;
 
-public record AvatarConfig(string Type = "none", string? GravatarHash = null, string? Initials = null, string Font = "normal", string Background = "steel", string? Decoration = null, string DecorationPosition = "top-right", string DecorationSize = "large", string? ManagedId = null, string? Url = null, string? Proof = null, string? Motif = null);
+public record AvatarConfig(string Type = "none", string? GravatarHash = null, string? Initials = null, string Font = "normal", string Background = "steel", string? Decoration = null, string DecorationPosition = "top-right", string DecorationSize = "large", string? ManagedId = null, string? Url = null, string? Proof = null, string? Motif = null, string InitialsColor = "#ffffff");
 public record ParticipantProfile(string Name, AvatarConfig? Avatar = null, string? Discord = null, string? Color = null, string Language = "de", string? Country = null);
 public record CreateRoomRequest(string DisplayName = "", string Role = "player", ParticipantProfile? Profile = null, string RoomName = "");
 public record ManagedAvatarClaimRequest(string ClaimCode = "");

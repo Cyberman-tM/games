@@ -39,6 +39,6 @@ Die LandingPage soll bieten:
 - Möglichkeit, lokale Anwendungsdaten zu löschen
 - Hinweis auf gespeicherte und nicht gespeicherte Daten
 - Anzeige der Frontend-Revision während der Entwicklung
-- öffentliche Profilfelder für Kommunikationssprache, Land und optionale Avatar-Daten
+- öffentliche Profilfelder für Kommunikationssprache, Land und optionale Avatar-Daten; Initialen-Avatare unterstützen zusätzlich eine wählbare Schriftfarbe
 
 Ein Raumname ist eine serverweit eindeutige Anzeigeinformation. Der technische Raumcode bleibt die öffentliche Kurzkennung des Raums und wird beim direkten Beitritt weiterhin unterstützt.
