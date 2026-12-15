@@ -157,6 +157,7 @@ public sealed class GameFunctions
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         if (Lifecycle(room) is "expired" or "deleted") return Error(req, HttpStatusCode.Gone, "room_expired");
+        if (await NameInUse(code, profile.Name)) return Error(req, HttpStatusCode.Conflict, "name_taken");
         if (input.Role == "player" && (await Counts(code)).players >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var participantId = Guid.NewGuid().ToString("N");
         var sessionToken = await AddParticipant(code, participantId, profile, input.Role);
@@ -273,6 +274,16 @@ public sealed class GameFunctions
             if (Text(participant, "Role") == "player") players++; else spectators++;
         }
         return (players, spectators);
+    }
+
+    private async Task<bool> NameInUse(string code, string name)
+    {
+        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        {
+            var seen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
+            if (DateTimeOffset.UtcNow - seen < OnlineWindow && string.Equals(Text(participant, "DisplayName")?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 40 && profile.Language.Trim().Length is >= 2 and <= 8 && ValidManagedAvatar(profile);
