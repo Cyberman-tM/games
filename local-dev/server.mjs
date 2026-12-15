@@ -31,7 +31,7 @@ const server = http.createServer(async (req,res) => {
       if(req.method==='POST'&&parts[3]==='participants'){const b=await body(req),p={id:crypto.randomUUID(),token:token(),profile:profile(b),role:b.role||'player',lastSeen:now()};if(!valid(p.profile)||!['player','spectator'].includes(p.role))return error(res,400,'invalid_request');room.participants.set(p.id,p);room.version++;return json(res,200,session(room,p));}
       const p=auth(req,room); if(!p)return error(res,401,'invalid_session');
       if(req.method==='POST'&&parts[3]==='heartbeat'){p.lastSeen=now();return json(res,200,heartbeat(room));}
-      if(req.method==='POST'&&parts[3]==='leave'){p.lastSeen=0;room.version++;return json(res,200,{ok:true});}
+      if(req.method==='POST'&&parts[3]==='leave'){room.participants.delete(p.id);room.version++;return json(res,200,{ok:true});}
       if(req.method==='GET'&&parts[3]==='state'){p.lastSeen=now();return json(res,200,state(room));}
       if(req.method==='POST'&&parts[3]==='roll'){if(p.role!=='player')return error(res,403,'forbidden');if(room.lifecycle!=='open'||room.gameStatus==='ended')return error(res,410,'room_expired');p.lastSeen=now();room.version++;room.lastRoll=Math.floor(Math.random()*6)+1;room.lastRoller=p.profile.name;return json(res,200,state(room));}
     }

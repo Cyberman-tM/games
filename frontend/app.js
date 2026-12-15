@@ -4,6 +4,7 @@ const SIGNAL_INTERVAL_MS = 1000;
 const HEARTBEAT_INTERVAL_MS = 5000;
 let session = JSON.parse(localStorage.getItem('klingon-session') || 'null');
 const $ = id => document.getElementById(id);
+if ($('appRevision')) $('appRevision').textContent = window.APP_REVISION || 'unbekannt';
 function authHeaders() { return session?.sessionToken ? {authorization:`Bearer ${session.sessionToken}`} : {}; }
 async function call(path, options = {}) {
   const response = await fetch(base + path, {headers:{'content-type':'application/json', ...authHeaders(), ...(options.headers||{})}, ...options});
@@ -44,4 +45,6 @@ async function pollSignal() {
 $('create').onclick = () => enter('/api/rooms');
 $('join').onclick = () => enter(`/api/rooms/${$('roomCode').value.trim().toUpperCase()}/participants`);
 $('roll').onclick = async () => { try { session.state = await call(`/api/rooms/${session.roomCode}/roll`, {method:'POST'}); localStorage.setItem('klingon-session', JSON.stringify(session)); show(session.state); } catch(e) { fail(e); } };
+$('leave').onclick = async () => { try { await call(`/api/rooms/${session.roomCode}/leave`, {method:'POST'}); } catch(e) { if (e.status !== 401 && e.status !== 410) { fail(e); return; } } finally { localStorage.removeItem('klingon-session'); session = null; $('setup').hidden = false; $('room').hidden = true; $('connection').textContent = ''; $('error').textContent = ''; } };
+$('clearLocalData').onclick = () => { if (!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.')) return; for (const key of Object.keys(localStorage)) if (key.startsWith('klingon-')) localStorage.removeItem(key); session = null; $('setup').hidden = false; $('room').hidden = true; $('connection').textContent = ''; $('error').textContent = ''; };
 if (session?.state) { $('setup').hidden=true; $('room').hidden=false; $('roll').disabled=session.state.participants?.find(p=>p.id===session.participantId)?.role!=='player'; show(session.state); heartbeat(); pollSignal(); }

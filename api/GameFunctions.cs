@@ -66,9 +66,7 @@ public sealed class GameFunctions
     {
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
-        participant["LeftAt"] = DateTimeOffset.UtcNow;
-        participant["LastSeen"] = DateTimeOffset.MinValue;
-        await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
+        await participants.DeleteEntityAsync(participant.PartitionKey, participant.RowKey, participant.ETag);
         var room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, new { ok = true });
