@@ -12,6 +12,13 @@ let roomListTimer = null;
 const $ = id => document.getElementById(id);
 
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function klingonToPiqad(text) {
+  let converted = text;
+  for (const [source, replacement] of [['tlh','x'],['ch','c'],['gh','g'],['ng','f']]) converted = converted.split(source).join(replacement);
+  const singles = {q:'k',u:'u',j:'j',a:'a',"'":'z',Q:'q',m:'m',I:'i',o:'o',e:'e',H:'h',D:'d',v:'v',l:'l',t:'t',b:'b',S:'s',p:'p',y:'y',r:'r',w:'w',n:'n'};
+  return [...converted].map(character => singles[character] ?? character).join('');
+}
+function renderPiqadDecoration() { const enabled=$('piqadDecoration').checked; const motto=$('klingonMotto'); motto.textContent=enabled?klingonToPiqad("Qapla'"):"Qapla'"; motto.classList.toggle('piqad',enabled); }
 function readStoredProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { localStorage.removeItem(PROFILE_KEY); return null; } }
 function authHeaders(authSession) { return authSession?.sessionToken ? {authorization:`Bearer ${authSession.sessionToken}`} : {}; }
 async function call(path, options = {}, authSession = session) {
@@ -90,10 +97,10 @@ $('refreshRooms').onclick=loadRooms;
 $('roomList').onclick=event=>{const button=event.target.closest('[data-join]');if(button)enter(`/api/rooms/${encodeURIComponent(button.dataset.join)}/participants`,button.dataset.role);};
 $('roll').onclick=async()=>{const current=session;try{session={...current,state:await call(`/api/rooms/${current.roomCode}/roll`,{method:'POST'},current)};show(session.state);}catch(e){fail(e);}};
 $('leave').onclick=async()=>{const current=session;stopPolling();try{await call(`/api/rooms/${current.roomCode}/leave`,{method:'POST'},current);}catch(e){if(e.status!==401&&e.status!==410){fail(e);return;}}finally{session=null;showLanding();}};
-$('clearLocalData').onclick=()=>{if(!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;fillProfile({});$('rememberProfile').checked=false;$('piqadDecoration').checked=false;$('pageTitle').classList.remove('piqad');showLanding();};
+$('clearLocalData').onclick=()=>{if(!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;fillProfile({});$('rememberProfile').checked=false;$('piqadDecoration').checked=false;renderPiqadDecoration();showLanding();};
 $('rememberProfile').onchange=saveProfile;
-$('piqadDecoration').onchange=event=>{const enabled=event.target.checked;$('pageTitle').classList.toggle('piqad',enabled);localStorage.setItem(PIQAD_KEY,enabled?'1':'0');};
+$('piqadDecoration').onchange=event=>{localStorage.setItem(PIQAD_KEY,event.target.checked?'1':'0');renderPiqadDecoration();};
 const storedProfile=readStoredProfile();if(storedProfile){fillProfile(storedProfile);$('rememberProfile').checked=true;}
-const storedPiqad=localStorage.getItem(PIQAD_KEY)==='1';$('piqadDecoration').checked=storedPiqad;if(storedPiqad)$('pageTitle').classList.add('piqad');
+const storedPiqad=localStorage.getItem(PIQAD_KEY)==='1';$('piqadDecoration').checked=storedPiqad;renderPiqadDecoration();
 if($('appRevision'))$('appRevision').textContent=window.APP_REVISION||'unbekannt';
 startRoomListPolling();
