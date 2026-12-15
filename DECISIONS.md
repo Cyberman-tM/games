@@ -1,5 +1,9 @@
 # Entscheidungen
 
+## Spielraum-Darstellung
+
+Der Spieltyp wird im Spielraum oben mittig und deutlich angezeigt. Die Teilnehmerliste zeigt nur aktive Teilnehmer. Aktive Spieler erhalten eine kompakte zweizeilige Darstellung: Name und Kommunikationssprache in der ersten Zeile, Gesamtpunkte und Punkte der letzten Runde nebeneinander in der zweiten Zeile. Die Punktwerte verwenden zunächst `0` als Standard und erklären ihre Bedeutung über Hover-/Fokus-Texte. Avatar- und weitere Profildaten werden über ein antippbares beziehungsweise anklickbares Popup geöffnet.
+
 ## REST plus Polling
 
 Die Spiele sind rundenbasiert. Der PoC verwendet ein einsekündiges Polling, damit Würfe für andere Browser unmittelbar wirken. Das Intervall bleibt leicht änderbar; bei höherer Teilnehmerzahl kann es aus Kostengründen wieder erhöht oder später durch Echtzeitkommunikation ersetzt werden.
