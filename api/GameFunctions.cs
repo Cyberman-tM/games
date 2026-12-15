@@ -1,7 +1,11 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Azure;
 using Azure.Data.Tables;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 
@@ -11,10 +15,23 @@ public sealed class GameFunctions
 {
     private readonly TableClient rooms = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Rooms");
     private readonly TableClient participants = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Participants");
+    private readonly BlobContainerClient? signals;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
+    private const string ApiVersion = "1.0";
+    private const string BackendVersion = "2026.12.15-dev";
 
-    public GameFunctions() { rooms.CreateIfNotExists(); participants.CreateIfNotExists(); }
+    public GameFunctions()
+    {
+        rooms.CreateIfNotExists();
+        participants.CreateIfNotExists();
+        var connection = Environment.GetEnvironmentVariable("SignalStorageConnection");
+        if (!string.IsNullOrWhiteSpace(connection))
+        {
+            signals = new BlobContainerClient(connection, "signals");
+            signals.CreateIfNotExists();
+        }
+    }
 
     [Function("CreateRoom")]
     public Task<HttpResponseData> Create([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms")] HttpRequestData req) => CreateOrJoin(req, null);
@@ -22,59 +39,197 @@ public sealed class GameFunctions
     [Function("JoinRoom")]
     public Task<HttpResponseData> Join([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/participants")] HttpRequestData req, string code) => CreateOrJoin(req, code.ToUpperInvariant());
 
-    private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
+    [Function("GetState")]
+    public async Task<HttpResponseData> GetState([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms/{code}/state")] HttpRequestData req, string code)
     {
-        var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new("", "player");
-        if (string.IsNullOrWhiteSpace(input.DisplayName) || input.Role is not ("player" or "spectator")) return Error(req, HttpStatusCode.BadRequest, "Name und Rolle sind erforderlich.");
-        if (code is null) { code = await NewCode(); await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 0L }); }
-        else if (!(await rooms.GetEntityIfExistsAsync<TableEntity>("room", code)).HasValue) return Error(req, HttpStatusCode.NotFound, "Raum nicht gefunden.");
-        var id = Guid.NewGuid().ToString("N");
-        await participants.AddEntityAsync(new TableEntity(code, id) { ["DisplayName"] = input.DisplayName.Trim(), ["Role"] = input.Role, ["LastSeen"] = DateTimeOffset.UtcNow });
-        return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, await State(code)));
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var participant = await Authenticate(req, code);
+        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        await Touch(participant);
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
-    [Function("GetState")]
-    public async Task<HttpResponseData> Get([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms/{code}/state")] HttpRequestData req, string code) { var id = Query(req, "participantId"); await Touch(code, id); return await Json(req, HttpStatusCode.OK, await State(code)); }
+    [Function("Heartbeat")]
+    public async Task<HttpResponseData> Heartbeat([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/heartbeat")] HttpRequestData req, string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var participant = await Authenticate(req, code);
+        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        await Touch(participant);
+        return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), ApiVersion, BackendVersion));
+    }
+
+    [Function("LeaveRoom")]
+    public async Task<HttpResponseData> Leave([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/leave")] HttpRequestData req, string code)
+    {
+        var participant = await Authenticate(req, code);
+        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        participant["LeftAt"] = DateTimeOffset.UtcNow;
+        participant["LastSeen"] = DateTimeOffset.MinValue;
+        await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
+        var room = await BumpRoom(code);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, new { ok = true });
+    }
 
     [Function("Roll")]
     public async Task<HttpResponseData> Roll([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/roll")] HttpRequestData req, string code)
     {
-        var id = Query(req, "participantId"); var p = await participants.GetEntityIfExistsAsync<TableEntity>(code, id);
-        if (!p.HasValue) return Error(req, HttpStatusCode.Forbidden, "Unbekannter Teilnehmer.");
-        if ((string?)Get(p.Value!, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "Zuschauer dürfen nicht würfeln.");
-        await Touch(code, id);
+        var roomCheck = await FindRoom(code);
+        if (roomCheck is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var participant = await Authenticate(req, code);
+        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(participant, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (Lifecycle(roomCheck) is "expired" or "deleted") return Error(req, HttpStatusCode.Gone, "room_expired");
+        await Touch(participant);
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            var room = await rooms.GetEntityAsync<TableEntity>("room", code); var entity = room.Value;
-            entity["Version"] = Version(entity) + 1; entity["LastRoll"] = Random.Shared.Next(1, 7); entity["LastRoller"] = (string?)Get(p.Value!, "DisplayName");
-            try { await rooms.UpdateEntityAsync(entity, room.Value.ETag, TableUpdateMode.Replace); return await Json(req, HttpStatusCode.OK, await State(code)); }
+            var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+            room["Version"] = Version(room) + 1;
+            room["LastRoll"] = Random.Shared.Next(1, 7);
+            room["LastRoller"] = Text(participant, "DisplayName");
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
+            try
+            {
+                await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+                await PublishSignal(code, Version(room));
+                return await Json(req, HttpStatusCode.OK, await State(code, room));
+            }
             catch (RequestFailedException ex) when (ex.Status == 412) { }
         }
-        return Error(req, HttpStatusCode.Conflict, "Wurf konnte wegen paralleler Änderungen nicht gespeichert werden.");
+        return Error(req, HttpStatusCode.Conflict, "version_conflict");
     }
 
-    private static string Query(HttpRequestData req, string name) => req.Url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=', 2)).Where(x => x.Length == 2 && x[0] == name).Select(x => Uri.UnescapeDataString(x[1])).FirstOrDefault() ?? "";
+    private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
+    {
+        var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
+        var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
+        if (!ValidProfile(profile) || input.Role is not ("player" or "spectator")) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (code is null)
+        {
+            code = await NewCode();
+            var id = Guid.NewGuid().ToString("N");
+            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
+            var token = await AddParticipant(code, id, profile, input.Role);
+            await PublishSignal(code, 1);
+            return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, token, await State(code, (await rooms.GetEntityAsync<TableEntity>("room", code)).Value), ApiVersion, BackendVersion));
+        }
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        if (Lifecycle(room) is "expired" or "deleted") return Error(req, HttpStatusCode.Gone, "room_expired");
+        var participantId = Guid.NewGuid().ToString("N");
+        var sessionToken = await AddParticipant(code, participantId, profile, input.Role);
+        room = await BumpRoom(code);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, new SessionDto(code, participantId, sessionToken, await State(code, room), ApiVersion, BackendVersion));
+    }
+
+    private async Task<string> AddParticipant(string code, string id, ParticipantProfile profile, string role)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        await participants.AddEntityAsync(new TableEntity(code, id) { ["DisplayName"] = profile.Name.Trim(), ["Role"] = role, ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions), ["SessionTokenHash"] = Hash(token), ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow });
+        return token;
+    }
+
+    private async Task<TableEntity?> Authenticate(HttpRequestData req, string code)
+    {
+        if (!req.Headers.TryGetValues("Authorization", out var values)) return null;
+        var header = values.FirstOrDefault() ?? "";
+        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return null;
+        var hash = Hash(header[7..].Trim());
+        await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("SessionTokenHash") == hash)) return p;
+        return null;
+    }
+
+    private async Task<TableEntity?> FindRoom(string code)
+    {
+        var response = await rooms.GetEntityIfExistsAsync<TableEntity>("room", code.ToUpperInvariant());
+        return response.HasValue ? response.Value : null;
+    }
+
+    private async Task<TableEntity> BumpRoom(string code)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+            room["Version"] = Version(room) + 1;
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
+            try
+            {
+                await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+                return room;
+            }
+            catch (RequestFailedException ex) when (ex.Status == 412) { }
+        }
+        throw new RequestFailedException(409, "Room version conflict.");
+    }
+
+    private async Task PublishSignal(string code, long version)
+    {
+        if (signals is null) return;
+        var blob = signals.GetBlobClient($"{code.ToUpperInvariant()}.json");
+        var content = BinaryData.FromString(version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                var existing = await blob.DownloadContentAsync();
+                if (long.TryParse(existing.Value.Content.ToString(), out var current) && current >= version) return;
+                await blob.UploadAsync(content, new BlobUploadOptions
+                {
+                    Conditions = new BlobRequestConditions { IfMatch = existing.Value.Details.ETag },
+                    HttpHeaders = new BlobHttpHeaders { ContentType = "text/plain; charset=utf-8", CacheControl = "no-store" }
+                });
+                return;
+            }
+            catch (RequestFailedException ex) when (ex.Status == 404)
+            {
+                try
+                {
+                    await blob.UploadAsync(content, new BlobUploadOptions
+                    {
+                        Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All },
+                        HttpHeaders = new BlobHttpHeaders { ContentType = "text/plain; charset=utf-8", CacheControl = "no-store" }
+                    });
+                    return;
+                }
+                catch (RequestFailedException conflict) when (conflict.Status == 409 || conflict.Status == 412) { }
+            }
+            catch (RequestFailedException ex) when (ex.Status == 412) { }
+        }
+        throw new RequestFailedException(409, "Signal version conflict.");
+    }
+
+    private async Task Touch(TableEntity participant)
+    {
+        var lastSeen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
+        if (DateTimeOffset.UtcNow - lastSeen < TimeSpan.FromSeconds(5)) return;
+        participant["LastSeen"] = DateTimeOffset.UtcNow;
+        await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
+    }
+
+    private async Task<RoomStateDto> State(string code, TableEntity room)
+    {
+        var list = new List<ParticipantDto>();
+        await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        {
+            var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(p, "ProfileJson") ?? "{}", JsonOptions);
+            var seen = p.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
+            list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, profile));
+        }
+        var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
+        return new(code, Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"));
+    }
+
+    private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 40 && profile.Language.Trim().Length is >= 2 and <= 8;
+    private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
+    private static long Version(TableEntity entity) => entity.TryGetValue("Version", out var value) && value is long version ? version : 0;
+    private static string Lifecycle(TableEntity entity) => Text(entity, "RoomLifecycle") ?? "open";
+    private static string GameStatus(TableEntity entity) => Text(entity, "GameStatus") ?? "waiting";
     private async Task<string> NewCode() { const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; while (true) { var c = string.Concat(Enumerable.Range(0, 6).Select(_ => chars[Random.Shared.Next(chars.Length)])); if (!(await rooms.GetEntityIfExistsAsync<TableEntity>("room", c)).HasValue) return c; } }
-    private async Task Touch(string code, string id)
-    {
-        if (string.IsNullOrWhiteSpace(id)) return;
-        var r = await participants.GetEntityIfExistsAsync<TableEntity>(code, id);
-        if (!r.HasValue) return;
-        var entity = r.Value!;
-        var lastSeen = Get(entity, "LastSeen") is DateTimeOffset timestamp ? timestamp : DateTimeOffset.MinValue;
-        if (DateTimeOffset.UtcNow - lastSeen < TimeSpan.FromSeconds(10)) return;
-        entity["LastSeen"] = DateTimeOffset.UtcNow;
-        await participants.UpdateEntityAsync(entity, entity.ETag, TableUpdateMode.Replace);
-    }
-    private async Task<RoomStateDto> State(string code) { var r = (await rooms.GetEntityAsync<TableEntity>("room", code)).Value; var ps = new List<ParticipantDto>(); await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code)) { var seen = Get(p, "LastSeen") is DateTimeOffset d ? d : DateTimeOffset.MinValue; ps.Add(new(p.RowKey, (string?)Get(p, "DisplayName") ?? "", (string?)Get(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow)); } return new(code, Version(r), Get(r, "LastRoll") is int roll ? roll : Get(r, "LastRoll") is long longRoll ? (int)longRoll : null, (string?)Get(r, "LastRoller"), ps); }
-    private static object? Get(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value : null;
-    private static long Version(TableEntity entity) => Get(entity, "Version") is long value ? value : 0;
-    private static HttpResponseData Error(HttpRequestData req, HttpStatusCode status, string message) { var r = req.CreateResponse(status); r.WriteString(JsonSerializer.Serialize(new { error = message })); return r; }
-    private static Task<HttpResponseData> Json(HttpRequestData req, HttpStatusCode status, object value)
-    {
-        var r = req.CreateResponse(status);
-        r.Headers.Add("Content-Type", "application/json; charset=utf-8");
-        r.WriteString(JsonSerializer.Serialize(value, JsonOptions));
-        return Task.FromResult(r);
-    }
+    private static HttpResponseData Error(HttpRequestData req, HttpStatusCode status, string code) => Json(req, status, new { error = code }).Result;
+    private static Task<HttpResponseData> Json(HttpRequestData req, HttpStatusCode status, object value) { var response = req.CreateResponse(status); response.Headers.Add("Content-Type", "application/json; charset=utf-8"); response.WriteString(JsonSerializer.Serialize(value, JsonOptions)); return Task.FromResult(response); }
 }

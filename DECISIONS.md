@@ -15,3 +15,11 @@ Ein Wurf liest den Raum mit ETag und aktualisiert ihn mit `If-Match`. Bei einem 
 ## Identität im PoC
 
 Es gibt keine Benutzerkonten. Die API stellt pro Beitritt eine zufällige Teilnehmerkennung aus. Das ist für den PoC ausreichend, aber keine belastbare Zugriffskontrolle für eine öffentliche Produktion.
+
+## Signal- und Historien-Blobs
+
+Der Signal-Blob bleibt ein kleiner, allgemeiner Änderungsindikator pro Raum. Er enthält zunächst nur die aktuelle Versionsnummer und wird nach sichtbaren Zustandsänderungen aktualisiert. Der Client fragt ihn direkt und häufig ab; nur bei einer höheren Version wird die Function für den verbindlichen Zustand aufgerufen.
+
+Spielhistorien und später Kommentare werden getrennt davon als öffentlich lesbare Blobs gespeichert. Das Format besteht aus einem kleinen allgemeinen JSON-Umschlag und spielabhängigen Daten. Die Function legt einen neuen Eintrag einmal ab; Clients lesen die Einträge direkt aus dem Blob Storage.
+
+Die Synchronisation verwendet einen hybriden Weg: Kleine Lücken in Historie oder Kommentaren können beim ohnehin notwendigen Heartbeat gesammelt mitgeliefert werden. Größere oder normale Historienabfragen erfolgen direkt aus den Blobs. So werden vollständige Historienantworten und viele Function-Aufrufe vermieden.

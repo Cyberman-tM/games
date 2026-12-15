@@ -2,21 +2,40 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import {fileURLToPath} from 'node:url';
+
 const root = path.resolve(fileURLToPath(new URL('../frontend', import.meta.url)));
 const rooms = new Map();
+const now = () => Date.now();
 const code = () => crypto.randomBytes(4).toString('base64url').slice(0, 6).toUpperCase();
-const json = (res, status, value) => { res.writeHead(status, {'content-type':'application/json','access-control-allow-origin':'*'}); res.end(JSON.stringify(value)); };
-const body = req => new Promise(resolve => { let s=''; req.on('data', c=>s+=c); req.on('end',()=>resolve(s?JSON.parse(s):{})); });
-const state = room => ({roomCode:room.code, version:room.version, lastRoll:room.lastRoll ?? null, lastRoller:room.lastRoller ?? null, participants:[...room.participants.values()].map(p=>({...p,online:Date.now()-p.lastSeen<10000}))});
+const token = () => crypto.randomBytes(32).toString('base64url');
+const json = (res, status, value) => { res.writeHead(status, {'content-type':'application/json', 'access-control-allow-origin':'*'}); res.end(JSON.stringify(value)); };
+const error = (res, status, code) => json(res, status, {error:code});
+const body = req => new Promise((resolve, reject) => { let s=''; req.on('data', c=>s+=c); req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch(e){reject(e);}}); });
+const profile = b => b.profile ?? {name:b.displayName ?? '', language:'de'};
+const valid = p => typeof p.name === 'string' && p.name.trim().length > 0 && p.name.trim().length <= 40 && typeof p.language === 'string' && p.language.length >= 2 && p.language.length <= 8;
+const state = room => ({roomCode:room.code, version:room.version, lastRoll:room.lastRoll ?? null, lastRoller:room.lastRoller ?? null, participants:[...room.participants.values()].map(p=>({id:p.id,displayName:p.profile.name,role:p.role,online:now()-p.lastSeen<15000,profile:p.profile})),roomLifecycle:room.lifecycle,gameStatus:room.gameStatus,gameId:room.gameId,gameKey:room.gameKey});
+const session = (room, p) => ({roomCode:room.code,participantId:p.id,sessionToken:p.token,state:state(room),apiVersion:'1.0',backendVersion:'2026.12.15-dev'});
+const auth = (req, room) => { const header=req.headers.authorization||''; if(!header.toLowerCase().startsWith('bearer '))return null; const value=header.slice(7).trim(); return [...room.participants.values()].find(p=>p.token===value)||null; };
+const heartbeat = (room) => ({roomVersion:room.version,roomLifecycle:room.lifecycle,gameStatus:room.gameStatus,gameId:room.gameId,gameKey:room.gameKey,apiVersion:'1.0',backendVersion:'2026.12.15-dev'});
+
 const server = http.createServer(async (req,res) => {
-  if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST','access-control-allow-headers':'content-type'});return res.end();}
+  if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST','access-control-allow-headers':'content-type,authorization'});return res.end();}
   const u=new URL(req.url,'http://localhost'); const parts=u.pathname.split('/').filter(Boolean);
   try {
-    if(req.method==='GET' && (u.pathname==='/' || u.pathname.startsWith('/frontend/'))){const file=(u.pathname==='/' || u.pathname==='/frontend/')?'index.html':u.pathname.slice('/frontend/'.length);const content=await fs.readFile(path.join(root,file));const type=file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'text/html';res.writeHead(200,{'content-type':type});return res.end(content);}
-    if(req.method==='POST' && parts[0]==='api' && parts[1]==='rooms' && parts.length===2){const b=await body(req), c=code(), room={code:c,version:0,participants:new Map()};rooms.set(c,room);const p={id:crypto.randomUUID(),displayName:b.displayName,role:b.role||'player',lastSeen:Date.now()};room.participants.set(p.id,p);return json(res,200,{roomCode:c,participantId:p.id,state:state(room)});}
-    if(parts[0]==='api'&&parts[1]==='rooms'&&parts[2]){const room=rooms.get(parts[2].toUpperCase());if(!room)return json(res,404,{error:'Raum nicht gefunden'});if(req.method==='POST'&&parts[3]==='participants'){const b=await body(req),p={id:crypto.randomUUID(),displayName:b.displayName,role:b.role||'player',lastSeen:Date.now()};room.participants.set(p.id,p);return json(res,200,{roomCode:room.code,participantId:p.id,state:state(room)});}const id=u.searchParams.get('participantId'),p=room.participants.get(id);if(p)p.lastSeen=Date.now();if(req.method==='GET')return json(res,200,state(room));if(req.method==='POST'&&parts[3]==='roll'){if(!p||p.role!=='player')return json(res,403,{error:'Zuschauer dürfen nicht würfeln.'});room.version++;room.lastRoll=Math.floor(Math.random()*6)+1;room.lastRoller=p.displayName;return json(res,200,state(room));}}
-    json(res,404,{error:'Nicht gefunden'});
-  } catch(e){json(res,400,{error:e.message});}
+    if(req.method==='GET' && parts[0]==='signals' && parts.length===2){const room=rooms.get(parts[1].replace(/\.json$/,'').toUpperCase());if(!room)return error(res,404,'room_not_found');res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'});return res.end(String(room.version));}
+    if(req.method==='GET' && (u.pathname==='/' || u.pathname.startsWith('/frontend/'))){const file=(u.pathname==='/'||u.pathname==='/frontend/')?'index.html':u.pathname.slice('/frontend/'.length);const content=await fs.readFile(path.join(root,file));const type=file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'text/html';res.writeHead(200,{'content-type':type});return res.end(content);}
+    if(req.method==='POST' && parts[0]==='api' && parts[1]==='rooms' && parts.length===2){const b=await body(req), p={id:crypto.randomUUID(),token:token(),profile:profile(b),role:b.role||'player',lastSeen:now()};if(!valid(p.profile)||!['player','spectator'].includes(p.role))return error(res,400,'invalid_request');const c=code(),room={code:c,version:1,lifecycle:'open',gameStatus:'waiting',gameId:null,gameKey:null,lastRoll:null,lastRoller:null,participants:new Map([[p.id,p]])};rooms.set(c,room);return json(res,200,session(room,p));}
+    if(parts[0]==='api'&&parts[1]==='rooms'&&parts[2]){
+      const room=rooms.get(parts[2].toUpperCase()); if(!room)return error(res,404,'room_not_found');
+      if(req.method==='POST'&&parts[3]==='participants'){const b=await body(req),p={id:crypto.randomUUID(),token:token(),profile:profile(b),role:b.role||'player',lastSeen:now()};if(!valid(p.profile)||!['player','spectator'].includes(p.role))return error(res,400,'invalid_request');room.participants.set(p.id,p);room.version++;return json(res,200,session(room,p));}
+      const p=auth(req,room); if(!p)return error(res,401,'invalid_session');
+      if(req.method==='POST'&&parts[3]==='heartbeat'){p.lastSeen=now();return json(res,200,heartbeat(room));}
+      if(req.method==='POST'&&parts[3]==='leave'){p.lastSeen=0;room.version++;return json(res,200,{ok:true});}
+      if(req.method==='GET'&&parts[3]==='state'){p.lastSeen=now();return json(res,200,state(room));}
+      if(req.method==='POST'&&parts[3]==='roll'){if(p.role!=='player')return error(res,403,'forbidden');if(room.lifecycle!=='open'||room.gameStatus==='ended')return error(res,410,'room_expired');p.lastSeen=now();room.version++;room.lastRoll=Math.floor(Math.random()*6)+1;room.lastRoller=p.profile.name;return json(res,200,state(room));}
+    }
+    return error(res,404,'not_found');
+  } catch(e){return error(res,400,'invalid_request');}
 });
 server.listen(7071,()=>console.log('PoC server: http://localhost:7071/frontend/'));

@@ -1,0 +1,138 @@
+# Backend-Vertrag
+
+## Raum- und Spielstatus
+
+Raumlebenszyklus und Spielstatus werden getrennt geführt.
+
+```text
+RoomLifecycle: open | closing | expired | deleted
+GameStatus:    waiting | active | ended
+```
+
+Ein Raum kann nach dem Ende eines Spiels für ein neues Spiel weiterverwendet werden.
+
+Der Raum verweist auf die aktuelle Spielinstanz:
+
+```json
+{
+  "roomCode": "8VY48W",
+  "currentGameId": "game-02",
+  "currentGameKey": "dice",
+  "gameStatus": "active"
+}
+```
+
+Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spielinstanz erhält eine eigene `gameId` und eine eigene Historie.
+
+## Session und Heartbeat
+
+Beim Beitritt stellt die API eine `participantId` und ein zufälliges `sessionToken` aus. Das Backend speichert nur den Token-Hash. Das Token wird mit dem `Authorization`-Header übertragen:
+
+```http
+Authorization: Bearer <sessionToken>
+```
+
+Der Client sendet ungefähr alle fünf Sekunden einen Heartbeat. Nach etwa 15 Sekunden ohne erfolgreichen Heartbeat gilt ein Teilnehmer als offline. Ein Heartbeat prüft auch, ob der Raum noch verfügbar ist.
+
+```text
+POST /rooms/{roomCode}/heartbeat
+```
+
+Beispielanforderung:
+
+```json
+{
+  "roomVersion": 42,
+  "historySequence": 18,
+  "commentSequence": 7,
+  "clientVersion": "frontend-..."
+}
+```
+
+Die Antwort enthält mindestens die aktuelle Raumversion und die Backend-Version.
+
+## Versionen
+
+```text
+roomVersion       alle sichtbaren Raumänderungen
+historySequence   Spielzüge der aktuellen Spielinstanz
+commentSequence   Kommentare
+```
+
+Der Signal-Blob enthält nur die `roomVersion` und wird direkt vom Client abgefragt. Bei einer höheren Version lädt der Client den verbindlichen Zustand oder fehlende Daten nach.
+
+## Allgemeiner Spielvertrag
+
+Spielaktionen werden allgemein übertragen:
+
+```text
+POST /rooms/{roomCode}/actions
+```
+
+```json
+{
+  "gameId": "game-02",
+  "type": "roll",
+  "payload": {},
+  "expectedVersion": 42,
+  "requestId": "..."
+}
+```
+
+Das jeweilige Spiel definiert Validierung, Berechtigungen, Zustandsänderung, Historienereignis und Gewinnbedingung. Der Raumdienst übernimmt Sessionprüfung, Versionierung, Speicherung und Signalaktualisierung.
+
+## Blob-Pfade
+
+```text
+signals/{roomCode}
+history/{roomCode}/{gameKey}/{gameId}/{sequence}.json
+comments/{roomCode}/{sequence}.json
+```
+
+Ein History-Eintrag besitzt einen kleinen allgemeinen JSON-Umschlag. Spielabhängige Daten liegen in `d`:
+
+```json
+{
+  "v": 1,
+  "t": "roll",
+  "a": "Kahless",
+  "d": {
+    "n": 5
+  }
+}
+```
+
+Die Kurzfelder werden auf dem Wire verwendet, die interne Implementierung darf verständliche Namen verwenden. `tlh` ist ein gültiger Sprachcode.
+
+Der Signal-Blob wird erst nach dem erfolgreichen Schreiben eines neuen Historienereignisses aktualisiert.
+
+## Sprachneutrale Fehler
+
+API-Fehler enthalten Codes, aber keine anzuzeigenden Texte:
+
+```json
+{
+  "error": "room_expired"
+}
+```
+
+Vorgesehene Codes:
+
+```text
+invalid_request
+invalid_session
+forbidden
+room_not_found
+version_conflict
+room_expired
+payload_too_large
+rate_limited
+```
+
+Das Frontend übersetzt die Codes abhängig von der gewählten Sprache.
+
+## Synchronisation der Historie
+
+Ein normaler Spielzug liefert nur das neu entstandene Ereignis zurück. Der Client hängt es lokal an seine Historie an. Verlorene oder mehrere fehlende Ereignisse werden beim Heartbeat gesammelt oder direkt aus den History-Blobs nachgeladen.
+
+Der Client ist nur Cache. Die serverseitige Historie bleibt verbindlich.
