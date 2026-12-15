@@ -119,6 +119,8 @@ public sealed class GameFunctions
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
+        if (string.IsNullOrWhiteSpace(profile.Name)) return Error(req, HttpStatusCode.BadRequest, "display_name_required");
+        if (profile.Name.Trim().Length > 40) return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
         if (!ValidProfile(profile) || input.Role is not ("player" or "spectator")) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (code is null)
         {
