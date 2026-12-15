@@ -39,6 +39,8 @@ Die Namenssuche liefert passende aktive Räume und wird beim gemeinsamen Einstie
 
 Spielernamen sind auf 30 Zeichen begrenzt. Die Teilnehmerdarstellung verwendet feste Spalten; längere bestehende Namen werden im Client gekürzt dargestellt.
 
+Zusätzliche gesperrte Namen liegen in der privaten Tabelle `BlockedNames`. Namen aus `ManagedProfiles` sind standardmäßig reserviert; ein gültiger Managed-Claim darf den eigenen reservierten Namen verwenden.
+
 ## Session und Heartbeat
 
 Beim Beitritt stellt die API eine `participantId` und ein zufälliges `sessionToken` aus. Das Backend speichert nur den Token-Hash. Das Token wird nur im laufenden Frontend-Prozess gehalten und nicht dauerhaft in `localStorage` gespeichert. Es wird mit dem `Authorization`-Header übertragen:

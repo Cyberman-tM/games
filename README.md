@@ -26,6 +26,7 @@ Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für Azu
 - [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
 - [BACKEND_CONTRACT.md](BACKEND_CONTRACT.md) – vereinbarter Backend-Vertrag
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten
+- [docs/name-moderation.md](docs/name-moderation.md) – gesperrte Namen und Wortlisten
 - [AGENTS.md](AGENTS.md) – Arbeitsanweisungen
 - [OPEN_ISSUES.md](OPEN_ISSUES.md) – offene Punkte
 - [docs/possible-developments.md](docs/possible-developments.md) – mögliche spätere Entwicklungen

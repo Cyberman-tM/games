@@ -16,6 +16,7 @@ public sealed class GameFunctions
     private readonly TableClient rooms = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Rooms");
     private readonly TableClient participants = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Participants");
     private readonly TableClient nameClaims = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "NameClaims");
+    private readonly TableClient blockedNames = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "BlockedNames");
     private readonly TableClient managedAvatars = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "ManagedProfiles");
     private readonly BlobContainerClient? signals;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -28,6 +29,7 @@ public sealed class GameFunctions
         rooms.CreateIfNotExists();
         participants.CreateIfNotExists();
         nameClaims.CreateIfNotExists();
+        blockedNames.CreateIfNotExists();
         managedAvatars.CreateIfNotExists();
         var connection = Environment.GetEnvironmentVariable("SignalStorageConnection");
         if (!string.IsNullOrWhiteSpace(connection))
@@ -156,7 +158,7 @@ public sealed class GameFunctions
             var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
             if (!ValidRoomName(roomName)) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
-            if (!await ReserveName(profile.Name, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
+            if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
             await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
@@ -166,7 +168,7 @@ public sealed class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         if (Lifecycle(room) is "expired" or "deleted") return Error(req, HttpStatusCode.Gone, "room_expired");
         var participantId = Guid.NewGuid().ToString("N");
-        if (!await ReserveName(profile.Name, code, participantId)) return Error(req, HttpStatusCode.Conflict, "name_taken");
+        if (!await ReserveName(profile, code, participantId)) return Error(req, HttpStatusCode.Conflict, "name_taken");
         if (input.Role == "player" && (await Counts(code)).players >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var sessionToken = await AddParticipant(code, participantId, profile, input.Role);
         room = await BumpRoom(code);
@@ -284,10 +286,12 @@ public sealed class GameFunctions
         return (players, spectators);
     }
 
-    private async Task<bool> ReserveName(string name, string code, string participantId)
+    private async Task<bool> ReserveName(ParticipantProfile profile, string code, string participantId)
     {
+        var name = profile.Name;
         for (var attempt = 0; attempt < 5; attempt++)
         {
+            if (await IsBlockedName(name, profile.Avatar?.ManagedId)) return false;
             await foreach (var participant in participants.QueryAsync<TableEntity>())
             {
                 var seen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
@@ -308,6 +312,19 @@ public sealed class GameFunctions
                 return true;
             }
             catch (RequestFailedException ex) when (ex.Status == 409) { }
+        }
+        return false;
+    }
+
+    private async Task<bool> IsBlockedName(string name, string? managedId)
+    {
+        var blocked = await blockedNames.GetEntityIfExistsAsync<TableEntity>("name", NameKey(name));
+        if (blocked.HasValue && Text(blocked.Value!, "Active") != "false") return true;
+        await foreach (var managed in managedAvatars.QueryAsync<TableEntity>(x => x.PartitionKey == "managed"))
+        {
+            if (managedId is not null && managed.RowKey == managedId) continue;
+            var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(managed, "ProfileJson") ?? "{}", JsonOptions);
+            if (profile is not null && string.Equals(profile.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
     }
