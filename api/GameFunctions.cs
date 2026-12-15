@@ -63,13 +63,16 @@ public sealed class GameFunctions
     public async Task<HttpResponseData> ListRooms([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms")] HttpRequestData req)
     {
         var list = new List<RoomListItemDto>();
+        var requestedName = QueryValue(req.Url, "name");
         await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
         {
             if (Lifecycle(room) != "open") continue;
+            var roomName = Text(room, "RoomName") ?? $"Raum {room.RowKey}";
+            if (requestedName is not null && !string.Equals(roomName.Trim(), requestedName.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
             var counts = await Counts(room.RowKey);
             if (counts.players + counts.spectators == 0) continue;
-            list.Add(new(room.RowKey, Text(room, "RoomName") ?? $"Raum {room.RowKey}", counts.players, PlayerSlots(room), counts.spectators, Lifecycle(room), GameStatus(room)));
-            if (list.Count == 10) break;
+            list.Add(new(room.RowKey, roomName, counts.players, PlayerSlots(room), counts.spectators, Lifecycle(room), GameStatus(room)));
+            if (requestedName is null && list.Count == 10) break;
         }
         return await Json(req, HttpStatusCode.OK, list);
     }
@@ -152,6 +155,7 @@ public sealed class GameFunctions
             var id = Guid.NewGuid().ToString("N");
             var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
             if (!ValidRoomName(roomName)) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+            if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (!await ReserveName(profile.Name, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
             await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
@@ -308,6 +312,15 @@ public sealed class GameFunctions
         return false;
     }
 
+    private async Task<bool> RoomNameInUse(string name)
+    {
+        await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
+        {
+            if (Lifecycle(room) != "deleted" && string.Equals(Text(room, "RoomName")?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
     private async Task ReleaseName(TableEntity participant)
     {
         var key = NameKey(Text(participant, "DisplayName") ?? "");
@@ -332,6 +345,7 @@ public sealed class GameFunctions
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string NameKey(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToUpperInvariant())));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
+    private static string? QueryValue(Uri url, string key) => url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(part => part.Split('=', 2)).Where(parts => parts.Length == 2 && string.Equals(parts[0], key, StringComparison.OrdinalIgnoreCase)).Select(parts => Uri.UnescapeDataString(parts[1].Replace('+', ' '))).FirstOrDefault();
     private static long Version(TableEntity entity) => entity.TryGetValue("Version", out var value) && value is long version ? version : 0;
     private static string Lifecycle(TableEntity entity) => Text(entity, "RoomLifecycle") ?? "open";
     private static string GameStatus(TableEntity entity) => Text(entity, "GameStatus") ?? "waiting";
