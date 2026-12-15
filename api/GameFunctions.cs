@@ -350,7 +350,22 @@ public sealed class GameFunctions
         }
     }
 
-    private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 30 && profile.Language.Trim().Length is >= 2 and <= 8 && ValidManagedAvatar(profile);
+    private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 30 && profile.Language.Trim().Length is >= 2 and <= 8 && ValidAvatar(profile) && ValidManagedAvatar(profile);
+    private static bool ValidAvatar(ParticipantProfile profile)
+    {
+        var avatar = profile.Avatar;
+        if (avatar is null) return true;
+        var types = new[] { "none", "initials", "motif", "gravatar", "managed" };
+        var fonts = new[] { "normal", "lexend", "piqad" };
+        var motifs = new[] { "trefoil", "bop", "fist", "book", "dice", "batleth" };
+        var backgrounds = new[] { "steel", "crimson", "gold", "void" };
+        var hex = IsHexColor(avatar.InitialsColor);
+        return types.Contains(avatar.Type) && fonts.Contains(avatar.Font) && (backgrounds.Contains(avatar.Background) || IsHexColor(avatar.Background)) && hex &&
+            (avatar.Type != "initials" || (avatar.Initials?.Length is <= 12 && avatar.Initials is not null)) &&
+            (avatar.Type != "motif" || motifs.Contains(avatar.Motif)) &&
+            (avatar.Type != "gravatar" || (avatar.GravatarHash?.Length == 64 && avatar.GravatarHash.All(Uri.IsHexDigit)));
+    }
+    private static bool IsHexColor(string? value) => value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit);
     private static bool ValidManagedAvatar(ParticipantProfile profile)
     {
         var avatar = profile.Avatar;

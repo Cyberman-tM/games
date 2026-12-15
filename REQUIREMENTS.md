@@ -53,3 +53,4 @@ Ein Raumname ist eine serverweit eindeutige Anzeigeinformation. Der technische R
 - Motive werden kontrolliert aus bereitgestellten Assets zusammengesetzt. Aktuell vorhanden sind Trefoil, Bird of Prey, Faust, Buch, Würfel und Bat'leth. Die frühere Dekorationsschicht wird nicht verwendet.
 - Hintergrund- und Vordergrundfarbe werden über eine gemeinsame Farbauswahl geändert; die beiden Vorschaukreise sind ebenfalls klickbar. SVG-Motive können die Vordergrundfarbe übernehmen.
 - Die Avatar-Vorschau wird vollständig im Browser erzeugt. Die dekorative pIqaD-Schrift wird nur für klingonischen Text verwendet; deutsche und englische UI-Texte bleiben in normaler Schrift.
+- Eine frühere Dekorationsschicht wird vorerst nicht verwendet. Eine neue Dekoration soll später als Rahmen um den Avatar eingeführt werden und wird separat spezifiziert.
