@@ -1,4 +1,4 @@
-// Version: 2026.12.15.9
+// Version: 2026.12.15.10
 const base = (window.API_BASE_URL || '').replace(/\/$/, '');
 const signalBase = (window.SIGNAL_BASE_URL || '/signals').replace(/\/$/, '');
 const SIGNAL_INTERVAL_MS = 1000;
