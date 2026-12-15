@@ -26,6 +26,22 @@ Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spie
 
 Räume haben einen frei wählbaren, serverweit eindeutigen `roomName`. Wird kein Name angegeben, erzeugt der Server einen Namen aus dem Raumcode. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
 
+Beim Erstellen eines Raums wird der Ersteller immer als Spieler und Anführer angelegt. Zuschauer können nur einem bestehenden Raum über Raumname oder Raumcode beitreten. Der Raumzustand markiert den aktuellen Anführer über `ParticipantDto.isLeader`. Der Anführer muss immer die Rolle `player` haben.
+
+Die Anführerrolle kann ausschließlich vom aktuellen Anführer an einen anderen Spieler übertragen werden:
+
+```text
+POST /rooms/{roomCode}/leader
+```
+
+```json
+{
+  "participantId": "participant-id"
+}
+```
+
+Verlässt der Anführer den Raum, wird der älteste aktive Spieler automatisch Anführer. Gibt es keinen weiteren Spieler, bleibt der Raum vorübergehend ohne Anführer.
+
 Die LandingPage kann bis zu zehn offene Räume über einen öffentlichen Endpunkt laden:
 
 ```text
@@ -144,6 +160,8 @@ version_conflict
 room_expired
 name_taken
 room_name_taken
+spectator_requires_existing_room
+leader_must_be_player
 payload_too_large
 rate_limited
 ```

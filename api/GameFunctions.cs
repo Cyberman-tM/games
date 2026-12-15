@@ -82,6 +82,23 @@ public sealed class GameFunctions
     [Function("JoinRoom")]
     public Task<HttpResponseData> Join([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/participants")] HttpRequestData req, string code) => CreateOrJoin(req, code.ToUpperInvariant());
 
+    [Function("TransferLeader")]
+    public async Task<HttpResponseData> TransferLeader([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/leader")] HttpRequestData req, string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var current = await Authenticate(req, code);
+        if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        var input = await JsonSerializer.DeserializeAsync<LeaderTransferRequest>(req.Body, JsonOptions) ?? new();
+        if (string.IsNullOrWhiteSpace(input.ParticipantId)) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        var target = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), input.ParticipantId);
+        if (!target.HasValue || Text(target.Value!, "Role") != "player") return Error(req, HttpStatusCode.BadRequest, "leader_must_be_player");
+        room = await SetLeader(code, input.ParticipantId);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
     [Function("GetState")]
     public async Task<HttpResponseData> GetState([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms/{code}/state")] HttpRequestData req, string code)
     {
@@ -109,9 +126,10 @@ public sealed class GameFunctions
     {
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        var wasLeader = Text((await FindRoom(code))!, "OwnerParticipantId") == participant.RowKey;
         await ReleaseName(participant);
         await participants.DeleteEntityAsync(participant.PartitionKey, participant.RowKey, participant.ETag);
-        var room = await BumpRoom(code);
+        var room = wasLeader ? await SetLeader(code, await NextLeader(code)) : await BumpRoom(code);
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, new { ok = true });
     }
@@ -153,6 +171,7 @@ public sealed class GameFunctions
         if (!ValidProfile(profile) || input.Role is not ("player" or "spectator")) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (code is null)
         {
+            if (input.Role != "player") return Error(req, HttpStatusCode.BadRequest, "spectator_requires_existing_room");
             code = await NewCode();
             var id = Guid.NewGuid().ToString("N");
             var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
@@ -183,6 +202,35 @@ public sealed class GameFunctions
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         await participants.AddEntityAsync(new TableEntity(code, id) { ["DisplayName"] = profile.Name.Trim(), ["Role"] = role, ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions), ["SessionTokenHash"] = Hash(token), ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow });
         return token;
+    }
+
+    private async Task<TableEntity> SetLeader(string code, string? participantId)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+            room["OwnerParticipantId"] = participantId ?? "";
+            room["Version"] = Version(room) + 1;
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
+            try
+            {
+                await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+                return room;
+            }
+            catch (RequestFailedException ex) when (ex.Status == 412) { }
+        }
+        throw new RequestFailedException(409, "Room leader conflict.");
+    }
+
+    private async Task<string?> NextLeader(string code)
+    {
+        var candidates = new List<TableEntity>();
+        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        {
+            if (Text(participant, "Role") == "player" && DateTimeOffset.UtcNow - (participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow)
+                candidates.Add(participant);
+        }
+        return candidates.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).Select(p => p.RowKey).FirstOrDefault();
     }
 
     private async Task<TableEntity?> Authenticate(HttpRequestData req, string code)
@@ -269,7 +317,7 @@ public sealed class GameFunctions
         {
             var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(p, "ProfileJson") ?? "{}", JsonOptions);
             var seen = p.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
-            list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, profile));
+            list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile));
         }
         var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
         return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"));

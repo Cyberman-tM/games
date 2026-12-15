@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="410mm"
+     height="270mm"
+     viewBox="0 0 410 270"
+     role="img"
+     aria-labelledby="title desc">
+  <title id="title">Klingon Scrabble board outline</title>
+  <desc id="desc">Simplified, horizontally symmetrical outline of the complete Scrabble board.</desc>
+
+  <!--
+    Simplified from the 412 x 272 mm source model.
+    The lower centre has intentionally been flattened slightly for screen use.
+    The outline is kept independent from the board grid and special fields.
+  -->
+  <path id="board-outline"
+        d="M 205 268.8
+           L 288.45 260.05
+           L 297.82 249.72
+           L 343.89 242.72
+           L 359.21 230.16
+           L 360.00 226.92
+           L 359.89 211.35
+           L 409.89 140.44
+           L 409.89 21.50
+           L 338.98 0.50
+           L 249.16 18.00
+           L 229.43 34.09
+           L 180.57 34.09
+           L 160.84 18.00
+           L 71.02 0.50
+           L 0.11 21.50
+           L 0.11 140.44
+           L 50.11 211.35
+           L 50.00 226.92
+           L 50.79 230.16
+           L 66.11 242.72
+           L 112.18 249.72
+           L 121.55 260.05
+           Z"
+        fill="#e8e4d8"
+        stroke="#34506b"
+        stroke-width="1"
+        stroke-linejoin="round"/>
+</svg>
