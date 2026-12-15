@@ -15,6 +15,7 @@ public sealed class GameFunctions
 {
     private readonly TableClient rooms = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Rooms");
     private readonly TableClient participants = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "Participants");
+    private readonly TableClient nameClaims = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "NameClaims");
     private readonly TableClient managedAvatars = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "ManagedProfiles");
     private readonly BlobContainerClient? signals;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -26,6 +27,7 @@ public sealed class GameFunctions
     {
         rooms.CreateIfNotExists();
         participants.CreateIfNotExists();
+        nameClaims.CreateIfNotExists();
         managedAvatars.CreateIfNotExists();
         var connection = Environment.GetEnvironmentVariable("SignalStorageConnection");
         if (!string.IsNullOrWhiteSpace(connection))
@@ -102,6 +104,7 @@ public sealed class GameFunctions
     {
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        await ReleaseName(participant);
         await participants.DeleteEntityAsync(participant.PartitionKey, participant.RowKey, participant.ETag);
         var room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -149,6 +152,7 @@ public sealed class GameFunctions
             var id = Guid.NewGuid().ToString("N");
             var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
             if (!ValidRoomName(roomName)) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+            if (!await ReserveName(profile.Name, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
             await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
@@ -157,9 +161,9 @@ public sealed class GameFunctions
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         if (Lifecycle(room) is "expired" or "deleted") return Error(req, HttpStatusCode.Gone, "room_expired");
-        if (await NameInUse(code, profile.Name)) return Error(req, HttpStatusCode.Conflict, "name_taken");
-        if (input.Role == "player" && (await Counts(code)).players >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var participantId = Guid.NewGuid().ToString("N");
+        if (!await ReserveName(profile.Name, code, participantId)) return Error(req, HttpStatusCode.Conflict, "name_taken");
+        if (input.Role == "player" && (await Counts(code)).players >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var sessionToken = await AddParticipant(code, participantId, profile, input.Role);
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -276,14 +280,42 @@ public sealed class GameFunctions
         return (players, spectators);
     }
 
-    private async Task<bool> NameInUse(string code, string name)
+    private async Task<bool> ReserveName(string name, string code, string participantId)
     {
-        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        for (var attempt = 0; attempt < 5; attempt++)
         {
-            var seen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
-            if (DateTimeOffset.UtcNow - seen < OnlineWindow && string.Equals(Text(participant, "DisplayName")?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+            await foreach (var participant in participants.QueryAsync<TableEntity>())
+            {
+                var seen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
+                if (DateTimeOffset.UtcNow - seen < OnlineWindow && string.Equals(Text(participant, "DisplayName")?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+            }
+            var key = NameKey(name);
+            var existing = await nameClaims.GetEntityIfExistsAsync<TableEntity>("name", key);
+            if (existing.HasValue)
+            {
+                var claim = existing.Value!;
+                var owner = await participants.GetEntityIfExistsAsync<TableEntity>(Text(claim, "RoomCode") ?? "", Text(claim, "ParticipantId") ?? "");
+                if (owner.HasValue && DateTimeOffset.UtcNow - (owner.Value!.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow) return false;
+                try { await nameClaims.DeleteEntityAsync(claim.PartitionKey, claim.RowKey, claim.ETag); } catch (RequestFailedException ex) when (ex.Status == 404 || ex.Status == 412) { continue; }
+            }
+            try
+            {
+                await nameClaims.AddEntityAsync(new TableEntity("name", key) { ["DisplayName"] = name.Trim(), ["RoomCode"] = code.ToUpperInvariant(), ["ParticipantId"] = participantId });
+                return true;
+            }
+            catch (RequestFailedException ex) when (ex.Status == 409) { }
         }
         return false;
+    }
+
+    private async Task ReleaseName(TableEntity participant)
+    {
+        var key = NameKey(Text(participant, "DisplayName") ?? "");
+        var claim = await nameClaims.GetEntityIfExistsAsync<TableEntity>("name", key);
+        if (claim.HasValue && Text(claim.Value!, "ParticipantId") == participant.RowKey)
+        {
+            try { await nameClaims.DeleteEntityAsync(claim.Value!.PartitionKey, claim.Value!.RowKey, claim.Value!.ETag); } catch (RequestFailedException ex) when (ex.Status == 404 || ex.Status == 412) { }
+        }
     }
 
     private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 40 && profile.Language.Trim().Length is >= 2 and <= 8 && ValidManagedAvatar(profile);
@@ -298,6 +330,7 @@ public sealed class GameFunctions
     private static bool ValidRoomName(string name) => name.Length is > 0 and <= 60;
     private static int PlayerSlots(TableEntity room) => room.TryGetValue("PlayerSlots", out var value) && value is int slots ? slots : 6;
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static string NameKey(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToUpperInvariant())));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
     private static long Version(TableEntity entity) => entity.TryGetValue("Version", out var value) && value is long version ? version : 0;
     private static string Lifecycle(TableEntity entity) => Text(entity, "RoomLifecycle") ?? "open";
