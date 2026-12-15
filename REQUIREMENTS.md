@@ -42,3 +42,14 @@ Die LandingPage soll bieten:
 - öffentliche Profilfelder für Kommunikationssprache, Land und optionale Avatar-Daten; Initialen-Avatare unterstützen zusätzlich eine wählbare Schriftfarbe
 
 Ein Raumname ist eine serverweit eindeutige Anzeigeinformation. Der technische Raumcode bleibt die öffentliche Kurzkennung des Raums und wird beim direkten Beitritt weiterhin unterstützt.
+
+## Aktueller LandingPage- und Avatar-Stand
+
+- Der gemeinsame Einstieg verwendet den Buttontext `yIchu'!` unabhängig von der UI-Sprache.
+- Ein leeres Raumfeld erzeugt automatisch einen Raum; der Platzhalter erklärt diesen Fall.
+- Die Auswahl „Profildaten in diesem Browser merken“ betrifft nur die öffentlichen Profildaten. Der technische Raumzugang wird nicht dauerhaft gespeichert.
+- Avatar-Typen sind: kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.
+- Die Avatar-Anpassung zeigt nur die für den gewählten Typ sinnvollen Felder. Bei Initialen wird kein Motiv angeboten, bei einem Motiv keine Initialen; die Gravatar-E-Mail erscheint nur bei Gravatar.
+- Motive werden kontrolliert aus bereitgestellten Assets zusammengesetzt. Aktuell vorhanden sind Trefoil, Bird of Prey, Faust, Buch, Würfel und Bat'leth. Die frühere Dekorationsschicht wird nicht verwendet.
+- Hintergrund- und Vordergrundfarbe werden über eine gemeinsame Farbauswahl geändert; die beiden Vorschaukreise sind ebenfalls klickbar. SVG-Motive können die Vordergrundfarbe übernehmen.
+- Die Avatar-Vorschau wird vollständig im Browser erzeugt. Die dekorative pIqaD-Schrift wird nur für klingonischen Text verwendet; deutsche und englische UI-Texte bleiben in normaler Schrift.
