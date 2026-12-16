@@ -22,7 +22,7 @@ Es gibt keine Benutzerkonten. Die API stellt pro Beitritt eine zufällige Teilne
 
 Anzeigenamen werden während aktiver Sessions serverweit eindeutig reserviert. Die Reservierung liegt in `NameClaims` und wird beim Verlassen freigegeben; inaktive Teilnehmer blockieren einen Namen nur bis zum Ablauf des Online-Fensters. Das ersetzt keine Benutzerkonten.
 
-Raumnamen werden ebenfalls serverweit eindeutig gehalten. Der gemeinsame LandingPage-Einstieg interpretiert zuerst einen bestehenden Raumname, danach einen sechsstelligen Raumcode und erstellt ansonsten einen neuen Raum. Ein leerer Wert erzeugt einen automatisch benannten Raum.
+Raumnamen werden für aktive Räume serverweit eindeutig gehalten. Räume ohne aktuell aktive Teilnehmer werden nicht gelistet und blockieren den Namen nicht. Der gemeinsame LandingPage-Einstieg interpretiert zuerst einen bestehenden Raumname, danach einen sechsstelligen Raumcode und erstellt ansonsten einen neuen Raum. Ein leerer Wert erzeugt einen automatisch benannten Raum.
 
 Das öffentliche Profil bleibt browserbasiert. Kommunikationssprache, Land und Avatar-Konfiguration werden beim Beitritt mitgesendet; der Browser kann sie auf ausdrückliche Zustimmung lokal speichern. Die Avatar-Vorschau wird vollständig im Client erzeugt.
 

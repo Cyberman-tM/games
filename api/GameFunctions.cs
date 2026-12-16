@@ -383,7 +383,9 @@ public sealed class GameFunctions
     {
         await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
         {
-            if (Lifecycle(room) != "deleted" && string.Equals(Text(room, "RoomName")?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+            if (Lifecycle(room) != "open" || !string.Equals(Text(room, "RoomName")?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            var counts = await Counts(room.RowKey);
+            if (counts.players + counts.spectators > 0) return true;
         }
         return false;
     }

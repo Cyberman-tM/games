@@ -21,7 +21,7 @@ const auth = (req, room) => { const header=req.headers.authorization||''; if(!he
 const heartbeat = (room) => ({roomVersion:room.version,roomLifecycle:room.lifecycle,gameStatus:room.gameStatus,gameId:room.gameId,gameKey:room.gameKey,apiVersion:'1.0',backendVersion:'2026.12.15-dev'});
 const roomList = (name = '') => [...rooms.values()].filter(r=>r.lifecycle==='open'&&(!name||r.name.trim().toLowerCase()===name.trim().toLowerCase())).map(r=>({room:r,players:[...r.participants.values()].filter(p=>p.role==='player'&&now()-p.lastSeen<15000).length,spectators:[...r.participants.values()].filter(p=>p.role==='spectator'&&now()-p.lastSeen<15000).length})).filter(x=>x.players+x.spectators>0).slice(0,name?undefined:10).map(x=>({roomCode:x.room.code,roomName:x.room.name,players:x.players,playerSlots:x.room.playerSlots,spectators:x.spectators,roomLifecycle:x.room.lifecycle,gameStatus:x.room.gameStatus}));
 const nameInUse = name => [...rooms.values()].some(room => [...room.participants.values()].some(p => now()-p.lastSeen < 15000 && p.profile.name.trim().toLowerCase() === name.trim().toLowerCase()));
-const roomNameInUse = name => [...rooms.values()].some(room => room.lifecycle==='open' && room.name.trim().toLowerCase() === name.trim().toLowerCase());
+const roomNameInUse = name => [...rooms.values()].some(room => room.lifecycle==='open' && room.name.trim().toLowerCase() === name.trim().toLowerCase() && [...room.participants.values()].some(p => now()-p.lastSeen < 15000));
 
 const server = http.createServer(async (req,res) => {
   if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST','access-control-allow-headers':'content-type,authorization'});return res.end();}

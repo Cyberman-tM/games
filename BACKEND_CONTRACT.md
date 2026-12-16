@@ -51,7 +51,7 @@ GET /rooms?name=<roomName>
 
 Die Antwort enthält nur Raumname, Raumcode, Spieler-/Zuschauerzahlen, Spielerlimit und Status. Räume ohne aktuell aktive Teilnehmer werden nicht gelistet.
 
-Die Namenssuche liefert passende aktive Räume und wird beim gemeinsamen Einstieg verwendet. Aktive Teilnehmernamen sind serverweit eindeutig, unabhängig von Raum und Rolle. Aktive Raumnamen sind ebenfalls serverweit eindeutig.
+Die Namenssuche liefert passende aktive Räume und wird beim gemeinsamen Einstieg verwendet. Aktive Teilnehmernamen sind serverweit eindeutig, unabhängig von Raum und Rolle. Aktive Raumnamen sind ebenfalls serverweit eindeutig; Räume ohne aktuell aktive Teilnehmer blockieren den Namen nicht und werden nicht gelistet.
 
 Spielernamen sind auf 30 Zeichen begrenzt. Die Teilnehmerdarstellung verwendet feste Spalten; längere bestehende Namen werden im Client gekürzt dargestellt.
 

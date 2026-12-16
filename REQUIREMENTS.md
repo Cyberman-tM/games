@@ -41,7 +41,7 @@ Die LandingPage soll bieten:
 - Anzeige der Frontend-Revision während der Entwicklung
 - öffentliche Profilfelder für Kommunikationssprache, Land und optionale Avatar-Daten; Initialen-Avatare unterstützen zusätzlich eine wählbare Schriftfarbe
 
-Ein Raumname ist eine serverweit eindeutige Anzeigeinformation. Der technische Raumcode bleibt die öffentliche Kurzkennung des Raums und wird beim direkten Beitritt weiterhin unterstützt.
+Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume ohne aktuell aktive Teilnehmer werden nicht gelistet und blockieren den Namen nicht. Der technische Raumcode bleibt die öffentliche Kurzkennung des Raums und wird beim direkten Beitritt weiterhin unterstützt.
 
 ## Aktueller LandingPage- und Avatar-Stand
 
