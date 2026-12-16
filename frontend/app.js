@@ -134,11 +134,13 @@ function renderScrabbleBoard() {
     for (let column = 0; column < sideCount; column += 1) {
       const leftCell = document.createElement('span');
       leftCell.className = 'board-cell';
+      leftCell.style.gridRow = '1';
       leftCell.style.gridColumn = `${leftStart + column}`;
       leftCell.setAttribute('aria-hidden', 'true');
       row.append(leftCell);
       const rightCell = document.createElement('span');
       rightCell.className = 'board-cell';
+      rightCell.style.gridRow = '1';
       rightCell.style.gridColumn = `${rightStart + column}`;
       rightCell.setAttribute('aria-hidden', 'true');
       row.append(rightCell);
@@ -146,6 +148,7 @@ function renderScrabbleBoard() {
     if (centerColumns === 1) {
       const center = document.createElement('span');
       center.className = 'board-cell board-center-cell';
+      center.style.gridRow = '1';
       center.style.gridColumn = '11';
       center.setAttribute('aria-hidden', 'true');
       row.append(center);
