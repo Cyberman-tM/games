@@ -117,11 +117,70 @@ function participantMarkupCompact(p) { const profile=p.profile||{}; const avatar
 function participantMarkupFinal(p) { const html=participantMarkupCompact(p); if(p.role!=='player')return html; const currentPoints=p.points??p.score??'–'; const lastRoundPoints=p.lastRoundPoints??p.roundPoints??'–'; const en=document.documentElement.lang==='en'; const old='<span class="participant-points"><span>'+escapeHtml(currentPoints)+' P</span><span>'+escapeHtml(lastRoundPoints)+' P letzte Runde</span></span>'; const replacement='<span class="participant-points"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+' P</span><span aria-hidden="true">·</span><span title="'+(en?'Points last round':'Punkte letzte Runde')+'">'+escapeHtml(lastRoundPoints)+' P</span></span>'; return html.replace(old,replacement); }
 function participantMarkupDisplay(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile); const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="Kommunikationssprache: '+escapeHtml(languageCode)+'">'+flag(profile.language,true)+'</span>':''; const currentPoints=p.points??p.score??0; const lastRoundPoints=p.lastRoundPoints??p.roundPoints??0; const en=document.documentElement.lang==='en'; const points=p.role==='player'?'<span class="participant-points"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+'</span><span aria-hidden="true">·</span><span title="'+(en?'Points last round':'Punkte letzte Runde')+'">'+escapeHtml(lastRoundPoints)+'</span></span>':''; const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last round':'Letzte Runde')+': '+escapeHtml(lastRoundPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&!p.isLeader?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot=avatar?'<span class="participant-summary-avatar'+(p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>':''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
 participantMarkup = participantMarkupDisplay;
+const scrabbleBoardRowWidths = [9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 9];
+function renderScrabbleBoard() {
+  const board = $('result');
+  if (!board || board.querySelector('.board-grid')) return;
+  const grid = document.createElement('div');
+  grid.className = 'board-grid';
+  scrabbleBoardRowWidths.forEach((sideCount, rowIndex) => {
+    const row = document.createElement('div');
+    row.className = 'board-row';
+    row.style.setProperty('--side-count', sideCount);
+    row.setAttribute('aria-label', `Brettreihe ${rowIndex + 1}`);
+    for (let side = 0; side < 2; side += 1) {
+      for (let column = 0; column < sideCount; column += 1) {
+        const cell = document.createElement('span');
+        cell.className = 'board-cell';
+        cell.setAttribute('aria-hidden', 'true');
+        row.append(cell);
+      }
+      if (side === 0) {
+        const center = document.createElement('span');
+        center.className = 'board-center-gap';
+        center.setAttribute('aria-label', 'Mittelzone für den Starterstein');
+        row.append(center);
+      }
+    }
+    grid.append(row);
+  });
+  board.replaceChildren(grid);
+}
+function ensureLeaderActions() {
+  if ($('leaderActions')) return;
+  const actions = document.querySelector('.game-actions');
+  if (!actions) return;
+  const leaderActions = document.createElement('div');
+  leaderActions.id = 'leaderActions';
+  leaderActions.className = 'leader-actions';
+  leaderActions.hidden = true;
+  leaderActions.innerHTML = '<button id="startRound" type="button">Runde starten</button>';
+  actions.after(leaderActions);
+}
+function moveLeaveButtonToFeed() {
+  const leave = $('leave');
+  const feed = $('roomFeed');
+  if (!leave || !feed || leave.parentElement?.classList.contains('room-exit-actions')) return;
+  const exitActions = document.createElement('div');
+  exitActions.className = 'room-exit-actions';
+  exitActions.append(leave);
+  feed.append(exitActions);
+}
 function show(state) {
+  ensureLeaderActions();
+  moveLeaveButtonToFeed();
   const gameHeader=document.querySelector('.game-room-header'); if(gameHeader)gameHeader.dataset.gameTitle=state.gameKey==='dice'?'SCRABBLE DICE':state.gameKey==='boggle'?'BOGGLE':'SCRABBLE';
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('version').textContent = state.version;
-  $('result').textContent = state.lastRoll ? `${state.lastRoll} – ${state.lastRoller}` : ($('uiLanguage').value==='en'?'No roll yet':'Noch kein Wurf');
+  if (state.gameKey === 'dice') {
+    $('result').classList.remove('scrabble-board');
+    $('result').textContent = state.lastRoll ? `${state.lastRoll} – ${state.lastRoller}` : ($('uiLanguage').value==='en'?'No roll yet':'Noch kein Wurf');
+  } else {
+    $('result').classList.add('scrabble-board');
+    renderScrabbleBoard();
+  }
+  const isLeader = state.participants.some(participant => participant.id === session?.participantId && participant.isLeader);
+  $('leaderActions').hidden = !isLeader;
   const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
   const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(participantMarkup).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(participantMarkup).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
   renderFeed(state);
