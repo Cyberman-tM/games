@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace KlingonGames.Api;
 
 public record AvatarConfig(string Type = "none", string? GravatarHash = null, string? Initials = null, string Font = "normal", string Background = "steel", string? ManagedId = null, string? Url = null, string? Proof = null, string? Motif = null, string InitialsColor = "#ffffff");
@@ -7,9 +9,10 @@ public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
 public record ParticipantDto(string Id, string DisplayName, string Role, bool Online, bool IsLeader, ParticipantProfile? Profile = null);
-public record RoomStateDto(string RoomCode, string RoomName, long Version, int? LastRoll, string? LastRoller, IReadOnlyList<ParticipantDto> Participants, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, IReadOnlyList<CommentDto>? Comments = null);
+public record RoomStateDto(string RoomCode, string RoomName, long Version, int? LastRoll, string? LastRoller, IReadOnlyList<ParticipantDto> Participants, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, IReadOnlyList<CommentDto>? Comments = null, IReadOnlyList<HistoryEventDto>? History = null);
 public record CommentRequest(string Text = "");
 public record CommentDto(long Sequence, string DisplayName, string? Color, string Text, DateTimeOffset CreatedAt);
+public record HistoryEventDto(long Sequence, string Type, string? GameKey, string? GameId, string? ActorId, string? DisplayName, DateTimeOffset CreatedAt, JsonElement Data);
 public record SessionDto(string RoomCode, string ParticipantId, string SessionToken, RoomStateDto State, string ApiVersion, string BackendVersion);
-public record HeartbeatDto(long RoomVersion, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, string ApiVersion, string BackendVersion, long CommentSequence = 0);
+public record HeartbeatDto(long RoomVersion, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, string ApiVersion, string BackendVersion, long CommentSequence = 0, long HistorySequence = 0);
 public record RoomListItemDto(string RoomCode, string RoomName, int Players, int PlayerSlots, int Spectators, string RoomLifecycle, string GameStatus);

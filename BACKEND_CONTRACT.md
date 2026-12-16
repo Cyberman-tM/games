@@ -99,6 +99,10 @@ Authorization: Bearer <sessionToken>
 
 Nachrichten sind auf 500 Zeichen begrenzt. Die API übernimmt Anzeigename und optionale Kommentarfarbe aus dem Profil und liefert eine sequenzierte `CommentDto` zurück. Die aktuellen maximal 100 Kommentare sind Bestandteil des Raumzustands unter `comments`. Eine neue Nachricht erhöht die `roomVersion` und löst die normale Raum-Synchronisation aus.
 
+## Spiel-Historie
+
+Historienereignisse werden unabhängig vom Chat unter `history/{roomCode}/{gameKey}/{gameId}/{sequence}.json` abgelegt. Das allgemeine Format enthält `sequence`, Spieltyp, Spielinstanz, optionalen Akteur und ein spielabhängiges `data`-Objekt. Der Raumzustand enthält die letzten 200 Ereignisse unter `history`; `historySequence` wird zusätzlich im Heartbeat geführt. Die eigentliche Spielaktion entscheidet später, wann ein Ereignis über die interne Historienfunktion geschrieben wird.
+
 ## Versionen
 
 ```text

@@ -20,6 +20,7 @@ public sealed class GameFunctions
     private readonly TableClient managedAvatars = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "ManagedProfiles");
     private readonly BlobContainerClient? signals;
     private readonly BlobContainerClient? comments;
+    private readonly BlobContainerClient? history;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private const string ApiVersion = "1.0";
@@ -39,6 +40,8 @@ public sealed class GameFunctions
             signals.CreateIfNotExists();
             comments = new BlobContainerClient(connection, "comments");
             comments.CreateIfNotExists();
+            history = new BlobContainerClient(connection, "history");
+            history.CreateIfNotExists();
         }
     }
 
@@ -144,7 +147,7 @@ public sealed class GameFunctions
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         await Touch(participant);
-        return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), ApiVersion, BackendVersion, room.GetInt64("CommentSequence") ?? 0));
+        return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), ApiVersion, BackendVersion, room.GetInt64("CommentSequence") ?? 0, room.GetInt64("HistorySequence") ?? 0));
     }
 
     [Function("LeaveRoom")]
@@ -346,7 +349,7 @@ public sealed class GameFunctions
             list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile));
         }
         var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code));
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code));
     }
 
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)
@@ -364,6 +367,39 @@ public sealed class GameFunctions
             catch (RequestFailedException) { }
         }
         return result.OrderBy(item => item.Sequence).TakeLast(100).ToArray();
+    }
+
+    private async Task<IReadOnlyList<HistoryEventDto>> ReadHistory(string code)
+    {
+        if (history is null) return Array.Empty<HistoryEventDto>();
+        var result = new List<HistoryEventDto>();
+        await foreach (var blob in history.GetBlobsAsync(prefix: $"{code.ToUpperInvariant()}/"))
+        {
+            try
+            {
+                var response = await history.GetBlobClient(blob.Name).DownloadContentAsync();
+                var entry = response.Value.Content.ToObjectFromJson<HistoryEventDto>(JsonOptions);
+                if (entry is not null) result.Add(entry);
+            }
+            catch (RequestFailedException) { }
+        }
+        return result.OrderBy(item => item.Sequence).TakeLast(200).ToArray();
+    }
+
+    private async Task<HistoryEventDto?> AppendHistory(string code, TableEntity room, string type, string? gameKey, string? gameId, string? actorId, string? displayName, JsonElement data)
+    {
+        if (history is null) return null;
+        var sequence = (room.GetInt64("HistorySequence") ?? 0) + 1;
+        room["HistorySequence"] = sequence;
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412) { return null; }
+        var entry = new HistoryEventDto(sequence, type, gameKey, gameId, actorId, displayName, DateTimeOffset.UtcNow, data);
+        var gamePath = $"{gameKey ?? "unknown"}/{gameId ?? "unknown"}";
+        await history.GetBlobClient($"{code.ToUpperInvariant()}/{gamePath}/{sequence}.json").UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
+        await PublishSignal(code, Version(room));
+        return entry;
     }
 
     private async Task<(int players, int spectators)> Counts(string code)
