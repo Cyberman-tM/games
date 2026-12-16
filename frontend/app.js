@@ -157,75 +157,126 @@ function renderScrabbleBoard() {
   });
   board.replaceChildren(grid);
 }
-const testTileVowels = ['a', 'e', 'I', 'o', 'u'];
-const testTileConsonants = ['H', 'r', 'Q', 'tlh'];
-let selectedTestTile = null;
-function updateTestTileFace(tile) {
-  const faceIndex = Number(tile.dataset.faceIndex) % (testTileVowels.length + 1);
-  tile.textContent = faceIndex === 0 ? tile.dataset.consonant : testTileVowels[faceIndex - 1];
-  tile.setAttribute('aria-label', `Teststein: ${tile.textContent}`);
+const tileVowels = ['a', 'e', 'I', 'o', 'u'];
+const tilePointValues = { n: 1, H: 1, "'": 1, r: 2, q: 2, m: 2, p: 2, j: 2, S: 2, D: 2, l: 2, gh: 2, b: 3, tlh: 3, ch: 3, Q: 3, v: 3, ng: 3, y: 3, w: 3, t: 3 };
+let rackTiles = [];
+let selectedTile = null;
+function tilePoints(tile) { return tilePointValues[tile.consonant] ?? 0; }
+function updateTileFace(element) {
+  const faceIndex = Number(element.dataset.faceIndex) % (tileVowels.length + 1);
+  const face = faceIndex === 0 ? element.dataset.consonant : tileVowels[faceIndex - 1];
+  element.querySelector('.tile-face').textContent = face;
+  element.querySelector('.tile-points').textContent = faceIndex === 0 ? tilePoints({consonant: element.dataset.consonant}) : '0';
+  element.setAttribute('aria-label', `Spielstein: ${face}, ${element.querySelector('.tile-points').textContent} Punkte`);
 }
-function clearTestTileSelection() {
-  selectedTestTile?.classList.remove('selected');
-  selectedTestTile = null;
-  document.querySelectorAll('.board-cell.board-target').forEach(cell => cell.classList.remove('board-target'));
+function clearTileSelection() {
+  selectedTile?.classList.remove('selected');
+  selectedTile = null;
+  document.querySelectorAll('.board-cell.board-target,.board-cell.board-hover').forEach(cell => cell.classList.remove('board-target', 'board-hover'));
 }
-function selectTestTile(tile) {
-  if (selectedTestTile === tile) {
-    clearTestTileSelection();
+function selectTile(tile) {
+  if (selectedTile === tile) {
+    clearTileSelection();
     return;
   }
-  clearTestTileSelection();
-  selectedTestTile = tile;
+  clearTileSelection();
+  selectedTile = tile;
   tile.classList.add('selected');
   document.querySelectorAll('.board-cell').forEach(cell => cell.classList.add('board-target'));
 }
-function placeTestTile(cell) {
-  if (!selectedTestTile) return;
-  cell.append(selectedTestTile);
-  clearTestTileSelection();
+function placeTile(cell) {
+  if (!selectedTile) return;
+  const tile = selectedTile;
+  cell.replaceChildren(tile);
+  rackTiles = rackTiles.filter(item => item !== tile._tileData);
+  clearTileSelection();
 }
-function createTestTile(consonant) {
+function createRackTile(tileData) {
   const tile = document.createElement('button');
   tile.type = 'button';
   tile.className = 'rack-tile';
   tile.draggable = true;
-  tile.dataset.consonant = consonant;
+  tile._tileData = tileData;
+  tile.dataset.consonant = tileData.consonant;
   tile.dataset.faceIndex = '0';
-  updateTestTileFace(tile);
+  tile.innerHTML = '<span class="tile-face"></span><span class="tile-points"></span>';
+  updateTileFace(tile);
   tile.addEventListener('wheel', event => {
     event.preventDefault();
-    tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + (event.deltaY > 0 ? 1 : -1) + testTileVowels.length + 1) % (testTileVowels.length + 1));
-    updateTestTileFace(tile);
+    tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + (event.deltaY > 0 ? 1 : -1) + tileVowels.length + 1) % (tileVowels.length + 1));
+    updateTileFace(tile);
   }, {passive: false});
-  tile.addEventListener('click', () => selectTestTile(tile));
-  tile.addEventListener('dragstart', () => selectTestTile(tile));
-  tile.addEventListener('dragend', () => { if (selectedTestTile === tile) clearTestTileSelection(); });
+  tile.addEventListener('click', () => selectTile(tile));
+  tile.addEventListener('dragstart', () => selectTile(tile));
+  tile.addEventListener('dragend', () => { if (selectedTile === tile) clearTileSelection(); });
   return tile;
 }
-function renderTestTile() {
-  if (document.querySelector('.rack-tile')) return;
+function ensureRackControls() {
+  if ($('rackSort')) return;
+  const rack = document.querySelector('.tile-rack');
+  const slots = rack?.querySelector('.rack-slots');
+  if (!rack || !slots) return;
+  const tools = document.createElement('div');
+  tools.className = 'rack-tools';
+  tools.innerHTML = '<label for="rackSort">Hand sortieren</label><select id="rackSort"><option value="manual">Eigene Reihenfolge</option><option value="points">Nach Punktewert</option><option value="alphabetical">Alphabetisch</option></select>';
+  rack.insertBefore(tools, slots);
+  $('rackSort').addEventListener('change', event => sortRack(event.target.value));
+}
+function sortRack(mode) {
+  if (mode === 'points') rackTiles.sort((a, b) => tilePoints(b) - tilePoints(a) || a.consonant.localeCompare(b.consonant));
+  if (mode === 'alphabetical') rackTiles.sort((a, b) => a.consonant.localeCompare(b.consonant));
+  renderRack(rackTiles);
+}
+function renderRack(tiles) {
+  rackTiles = tiles.map((tile, index) => typeof tile === 'string' ? {id: `tile-${index}`, consonant: tile} : tile).filter(tile => tile?.consonant);
+  ensureRackControls();
   document.querySelectorAll('.rack-slot').forEach((slot, index) => {
-    const consonant = testTileConsonants[index];
-    if (consonant) slot.append(createTestTile(consonant));
+    slot.replaceChildren();
+    if (rackTiles[index]) slot.append(createRackTile(rackTiles[index]));
   });
 }
-function bindBoardTestInteraction() {
+function bindRackInteraction() {
+  const rack = document.querySelector('.rack-slots');
+  if (!rack || rack.dataset.interactionBound) return;
+  rack.dataset.interactionBound = 'true';
+  rack.addEventListener('dragover', event => { if (event.target.closest('.rack-slot') && selectedTile) event.preventDefault(); });
+  rack.addEventListener('drop', event => {
+    const slot = event.target.closest('.rack-slot');
+    if (!slot || !selectedTile) return;
+    event.preventDefault();
+    const source = rackTiles.indexOf(selectedTile._tileData);
+    const target = [...rack.querySelectorAll('.rack-slot')].indexOf(slot);
+    if (source < 0 || target < 0) return;
+    const [tile] = rackTiles.splice(source, 1);
+    rackTiles.splice(Math.min(target, rackTiles.length), 0, tile);
+    clearTileSelection();
+    renderRack(rackTiles);
+  });
+}
+function bindBoardInteraction() {
   const board = $('result');
   if (!board || board.dataset.interactionBound) return;
   board.dataset.interactionBound = 'true';
   board.addEventListener('click', event => {
     const cell = event.target.closest('.board-cell');
-    if (cell) placeTestTile(cell);
+    if (cell) placeTile(cell);
   });
   board.addEventListener('dragover', event => {
-    if (event.target.closest('.board-cell') && selectedTestTile) event.preventDefault();
+    const cell = event.target.closest('.board-cell');
+    if (!cell || !selectedTile) return;
+    event.preventDefault();
+    document.querySelectorAll('.board-cell.board-hover').forEach(item => item.classList.remove('board-hover'));
+    cell.classList.add('board-hover');
+  });
+  board.addEventListener('dragleave', event => {
+    const cell = event.target.closest('.board-cell');
+    if (cell && (!event.relatedTarget || !cell.contains(event.relatedTarget))) cell.classList.remove('board-hover');
   });
   board.addEventListener('drop', event => {
     const cell = event.target.closest('.board-cell');
     if (!cell) return;
     event.preventDefault();
-    placeTestTile(cell);
+    placeTile(cell);
   });
   board.addEventListener('pointerover', event => {
     const cell = event.target.closest('.board-cell');
@@ -285,8 +336,9 @@ function show(state) {
   } else {
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
-    renderTestTile();
-    bindBoardTestInteraction();
+    renderRack(state.playerTiles ?? state.hand ?? []);
+    bindRackInteraction();
+    bindBoardInteraction();
   }
   const isLeader = state.participants.some(participant => participant.id === session?.participantId && participant.isLeader);
   $('leaderActions').hidden = !isLeader;
