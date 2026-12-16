@@ -157,6 +157,70 @@ function renderScrabbleBoard() {
   });
   board.replaceChildren(grid);
 }
+const testTileFaces = ['H', 'a', 'e', 'I', 'o', 'u'];
+let selectedTestTile = null;
+function updateTestTileFace(tile) {
+  tile.textContent = testTileFaces[Number(tile.dataset.faceIndex) % testTileFaces.length];
+  tile.setAttribute('aria-label', `Teststein: ${tile.textContent}`);
+}
+function clearTestTileSelection() {
+  selectedTestTile?.classList.remove('selected');
+  selectedTestTile = null;
+  document.querySelectorAll('.board-cell.board-target').forEach(cell => cell.classList.remove('board-target'));
+}
+function selectTestTile(tile) {
+  if (selectedTestTile === tile) {
+    clearTestTileSelection();
+    return;
+  }
+  clearTestTileSelection();
+  selectedTestTile = tile;
+  tile.classList.add('selected');
+  document.querySelectorAll('.board-cell').forEach(cell => cell.classList.add('board-target'));
+}
+function placeTestTile(cell) {
+  if (!selectedTestTile) return;
+  cell.append(selectedTestTile);
+  clearTestTileSelection();
+}
+function renderTestTile() {
+  if (document.querySelector('.rack-tile')) return;
+  const slot = document.querySelector('.rack-slot');
+  if (!slot) return;
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = 'rack-tile';
+  tile.draggable = true;
+  tile.dataset.faceIndex = '0';
+  updateTestTileFace(tile);
+  tile.addEventListener('wheel', event => {
+    event.preventDefault();
+    tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + (event.deltaY > 0 ? 1 : -1) + testTileFaces.length) % testTileFaces.length);
+    updateTestTileFace(tile);
+  }, {passive: false});
+  tile.addEventListener('click', () => selectTestTile(tile));
+  tile.addEventListener('dragstart', () => selectTestTile(tile));
+  tile.addEventListener('dragend', () => { if (selectedTestTile === tile) clearTestTileSelection(); });
+  slot.append(tile);
+}
+function bindBoardTestInteraction() {
+  const board = $('result');
+  if (!board || board.dataset.interactionBound) return;
+  board.dataset.interactionBound = 'true';
+  board.addEventListener('click', event => {
+    const cell = event.target.closest('.board-cell');
+    if (cell) placeTestTile(cell);
+  });
+  board.addEventListener('dragover', event => {
+    if (event.target.closest('.board-cell') && selectedTestTile) event.preventDefault();
+  });
+  board.addEventListener('drop', event => {
+    const cell = event.target.closest('.board-cell');
+    if (!cell) return;
+    event.preventDefault();
+    placeTestTile(cell);
+  });
+}
 function ensureLeaderActions() {
   if ($('leaderActions')) return;
   const actions = document.querySelector('.game-actions');
@@ -200,6 +264,8 @@ function show(state) {
   } else {
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
+    renderTestTile();
+    bindBoardTestInteraction();
   }
   const isLeader = state.participants.some(participant => participant.id === session?.participantId && participant.isLeader);
   $('leaderActions').hidden = !isLeader;
