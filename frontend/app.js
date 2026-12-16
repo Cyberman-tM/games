@@ -125,26 +125,30 @@ function renderScrabbleBoard() {
   grid.className = 'board-grid';
   scrabbleBoardRowWidths.forEach((logicalSideCount, rowIndex) => {
     const sideCount = Math.floor(logicalSideCount);
-    const hasCenterHalf = logicalSideCount % 1 !== 0;
+    const centerColumns = rowIndex === 0 ? 3 : 1;
     const row = document.createElement('div');
     row.className = 'board-row';
-    row.classList.toggle('has-center-half', hasCenterHalf);
-    row.style.setProperty('--side-count', sideCount);
-    row.style.setProperty('--row-width', `${logicalSideCount / 10.5 * 100}%`);
     row.setAttribute('aria-label', `Brettreihe ${rowIndex + 1}`);
-    for (let side = 0; side < 2; side += 1) {
-      for (let column = 0; column < sideCount; column += 1) {
-        const cell = document.createElement('span');
-        cell.className = 'board-cell';
-        cell.setAttribute('aria-hidden', 'true');
-        row.append(cell);
-      }
-      if (side === 0 && hasCenterHalf) {
-        const center = document.createElement('span');
-        center.className = 'board-cell board-center-cell';
-        center.setAttribute('aria-hidden', 'true');
-        row.append(center);
-      }
+    const leftStart = 11 - Math.floor(centerColumns / 2) - sideCount;
+    const rightStart = 11 + Math.ceil(centerColumns / 2);
+    for (let column = 0; column < sideCount; column += 1) {
+      const leftCell = document.createElement('span');
+      leftCell.className = 'board-cell';
+      leftCell.style.gridColumn = `${leftStart + column}`;
+      leftCell.setAttribute('aria-hidden', 'true');
+      row.append(leftCell);
+      const rightCell = document.createElement('span');
+      rightCell.className = 'board-cell';
+      rightCell.style.gridColumn = `${rightStart + column}`;
+      rightCell.setAttribute('aria-hidden', 'true');
+      row.append(rightCell);
+    }
+    if (centerColumns === 1) {
+      const center = document.createElement('span');
+      center.className = 'board-cell board-center-cell';
+      center.style.gridColumn = '11';
+      center.setAttribute('aria-hidden', 'true');
+      row.append(center);
     }
     grid.append(row);
   });

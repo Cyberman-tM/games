@@ -93,3 +93,7 @@ daraus jeweils eine vollständige Mittelspalte. Diese Mittelspalte wird wie
 eine normale Spalte mit Rasterlinien dargestellt, aber nicht zusätzlich
 hervorgehoben, und bleibt für den Starterstein reserviert.
 
+Für die Darstellung werden alle Reihen auf ein gemeinsames Raster mit 21
+Spalten ausgerichtet. In der ersten Reihe bleiben in der Mitte drei
+Feldbreiten frei; die übrigen Reihen haben dort eine normale Mittelspalte.
+
