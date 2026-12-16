@@ -177,13 +177,17 @@ public sealed class GameFunctions
         {
             var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
             room["Version"] = Version(room) + 1;
-            room["LastRoll"] = Random.Shared.Next(1, 7);
+            var roll = Random.Shared.Next(1, 7);
+            room["LastRoll"] = roll;
             room["LastRoller"] = Text(participant, "DisplayName");
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try
             {
                 await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
-                await PublishSignal(code, Version(room));
+                room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+                var history = await AppendHistory(code, room, "roll", Text(room, "GameKey") ?? "temporary", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), JsonSerializer.SerializeToElement(new { value = roll }));
+                room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+                if (history is null) await PublishSignal(code, Version(room));
                 return await Json(req, HttpStatusCode.OK, await State(code, room));
             }
             catch (RequestFailedException ex) when (ex.Status == 412) { }
