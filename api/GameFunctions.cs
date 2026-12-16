@@ -19,6 +19,7 @@ public sealed class GameFunctions
     private readonly TableClient blockedNames = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "BlockedNames");
     private readonly TableClient managedAvatars = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "ManagedProfiles");
     private readonly BlobContainerClient? signals;
+    private readonly BlobContainerClient? comments;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private const string ApiVersion = "1.0";
@@ -36,6 +37,8 @@ public sealed class GameFunctions
         {
             signals = new BlobContainerClient(connection, "signals");
             signals.CreateIfNotExists();
+            comments = new BlobContainerClient(connection, "comments");
+            comments.CreateIfNotExists();
         }
     }
 
@@ -82,6 +85,29 @@ public sealed class GameFunctions
     [Function("JoinRoom")]
     public Task<HttpResponseData> Join([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/participants")] HttpRequestData req, string code) => CreateOrJoin(req, code.ToUpperInvariant());
 
+    [Function("AddComment")]
+    public async Task<HttpResponseData> AddComment([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/comments")] HttpRequestData req, string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var participant = await Authenticate(req, code);
+        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        var input = await JsonSerializer.DeserializeAsync<CommentRequest>(req.Body, JsonOptions) ?? new();
+        var text = input.Text.Trim();
+        if (text.Length is < 1 or > 500) return Error(req, HttpStatusCode.BadRequest, "comment_invalid");
+        if (comments is null) return Error(req, HttpStatusCode.ServiceUnavailable, "comments_unavailable");
+        var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
+        room["CommentSequence"] = sequence;
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
+        var comment = new CommentDto(sequence, Text(participant, "DisplayName") ?? "", ProfileColor(participant), text, DateTimeOffset.UtcNow);
+        await comments.GetBlobClient($"{code.ToUpperInvariant()}/{sequence}.json").UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, comment);
+    }
+
     [Function("TransferLeader")]
     public async Task<HttpResponseData> TransferLeader([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/leader")] HttpRequestData req, string code)
     {
@@ -118,7 +144,7 @@ public sealed class GameFunctions
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         await Touch(participant);
-        return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), ApiVersion, BackendVersion));
+        return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), ApiVersion, BackendVersion, room.GetInt64("CommentSequence") ?? 0));
     }
 
     [Function("LeaveRoom")]
@@ -320,7 +346,24 @@ public sealed class GameFunctions
             list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile));
         }
         var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"));
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code));
+    }
+
+    private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)
+    {
+        if (comments is null) return Array.Empty<CommentDto>();
+        var result = new List<CommentDto>();
+        await foreach (var blob in comments.GetBlobsAsync(prefix: $"{code.ToUpperInvariant()}/"))
+        {
+            try
+            {
+                var response = await comments.GetBlobClient(blob.Name).DownloadContentAsync();
+                var comment = response.Value.Content.ToObjectFromJson<CommentDto>(JsonOptions);
+                if (comment is not null) result.Add(comment);
+            }
+            catch (RequestFailedException) { }
+        }
+        return result.OrderBy(item => item.Sequence).TakeLast(100).ToArray();
     }
 
     private async Task<(int players, int spectators)> Counts(string code)
@@ -429,6 +472,11 @@ public sealed class GameFunctions
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string NameKey(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToUpperInvariant())));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
+    private static string? ProfileColor(TableEntity participant)
+    {
+        try { return JsonSerializer.Deserialize<ParticipantProfile>(Text(participant, "ProfileJson") ?? "{}", JsonOptions)?.Color; }
+        catch (JsonException) { return null; }
+    }
     private static string? QueryValue(Uri url, string key) => url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(part => part.Split('=', 2)).Where(parts => parts.Length == 2 && string.Equals(parts[0], key, StringComparison.OrdinalIgnoreCase)).Select(parts => Uri.UnescapeDataString(parts[1].Replace('+', ' '))).FirstOrDefault();
     private static long Version(TableEntity entity) => entity.TryGetValue("Version", out var value) && value is long version ? version : 0;
     private static string Lifecycle(TableEntity entity) => Text(entity, "RoomLifecycle") ?? "open";

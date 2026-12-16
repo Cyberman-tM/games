@@ -84,6 +84,21 @@ Beispielanforderung:
 
 Die Antwort enthält mindestens die aktuelle Raumversion und die Backend-Version.
 
+## Raum-Chat
+
+Teilnehmer dürfen authentifiziert kurze Nachrichten in den Raum senden:
+
+```text
+POST /rooms/{roomCode}/comments
+Authorization: Bearer <sessionToken>
+```
+
+```json
+{ "text": "Qapla'!" }
+```
+
+Nachrichten sind auf 500 Zeichen begrenzt. Die API übernimmt Anzeigename und optionale Kommentarfarbe aus dem Profil und liefert eine sequenzierte `CommentDto` zurück. Die aktuellen maximal 100 Kommentare sind Bestandteil des Raumzustands unter `comments`. Eine neue Nachricht erhöht die `roomVersion` und löst die normale Raum-Synchronisation aus.
+
 ## Versionen
 
 ```text
