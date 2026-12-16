@@ -177,6 +177,17 @@ function moveLeaveButtonToFeed() {
   exitActions.append(leave);
   feed.append(exitActions);
 }
+function syncFeedHeight() {
+  const feed = $('roomFeed');
+  const rack = document.querySelector('.tile-rack');
+  if (!feed || !rack) return;
+  if (window.matchMedia('(max-width: 1050px)').matches) {
+    feed.style.removeProperty('height');
+    return;
+  }
+  const height = rack.getBoundingClientRect().bottom - feed.getBoundingClientRect().top;
+  feed.style.height = `${Math.max(0, height)}px`;
+}
 function show(state) {
   ensureLeaderActions();
   moveLeaveButtonToFeed();
@@ -192,6 +203,7 @@ function show(state) {
   }
   const isLeader = state.participants.some(participant => participant.id === session?.participantId && participant.isLeader);
   $('leaderActions').hidden = !isLeader;
+  requestAnimationFrame(syncFeedHeight);
   const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
   const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(participantMarkup).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(participantMarkup).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
   renderFeed(state);
@@ -259,6 +271,7 @@ bind('roomList','click',event=>{const button=event.target.closest('[data-join]')
 bind('participants','click',async event=>{const button=event.target.closest('[data-transfer-leader]');if(!button||!session)return;const participant=session.state.participants.find(item=>item.id===button.dataset.transferLeader);if(!participant)return;const en=$('uiLanguage').value==='en';if(!window.confirm(en?`Transfer room leadership to ${participant.displayName}?`:`Anführerrolle an ${participant.displayName} übertragen?`))return;try{session={...session,state:await call(`/api/rooms/${session.roomCode}/leader`,{method:'POST',body:JSON.stringify({participantId:participant.id})},session)};show(session.state);}catch(e){fail(e);}});
 document.addEventListener('click',event=>{document.querySelectorAll('.participant-details[open]').forEach(detail=>{if(!detail.contains(event.target))detail.removeAttribute('open');});});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelectorAll('.participant-details[open]').forEach(detail=>detail.removeAttribute('open'));});
+window.addEventListener('resize',syncFeedHeight);
 bind('roll','click',async()=>{const current=session;try{session={...current,state:await call(`/api/rooms/${current.roomCode}/roll`,{method:'POST'},current)};show(session.state);}catch(e){fail(e);}});
 bind('leave','click',async()=>{const current=session;stopPolling();try{await call(`/api/rooms/${current.roomCode}/leave`,{method:'POST'},current);}catch(e){if(e.status!==401&&e.status!==410){fail(e);return;}}finally{session=null;showLanding();}});
 bind('clearLocalData','click',()=>{if(!window.confirm('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;savedGravatarHash=null;managedAvatar=null;managedName=null;fillProfile({});$('name').disabled=false;$('rememberProfile').checked=false;$('piqadDecoration').checked=false;renderPiqadDecoration();showLanding();});
