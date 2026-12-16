@@ -185,7 +185,7 @@ public sealed class GameFunctions
             {
                 await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
                 room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
-                var history = await AppendHistory(code, room, "roll", Text(room, "GameKey") ?? "temporary", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), JsonSerializer.SerializeToElement(new { value = roll }));
+                var history = await AppendHistory(code, room, "roll", Text(room, "GameKey") ?? "temporary", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), JsonSerializer.SerializeToElement(new { move = (room.GetInt64("HistorySequence") ?? 0) + 1, value = roll }));
                 room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
                 if (history is null) await PublishSignal(code, Version(room));
                 return await Json(req, HttpStatusCode.OK, await State(code, room));

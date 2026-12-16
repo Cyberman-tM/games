@@ -101,7 +101,7 @@ Nachrichten sind auf 500 Zeichen begrenzt. Die API übernimmt Anzeigename und op
 
 ## Spiel-Historie
 
-Historienereignisse werden unabhängig vom Chat unter `history/{roomCode}/{gameKey}/{gameId}/{sequence}.json` abgelegt. Das allgemeine Format enthält `sequence`, Spieltyp, Spielinstanz, optionalen Akteur und ein spielabhängiges `data`-Objekt. Der Raumzustand enthält die letzten 200 Ereignisse unter `history`; `historySequence` wird zusätzlich im Heartbeat geführt. Bis zur Anbindung der eigentlichen Spiele wird der bestehende Würfelzug vorübergehend als Ereignistyp `roll` mit `data.value` aufgezeichnet.
+Historienereignisse werden unabhängig vom Chat unter `history/{roomCode}/{gameKey}/{gameId}/{sequence}.json` abgelegt. Das allgemeine Format enthält `sequence`, Spieltyp, Spielinstanz, optionalen Akteur und ein spielabhängiges `data`-Objekt. Wenn ein Spiel Zug- oder Rundennummern führt, liegen diese als `data.move` beziehungsweise `data.round` vor. Der Raumzustand enthält die letzten 200 Ereignisse unter `history`; `historySequence` wird zusätzlich im Heartbeat geführt. Bis zur Anbindung der eigentlichen Spiele wird der bestehende Würfelzug vorübergehend als Ereignistyp `roll` mit `data.move` und `data.value` aufgezeichnet.
 
 ## Versionen
 
