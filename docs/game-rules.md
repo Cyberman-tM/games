@@ -81,8 +81,15 @@ Das aktuelle Scrabble-Brett im Spielraum ist ausschließlich für Scrabble
 gedacht und gehört nicht zum Dice-Spiel. Die Brettdarstellung und ihr Layout
 sind im aktuellen Frontend umgesetzt.
 
-Der aktuelle Rasterentwurf besteht aus 13 Reihen. Die normale Reihe hat zehn
-Felder links und zehn Felder rechts der Mittelzone. Die erste und letzte Reihe
-sind auf jeweils neun Felder pro Seite verkürzt. Die Mittelzone wird nicht als
-eigene sichtbare Spalte dargestellt und bleibt für den Starterstein reserviert.
+Der aktuelle Rasterentwurf besteht aus 12 Reihen. Von der Mittelachse bis zum
+Rand hat die linke Hälfte folgende Breiten; die rechte Hälfte wird gespiegelt:
+
+```text
+9 | 10,5 | 10,5 | 10,5 | 10,5 | 10,5 | 9,5 | 8,5 | 8,5 | 7,5 | 7,5 | 4,5
+```
+
+Die halben Spalten bilden den Mittelbereich. Durch die Spiegelung entsteht
+daraus jeweils eine vollständige Mittelspalte. Diese Mittelspalte wird wie
+eine normale Spalte mit Rasterlinien dargestellt, aber nicht zusätzlich
+hervorgehoben, und bleibt für den Starterstein reserviert.
 
