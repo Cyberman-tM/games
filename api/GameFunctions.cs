@@ -159,7 +159,7 @@ public sealed class GameFunctions
         if (!string.IsNullOrWhiteSpace(starterJson))
         {
             using var starterDocument = JsonDocument.Parse(starterJson);
-            var starterData = JsonSerializer.SerializeToElement(new { word = starterDocument.RootElement.GetProperty("word").GetString(), points = 0, tiles = starterDocument.RootElement.GetProperty("tiles"), dictionary = starterDocument.RootElement.TryGetProperty("dictionary", out var dictionary) ? dictionary : JsonSerializer.SerializeToElement(KlingonDictionary.Lookup(starterDocument.RootElement.GetProperty("word").GetString() ?? ""), JsonOptions) }, JsonOptions);
+            var starterData = JsonSerializer.SerializeToElement(new { word = starterDocument.RootElement.GetProperty("word").GetString(), points = 0, tiles = starterDocument.RootElement.GetProperty("tiles") }, JsonOptions);
             room["StarterJson"] = "";
             await AppendHistory(code, room, "starter", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", current.RowKey, Text(current, "DisplayName"), starterData);
             room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
@@ -186,7 +186,7 @@ public sealed class GameFunctions
         var tiles = StarterTiles(word);
         if (tiles is null) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
         if (tiles.Value.GetArrayLength() > 12) return Error(req, HttpStatusCode.BadRequest, "starter_word_too_long");
-        room["StarterJson"] = JsonSerializer.Serialize(new { word, tiles = tiles.Value, dictionary = KlingonDictionary.Lookup(word) }, JsonOptions);
+        room["StarterJson"] = JsonSerializer.Serialize(new { word, tiles = tiles.Value }, JsonOptions);
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
         await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);

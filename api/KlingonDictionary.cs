@@ -24,7 +24,7 @@ internal static class KlingonDictionary
             var pageName = WikiPageName(word);
             return new(true, reader.IsDBNull(0) ? null : reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1), WikiUrl("Word", pageName), WikiUrl("Wort", pageName));
         }
-        catch (SqliteException)
+        catch (Exception)
         {
             return new(false, null, null, null, null);
         }

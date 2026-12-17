@@ -45,8 +45,10 @@ function readStoredProfile() { try { return JSON.parse(localStorage.getItem(PROF
 function authHeaders(authSession) { return authSession?.sessionToken ? {authorization:`Bearer ${authSession.sessionToken}`} : {}; }
 async function call(path, options = {}, authSession = session) {
   const response = await fetch(base + path, {headers:{'content-type':'application/json', ...authHeaders(authSession), ...(options.headers||{})}, ...options});
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) { const error = new Error(data.error || 'request_failed'); error.status = response.status; throw error; }
+  const raw = await response.text();
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
+  if (!response.ok) { const error = new Error(data.error || `http_${response.status}`); error.status = response.status; throw error; }
   return data;
 }
 function setError(message, room = false) { $(room ? 'error' : 'landingError').textContent = message || ''; }
