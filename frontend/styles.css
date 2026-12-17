@@ -55,3 +55,5 @@
 #roll{display:none!important}
 .game-room .participants-panel{height:auto}
 .room-leader-actions{align-self:start}
+.game-room .feed-scroll{height:clamp(18rem,55vh,40rem)}
+.game-room-meta #leave{margin:0;white-space:nowrap}
