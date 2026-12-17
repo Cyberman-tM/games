@@ -145,6 +145,23 @@ Beispielantwort:
 Die Hand ist kein Bestandteil des öffentlichen Raumstatus. Nach erfolgreicher
 Vergabe ist der Rundenstart nicht erneut möglich.
 
+Der Spielführer kann vor dem Start einer Scrabble-Runde optional einen
+Starterstein setzen oder ändern:
+
+```text
+POST /rooms/{roomCode}/starter
+```
+
+```json
+{ "word": "..." }
+```
+
+Das Wort muss dem vorläufigen klingonischen Silbenmuster entsprechen und in die
+mittlere Spalte passen. Mit dem Rundenstart wird der aktuelle Entwurf als
+Historientyp `starter` mit null Punkten gespeichert. Danach ist er unveränderlich.
+Der nächste Spieler muss an diesen Steinen anlegen; spätere Züge dürfen an jedem
+bereits liegenden Wort anschließen.
+
 Der öffentliche Raumstatus enthält während einer aktiven Runde
 `currentTurnParticipantId`. Nur dieser Spieler darf `end_turn` über den
 allgemeinen Aktionsendpunkt senden. Nach einem gültigen Zug wird der Wert auf
@@ -198,6 +215,8 @@ Ein History-Eintrag besitzt einen kleinen allgemeinen JSON-Umschlag. Spielabhän
 
 Die Kurzfelder werden auf dem Wire verwendet, die interne Implementierung darf verständliche Namen verwenden. `tlh` ist ein gültiger Sprachcode.
 
+Bei `word`- und `starter`-Ereignissen kann `data.dictionary` die Wörterbuchprüfung enthalten: `known` ist ein boolescher Treffer auf `entry_name`; `english`, `german`, `wikiUrlEn` und `wikiUrlDe` sind nullable. Ein fehlender Wörterbuchtreffer blockiert den Zug nicht, da Präfixe und Suffixe gültige Wortformen erzeugen können.
+
 Der Signal-Blob wird erst nach dem erfolgreichen Schreiben eines neuen Historienereignisses aktualisiert.
 
 ## Sprachneutrale Fehler
@@ -227,6 +246,7 @@ spectator_requires_existing_room
 leader_must_be_player
 payload_too_large
 invalid_word_form
+word_must_connect
 rate_limited
 ```
 

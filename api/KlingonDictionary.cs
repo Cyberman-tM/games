@@ -1,0 +1,46 @@
+using Microsoft.Data.Sqlite;
+
+namespace KlingonGames.Api;
+
+public sealed record KlingonWordMatch(bool Known, string? English, string? German, string? WikiUrlEn, string? WikiUrlDe);
+
+internal static class KlingonDictionary
+{
+    private static readonly string DatabasePath = Path.Combine(AppContext.BaseDirectory, "data", "qawHaq.db");
+
+    public static KlingonWordMatch Lookup(string word)
+    {
+        if (!File.Exists(DatabasePath)) return new(false, null, null, null, null);
+
+        try
+        {
+            using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT definition, definition_de FROM mem WHERE entry_name = $word LIMIT 1";
+            command.Parameters.AddWithValue("$word", word);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read()) return new(false, null, null, null, null);
+            var pageName = WikiPageName(word);
+            return new(true, reader.IsDBNull(0) ? null : reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1), WikiUrl("Word", pageName), WikiUrl("Wort", pageName));
+        }
+        catch (SqliteException)
+        {
+            return new(false, null, null, null, null);
+        }
+    }
+
+    private static string WikiPageName(string word)
+    {
+        var pageName = word.Replace("q", "k", StringComparison.Ordinal).Replace("Q", "q", StringComparison.Ordinal).Replace("'", "-", StringComparison.Ordinal).Replace(' ', '_');
+        for (var index = 0; index < pageName.Length; index++)
+        {
+            if (!char.IsLetter(pageName[index])) continue;
+            pageName = string.Concat(pageName[..index], char.ToUpperInvariant(pageName[index]), pageName[(index + 1)..]);
+            break;
+        }
+        return pageName;
+    }
+
+    private static string WikiUrl(string section, string pageName) => $"https://klingon.wiki/{section}/{Uri.EscapeDataString(pageName)}";
+}

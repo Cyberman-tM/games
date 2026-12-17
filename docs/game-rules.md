@@ -141,6 +141,9 @@ Legen und Bewerten werden noch ergänzt.
 - Ein Zug ist nur gültig, wenn die dadurch entstehenden Kombinationen sowohl
   waagerecht als auch senkrecht sinnvolle Wörter ergeben, soweit der Zug beide
   Richtungen berührt.
+- Das erste Wort darf frei auf dem Brett liegen. Jeder folgende Zug muss mit
+  mindestens einem neu gelegten Stein orthogonal an einen bereits liegenden
+  Stein anschließen.
 - Die Wortprüfung ist als vorläufige Silbenmusterprüfung umgesetzt. Ein
   Wörterbuch, vollständiger Anschlusszwang, Brettmultiplikatoren und das
   Nachziehen von Spielsteinen sind noch zu definieren.

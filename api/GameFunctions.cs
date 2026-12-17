@@ -155,6 +155,41 @@ public sealed class GameFunctions
             participant["HandGranted"] = true;
             await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
         }
+        var starterJson = Text(room, "StarterJson");
+        if (!string.IsNullOrWhiteSpace(starterJson))
+        {
+            using var starterDocument = JsonDocument.Parse(starterJson);
+            var starterData = JsonSerializer.SerializeToElement(new { word = starterDocument.RootElement.GetProperty("word").GetString(), points = 0, tiles = starterDocument.RootElement.GetProperty("tiles"), dictionary = starterDocument.RootElement.TryGetProperty("dictionary", out var dictionary) ? dictionary : JsonSerializer.SerializeToElement(KlingonDictionary.Lookup(starterDocument.RootElement.GetProperty("word").GetString() ?? ""), JsonOptions) }, JsonOptions);
+            room["StarterJson"] = "";
+            await AppendHistory(code, room, "starter", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", current.RowKey, Text(current, "DisplayName"), starterData);
+            room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+        }
+        await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    [Function("SetStarter")]
+    public async Task<HttpResponseData> SetStarter([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/starter")] HttpRequestData req, string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var current = await Authenticate(req, code);
+        if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (Text(room, "GameKey") == "dice") return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (room.GetBoolean("RoundStarted") == true) return Error(req, HttpStatusCode.Conflict, "starter_already_set");
+        var input = await JsonSerializer.DeserializeAsync<StarterRequest>(req.Body, JsonOptions) ?? new();
+        var word = input.Word.Trim();
+        if (word.Length is < 1 or > 200) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (!ValidKlingonWordForm(word)) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
+        var tiles = StarterTiles(word);
+        if (tiles is null) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
+        if (tiles.Value.GetArrayLength() > 12) return Error(req, HttpStatusCode.BadRequest, "starter_word_too_long");
+        room["StarterJson"] = JsonSerializer.Serialize(new { word, tiles = tiles.Value, dictionary = KlingonDictionary.Lookup(word) }, JsonOptions);
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
@@ -182,7 +217,9 @@ public sealed class GameFunctions
         var word = wordValue.GetString()!.Trim();
         if (word.Length > 200) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
         if (!ValidKlingonWordForm(word)) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
-        var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, points = input.Payload.TryGetProperty("points", out var suppliedPoints) && suppliedPoints.TryGetInt32(out var points) ? points : CalculateMovePoints(tiles), tiles }) : JsonSerializer.SerializeToElement(new { word, points = 0 });
+        if (input.Payload.TryGetProperty("tiles", out var submittedTiles) && !TilesConnectToHistory(submittedTiles, await ReadHistory(code))) return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
+        var dictionary = KlingonDictionary.Lookup(word);
+        var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, points = input.Payload.TryGetProperty("points", out var suppliedPoints) && suppliedPoints.TryGetInt32(out var points) ? points : CalculateMovePoints(tiles), tiles, dictionary }) : JsonSerializer.SerializeToElement(new { word, points = 0, dictionary });
         var currentTurnId = Text(room, "CurrentTurnParticipantId");
         if (string.IsNullOrWhiteSpace(currentTurnId))
         {
@@ -460,7 +497,10 @@ public sealed class GameFunctions
             list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile));
         }
         var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"));
+        JsonElement? starter = null;
+        var starterJson = Text(room, "StarterJson");
+        if (!string.IsNullOrWhiteSpace(starterJson)) using (var document = JsonDocument.Parse(starterJson)) starter = document.RootElement.Clone();
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"), starter);
     }
 
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)
@@ -497,6 +537,19 @@ public sealed class GameFunctions
         return result.OrderBy(item => item.Sequence).TakeLast(200).ToArray();
     }
 
+    private static bool TilesConnectToHistory(JsonElement tiles, IReadOnlyList<HistoryEventDto> history)
+    {
+        if (tiles.ValueKind != JsonValueKind.Array) return true;
+        var existing = new HashSet<string>(history.SelectMany(entry => entry.Data.TryGetProperty("tiles", out var entryTiles) && entryTiles.ValueKind == JsonValueKind.Array ? entryTiles.EnumerateArray().Select(tile => $"{tile.GetProperty("row").GetInt32()}:{tile.GetProperty("column").GetInt32()}") : Array.Empty<string>()));
+        if (existing.Count == 0) return true;
+        return tiles.EnumerateArray().Any(tile =>
+        {
+            var row = tile.GetProperty("row").GetInt32();
+            var column = tile.GetProperty("column").GetInt32();
+            return existing.Contains($"{row - 1}:{column}") || existing.Contains($"{row + 1}:{column}") || existing.Contains($"{row}:{column - 1}") || existing.Contains($"{row}:{column + 1}");
+        });
+    }
+
     private static bool ValidKlingonWordForm(string word)
     {
         if (string.IsNullOrWhiteSpace(word)) return false;
@@ -504,6 +557,37 @@ public sealed class GameFunctions
         if (word.Length < 3 || Regex.IsMatch(word, "[ou]w", RegexOptions.CultureInvariant)) return false;
         const string consonant = "(?:tlh|ng|gh|ch|b|D|H|j|l|m|n|p|q|Q|r|S|t|v|w|y|')";
         return Regex.IsMatch(word, $"^(?:{consonant}(?:a|e|I|o|u)(?:(?:rgh|w'|y')|{consonant})?)+$", RegexOptions.CultureInvariant);
+    }
+
+    private static JsonElement? StarterTiles(string word)
+    {
+        var consonants = new[] { "tlh", "ng", "gh", "ch", "b", "D", "H", "j", "l", "m", "n", "p", "q", "Q", "r", "S", "t", "v", "w", "y", "'" };
+        var vowels = new[] { "a", "e", "I", "o", "u" };
+        var tiles = new List<object>();
+        for (var position = 0; position < word.Length;)
+        {
+            var consonant = consonants.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
+            if (consonant is not null)
+            {
+                tiles.Add(new { row = 0, column = 11, consonant, face = consonant, points = TilePoints.GetValueOrDefault(consonant) });
+                position += consonant.Length;
+                continue;
+            }
+            var vowel = vowels.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
+            if (vowel is null) return null;
+            tiles.Add(new { row = 0, column = 11, consonant = "n", face = vowel, points = 0 });
+            position += vowel.Length;
+        }
+        var start = (12 - tiles.Count) / 2;
+        var positioned = tiles.Select((tile, index) =>
+        {
+            var json = JsonSerializer.SerializeToElement(tile, JsonOptions);
+            using var document = JsonDocument.Parse(json.GetRawText());
+            var values = document.RootElement.EnumerateObject().ToDictionary(property => property.Name, property => property.Value);
+            values["row"] = JsonSerializer.SerializeToElement(start + index);
+            return (object)values;
+        });
+        return JsonSerializer.SerializeToElement(positioned, JsonOptions);
     }
 
     private static int CalculateMovePoints(JsonElement tiles, bool countExistingTiles = false, IReadOnlyDictionary<string, int>? boardMultipliers = null)
