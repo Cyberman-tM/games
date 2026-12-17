@@ -139,7 +139,7 @@ public sealed class GameFunctions
         var current = await Authenticate(req, code);
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
-        if (room.GetBoolean("RoundStarted") == true) return Error(req, HttpStatusCode.Conflict, "round_already_started");
+        if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
         room["RoundStarted"] = true;
         room["GameStatus"] = "active";
         room["Version"] = Version(room) + 1;
@@ -178,7 +178,7 @@ public sealed class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (Text(room, "GameKey") == "dice") return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        if (room.GetBoolean("RoundStarted") == true) return Error(req, HttpStatusCode.Conflict, "starter_already_set");
+        if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "starter_already_set");
         var input = await JsonSerializer.DeserializeAsync<StarterRequest>(req.Body, JsonOptions) ?? new();
         var word = input.Word.Trim();
         if (word.Length is < 1 or > 200) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
@@ -342,7 +342,7 @@ public sealed class GameFunctions
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId)) return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
-            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
+            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
             return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, token, await State(code, (await rooms.GetEntityAsync<TableEntity>("room", code)).Value), ApiVersion, BackendVersion));
@@ -730,6 +730,7 @@ public sealed class GameFunctions
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string NameKey(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToUpperInvariant())));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
+    private static bool IsRoundStarted(TableEntity entity) => entity.TryGetValue("RoundStarted", out var value) && value is bool started && started;
     private static string? ProfileColor(TableEntity participant)
     {
         try { return JsonSerializer.Deserialize<ParticipantProfile>(Text(participant, "ProfileJson") ?? "{}", JsonOptions)?.Color; }

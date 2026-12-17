@@ -44,11 +44,24 @@ function renderPiqadDecoration() { const enabled=$('piqadDecoration').checked; c
 function readStoredProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { localStorage.removeItem(PROFILE_KEY); return null; } }
 function authHeaders(authSession) { return authSession?.sessionToken ? {authorization:`Bearer ${authSession.sessionToken}`} : {}; }
 async function call(path, options = {}, authSession = session) {
-  const response = await fetch(base + path, {headers:{'content-type':'application/json', ...authHeaders(authSession), ...(options.headers||{})}, ...options});
+  const request = {method:options.method || 'GET', url:base + path};
+  let response;
+  try {
+    response = await fetch(request.url, {headers:{'content-type':'application/json', ...authHeaders(authSession), ...(options.headers||{})}, ...options});
+  } catch (cause) {
+    console.error('[API-Fehler] Netzwerkfehler', {...request, error:cause?.message || String(cause), cause});
+    throw cause;
+  }
   const raw = await response.text();
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
-  if (!response.ok) { const error = new Error(data.error || `http_${response.status}`); error.status = response.status; throw error; }
+  if (!response.ok) {
+    const responseText = data.error || data.message || data.detail || raw || '(leere Antwort)';
+    console.error('[API-Fehler]', {...request, status:response.status, statusText:response.statusText, responseText, rawResponse:raw || null});
+    const error = new Error(data.error || `http_${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 function setError(message, room = false) { $(room ? 'error' : 'landingError').textContent = message || ''; }
