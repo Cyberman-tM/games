@@ -181,6 +181,19 @@ public sealed class GameFunctions
         var word = wordValue.GetString()!.Trim();
         if (word.Length > 200) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
         var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, tiles }) : JsonSerializer.SerializeToElement(new { word });
+        var currentTurnId = Text(room, "CurrentTurnParticipantId");
+        if (string.IsNullOrWhiteSpace(currentTurnId))
+        {
+            var onlyPlayers = new List<TableEntity>();
+            await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) onlyPlayers.Add(player);
+            if (onlyPlayers.Count == 1) room["CurrentTurnParticipantId"] = onlyPlayers[0].RowKey;
+        }
+        else
+        {
+            var currentPlayers = new List<TableEntity>();
+            await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) currentPlayers.Add(player);
+            if (currentPlayers.Count == 1 && currentPlayers[0].RowKey != currentTurnId) room["CurrentTurnParticipantId"] = currentPlayers[0].RowKey;
+        }
         if (Text(room, "CurrentTurnParticipantId") != participant.RowKey) return Error(req, HttpStatusCode.Conflict, "not_your_turn");
         var history = await AppendHistory(code, room, "word", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), data);
         room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;

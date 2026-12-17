@@ -115,7 +115,7 @@ function flag(code, language = false) { const raw=String(code||'').trim().toLowe
 function participantMarkup(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const countryCode=String(profile.country||'').toUpperCase(); const country=flag(profile.country); const language=profile.language?`<span class="participant-meta" role="img" aria-label="Sprache: ${escapeHtml(languageCode)}" title="Sprache: ${escapeHtml(languageCode)}"><span class="language-speech" aria-hidden="true"></span>${flag(profile.language,true)} <span>${escapeHtml(languageCode)}</span></span>`:''; const leader=p.isLeader?`<span class="leader-badge" role="img" aria-label="${document.documentElement.lang==='en'?'Room leader':'Anführer'}" title="${document.documentElement.lang==='en'?'Room leader':'Anführer'}">♛</span>`:''; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&!p.isLeader?`<button type="button" class="leader-transfer" data-transfer-leader="${escapeHtml(p.id)}">${document.documentElement.lang==='en'?'Make leader':'Anführer übertragen'}</button>`:''; return `<li class="${p.online?'active':'inactive'}"><span class="participant-label">${avatar}<span class="participant-name">${escapeHtml(p.displayName)}</span>${leader}</span>${language}<span class="participant-status">– ${p.online?'online':'offline'} ${country?`(${country} <span>${escapeHtml(countryCode)}</span>)`:''}</span>${transfer}</li>`; }
 function participantMarkupCompact(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="Kommunikationssprache: '+escapeHtml(languageCode)+'">'+escapeHtml(languageCode)+'</span>':''; const currentPoints=p.points??p.score??'–'; const lastRoundPoints=p.lastRoundPoints??p.roundPoints??'–'; const points=p.role==='player'?'<span class="participant-points"><span>'+escapeHtml(currentPoints)+' P</span><span>'+escapeHtml(lastRoundPoints)+' P letzte Runde</span></span>':''; const leader=p.isLeader?'<span class="leader-badge" role="img" aria-label="Anführer" title="Anführer">♛</span>':''; const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>Will sprechen: '+escapeHtml(languageCode||'–')+'</span><span>Land: '+country+'</span>'+(p.role==='player'?'<span>Punkte aktuell: '+escapeHtml(currentPoints)+'</span><span>Letzte Runde: '+escapeHtml(lastRoundPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&!p.isLeader?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">Anführer übertragen</button>':''; return '<li class="participant-row"><details class="participant-details"><summary><span class="participant-summary-main">'+avatar+'<span class="participant-summary-text"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+points+'</span>'+leader+'</span></summary>'+popup+'</details>'+transfer+'</li>'; }
 function participantMarkupFinal(p) { const html=participantMarkupCompact(p); if(p.role!=='player')return html; const currentPoints=p.points??p.score??'–'; const lastRoundPoints=p.lastRoundPoints??p.roundPoints??'–'; const en=document.documentElement.lang==='en'; const old='<span class="participant-points"><span>'+escapeHtml(currentPoints)+' P</span><span>'+escapeHtml(lastRoundPoints)+' P letzte Runde</span></span>'; const replacement='<span class="participant-points"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+' P</span><span aria-hidden="true">·</span><span title="'+(en?'Points last round':'Punkte letzte Runde')+'">'+escapeHtml(lastRoundPoints)+' P</span></span>'; return html.replace(old,replacement); }
-function participantMarkupDisplay(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile); const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="Kommunikationssprache: '+escapeHtml(languageCode)+'">'+flag(profile.language,true)+'</span>':''; const currentPoints=p.points??p.score??0; const lastRoundPoints=p.lastRoundPoints??p.roundPoints??0; const en=document.documentElement.lang==='en'; const points=p.role==='player'?'<span class="participant-points"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+'</span><span aria-hidden="true">·</span><span title="'+(en?'Points last round':'Punkte letzte Runde')+'">'+escapeHtml(lastRoundPoints)+'</span></span>':''; const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last round':'Letzte Runde')+': '+escapeHtml(lastRoundPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&!p.isLeader?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot=avatar?'<span class="participant-summary-avatar'+(p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>':''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
+function participantMarkupDisplay(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile); const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="Kommunikationssprache: '+escapeHtml(languageCode)+'">'+escapeHtml(languageCode)+'</span>':''; const currentPoints=p.points??p.score??0; const lastRoundPoints=p.lastRoundPoints??p.roundPoints??0; const en=document.documentElement.lang==='en'; const points=p.role==='player'?'<span class="participant-points"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+'</span><span aria-hidden="true">·</span><span title="'+(en?'Points last round':'Punkte letzte Runde')+'">'+escapeHtml(lastRoundPoints)+'</span></span>':''; const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last round':'Letzte Runde')+': '+escapeHtml(lastRoundPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&!p.isLeader?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot=avatar?'<span class="participant-summary-avatar'+(p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>':''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
 participantMarkup = participantMarkupDisplay;
 const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];
 function renderScrabbleBoard() {
@@ -183,7 +183,10 @@ function clearTileSelection() {
   document.querySelectorAll('.board-cell.board-target,.board-cell.board-hover').forEach(cell => cell.classList.remove('board-target', 'board-hover'));
 }
 function selectTile(tile) {
-  if (session?.state?.gameStatus === 'active' && session.state.currentTurnParticipantId !== session.participantId) return;
+  const players = session?.state?.participants?.filter(player => player.role === 'player' && player.online) ?? [];
+  const storedTurn = session?.state?.currentTurnParticipantId;
+  const currentTurn = storedTurn && players.some(player => player.id === storedTurn) ? storedTurn : (session?.state?.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
+  if (currentTurn && currentTurn !== session?.participantId) return;
   if (selectedTile === tile) {
     clearTileSelection();
     return;
@@ -205,6 +208,15 @@ function placeTile(cell) {
   clearTileSelection();
   updateTurnButton();
 }
+function returnTileToRack(tile) {
+  if (!tile.classList.contains('placed-tile') || tile.classList.contains('committed-tile')) return;
+  placedTiles = placedTiles.filter(item => item.tile !== tile);
+  tile.classList.remove('placed-tile');
+  rackTiles.push(tile._tileData);
+  const slot = [...document.querySelectorAll('.rack-slot')].find(item => !item.querySelector('.rack-tile'));
+  if (slot) slot.append(tile);
+  updateTurnButton();
+}
 function createRackTile(tileData) {
   const tile = document.createElement('button');
   tile.type = 'button';
@@ -221,7 +233,11 @@ function createRackTile(tileData) {
     updateTileFace(tile);
   }, {passive: false});
   tile.addEventListener('click', () => selectTile(tile));
-  tile.addEventListener('dragstart', () => selectTile(tile));
+  tile.addEventListener('dragstart', event => {
+    selectTile(tile);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setDragImage(tile, tile.offsetWidth / 2, -8);
+  });
   tile.addEventListener('dragend', () => { if (selectedTile === tile) clearTileSelection(); });
   return tile;
 }
@@ -272,8 +288,10 @@ function bindBoardInteraction() {
   if (!board || board.dataset.interactionBound) return;
   board.dataset.interactionBound = 'true';
   board.addEventListener('click', event => {
+    const tile = event.target.closest('.rack-tile');
+    if (tile?.classList.contains('placed-tile')) returnTileToRack(tile);
     const cell = event.target.closest('.board-cell');
-    if (cell) placeTile(cell);
+    if (cell && !tile) placeTile(cell);
   });
   board.addEventListener('dragover', event => {
     const cell = event.target.closest('.board-cell');
@@ -333,7 +351,10 @@ function ensureTurnActions() {
 }
 function updateTurnButton() {
   const button = $('endTurn');
-  const isMyTurn = session?.state?.gameStatus !== 'active' || session.state.currentTurnParticipantId === session.participantId;
+  const players = session?.state?.participants?.filter(player => player.role === 'player' && player.online) ?? [];
+  const storedTurn = session?.state?.currentTurnParticipantId;
+  const currentTurn = storedTurn && players.some(player => player.id === storedTurn) ? storedTurn : (session?.state?.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
+  const isMyTurn = !currentTurn || currentTurn === session.participantId;
   if (button) button.disabled = placedTiles.length === 0 || !isMyTurn;
 }
 function placedWord() {
@@ -379,6 +400,16 @@ function syncFeedHeight() {
   const height = rack.getBoundingClientRect().bottom - feed.getBoundingClientRect().top;
   feed.style.height = `${Math.max(0, height)}px`;
 }
+function markCurrentTurn(players, state) {
+  const storedTurn = state.currentTurnParticipantId;
+  const currentId = storedTurn && players.some(player => player.id === storedTurn) ? storedTurn : (state.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
+  document.querySelectorAll('#players .participant-row').forEach((row, index) => {
+    if (players[index]?.id !== currentId) return;
+    row.classList.add('participant-current-turn');
+    const line = row.querySelector('.participant-first-line');
+    if (line && !line.querySelector('.current-turn-badge')) line.insertAdjacentHTML('beforeend', '<span class="current-turn-badge">Am Zug</span>');
+  });
+}
 function show(state) {
   ensureLeaderActions();
   ensureTurnActions();
@@ -404,10 +435,11 @@ function show(state) {
   requestAnimationFrame(syncFeedHeight);
   const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
   const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(participantMarkup).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(participantMarkup).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
+  markCurrentTurn(players, state);
   renderFeed(state);
 }
 function stopPolling() { sessionRun++; }
-function showLanding() { $('setup').hidden=false; $('room').hidden=true; document.querySelector('main').classList.remove('game-room-active'); setError('', true); loadRooms(); }
+function showLanding() { clearTileSelection(); placedTiles=[]; rackTiles=[]; $('setup').hidden=false; $('room').hidden=true; $('roomName').value=''; document.querySelector('main').classList.remove('game-room-active'); setError('', true); loadRooms(); }
 function fail(error, run = sessionRun) {
   if (run !== sessionRun) return;
   if (error.status === 401 || error.status === 410) { stopPolling(); session=null; showLanding(); }
