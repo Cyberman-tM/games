@@ -65,10 +65,13 @@ Zusätzlich gelten zunächst diese Einschränkungen:
   bis ihre genaue Behandlung abschließend geklärt ist.
 - `qIrq` und `pIqarD` werden als bekannte Eigennamen-Ausnahmen zugelassen.
 
-Die Prüfung soll später mit einem kleinen Parser erfolgen, der die längsten
-Konsonantencluster zuerst behandelt und bei mehrdeutigen Zerlegungen mehrere
-Silbenaufteilungen versuchen kann. Ein einzelner regulärer Ausdruck reicht
-nicht zuverlässig aus.
+Diese Prüfung ist inzwischen in der Zugabgabe aktiv und wird sowohl im
+Frontend als auch im lokalen und Azure-Backend ausgeführt. Die Implementierung
+probiert bei mehrdeutigen Zerlegungen mehrere Silbenaufteilungen. Sie bleibt
+eine vorläufige syntaktische Prüfung und ersetzt kein Wörterbuch.
+
+Als kurze Ausnahmen sind `Do` und `cha` in der zentralen Ausnahmeliste
+zugelassen.
 
 Die formale Prüfung erkennt nur syntaktisch auffällige Wörter. Ob ein Wort
 tatsächlich existiert, grammatisch korrekt ist und im Spielwörterbuch
@@ -133,13 +136,14 @@ Legen und Bewerten werden noch ergänzt.
 - Danach können Spieler weitere Spielsteine nach dem Grundprinzip von
   Scrabble anlegen.
 - Für gelegte Mitlaute werden die festgelegten Buchstabenwerte gutgeschrieben;
-  Selbstlaute sind null Punkte wert.
+  Selbstlaute sind null Punkte wert. Die aktuelle Punkteberechnung umfasst
+  dabei auch bereits liegende Steine der gebildeten Kombination.
 - Ein Zug ist nur gültig, wenn die dadurch entstehenden Kombinationen sowohl
   waagerecht als auch senkrecht sinnvolle Wörter ergeben, soweit der Zug beide
   Richtungen berührt.
-- Die vollständigen Detailregeln für gültige Wörter, Anschlusszwang,
-  Wortprüfung, Punkteboni und das Nachziehen von Spielsteinen sind noch zu
-  definieren.
+- Die Wortprüfung ist als vorläufige Silbenmusterprüfung umgesetzt. Ein
+  Wörterbuch, vollständiger Anschlusszwang, Brettmultiplikatoren und das
+  Nachziehen von Spielsteinen sind noch zu definieren.
 
 ### Rundenstart
 

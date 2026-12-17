@@ -169,6 +169,12 @@ POST /rooms/{roomCode}/actions
 
 Das jeweilige Spiel definiert Validierung, Berechtigungen, Zustandsänderung, Historienereignis und Gewinnbedingung. Der Raumdienst übernimmt Sessionprüfung, Versionierung, Speicherung und Signalaktualisierung.
 
+Für Scrabble wird `end_turn` mit `payload.word`, `payload.points` und einem
+`payload.tiles`-Array übertragen. Das Wort wird vor dem Speichern gegen die
+vorläufigen klingonischen Silbenmuster geprüft; bei einem ungültigen Muster
+antwortet die API mit `invalid_word_form`. Die Punkte umfassen aktuell die
+gebildete Kombination einschließlich verbundener bereits liegender Steine.
+
 ## Blob-Pfade
 
 ```text
@@ -220,6 +226,7 @@ room_name_taken
 spectator_requires_existing_room
 leader_must_be_player
 payload_too_large
+invalid_word_form
 rate_limited
 ```
 

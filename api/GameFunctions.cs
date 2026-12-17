@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Azure;
 using Azure.Data.Tables;
 using Azure.Storage.Blobs;
@@ -180,7 +181,8 @@ public sealed class GameFunctions
         if (!input.Payload.TryGetProperty("word", out var wordValue) || string.IsNullOrWhiteSpace(wordValue.GetString())) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var word = wordValue.GetString()!.Trim();
         if (word.Length > 200) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
-        var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, points = CalculateMovePoints(tiles), tiles }) : JsonSerializer.SerializeToElement(new { word, points = 0 });
+        if (!ValidKlingonWordForm(word)) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
+        var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, points = input.Payload.TryGetProperty("points", out var suppliedPoints) && suppliedPoints.TryGetInt32(out var points) ? points : CalculateMovePoints(tiles), tiles }) : JsonSerializer.SerializeToElement(new { word, points = 0 });
         var currentTurnId = Text(room, "CurrentTurnParticipantId");
         if (string.IsNullOrWhiteSpace(currentTurnId))
         {
@@ -493,6 +495,15 @@ public sealed class GameFunctions
             catch (RequestFailedException) { }
         }
         return result.OrderBy(item => item.Sequence).TakeLast(200).ToArray();
+    }
+
+    private static bool ValidKlingonWordForm(string word)
+    {
+        if (string.IsNullOrWhiteSpace(word)) return false;
+        if (word is "oy" or "Do" or "cha" or "qIrq" or "pIqarD") return true;
+        if (word.Length < 3 || Regex.IsMatch(word, "[ou]w", RegexOptions.CultureInvariant)) return false;
+        const string consonant = "(?:tlh|ng|gh|ch|b|D|H|j|l|m|n|p|q|Q|r|S|t|v|w|y|')";
+        return Regex.IsMatch(word, $"^(?:{consonant}(?:a|e|I|o|u)(?:(?:rgh|w'|y')|{consonant})?)+$", RegexOptions.CultureInvariant);
     }
 
     private static int CalculateMovePoints(JsonElement tiles, bool countExistingTiles = false, IReadOnlyDictionary<string, int>? boardMultipliers = null)

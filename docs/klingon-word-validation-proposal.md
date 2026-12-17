@@ -42,9 +42,10 @@ Zusätzlich gilt:
 
 ## Algorithmischer Ansatz
 
-Die Prüfung sollte nicht einfach mit einem einzelnen regulären Ausdruck
-erfolgen. Eine Lautfolge kann an mehreren Stellen unterschiedlich segmentiert
-werden. Sinnvoller ist ein kleiner Parser mit Rücksprungmöglichkeiten:
+Die aktive Vorprüfung verwendet einen Parser mit Rücksprungmöglichkeiten
+(Frontend und lokaler Server); das Azure-Backend verwendet dieselben
+vorläufigen Muster als serverseitige Sicherheitsprüfung. Eine Lautfolge kann
+an mehreren Stellen unterschiedlich segmentiert werden:
 
 - Vokalpositionen bestimmen und mögliche Silbenenden prüfen.
 - Zuerst die längsten Konsonantencluster (`rgh`, `w'`, `y'`) behandeln.
@@ -62,4 +63,5 @@ Wörterbuch verwenden.
 
 Die allgemeine Mindestlänge von drei Laut-/Buchstabensteinen bleibt eine
 separate Spielregel. Die zugelassenen kurzen Wörter `Do` und `cha` bleiben
-Ausnahmen in der zentralen Ausnahmetabelle.
+Ausnahmen in der zentralen Ausnahmetabelle und sind in der aktiven Prüfung
+bereits berücksichtigt.
