@@ -25,12 +25,14 @@
 .board-cell{display:flex;align-items:center;justify-content:center;cursor:pointer}
 .board-cell.board-target{outline:2px solid var(--gold);outline-offset:-2px;background:#fff8d8}
 .board-cell.board-hover{box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 5px var(--gold)}
-.rack-tile{position:relative;width:88%;height:88%;margin:auto;padding:0;border:1px solid #536572;border-radius:.18rem;background:#e8c875;color:#101820;font:700 clamp(1rem,3vw,2rem)/1 system-ui,sans-serif;box-shadow:inset 0 .15rem .2rem #fff8,0 .1rem .15rem #0006;touch-action:none}
+.rack-tile{position:relative;width:88%;height:88%;margin:auto;padding:0;border:1px solid #536572;border-radius:.18rem;background:#e8c875;color:#101820;font:700 clamp(1rem,3vw,2rem)/1 "Lexend",sans-serif;box-shadow:inset 0 .15rem .2rem #fff8,0 .1rem .15rem #0006;touch-action:none}
 .rack-tile .tile-face{display:block}
 .rack-tile .tile-points{position:absolute;right:.18em;bottom:.12em;font-size:.35em;font-weight:800;line-height:1}
 .rack-tile:hover{background:#f2d996}
 .rack-tile.selected{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 .55rem #e5b84bcc}
-.board-cell .rack-tile{width:88%;height:88%}
+.board-cell .rack-tile{width:88%;height:88%;font-size:clamp(.65rem,1.8vw,1.25rem)}
+.board-cell .rack-tile .tile-points{display:none}
+.board-cell .rack-tile:hover .tile-points{display:block}
 .rack-tools{display:flex;align-items:center;gap:.5rem;margin-bottom:.55rem;color:var(--muted);font-size:.85rem}
 .rack-tools label{margin:0;color:var(--muted);font-size:.85rem}
 .rack-tools select{display:inline-block;width:auto;margin:0;padding:.3rem .45rem;font-size:.85rem}
@@ -38,7 +40,8 @@
 .game-room-header{min-height:4.5rem}.game-room-header::after{line-height:1;text-align:center}
  .participant-spectator .participant-summary-avatar{width:2.2rem;height:2.2rem}.participant-spectator .participant-summary-text{font-size:1.05rem}.participant-spectator .participant-first-line{min-height:2.2rem}
  .participant-player .participant-summary-avatar{width:2.45rem;height:2.45rem}.participant-popup{width:calc(100% - .25rem);margin:.55rem .25rem 0 0;align-items:flex-start}.participant-popup-avatar{display:flex;flex:0 0 4rem;width:4rem;height:4rem;align-self:flex-start}.participant-popup-details{flex:1}
-.leader-actions{border-top:1px solid var(--line);padding-top:.7rem}
+.room-leader-actions{border-top:1px solid var(--line);padding-top:.7rem;margin-top:1rem}
+.room-leader-actions h2{display:block;margin:.2rem 0 .6rem;font-size:1rem}
 .game-room #roomFeed{align-self:start;display:flex;flex-direction:column;overflow:hidden}
 .game-room #roomFeed{height:calc(100% - 4.25rem)}
 .game-room .feed-panel:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0}

@@ -145,6 +145,12 @@ Beispielantwort:
 Die Hand ist kein Bestandteil des öffentlichen Raumstatus. Nach erfolgreicher
 Vergabe ist der Rundenstart nicht erneut möglich.
 
+Der öffentliche Raumstatus enthält während einer aktiven Runde
+`currentTurnParticipantId`. Nur dieser Spieler darf `end_turn` über den
+allgemeinen Aktionsendpunkt senden. Nach einem gültigen Zug wird der Wert auf
+den nächsten Spieler gesetzt; ein Zug außerhalb der Reihenfolge antwortet mit
+`not_your_turn`.
+
 Spielaktionen werden allgemein übertragen:
 
 ```text
@@ -208,6 +214,7 @@ room_not_found
 version_conflict
 room_expired
 round_already_started
+not_your_turn
 name_taken
 room_name_taken
 spectator_requires_existing_room

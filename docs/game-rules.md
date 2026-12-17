@@ -2,6 +2,78 @@
 
 Diese Regeln gelten als gemeinsame Grundlage für alle drei geplanten Spiele.
 
+## Allgemeine klingonische Wortregeln
+
+Diese Regeln gelten für alle Spiele, die klingonische Wörter bilden.
+
+### Mindestlänge und Zusammenhang
+
+- Jede durch einen Zug neu entstehende Wortkombination muss zusammenhängend
+  sein.
+- Eine gültige Kombination umfasst mindestens drei Laut-/Buchstabensteine.
+- Dabei zählen auch bereits liegende, angrenzende Steine. Ein Zug darf also
+  selbst nur einen oder zwei neue Steine legen, wenn die vollständige dadurch
+  entstehende Kombination mindestens drei Steine lang ist.
+- Die Prüfung erfolgt für jede waagerechte und senkrechte Kombination, die der
+  Zug neu bildet.
+- Mehrzeichen-Laute wie `gh`, `tlh`, `ch` und `ng` zählen als jeweils ein
+  Laut-/Buchstabenstein, nicht als mehrere einzelne Zeichen.
+
+### Ausnahmen für kurze Wörter
+
+Einzelne klingonische Wörter mit nur zwei Laut-/Buchstabensteinen können als
+Ausnahme zugelassen werden. Sie werden ausdrücklich in einer zentralen
+Ausnahmetabelle gepflegt und nicht über eine allgemeine Mindestlängenregel
+freigeschaltet.
+
+| Wort | Begründung |
+| --- | --- |
+| `Do` | Zugelassenes kurzes klingonisches Wort |
+| `cha` | Zugelassenes kurzes klingonisches Wort |
+
+Die Zugprüfung muss neben der Mindestlänge und dem Zusammenhang später auch
+die Gültigkeit gegen das klingonische Wörterbuch prüfen.
+
+### Vorläufige formale Wortprüfung
+
+Die folgenden Regeln gelten als erste Arbeitsversion für die formale Prüfung
+gelegter klingonischer Wörter. Sie können später erweitert oder angepasst
+werden und ersetzen keine Wörterbuchprüfung.
+
+Ein Wort wird zunächst in bekannte Lautzeichen zerlegt. `ch`, `gh`, `ng` und
+`tlh` werden jeweils als ein Konsonant behandelt. Anschließend muss es in eine
+oder mehrere zulässige Silben zerlegt werden können.
+
+Für normale Silben gelten vorläufig diese Muster:
+
+```text
+KV
+KVK
+KVrgh
+KVw'
+KVy'
+```
+
+Dabei steht `K` für einen einzelnen Konsonantenlaut und `V` für einen Vokal.
+Die Muster `KVrgh`, `KVw'` und `KVy'` beschreiben Cluster innerhalb derselben
+Silbe. Konsonanten an der Grenze zwischen zwei Silben gelten nicht als Cluster.
+Zusätzlich gelten zunächst diese Einschränkungen:
+
+- `oy` ist nur als besonderes Liebkosungssuffix erlaubt.
+- `w` darf nicht auf `o` oder `u` folgen.
+- `Kow`, `Kuw`, `Kow'` und `Kuw'` werden als explizite Sonderfälle geführt,
+  bis ihre genaue Behandlung abschließend geklärt ist.
+- `qIrq` und `pIqarD` werden als bekannte Eigennamen-Ausnahmen zugelassen.
+
+Die Prüfung soll später mit einem kleinen Parser erfolgen, der die längsten
+Konsonantencluster zuerst behandelt und bei mehrdeutigen Zerlegungen mehrere
+Silbenaufteilungen versuchen kann. Ein einzelner regulärer Ausdruck reicht
+nicht zuverlässig aus.
+
+Die formale Prüfung erkennt nur syntaktisch auffällige Wörter. Ob ein Wort
+tatsächlich existiert, grammatisch korrekt ist und im Spielwörterbuch
+zugelassen wird, entscheidet anschließend eine versionierte Wortliste.
+
 ## Punkteverteilung
 
 Selbstlaute sind keine Punkte wert. Punkte gibt es nur für Mitlaute. Die
@@ -73,7 +145,9 @@ Legen und Bewerten werden noch ergänzt.
 
 Der Spielführer startet jede Runde über die dafür vorgesehene Aktion
 „Runde starten“. Die serverseitige Aktion und der genaue Übergang in den
-Rundenstatus werden noch definiert.
+Rundenstatus sind umgesetzt. Nach dem Start ziehen die Spieler in fester
+Reihenfolge jeweils genau einmal; erst wenn der Zug beendet wurde, ist der
+nächste Spieler an der Reihe.
 
 ### Spielfeld
 
