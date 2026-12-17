@@ -47,3 +47,4 @@
 .room-exit-actions button{margin:0;width:100%}
 @media(max-width:1050px){.game-room #roomFeed{height:auto}.game-room .feed-panel:not([hidden]){display:block}.game-room .feed-scroll{height:12rem;min-height:0}}
 .tile-rack h2{display:none}
+#roll{display:none!important}

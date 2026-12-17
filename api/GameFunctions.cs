@@ -25,6 +25,8 @@ public sealed class GameFunctions
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private const string ApiVersion = "1.0";
     private const string BackendVersion = "2026.12.15-dev";
+    private static readonly IReadOnlyDictionary<string, int> TilePoints = new Dictionary<string, int>(StringComparer.Ordinal) { ["n"] = 1, ["H"] = 1, ["'"] = 1, ["r"] = 2, ["q"] = 2, ["m"] = 2, ["p"] = 2, ["j"] = 2, ["S"] = 2, ["D"] = 2, ["l"] = 2, ["gh"] = 2, ["b"] = 3, ["tlh"] = 3, ["ch"] = 3, ["Q"] = 3, ["v"] = 3, ["ng"] = 3, ["y"] = 3, ["w"] = 3, ["t"] = 3 };
+    private static readonly IReadOnlyDictionary<string, int> TileCounts = new Dictionary<string, int>(StringComparer.Ordinal) { ["n"] = 6, ["H"] = 6, ["'"] = 6, ["r"] = 5, ["q"] = 5, ["m"] = 5, ["p"] = 5, ["j"] = 4, ["S"] = 4, ["D"] = 4, ["l"] = 4, ["gh"] = 4, ["b"] = 3, ["tlh"] = 3, ["ch"] = 3, ["Q"] = 3, ["v"] = 3, ["ng"] = 3, ["y"] = 3, ["w"] = 3, ["t"] = 3 };
 
     public GameFunctions()
     {
@@ -126,6 +128,40 @@ public sealed class GameFunctions
         room = await SetLeader(code, input.ParticipantId);
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    [Function("StartRound")]
+    public async Task<HttpResponseData> StartRound([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/start")] HttpRequestData req, string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var current = await Authenticate(req, code);
+        if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (room.GetBoolean("RoundStarted") == true) return Error(req, HttpStatusCode.Conflict, "round_already_started");
+        room["RoundStarted"] = true;
+        room["GameStatus"] = "active";
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
+        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player"))
+        {
+            participant["HandJson"] = JsonSerializer.Serialize(DrawHand(), JsonOptions);
+            participant["HandGranted"] = true;
+            await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
+        }
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    [Function("GetHand")]
+    public async Task<HttpResponseData> GetHand([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms/{code}/hand")] HttpRequestData req, string code)
+    {
+        var participant = await Authenticate(req, code);
+        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        var tiles = JsonSerializer.Deserialize<IReadOnlyList<TileDto>>(Text(participant, "HandJson") ?? "[]", JsonOptions) ?? Array.Empty<TileDto>();
+        return await Json(req, HttpStatusCode.OK, new PrivateHandDto(tiles, participant.GetBoolean("HandGranted") == true));
     }
 
     [Function("GetState")]
@@ -264,6 +300,20 @@ public sealed class GameFunctions
                 candidates.Add(participant);
         }
         return candidates.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).Select(p => p.RowKey).FirstOrDefault();
+    }
+
+    private static IReadOnlyList<TileDto> DrawHand()
+    {
+        var bag = TileCounts.SelectMany(item => Enumerable.Repeat(item.Key, item.Value)).ToList();
+        var hand = new List<TileDto>();
+        while (hand.Count < 7 && bag.Count > 0)
+        {
+            var index = RandomNumberGenerator.GetInt32(bag.Count);
+            var consonant = bag[index];
+            bag.RemoveAt(index);
+            hand.Add(new(Guid.NewGuid().ToString("N"), consonant, TilePoints[consonant]));
+        }
+        return hand;
     }
 
     private async Task<TableEntity?> Authenticate(HttpRequestData req, string code)

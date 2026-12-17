@@ -28,8 +28,8 @@ removeLegacyAvatarDecorationControls();
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name ist zu lang.',room_required:'Bitte gib einen Raumnamen oder Code ein.',room_name_taken:'Dieser Raumname ist bereits vergeben.',name_taken:'Dieser Name ist bereits aktiv.',name_blocked:'Dieser Name ist nicht verfügbar.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.',managed_claim_invalid:'Der Managed-Avatar-Link ist ungültig.',managed_profile_invalid:'Das Managed-Profil ist momentan nicht verfügbar.',initials_invalid:'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.'};
 const errorTextsEn = {invalid_request:'Please check your input.',display_name_required:'Please enter a player name.',display_name_too_long:'The name is too long.',room_required:'Please enter a room name or code.',room_name_taken:'This room name is already in use.',name_taken:'This player name is already active.',name_blocked:'This name is not available.',room_not_found:'This room code was not found.',player_slots_full:'This room already has six players.',invalid_session:'This session is no longer valid.',forbidden:'This action is not allowed.',signal_unavailable:'The room status is currently unavailable.',managed_claim_invalid:'The managed-avatar link is invalid.',managed_profile_invalid:'The managed profile is currently unavailable.',initials_invalid:'pIqaD initials must contain up to three valid Klingon letters.'};
-Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
-Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',comment_invalid:'The message must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
+Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',round_already_started:'Die Runde wurde bereits gestartet.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
+Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',comment_invalid:'The message must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
 function errorText(error) { const texts=$('uiLanguage')?.value==='en'?errorTextsEn:errorTexts; return texts[error.message] || error.message || (texts===errorTextsEn?'The request could not be processed.':'Die Anfrage konnte nicht verarbeitet werden.'); }
 function markInvalid(id) { const field=$(id); field.classList.add('invalid'); field.setAttribute('aria-invalid','true'); field.focus(); }
 function clearInvalid(id) { const field=$(id); field.classList.remove('invalid'); field.removeAttribute('aria-invalid'); }
@@ -303,6 +303,7 @@ function ensureLeaderActions() {
   leaderActions.hidden = true;
   leaderActions.innerHTML = '<button id="startRound" type="button">Runde starten</button>';
   actions.after(leaderActions);
+  $('startRound').addEventListener('click', startRound);
 }
 function moveLeaveButtonToFeed() {
   const leave = $('leave');
@@ -330,18 +331,20 @@ function show(state) {
   const gameHeader=document.querySelector('.game-room-header'); if(gameHeader)gameHeader.dataset.gameTitle=state.gameKey==='dice'?'SCRABBLE DICE':state.gameKey==='boggle'?'BOGGLE':'SCRABBLE';
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('version').textContent = state.version;
+  $('roll').hidden = true;
   if (state.gameKey === 'dice') {
     $('result').classList.remove('scrabble-board');
     $('result').textContent = state.lastRoll ? `${state.lastRoll} – ${state.lastRoller}` : ($('uiLanguage').value==='en'?'No roll yet':'Noch kein Wurf');
   } else {
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
-    renderRack(state.playerTiles ?? state.hand ?? []);
+    renderRack(session?.hand?.tiles ?? []);
     bindRackInteraction();
     bindBoardInteraction();
   }
   const isLeader = state.participants.some(participant => participant.id === session?.participantId && participant.isLeader);
   $('leaderActions').hidden = !isLeader;
+  $('startRound').disabled = Boolean(session?.hand?.granted || state.gameStatus === 'active');
   requestAnimationFrame(syncFeedHeight);
   const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
   const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(participantMarkup).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(participantMarkup).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
@@ -365,10 +368,24 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
   try {
     const currentProfile=await profile(); saveProfile(currentProfile);
     const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName})}, null);
-    session = nextSession;
+    session = {...nextSession, hand: await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)};
     $('setup').hidden=true; $('room').hidden=false; document.querySelector('main').classList.add('game-room-active'); $('roll').disabled = role !== 'player';
     setError(''); show(session.state); startPolling();
   } catch(e) { if(fallbackPath&&e.message==='room_not_found')return enter(fallbackPath,role,roomName); fail(e); return false; }
+}
+async function startRound() {
+  if (!session) return;
+  const button = $('startRound');
+  if (button) button.disabled = true;
+  try {
+    const state = await call(`/api/rooms/${session.roomCode}/start`, {method:'POST'}, session);
+    const hand = await call(`/api/rooms/${session.roomCode}/hand`, {}, session);
+    session = {...session, state, hand};
+    show(state);
+  } catch (error) {
+    if (button) button.disabled = false;
+    fail(error);
+  }
 }
 async function heartbeat(run) {
   const current=session; if (!current || run!==sessionRun) return;

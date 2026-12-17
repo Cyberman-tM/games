@@ -8,6 +8,8 @@ public record CreateRoomRequest(string DisplayName = "", string Role = "player",
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
+public record TileDto(string Id, string Consonant, int Points);
+public record PrivateHandDto(IReadOnlyList<TileDto> Tiles, bool Granted);
 public record ParticipantDto(string Id, string DisplayName, string Role, bool Online, bool IsLeader, ParticipantProfile? Profile = null);
 public record RoomStateDto(string RoomCode, string RoomName, long Version, int? LastRoll, string? LastRoller, IReadOnlyList<ParticipantDto> Participants, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, IReadOnlyList<CommentDto>? Comments = null, IReadOnlyList<HistoryEventDto>? History = null);
 public record CommentRequest(string Text = "");

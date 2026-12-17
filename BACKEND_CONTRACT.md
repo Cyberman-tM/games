@@ -115,6 +115,36 @@ Der Signal-Blob enthält nur die `roomVersion` und wird direkt vom Client abgefr
 
 ## Allgemeiner Spielvertrag
 
+### Scrabble-Rundenstart und private Hand
+
+Der aktuelle Spielführer darf eine Scrabble-Runde genau einmal starten:
+
+```text
+POST /rooms/{roomCode}/start
+```
+
+Beim Start verteilt der Server jedem Spieler sieben zufällige Mitlaut-Steine.
+Die Hand wird ausschließlich über den authentifizierten privaten Endpunkt des
+jeweiligen Spielers ausgeliefert:
+
+```text
+GET /rooms/{roomCode}/hand
+```
+
+Beispielantwort:
+
+```json
+{
+  "tiles": [
+    { "id": "...", "consonant": "H", "points": 1 }
+  ],
+  "granted": true
+}
+```
+
+Die Hand ist kein Bestandteil des öffentlichen Raumstatus. Nach erfolgreicher
+Vergabe ist der Rundenstart nicht erneut möglich.
+
 Spielaktionen werden allgemein übertragen:
 
 ```text
@@ -177,6 +207,7 @@ forbidden
 room_not_found
 version_conflict
 room_expired
+round_already_started
 name_taken
 room_name_taken
 spectator_requires_existing_room
