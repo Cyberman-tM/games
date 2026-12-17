@@ -32,7 +32,8 @@
 .rack-tile.selected{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 .55rem #e5b84bcc}
 .board-cell .rack-tile{width:88%;height:88%;font-size:clamp(.65rem,1.8vw,1.25rem)}
 .board-cell .rack-tile .tile-points{display:none}
-.board-cell .rack-tile:hover .tile-points{display:block}
+.board-cell .rack-tile:hover .tile-points{display:block;right:auto;left:calc(100% + .35rem);bottom:50%;transform:translateY(50%);z-index:5;padding:.2rem .4rem;border:1px solid var(--gold);border-radius:.25rem;background:#101820;color:var(--gold);font-size:clamp(.85rem,2vw,1.15rem);white-space:nowrap;box-shadow:0 .15rem .35rem #0008}
+.history-letter-existing{opacity:.48}
 .rack-tools{display:flex;align-items:center;gap:.5rem;margin-bottom:.55rem;color:var(--muted);font-size:.85rem}
 .rack-tools label{margin:0;color:var(--muted);font-size:.85rem}
 .rack-tools select{display:inline-block;width:auto;margin:0;padding:.3rem .45rem;font-size:.85rem}

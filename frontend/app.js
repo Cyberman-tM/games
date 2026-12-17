@@ -28,8 +28,8 @@ removeLegacyAvatarDecorationControls();
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name ist zu lang.',room_required:'Bitte gib einen Raumnamen oder Code ein.',room_name_taken:'Dieser Raumname ist bereits vergeben.',name_taken:'Dieser Name ist bereits aktiv.',name_blocked:'Dieser Name ist nicht verfügbar.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.',managed_claim_invalid:'Der Managed-Avatar-Link ist ungültig.',managed_profile_invalid:'Das Managed-Profil ist momentan nicht verfügbar.',initials_invalid:'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.'};
 const errorTextsEn = {invalid_request:'Please check your input.',display_name_required:'Please enter a player name.',display_name_too_long:'The name is too long.',room_required:'Please enter a room name or code.',room_name_taken:'This room name is already in use.',name_taken:'This player name is already active.',name_blocked:'This name is not available.',room_not_found:'This room code was not found.',player_slots_full:'This room already has six players.',invalid_session:'This session is no longer valid.',forbidden:'This action is not allowed.',signal_unavailable:'The room status is currently unavailable.',managed_claim_invalid:'The managed-avatar link is invalid.',managed_profile_invalid:'The managed profile is currently unavailable.',initials_invalid:'pIqaD initials must contain up to three valid Klingon letters.'};
-Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',round_already_started:'Die Runde wurde bereits gestartet.',not_your_turn:'Du bist noch nicht an der Reihe.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
-Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',not_your_turn:'It is not your turn yet.',comment_invalid:'The message must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
+Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',round_already_started:'Die Runde wurde bereits gestartet.',not_your_turn:'Du bist noch nicht an der Reihe.',invalid_word_form:'Das gelegte Wort entspricht keinem gültigen klingonischen Silbenmuster.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
+Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',comment_invalid:'The message must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
 function errorText(error) { const texts=$('uiLanguage')?.value==='en'?errorTextsEn:errorTexts; return texts[error.message] || error.message || (texts===errorTextsEn?'The request could not be processed.':'Die Anfrage konnte nicht verarbeitet werden.'); }
 function markInvalid(id) { const field=$(id); field.classList.add('invalid'); field.setAttribute('aria-invalid','true'); field.focus(); }
 function clearInvalid(id) { const field=$(id); field.classList.remove('invalid'); field.removeAttribute('aria-invalid'); }
@@ -82,9 +82,14 @@ function roomUrl(code) { const url=new URL(location.href);url.searchParams.set('
 async function copyRoomLink() { if(!session)return; const button=$('copyRoomLink');const en=$('uiLanguage').value==='en';try { const value=roomUrl(session.roomCode);if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else {const field=document.createElement('textarea');field.value=value;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();}button.textContent=en?'Copied':'Kopiert';setTimeout(()=>{if(button)button.textContent=en?'Copy link':'Link kopieren';},1600);} catch { setError(en?'The room link could not be copied.':'Der Raumlink konnte nicht kopiert werden.',true); } }
 function feedTabLabel(id,text) { const button=$(id);if(button?.firstChild)button.firstChild.textContent=`${text} `; }
 function updateFeedTabs() { const chatActive=feedTab==='chat';$('chatTab').classList.toggle('active',chatActive);$('historyTab').classList.toggle('active',!chatActive);$('chatTab').setAttribute('aria-selected',chatActive?'true':'false');$('historyTab').setAttribute('aria-selected',chatActive?'false':'true');$('chatPanel').hidden=!chatActive;$('historyPanel').hidden=chatActive;for(const kind of ['chat','history']){const badge=$(kind==='chat'?'chatUnread':'historyUnread');badge.textContent=feedUnread[kind];badge.hidden=feedUnread[kind]===0;}}
-function renderFeed(state) { if(feedRoomCode!==state.roomCode){feedRoomCode=state.roomCode;feedUnread={chat:0,history:0};feedCounts={chat:0,history:0};feedTab='chat';}const comments=Array.isArray(state.comments)?state.comments:[];const history=Array.isArray(state.history)?state.history:[];if(comments.length>feedCounts.chat&&feedTab!=='chat')feedUnread.chat+=comments.length-feedCounts.chat;if(history.length>feedCounts.history&&feedTab!=='history')feedUnread.history+=history.length-feedCounts.history;feedCounts={chat:comments.length,history:history.length};const chatBox=$('chatMessages');const historyBox=$('historyEntries');chatBox.innerHTML=comments.length?comments.slice().reverse().map(item=>{const color=/^#[0-9a-f]{6}$/i.test(item.color||'')?item.color:'';return `<p${color?` style="color:${color}"`:''}><strong>${escapeHtml(item.displayName||'')}</strong>: ${escapeHtml(item.text||'')}</p>`;}).join(''):'<p class="empty">Noch keine Chatnachrichten.</p>';historyBox.innerHTML=history.length?history.slice().reverse().map(item=>`<p>${historyHeading(item)}${escapeHtml(item.displayName||'')?' · '+escapeHtml(item.displayName):''} · ${escapeHtml(historyLabel(item))}</p>`).join(''):'<p class="empty">Noch keine Historieneinträge.</p>';$('downloadHistory').disabled=!history.length;updateFeedTabs();}
+function renderFeed(state) { if(feedRoomCode!==state.roomCode){feedRoomCode=state.roomCode;feedUnread={chat:0,history:0};feedCounts={chat:0,history:0};feedTab='chat';}const comments=Array.isArray(state.comments)?state.comments:[];const history=Array.isArray(state.history)?state.history:[];if(comments.length>feedCounts.chat&&feedTab!=='chat')feedUnread.chat+=comments.length-feedCounts.chat;if(history.length>feedCounts.history&&feedTab!=='history')feedUnread.history+=history.length-feedCounts.history;feedCounts={chat:comments.length,history:history.length};const chatBox=$('chatMessages');const historyBox=$('historyEntries');chatBox.innerHTML=comments.length?comments.slice().reverse().map(item=>{const color=/^#[0-9a-f]{6}$/i.test(item.color||'')?item.color:'';return `<p${color?` style="color:${color}"`:''}><strong>${escapeHtml(item.displayName||'')}</strong>: ${escapeHtml(item.text||'')}</p>`;}).join(''):'<p class="empty">Noch keine Chatnachrichten.</p>';historyBox.innerHTML=history.length?history.slice().reverse().map(item=>{const parts=[historyHeading(item),escapeHtml(item.displayName||'')].filter(Boolean);return `<p>${parts.length?`${parts.join(' · ')} · `:''}${historyLabelMarkup(item,state)}</p>`;}).join(''):'<p class="empty">Noch keine Historieneinträge.</p>';$('downloadHistory').disabled=!history.length;updateFeedTabs();}
 function historyHeading(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; const move=data.move??item.move; const round=data.round??item.round; if(move!=null)return `<strong>Zug ${escapeHtml(move)}${round!=null?` · Runde ${escapeHtml(round)}`:''}</strong>`; if(round!=null)return `<strong>Runde ${escapeHtml(round)}</strong>`; return ''; }
-function historyLabel(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.word||data.word){const word=item.word??data.word;const points=item.points??data.points;return points===undefined?String(word):`${word} · ${points} P`;} if(item.type==='roll')return `Wurf: ${data.value??''}`; return item.type||'Ereignis'; }
+function historyBoardWord(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const newTiles=Array.isArray(data.tiles)?data.tiles:[]; if(!newTiles.length)return data.word||item.word||''; const board=new Map(); const itemSequence=Number(item.sequence)||Number.MAX_SAFE_INTEGER; for(const entry of (state?.history||[])){if((Number(entry.sequence)||0)>itemSequence)continue;const entryData=entry.data&&typeof entry.data==='object'?entry.data:{};for(const tile of (Array.isArray(entryData.tiles)?entryData.tiles:[])){if(Number.isFinite(Number(tile.row))&&Number.isFinite(Number(tile.column)))board.set(`${tile.row}:${tile.column}`,tile);}} const sameRow=newTiles.every(tile=>Number(tile.row)===Number(newTiles[0].row)); const sameColumn=newTiles.every(tile=>Number(tile.column)===Number(newTiles[0].column)); let direction=sameRow?'horizontal':sameColumn?'vertical':null; if(!direction){const tile=newTiles[0];const horizontal=[-1,1].some(offset=>board.has(`${tile.row}:${Number(tile.column)+offset}`)); direction=horizontal?'horizontal':'vertical';} const row=Number(newTiles[0].row);const column=Number(newTiles[0].column);let start=direction==='horizontal'?column:row;const fixed=direction==='horizontal'?row:column;while(board.has(direction==='horizontal'?`${fixed}:${start-1}`:`${start-1}:${fixed}`))start-=1;const faces=[];for(let position=start;;position+=1){const key=direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`;const tile=board.get(key);if(!tile)break;faces.push(tile.face||'');}return faces.join('')||data.word||item.word||''; }
+const scrabbleScoreRules = Object.freeze({countExistingTiles:false,boardMultipliers:{}});
+function calculateMovePoints(item, state, rules = scrabbleScoreRules) { const data=item.data&&typeof item.data==='object'?item.data:{}; const newTiles=Array.isArray(data.tiles)?data.tiles:[]; let tiles=newTiles; if(rules.countExistingTiles&&newTiles.length){const board=new Map();const sequence=Number(item.sequence)||Number.MAX_SAFE_INTEGER;for(const entry of (state?.history||[])){if((Number(entry.sequence)||0)>sequence)continue;const entryData=entry.data&&typeof entry.data==='object'?entry.data:{};for(const tile of (Array.isArray(entryData.tiles)?entryData.tiles:[]))board.set(`${tile.row}:${tile.column}`,tile);}const sameRow=newTiles.every(tile=>Number(tile.row)===Number(newTiles[0].row));const direction=sameRow?'horizontal':'vertical';const fixed=direction==='horizontal'?Number(newTiles[0].row):Number(newTiles[0].column);let position=direction==='horizontal'?Number(newTiles[0].column):Number(newTiles[0].row);while(board.has(direction==='horizontal'?`${fixed}:${position-1}`:`${position-1}:${fixed}`))position-=1;tiles=[];for(;board.has(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);position++)tiles.push(board.get(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`));}return tiles.reduce((total,tile)=>{const base=tileVowels.includes(tile.face)?0:(tilePointValues[tile.consonant]??0);const multiplier=Number(rules.boardMultipliers?.[`${tile.row}:${tile.column}`]??1);return total+base*(Number.isFinite(multiplier)?multiplier:1);},0); }
+function historyBoardLine(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const newTiles=Array.isArray(data.tiles)?data.tiles:[]; if(!newTiles.length)return []; const board=new Map();const sequence=Number(item.sequence)||Number.MAX_SAFE_INTEGER;for(const entry of (state?.history||[])){if((Number(entry.sequence)||0)>sequence)continue;const entryData=entry.data&&typeof entry.data==='object'?entry.data:{};for(const tile of (Array.isArray(entryData.tiles)?entryData.tiles:[]))board.set(`${tile.row}:${tile.column}`,tile);}const newKeys=new Set(newTiles.map(tile=>`${tile.row}:${tile.column}`));const sameRow=newTiles.every(tile=>Number(tile.row)===Number(newTiles[0].row));const direction=sameRow?'horizontal':'vertical';const fixed=direction==='horizontal'?Number(newTiles[0].row):Number(newTiles[0].column);let position=direction==='horizontal'?Number(newTiles[0].column):Number(newTiles[0].row);while(board.has(direction==='horizontal'?`${fixed}:${position-1}`:`${position-1}:${fixed}`))position-=1;const line=[];for(;board.has(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);position++){const tile=board.get(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);line.push({...tile,isNew:newKeys.has(`${tile.row}:${tile.column}`)});}return line; }
+function historyLabelMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.word||data.word){const line=historyBoardLine(item,state);const word=line.length?line.map(tile=>`<span class="history-letter${tile.isNew?'':' history-letter-existing'}">${escapeHtml(tile.face||'')}</span>`).join(''):escapeHtml(historyBoardWord(item,state));return `${word} · ${calculateMovePoints(item,state)} P`;}return escapeHtml(historyLabel(item,state)); }
+function historyLabel(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.word||data.word){const word=historyBoardWord(item,state);return `${word} · ${calculateMovePoints(item,state)} P`;} if(item.type==='roll')return `Wurf: ${data.value??''}`; return item.type||'Ereignis'; }
 function selectFeedTab(tab) { feedTab=tab;feedUnread[tab]=0;updateFeedTabs(); }
 async function submitComment(event) { event.preventDefault(); const input=$('chatInput');const text=input.value.trim();if(!text||!session)return;const button=$('chatForm').querySelector('button');input.disabled=true;button.disabled=true;try { const comment=await call(`/api/rooms/${session.roomCode}/comments`,{method:'POST',body:JSON.stringify({text})},session);session={...session,state:{...session.state,comments:[...(session.state.comments||[]),comment]}};input.value='';show(session.state); } catch(e) { fail(e); } finally { input.disabled=false;button.disabled=false;input.focus(); } }
 function downloadHistory() { const history=Array.isArray(session?.state?.history)?session.state.history:[];if(!history.length)return;const rows=[['Sequenz','Spieler','Ereignis'],...history.map(item=>[item.sequence??'',item.displayName??'',historyLabel(item)])];const csv=rows.map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(',')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([`\ufeff${csv}`],{type:'text/csv;charset=utf-8'}));link.download=`${session.roomCode}-historie.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
@@ -163,6 +168,29 @@ function renderScrabbleBoard() {
   });
   board.replaceChildren(grid);
 }
+function renderHistoryTiles(history) {
+  const entries = (Array.isArray(history) ? history : []).filter(item => item.type === 'word');
+  const latestSequence = entries.reduce((latest, item) => Math.max(latest, Number(item.sequence) || 0), 0);
+  for (const entry of entries) {
+    const data = entry.data && typeof entry.data === 'object' ? entry.data : {};
+    for (const tileData of (Array.isArray(data.tiles) ? data.tiles : [])) {
+      const cell = [...document.querySelectorAll('.board-cell')].find(item => Number(item.dataset.boardRow) === Number(tileData.row) && Number(item.dataset.boardColumn) === Number(tileData.column));
+      if (!cell) continue;
+      let tile = cell.querySelector('.rack-tile');
+      if (!tile) {
+        tile = createRackTile({id:`history-${entry.sequence}-${tileData.row}-${tileData.column}`, consonant:tileData.consonant});
+        const faceIndex = [tileData.consonant, ...tileVowels].indexOf(tileData.face);
+        tile.dataset.faceIndex = String(faceIndex >= 0 ? faceIndex : 0);
+        updateTileFace(tile);
+        tile.classList.add('placed-tile', 'committed-tile');
+        tile.draggable = false;
+        cell.append(tile);
+      }
+      tile.dataset.historySequence = String(entry.sequence ?? '');
+      tile.classList.toggle('history-tile', Number(entry.sequence) !== latestSequence);
+    }
+  }
+}
 const tileVowels = ['a', 'e', 'I', 'o', 'u'];
 const tilePointValues = { n: 1, H: 1, "'": 1, r: 2, q: 2, m: 2, p: 2, j: 2, S: 2, D: 2, l: 2, gh: 2, b: 3, tlh: 3, ch: 3, Q: 3, v: 3, ng: 3, y: 3, w: 3, t: 3 };
 let rackTiles = [];
@@ -183,6 +211,7 @@ function clearTileSelection() {
   document.querySelectorAll('.board-cell.board-target,.board-cell.board-hover').forEach(cell => cell.classList.remove('board-target', 'board-hover'));
 }
 function selectTile(tile) {
+  if (tile.classList.contains('committed-tile')) return;
   const players = session?.state?.participants?.filter(player => player.role === 'player' && player.online) ?? [];
   const storedTurn = session?.state?.currentTurnParticipantId;
   const currentTurn = storedTurn && players.some(player => player.id === storedTurn) ? storedTurn : (session?.state?.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
@@ -208,13 +237,14 @@ function placeTile(cell) {
   clearTileSelection();
   updateTurnButton();
 }
-function returnTileToRack(tile) {
+function returnTileToRack(tile, targetSlot = null) {
   if (!tile.classList.contains('placed-tile') || tile.classList.contains('committed-tile')) return;
   placedTiles = placedTiles.filter(item => item.tile !== tile);
   tile.classList.remove('placed-tile');
   rackTiles.push(tile._tileData);
-  const slot = [...document.querySelectorAll('.rack-slot')].find(item => !item.querySelector('.rack-tile'));
+  const slot = (targetSlot && !targetSlot.querySelector('.rack-tile')) || [...document.querySelectorAll('.rack-slot')].find(item => !item.querySelector('.rack-tile'));
   if (slot) slot.append(tile);
+  clearTileSelection();
   updateTurnButton();
 }
 function createRackTile(tileData) {
@@ -234,6 +264,10 @@ function createRackTile(tileData) {
   }, {passive: false});
   tile.addEventListener('click', () => selectTile(tile));
   tile.addEventListener('dragstart', event => {
+    if (tile.classList.contains('committed-tile')) {
+      event.preventDefault();
+      return;
+    }
     selectTile(tile);
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setDragImage(tile, tile.offsetWidth / 2, -8);
@@ -274,6 +308,10 @@ function bindRackInteraction() {
     const slot = event.target.closest('.rack-slot');
     if (!slot || !selectedTile) return;
     event.preventDefault();
+    if (selectedTile.classList.contains('placed-tile')) {
+      returnTileToRack(selectedTile, slot);
+      return;
+    }
     const source = rackTiles.indexOf(selectedTile._tileData);
     const target = [...rack.querySelectorAll('.rack-slot')].indexOf(slot);
     if (source < 0 || target < 0) return;
@@ -368,11 +406,15 @@ async function submitTurn() {
   const button = $('endTurn');
   if (button) button.disabled = true;
   try {
-    const state = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({type:'end_turn',payload:{word,tiles}})}, session);
+    const points = calculateMovePoints({data:{tiles}}, session.state);
+    const state = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({type:'end_turn',payload:{word,points,tiles}})}, session);
     const placedData = new Set(placedTiles.map(item => item.tile._tileData));
     const hand = session.hand ? {...session.hand,tiles:(session.hand.tiles || []).filter(tile => !placedData.has(tile))} : session.hand;
     session = {...session,state,hand};
-    placedTiles.forEach(item => item.tile.classList.add('committed-tile'));
+    placedTiles.forEach(item => {
+      item.tile.classList.add('committed-tile');
+      item.tile.draggable = false;
+    });
     placedTiles = [];
     show(state);
   } catch (error) {
@@ -424,6 +466,7 @@ function show(state) {
   } else {
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
+    renderHistoryTiles(state.history);
     if (session?.hand) renderRack(placedTiles.length ? rackTiles : (session.hand.tiles ?? []));
     bindRackInteraction();
     bindBoardInteraction();

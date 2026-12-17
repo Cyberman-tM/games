@@ -180,7 +180,7 @@ public sealed class GameFunctions
         if (!input.Payload.TryGetProperty("word", out var wordValue) || string.IsNullOrWhiteSpace(wordValue.GetString())) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var word = wordValue.GetString()!.Trim();
         if (word.Length > 200) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
-        var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, tiles }) : JsonSerializer.SerializeToElement(new { word });
+        var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, points = CalculateMovePoints(tiles), tiles }) : JsonSerializer.SerializeToElement(new { word, points = 0 });
         var currentTurnId = Text(room, "CurrentTurnParticipantId");
         if (string.IsNullOrWhiteSpace(currentTurnId))
         {
@@ -493,6 +493,24 @@ public sealed class GameFunctions
             catch (RequestFailedException) { }
         }
         return result.OrderBy(item => item.Sequence).TakeLast(200).ToArray();
+    }
+
+    private static int CalculateMovePoints(JsonElement tiles, bool countExistingTiles = false, IReadOnlyDictionary<string, int>? boardMultipliers = null)
+    {
+        if (tiles.ValueKind != JsonValueKind.Array) return 0;
+        var vowels = new[] { "a", "e", "I", "o", "u" };
+        var total = 0;
+        foreach (var tile in tiles.EnumerateArray())
+        {
+            var consonant = tile.TryGetProperty("consonant", out var consonantValue) ? consonantValue.GetString() : null;
+            var face = tile.TryGetProperty("face", out var faceValue) ? faceValue.GetString() : null;
+            if (string.IsNullOrWhiteSpace(consonant) || vowels.Contains(face, StringComparer.Ordinal)) continue;
+            var value = TilePoints.TryGetValue(consonant, out var points) ? points : 0;
+            var position = tile.TryGetProperty("row", out var row) && tile.TryGetProperty("column", out var column) ? $"{row}:{column}" : "";
+            var multiplier = boardMultipliers?.TryGetValue(position, out var configured) == true ? configured : 1;
+            total += value * multiplier;
+        }
+        return total;
     }
 
     private async Task<HistoryEventDto?> AppendHistory(string code, TableEntity room, string type, string? gameKey, string? gameId, string? actorId, string? displayName, JsonElement data)
