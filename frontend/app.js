@@ -411,7 +411,10 @@ async function setStarter() {
     const state = await call(`/api/rooms/${session.roomCode}/starter`, {method:'POST', body:JSON.stringify({word})}, session);
     session = {...session, state};
     show(state);
-  } catch (error) { fail(error); }
+  } catch (error) {
+    console.error('[Starterstein-Fehler]', {word, status:error.status ?? null, message:error.message, error});
+    fail(error);
+  }
 }
 function ensureTurnActions() {
   if ($('endTurn')) return;
