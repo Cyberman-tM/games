@@ -583,7 +583,7 @@ public sealed class GameFunctions
         {
             var json = JsonSerializer.SerializeToElement(tile, JsonOptions);
             using var document = JsonDocument.Parse(json.GetRawText());
-            var values = document.RootElement.EnumerateObject().ToDictionary(property => property.Name, property => property.Value);
+            var values = document.RootElement.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());
             values["row"] = JsonSerializer.SerializeToElement(start + index);
             return (object)values;
         });
