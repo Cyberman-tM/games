@@ -153,6 +153,8 @@ public sealed class GameFunctions
         // the turn owner so the no-starter path does not write with a stale ETag.
         room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
         room["CurrentTurnParticipantId"] = players.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).FirstOrDefault()?.RowKey ?? "";
+        room["StartedAt"] = DateTimeOffset.UtcNow;
+        SetTurnDeadline(room, DateTimeOffset.UtcNow);
         var bag = CreateBag(tileSet);
         foreach (var participant in players)
         {
@@ -237,6 +239,7 @@ public sealed class GameFunctions
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(participant, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        room = await ExpireTurnIfNeeded(code, room);
         var input = await JsonSerializer.DeserializeAsync<GameActionRequest>(req.Body, JsonOptions) ?? new();
         if (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var submittedWords = new List<(string Word, JsonElement Tiles)>();
@@ -305,6 +308,7 @@ public sealed class GameFunctions
         var ordered = turnPlayers.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).ToList();
         var currentIndex = ordered.FindIndex(p => p.RowKey == participant.RowKey);
         room["CurrentTurnParticipantId"] = ordered.Count == 0 ? "" : ordered[(currentIndex + 1 + ordered.Count) % ordered.Count].RowKey;
+        SetTurnDeadline(room, DateTimeOffset.UtcNow);
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
         await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
@@ -319,6 +323,7 @@ public sealed class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        room = await ExpireTurnIfNeeded(code, room);
         await Touch(participant);
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
@@ -330,6 +335,7 @@ public sealed class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        room = await ExpireTurnIfNeeded(code, room);
         await Touch(participant);
         return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), ApiVersion, BackendVersion, room.GetInt64("CommentSequence") ?? 0, room.GetInt64("HistorySequence") ?? 0));
     }
@@ -350,6 +356,7 @@ public sealed class GameFunctions
             var nextPlayers = new List<TableEntity>();
             await foreach (var candidate in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) nextPlayers.Add(candidate);
             room["CurrentTurnParticipantId"] = nextPlayers.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).FirstOrDefault()?.RowKey ?? "";
+            SetTurnDeadline(room, DateTimeOffset.UtcNow);
             room["Version"] = Version(room) + 1;
             await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
         }
@@ -392,6 +399,7 @@ public sealed class GameFunctions
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
+        if (input.TurnTimeLimitMinutes is < 0 or > 60) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode) ? RuleCode.Default : input.RulesCode.Trim();
         if (code is null && (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
@@ -408,7 +416,7 @@ public sealed class GameFunctions
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId)) return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
-            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["RulesCode"] = rulesCode, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
+            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["RulesCode"] = rulesCode, ["TurnTimeLimitSeconds"] = input.TurnTimeLimitMinutes * 60, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
             return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, token, await State(code, (await rooms.GetEntityAsync<TableEntity>("room", code)).Value), ApiVersion, BackendVersion));
@@ -554,6 +562,33 @@ public sealed class GameFunctions
         await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
     }
 
+    private static int TurnTimeLimitSeconds(TableEntity room) => room.TryGetValue("TurnTimeLimitSeconds", out var value) && value is int seconds ? Math.Max(0, seconds) : 0;
+
+    private static void SetTurnDeadline(TableEntity room, DateTimeOffset now)
+    {
+        var limit = TurnTimeLimitSeconds(room);
+        if (limit > 0 && !string.IsNullOrWhiteSpace(Text(room, "CurrentTurnParticipantId"))) room["TurnDeadline"] = now.AddSeconds(limit);
+        else room.Remove("TurnDeadline");
+    }
+
+    private async Task<TableEntity> ExpireTurnIfNeeded(string code, TableEntity room)
+    {
+        var deadline = room.GetDateTimeOffset("TurnDeadline");
+        var currentId = Text(room, "CurrentTurnParticipantId");
+        if (TurnTimeLimitSeconds(room) <= 0 || deadline is null || deadline > DateTimeOffset.UtcNow || string.IsNullOrWhiteSpace(currentId)) return room;
+        var players = new List<TableEntity>();
+        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) players.Add(player);
+        var ordered = players.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).ToList();
+        var currentIndex = ordered.FindIndex(p => p.RowKey == currentId);
+        if (currentIndex < 0 || ordered.Count == 0) return room;
+        var next = ordered[(currentIndex + 1) % ordered.Count];
+        room["CurrentTurnParticipantId"] = next.RowKey;
+        SetTurnDeadline(room, DateTimeOffset.UtcNow);
+        var data = JsonSerializer.SerializeToElement(new { reason = "time_expired", skippedParticipantId = currentId, timeLimitSeconds = TurnTimeLimitSeconds(room) }, JsonOptions);
+        await AppendHistory(code, room, "timeout", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", currentId, Text(ordered[currentIndex], "DisplayName"), data);
+        return room;
+    }
+
     private async Task<RoomStateDto> State(string code, TableEntity room)
     {
         var list = new List<ParticipantDto>();
@@ -567,7 +602,7 @@ public sealed class GameFunctions
         JsonElement? starter = null;
         var starterJson = Text(room, "StarterJson");
         if (!string.IsNullOrWhiteSpace(starterJson)) using (var document = JsonDocument.Parse(starterJson)) starter = document.RootElement.Clone();
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room));
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"));
     }
 
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)

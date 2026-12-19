@@ -11,6 +11,8 @@ localStorage.removeItem('klingon-session');
 let session = null;
 let sessionRun = 0;
 let roomListTimer = null;
+let roomClockTimer = null;
+let roomTimerDeadlineRequested = null;
 let savedGravatarHash = null;
 let managedAvatar = null;
 let managedName = null;
@@ -106,6 +108,7 @@ function fillProfile(profile) { ensureCommentColorPicker();
   $('country').value = profile.country || '';
   $('name').disabled = avatar.type === 'managed';
   updateAvatarConfigurationVisibility();
+  updateLandingAvatarPreview();
 }
 async function gravatarHash(email) { const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase())); return [...new Uint8Array(data)].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
 async function profile() { const type=$('avatarType').value; const email=$('gravatarEmail').value.trim(); const hash=type==='gravatar'?(email?await gravatarHash(email):savedGravatarHash):null; const avatar=type==='managed'&&managedAvatar?managedAvatar:{type,gravatarHash:hash||null,initials:type==='initials'?$('initials').value.trim().slice(0,12):null,motif:type==='motif'?$('avatarMotif').value:null,font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground').value}; return {name:type==='managed'&&managedName?managedName:$('name').value.trim(),avatar,discord:$('discord').value.trim()||null,color:$('colorEnabled')?.checked?$('color').value:null,language:$('playerLanguage').value,country:$('country').value.trim()||null}; }
@@ -144,7 +147,7 @@ function historyBoardLine(item, state) { const data=item.data&&typeof item.data=
 function historyWordMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const line=historyBoardLine(item,state); const plainWord=line.length?line.map(tile=>tile.face||'').join(''):String(data.word||item.word||historyBoardWord(item,state)); const word=line.length?line.map(tile=>`<span class="history-letter${tile.isNew?'':' history-letter-existing'}">${escapeHtml(tile.face||'')}</span>`).join(''):escapeHtml(plainWord); const dictionary=data.dictionary&&typeof data.dictionary==='object'?data.dictionary:{}; const url=document.documentElement.lang==='en'?dictionary.wikiUrlEn:dictionary.wikiUrlDe; const translation=document.documentElement.lang==='en'?dictionary.english:dictionary.german; const partOfSpeech=typeof dictionary.partOfSpeech==='string'?dictionary.partOfSpeech.split(':')[0]:''; const popupText=`${plainWord}${partOfSpeech?` (${partOfSpeech})`:''}${translation?`: ${translation}`:''}`; const popup=`<span class="history-word-popup" role="tooltip">${escapeHtml(popupText)}</span>`; if(typeof url!=='string'||!/^https:\/\//i.test(url))return word; return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`; }
 function historyLabelMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.type==='starter'||item.word||data.word)return historyWordMarkup(item,state);return escapeHtml(historyLabel(item,state)); }
 function historyPointsMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.type==='starter')return 'Starterstein';if(item.word||data.word)return `${calculateMovePoints(item,state)} P`;return ''; }
-function historyLabel(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.word||data.word){const word=historyBoardWord(item,state);return `${word} · ${calculateMovePoints(item,state)} P`;} if(item.type==='roll')return `Wurf: ${data.value??''}`; return item.type||'Ereignis'; }
+function historyLabel(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.word||data.word){const word=historyBoardWord(item,state);return `${word} · ${calculateMovePoints(item,state)} P`;} if(item.type==='roll')return `Wurf: ${data.value??''}`; if(item.type==='timeout')return 'Zeit abgelaufen'; return item.type||'Ereignis'; }
 function selectFeedTab(tab) { feedTab=tab;feedUnread[tab]=0;updateFeedTabs(); }
 async function submitComment(event) { event.preventDefault(); const input=$('chatInput');const text=input.value.trim();if(!text||!session)return;const button=$('chatForm').querySelector('button');input.disabled=true;button.disabled=true;try { const comment=await call(`/api/rooms/${session.roomCode}/comments`,{method:'POST',body:JSON.stringify({text})},session);session={...session,state:{...session.state,comments:[...(session.state.comments||[]),comment]}};input.value='';show(session.state); } catch(e) { fail(e); } finally { input.disabled=false;button.disabled=false;input.focus(); } }
 function downloadHistory() { const history=Array.isArray(session?.state?.history)?session.state.history:[];if(!history.length)return;const rows=[['Sequenz','Spieler','Ereignis'],...history.map(item=>[item.sequence??'',item.displayName??'',historyLabel(item)])];const csv=rows.map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(',')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([`\ufeff${csv}`],{type:'text/csv;charset=utf-8'}));link.download=`${session.roomCode}-historie.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
@@ -169,7 +172,10 @@ function avatarMarkup(profile) { const avatar=profile?.avatar||{}; if((avatar.ty
 function ensureMilitaryPreset() { const panel=$('avatarColorPicker')?.closest('.avatar-colors'); if(!panel)return; let button=panel.querySelector('[data-avatar-preset="military"]'); if(button){button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';return;} button=document.createElement('button');button.type='button';button.dataset.avatarPreset='military';button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset('military');});panel.querySelector('.avatar-color-presets')?.append(button); }
 const applyAvatarOptionsOriginal=applyAvatarOptions;
 applyAvatarOptions=function(){applyAvatarOptionsOriginal();const select=$('avatarBackground');if(select&&!select.querySelector('option[value="military"]')){const option=new Option(document.documentElement.lang==='en'?'Military green':'Militärgrün','military');select.append(option);}ensureMilitaryPreset();};
-function updateAvatarPreview() { const target=$('avatarPreview'); if(!target)return; const type=$('avatarType').value; const avatar=type==='managed'&&managedAvatar?managedAvatar:{type,initials:$('initials').value.trim().slice(0,12),motif:type==='motif'?$('avatarMotif').value:'trefoil',font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground').value,gravatarHash:savedGravatarHash}; target.innerHTML=avatarMarkup({avatar})||'<span class="avatar-preview-placeholder" aria-hidden="true"></span>'; }
+function currentAvatarPreview() { const type=$('avatarType')?.value||'none'; return type==='managed'&&managedAvatar?managedAvatar:{type,initials:$('initials')?.value.trim().slice(0,12),motif:type==='motif'?$('avatarMotif')?.value:'trefoil',font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground')?.value||'steel',gravatarHash:savedGravatarHash}; }
+function ensureLandingAvatarPreview() { const nameLabel=$('name')?.closest('label'); if(!nameLabel||$('landingAvatarPreview'))return; const preview=document.createElement('div'); preview.id='landingAvatarPreview'; preview.className='landing-avatar-preview'; preview.setAttribute('aria-label','Avatar-Vorschau'); nameLabel.after(preview); }
+function updateLandingAvatarPreview() { ensureLandingAvatarPreview(); const target=$('landingAvatarPreview'); if(!target)return; const markup=avatarMarkup({avatar:currentAvatarPreview()}); target.hidden=!markup; target.innerHTML=markup; }
+function updateAvatarPreview() { const target=$('avatarPreview'); if(!target)return; target.innerHTML=avatarMarkup({avatar:currentAvatarPreview()})||'<span class="avatar-preview-placeholder" aria-hidden="true"></span>'; updateLandingAvatarPreview(); }
 const languageFlagCodes = {de:'de',en:'gb'};
 const klingonFlag = 'https://commons.wikimedia.org/wiki/Special:FilePath/Klingon%20Empire%20Flag.svg';
 function flag(code, language = false) { const raw=String(code||'').trim().toLowerCase(); const value=raw.toUpperCase(); const flagCode=language?(raw==='tlh'?null:languageFlagCodes[raw]):(/^[a-z]{2}$/.test(raw)?raw:null); const url=raw==='tlh'&&language?klingonFlag:(flagCode?`https://flagcdn.com/w40/${flagCode}.png`:null); if(!url)return ''; const label=escapeHtml(language?`Sprache ${code}`:`Land ${value}`); return `<span class="participant-flag" role="img" aria-label="${label}" title="${label}"><img class="language-flag" src="${url}" alt="${label}"></span>`; }
@@ -461,6 +467,49 @@ function ensureLeaderActions() {
   $('startRound').addEventListener('click', startRound);
   $('setStarter').addEventListener('click', setStarter);
 }
+function ensureRoomControls() {
+  const entry = document.querySelector('.room-entry-row');
+  if (entry && !$('turnTimeLimitMinutes')) {
+    const label = document.createElement('label');
+    label.textContent = 'Zugzeitlimit in Minuten ';
+    const input = document.createElement('input');
+    input.id = 'turnTimeLimitMinutes'; input.type = 'number'; input.min = '0'; input.max = '60'; input.step = '1'; input.placeholder = 'optional';
+    label.append(input); entry.append(label);
+  }
+  const left = document.querySelector('.room-players');
+  if (left && !$('turnInfo')) { const info = document.createElement('div'); info.id = 'turnInfo'; info.className = 'room-shoulder-info'; info.hidden = true; left.prepend(info); }
+  const right = $('roomFeed');
+  if (right && !$('gameInfo')) { const info = document.createElement('div'); info.id = 'gameInfo'; info.className = 'room-shoulder-info'; info.hidden = true; right.prepend(info); }
+}
+function formatDuration(seconds) { const value = Math.max(0, Math.floor(Number(seconds) || 0)); return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
+function renderRoomInfo(state) {
+  ensureRoomControls();
+  const visible = state?.gameKey !== 'dice';
+  const left = $('turnInfo'); const right = $('gameInfo');
+  if (!left || !right) return;
+  left.hidden = right.hidden = !visible;
+  if (!visible) { if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } return; }
+  const players = state.participants?.filter(item => item.role === 'player') || [];
+  const current = players.find(item => item.id === state.currentTurnParticipantId);
+  const name = current?.displayName || (state.gameStatus === 'active' ? 'noch niemand' : 'Runde noch nicht gestartet');
+  const render = () => {
+    const deadline = state.turnDeadline ? new Date(state.turnDeadline).getTime() : 0;
+    const remaining = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
+    if (state.turnDeadline !== roomTimerDeadlineRequested) roomTimerDeadlineRequested = null;
+    if (deadline && remaining <= 0 && roomTimerDeadlineRequested !== state.turnDeadline && session) {
+      roomTimerDeadlineRequested = state.turnDeadline;
+      const current = session;
+      call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => { if (session === current) { session = {...session, state:next}; show(next); } }).catch(() => {});
+    }
+    const timer = state.turnTimeLimitSeconds > 0 && deadline ? `<strong>${formatDuration(remaining)}</strong>` : 'kein Limit';
+    left.innerHTML = `<span class="room-info-label">Am Zug</span><strong>${escapeHtml(name)}</strong><span>${timer}</span>`;
+    const started = state.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(state.startedAt).getTime()) / 1000)) : 0;
+    right.innerHTML = `<span class="room-info-label">Spielinformation</span><span>Spielzeit <strong>${formatDuration(started)}</strong></span><span>Zugzeit: ${state.turnTimeLimitSeconds > 0 ? `${Math.floor(state.turnTimeLimitSeconds / 60)} Min.` : 'unbegrenzt'}</span>`;
+  };
+  render();
+  if (roomClockTimer) clearInterval(roomClockTimer);
+  roomClockTimer = setInterval(render, 1000);
+}
 async function setStarter() {
   if (!session) return;
   const en = $('uiLanguage').value === 'en';
@@ -714,6 +763,7 @@ function markCurrentTurn(players, state) {
   });
 }
 function show(state) {
+  ensureRoomControls();
   iconifyCopyButtons();
   ensureLeaderActions();
   ensureTurnActions();
@@ -727,6 +777,7 @@ function show(state) {
   $('rulesCodeDisplay').textContent = state.rulesCode || '';
   updatePageTitle();
   $('version').textContent = state.version;
+  renderRoomInfo(state);
   $('roll').hidden = true;
   if (state.gameKey === 'dice') {
     $('result').classList.remove('scrabble-board');
@@ -759,7 +810,7 @@ function show(state) {
   markCurrentTurn(players, state);
   renderFeed(state);
 }
-function stopPolling() { sessionRun++; }
+function stopPolling() { sessionRun++; if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } }
 function showLanding() { clearTileSelection(); placedTiles=[]; rackTiles=[]; document.querySelectorAll('#result .board-cell .rack-tile').forEach(tile => tile.remove()); $('setup').hidden=false; $('room').hidden=true; $('roomName').value=''; document.querySelector('main').classList.remove('game-room-active'); updatePageTitle(); setError('', true); loadRooms(); }
 function fail(error, run = sessionRun) {
   if (run !== sessionRun) return;
@@ -769,6 +820,7 @@ function fail(error, run = sessionRun) {
 }
 function startPolling() { const run = ++sessionRun; heartbeat(run); pollSignal(run); }
 async function enter(path, role = selectedRole(), roomName = '', fallbackPath = '') {
+  ensureRoomControls();
   stopPolling();
   clearInvalid('name');
   if (!$('name').value.trim()) { markInvalid('name'); setError(errorText(new Error('display_name_required'))); return; }
@@ -777,7 +829,8 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
   try {
     const currentProfile=await profile(); saveProfile(currentProfile);
     const rulesCode = $('rulesCode')?.value.trim() || '';
-    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName, rulesCode})}, null);
+    const turnTimeLimitMinutes = Math.max(0, Math.min(60, Number($('turnTimeLimitMinutes')?.value || 0)));
+    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName, rulesCode, turnTimeLimitMinutes})}, null);
     session = {...nextSession, hand: await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)};
     $('setup').hidden=true; $('room').hidden=false; document.querySelector('main').classList.add('game-room-active'); $('roll').disabled = role !== 'player';
     setError(''); show(session.state); startPolling();
@@ -832,6 +885,7 @@ bind('historyTab','click',()=>selectFeedTab('history'));
 bind('downloadHistory','click',downloadHistory);
 bind('chatForm','submit',submitComment);
 bind('avatarType','change',()=>{const managed=$('avatarType').value==='managed';if(!managed){managedAvatar=null;managedName=null;}$('name').disabled=managed;updateAvatarConfigurationVisibility();updateAvatarPreview();});
+bind('name','input',updateLandingAvatarPreview);
 bind('refreshRooms','click',loadRooms);
 bind('roomList','click',event=>{const button=event.target.closest('[data-join]');if(button)enter(`/api/rooms/${encodeURIComponent(button.dataset.join)}/participants`,button.dataset.role);});
 bind('participants','click',async event=>{const button=event.target.closest('[data-transfer-leader]');if(!button||!session)return;const participant=session.state.participants.find(item=>item.id===button.dataset.transferLeader);if(!participant)return;const en=$('uiLanguage').value==='en';if(!window.confirm(en?`Transfer room leadership to ${participant.displayName}?`:`Anführerrolle an ${participant.displayName} übertragen?`))return;try{session={...session,state:await call(`/api/rooms/${session.roomCode}/leader`,{method:'POST',body:JSON.stringify({participantId:participant.id})},session)};show(session.state);}catch(e){fail(e);}});
@@ -852,4 +906,5 @@ if($('appRevision'))$('appRevision').textContent=window.APP_REVISION||'unbekannt
 startRoomListPolling();claimManagedAvatar();
 ensureCommentColorPicker();applyUiLanguage();applyAvatarLanguage();applyCommentColorLanguage();applyAvatarOptions();applyProfileHints();applyAvatarColorLanguage();updateAvatarConfigurationVisibility();
 prepareRoomLink();
+ensureRoomControls();
 updateRoleAvailability();

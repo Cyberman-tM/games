@@ -4,7 +4,7 @@ namespace KlingonGames.Api;
 
 public record AvatarConfig(string Type = "none", string? GravatarHash = null, string? Initials = null, string Font = "normal", string Background = "steel", string? ManagedId = null, string? Url = null, string? Proof = null, string? Motif = null, string InitialsColor = "#ffffff");
 public record ParticipantProfile(string Name, AvatarConfig? Avatar = null, string? Discord = null, string? Color = null, string Language = "de", string? Country = null);
-public record CreateRoomRequest(string DisplayName = "", string Role = "player", ParticipantProfile? Profile = null, string RoomName = "", string RulesCode = "");
+public record CreateRoomRequest(string DisplayName = "", string Role = "player", ParticipantProfile? Profile = null, string RoomName = "", string RulesCode = "", int TurnTimeLimitMinutes = 0);
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
@@ -12,7 +12,7 @@ public record TileDto(string Id, string Consonant, int Points);
 public record PrivateHandDto(IReadOnlyList<TileDto> Tiles, bool Granted);
 public record GameActionRequest(string GameId = "", string Type = "", JsonElement Payload = default, long? ExpectedVersion = null, string RequestId = "");
 public record ParticipantDto(string Id, string DisplayName, string Role, bool Online, bool IsLeader, ParticipantProfile? Profile = null);
-public record RoomStateDto(string RoomCode, string RoomName, long Version, int? LastRoll, string? LastRoller, IReadOnlyList<ParticipantDto> Participants, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, IReadOnlyList<CommentDto>? Comments = null, IReadOnlyList<HistoryEventDto>? History = null, string? CurrentTurnParticipantId = null, JsonElement? Starter = null, string? RulesCode = null);
+public record RoomStateDto(string RoomCode, string RoomName, long Version, int? LastRoll, string? LastRoller, IReadOnlyList<ParticipantDto> Participants, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, IReadOnlyList<CommentDto>? Comments = null, IReadOnlyList<HistoryEventDto>? History = null, string? CurrentTurnParticipantId = null, JsonElement? Starter = null, string? RulesCode = null, int TurnTimeLimitSeconds = 0, DateTimeOffset? TurnDeadline = null, DateTimeOffset? StartedAt = null);
 public record CommentRequest(string Text = "");
 public record CommentDto(long Sequence, string DisplayName, string? Color, string Text, DateTimeOffset CreatedAt);
 public record HistoryEventDto(long Sequence, string Type, string? GameKey, string? GameId, string? ActorId, string? DisplayName, DateTimeOffset CreatedAt, JsonElement Data);
