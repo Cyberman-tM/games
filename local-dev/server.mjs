@@ -17,7 +17,7 @@ const validRuleCode = value => {
   const codeValue = typeof value === 'string' && value.trim() ? value.trim() : ruleCodeDefault;
   if (!/^[0-9A-Ea-e][A-Za-z0-9_-]{4}$/.test(codeValue) || codeValue[0].toUpperCase() === 'F') return false;
   const gameId = Number.parseInt(codeValue[0], 16);
-  if (Number.isNaN(gameId)) return false;
+  if (Number.isNaN(gameId) || gameId !== 0) return false;
   let body = 0;
   for (const character of codeValue.slice(1)) { const digit = ruleCodeAlphabet.indexOf(character); if (digit < 0) return false; body = body * 64 + digit; }
   const schemaVersion = (body >> 22) & 3;

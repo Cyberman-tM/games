@@ -211,7 +211,7 @@ public sealed class GameFunctions
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
         var input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new();
         var rulesCode = input.RulesCode.Trim().ToUpperInvariant();
-        if (!RuleCode.TryDecode(rulesCode, out _)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        if (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         room["RulesCode"] = rulesCode;
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
@@ -393,7 +393,7 @@ public sealed class GameFunctions
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
         var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode) ? RuleCode.Default : input.RulesCode.Trim();
-        if (code is null && !RuleCode.TryDecode(rulesCode, out _)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        if (code is null && (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
         if (string.IsNullOrWhiteSpace(profile.Name)) return Error(req, HttpStatusCode.BadRequest, "display_name_required");
         if (profile.Name.Trim().Length > 30) return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");

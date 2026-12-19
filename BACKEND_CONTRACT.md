@@ -36,6 +36,9 @@ restlichen Zeichen enthalten Schema-Version, Regelbits und Prüfsumme. Ungültig
 Codes werden mit `invalid_rules_code` abgelehnt. Das Regelpayload umfasst 18
 Bits; bei höchstens fünf verbleibenden freien Regelbits muss eine Erweiterung
 des Formats frühzeitig geprüft werden, bevor weitere Optionen codiert werden.
+Aktuell ist ausschließlich die Spielkennung `0` für Scrabble implementiert und
+wählbar. Weitere Spielkennungen werden erst freigeschaltet, wenn ihr
+Spielfeld, ihre Steine und ihre Zuglogik vollständig vorhanden sind.
 Die allgemeine Handgröße verwendet vier dieser Bits: `0` überlässt den
 Standard dem jeweiligen Spiel, `1` bis `15` setzen die Handgröße explizit.
 Das nächste Regelbit ist `allowMultipleWords`: `0` erlaubt höchstens ein vom
