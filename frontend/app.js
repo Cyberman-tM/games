@@ -29,9 +29,11 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&'
 const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name ist zu lang.',room_required:'Bitte gib einen Raumnamen oder Code ein.',room_name_taken:'Dieser Raumname ist bereits vergeben.',name_taken:'Dieser Name ist bereits aktiv.',name_blocked:'Dieser Name ist nicht verfügbar.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.',managed_claim_invalid:'Der Managed-Avatar-Link ist ungültig.',managed_profile_invalid:'Das Managed-Profil ist momentan nicht verfügbar.',initials_invalid:'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.'};
 const errorTextsEn = {invalid_request:'Please check your input.',display_name_required:'Please enter a player name.',display_name_too_long:'The name is too long.',room_required:'Please enter a room name or code.',room_name_taken:'This room name is already in use.',name_taken:'This player name is already active.',name_blocked:'This name is not available.',room_not_found:'This room code was not found.',player_slots_full:'This room already has six players.',invalid_session:'This session is no longer valid.',forbidden:'This action is not allowed.',signal_unavailable:'The room status is currently unavailable.',managed_claim_invalid:'The managed-avatar link is invalid.',managed_profile_invalid:'The managed profile is currently unavailable.',initials_invalid:'pIqaD initials must contain up to three valid Klingon letters.'};
 Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',round_already_started:'Die Runde wurde bereits gestartet.',starter_already_set:'Der Starterstein wurde bereits gesetzt.',starter_word_too_long:'Das Starterwort passt nicht in die mittlere Spalte.',not_your_turn:'Du bist noch nicht an der Reihe.',invalid_word_form:'Das gelegte Wort entspricht keinem gültigen klingonischen Silbenmuster.',word_must_connect:'Der Zug muss an bereits liegende Steine anschließen.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
+Object.assign(errorTexts,{diagonal_contact_not_allowed:'Der Zug erzeugt eine nicht erlaubte diagonale Buchstabenfolge.'});
 Object.assign(errorTexts,{invalid_rules_code:'Der Regelcode ist ungültig.'});
 Object.assign(errorTexts,{multiple_words_not_allowed:'Mehrere Wörter sind in diesem Regelset nicht erlaubt.'});
 Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',starter_already_set:'The starter tile has already been set.',starter_word_too_long:'The starter word does not fit the center column.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',word_must_connect:'The move must connect to tiles already on the board.',comment_invalid:'The comment must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
+Object.assign(errorTextsEn,{diagonal_contact_not_allowed:'The move creates a diagonal letter sequence, which is not allowed.'});
 Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.'});
 Object.assign(errorTextsEn,{multiple_words_not_allowed:'Multiple words are not allowed by this ruleset.'});
 function errorText(error) { const texts=$('uiLanguage')?.value==='en'?errorTextsEn:errorTexts; return texts[error.message] || error.message || (texts===errorTextsEn?'The request could not be processed.':'Die Anfrage konnte nicht verarbeitet werden.'); }
@@ -99,16 +101,19 @@ function updateRoleAvailability() { const spectator=document.querySelector('inpu
 function prepareRoomLink() { const linkedRoom=new URLSearchParams(location.search).get('room')?.trim(); if(linkedRoom){$('roomName').value=linkedRoom;updateRoleAvailability();} }
 function roomUrl(code) { const url=new URL(location.href);url.searchParams.set('room',code);return url.toString(); }
 async function copyRoomLink() { if(!session)return; const button=$('copyRoomLink');const en=$('uiLanguage').value==='en';try { const value=roomUrl(session.roomCode);if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else {const field=document.createElement('textarea');field.value=value;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();}button.textContent=en?'Copied':'Kopiert';setTimeout(()=>{if(button)button.textContent=en?'Copy link':'Link kopieren';},1600);} catch { setError(en?'The room link could not be copied.':'Der Raumlink konnte nicht kopiert werden.',true); } }
+function ensureRulesCodeDisplay() { if($('rulesCodeDisplay'))return; const header=document.querySelector('.game-room-header>div');if(!header)return;const row=document.createElement('p');row.className='rules-code-heading';row.innerHTML='<span>Regelcode: <code id="rulesCodeDisplay"></code></span> <button id="copyRulesCode" type="button">Code kopieren</button>';header.append(row);$('copyRulesCode').addEventListener('click',copyRulesCode); }
+async function copyRulesCode() { const code=session?.state?.rulesCode;if(!code)return;const button=$('copyRulesCode');const en=$('uiLanguage').value==='en';try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(code);else {const field=document.createElement('textarea');field.value=code;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();}button.textContent=en?'Copied':'Kopiert';setTimeout(()=>{if(button)button.textContent=en?'Copy code':'Code kopieren';},1600);}catch {setError(en?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
 function feedTabLabel(id,text) { const button=$(id);if(button?.firstChild)button.firstChild.textContent=`${text} `; }
 function updateFeedTabs() { const chatActive=feedTab==='chat';$('chatTab').classList.toggle('active',chatActive);$('historyTab').classList.toggle('active',!chatActive);$('chatTab').setAttribute('aria-selected',chatActive?'true':'false');$('historyTab').setAttribute('aria-selected',chatActive?'false':'true');$('chatPanel').hidden=!chatActive;$('historyPanel').hidden=chatActive;for(const kind of ['chat','history']){const badge=$(kind==='chat'?'chatUnread':'historyUnread');badge.textContent=feedUnread[kind];badge.hidden=feedUnread[kind]===0;}}
-function renderFeed(state) { if(feedRoomCode!==state.roomCode){feedRoomCode=state.roomCode;feedUnread={chat:0,history:0};feedCounts={chat:0,history:0};feedTab='chat';}const comments=Array.isArray(state.comments)?state.comments:[];const history=Array.isArray(state.history)?state.history:[];if(comments.length>feedCounts.chat&&feedTab!=='chat')feedUnread.chat+=comments.length-feedCounts.chat;if(history.length>feedCounts.history&&feedTab!=='history')feedUnread.history+=history.length-feedCounts.history;feedCounts={chat:comments.length,history:history.length};const chatBox=$('chatMessages');const historyBox=$('historyEntries');chatBox.innerHTML=comments.length?comments.slice().reverse().map(item=>{const color=/^#[0-9a-f]{6}$/i.test(item.color||'')?item.color:'';return `<p${color?` style="color:${color}"`:''}><strong>${escapeHtml(item.displayName||'')}</strong>: ${escapeHtml(item.text||'')}</p>`;}).join(''):'<p class="empty">Noch keine Chatnachrichten.</p>';historyBox.innerHTML=history.length?history.slice().reverse().map(item=>{const parts=[historyHeading(item),escapeHtml(item.displayName||'')].filter(Boolean);return `<p>${parts.length?`${parts.join(' · ')} · `:''}${historyLabelMarkup(item,state)}</p>`;}).join(''):'<p class="empty">Noch keine Historieneinträge.</p>';$('downloadHistory').disabled=!history.length;updateFeedTabs();}
+function renderFeed(state) { if(feedRoomCode!==state.roomCode){feedRoomCode=state.roomCode;feedUnread={chat:0,history:0};feedCounts={chat:0,history:0};feedTab='chat';}const comments=Array.isArray(state.comments)?state.comments:[];const history=Array.isArray(state.history)?state.history:[];if(comments.length>feedCounts.chat&&feedTab!=='chat')feedUnread.chat+=comments.length-feedCounts.chat;if(history.length>feedCounts.history&&feedTab!=='history')feedUnread.history+=history.length-feedCounts.history;feedCounts={chat:comments.length,history:history.length};const chatBox=$('chatMessages');const historyBox=$('historyEntries');chatBox.innerHTML=comments.length?comments.slice().reverse().map(item=>{const color=/^#[0-9a-f]{6}$/i.test(item.color||'')?item.color:'';return `<p${color?` style="color:${color}"`:''}><strong>${escapeHtml(item.displayName||'')}</strong>: ${escapeHtml(item.text||'')}</p>`;}).join(''):'<p class="empty">Noch keine Chatnachrichten.</p>';historyBox.innerHTML=history.length?history.slice().reverse().map(item=>{const name=escapeHtml(item.displayName||'');const parts=[historyHeading(item),name].filter(Boolean);const label=historyLabelMarkup(item,state);const points=historyPointsMarkup(item,state);return `<p class="history-entry"><span class="history-entry-main">${parts.length?`${parts.join(' · ')}${name?' -> ':' · '}`:''}${label}</span>${points?`<span class="history-entry-points">${points}</span>`:''}</p>`;}).join(''):'<p class="empty">Noch keine Historieneinträge.</p>';$('downloadHistory').disabled=!history.length;updateFeedTabs();}
 function historyHeading(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; const move=data.move??item.move; const round=data.round??item.round; if(move!=null)return `<strong>Zug ${escapeHtml(move)}${round!=null?` · Runde ${escapeHtml(round)}`:''}</strong>`; if(round!=null)return `<strong>Runde ${escapeHtml(round)}</strong>`; return ''; }
 function historyBoardWord(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const newTiles=Array.isArray(data.tiles)?data.tiles:[]; if(!newTiles.length)return data.word||item.word||''; const board=new Map(); const itemSequence=Number(item.sequence)||Number.MAX_SAFE_INTEGER; for(const entry of (state?.history||[])){if((Number(entry.sequence)||0)>itemSequence)continue;const entryData=entry.data&&typeof entry.data==='object'?entry.data:{};for(const tile of (Array.isArray(entryData.tiles)?entryData.tiles:[])){if(Number.isFinite(Number(tile.row))&&Number.isFinite(Number(tile.column)))board.set(`${tile.row}:${tile.column}`,tile);}} const sameRow=newTiles.every(tile=>Number(tile.row)===Number(newTiles[0].row)); const sameColumn=newTiles.every(tile=>Number(tile.column)===Number(newTiles[0].column)); let direction=sameRow?'horizontal':sameColumn?'vertical':null; if(!direction){const tile=newTiles[0];const horizontal=[-1,1].some(offset=>board.has(`${tile.row}:${Number(tile.column)+offset}`)); direction=horizontal?'horizontal':'vertical';} const row=Number(newTiles[0].row);const column=Number(newTiles[0].column);let start=direction==='horizontal'?column:row;const fixed=direction==='horizontal'?row:column;while(board.has(direction==='horizontal'?`${fixed}:${start-1}`:`${start-1}:${fixed}`))start-=1;const faces=[];const lineKeys=new Set();for(let position=start;;position+=1){const key=direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`;const tile=board.get(key);if(!tile)break;lineKeys.add(key);faces.push(tile.face||'');}return newTiles.every(tile=>lineKeys.has(`${tile.row}:${tile.column}`))?faces.join(''):(data.word||item.word||''); }
 const scrabbleScoreRules = Object.freeze({countExistingTiles:true,boardMultipliers:{}});
 function calculateMovePoints(item, state, rules = scrabbleScoreRules) { const data=item.data&&typeof item.data==='object'?item.data:{}; const newTiles=Array.isArray(data.tiles)?data.tiles:[]; let tiles=newTiles; if(rules.countExistingTiles&&newTiles.length){const board=new Map();const sequence=Number(item.sequence)||Number.MAX_SAFE_INTEGER;for(const entry of (state?.history||[])){if((Number(entry.sequence)||0)>sequence)continue;const entryData=entry.data&&typeof entry.data==='object'?entry.data:{};for(const tile of (Array.isArray(entryData.tiles)?entryData.tiles:[]))board.set(`${tile.row}:${tile.column}`,tile);}for(const tile of newTiles)board.set(`${tile.row}:${tile.column}`,tile);const sameRow=newTiles.length>1&&newTiles.every(tile=>Number(tile.row)===Number(newTiles[0].row));let direction=sameRow?'horizontal':'vertical';if(newTiles.length===1){const tile=newTiles[0];const horizontal=board.has(`${tile.row}:${Number(tile.column)-1}`)||board.has(`${tile.row}:${Number(tile.column)+1}`);direction=horizontal?'horizontal':'vertical';}const fixed=direction==='horizontal'?Number(newTiles[0].row):Number(newTiles[0].column);let position=direction==='horizontal'?Number(newTiles[0].column):Number(newTiles[0].row);while(board.has(direction==='horizontal'?`${fixed}:${position-1}`:`${position-1}:${fixed}`))position-=1;tiles=[];for(;board.has(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);position++)tiles.push(board.get(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`));}return tiles.reduce((total,tile)=>{const base=tileVowels.includes(tile.face)?0:(tilePointValues[tile.consonant]??0);const multiplier=Number(rules.boardMultipliers?.[`${tile.row}:${tile.column}`]??1);return total+base*(Number.isFinite(multiplier)?multiplier:1);},0); }
-function historyBoardLine(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const newTiles=Array.isArray(data.tiles)?data.tiles:[]; if(!newTiles.length)return []; const board=new Map();const sequence=Number(item.sequence)||Number.MAX_SAFE_INTEGER;for(const entry of (state?.history||[])){if((Number(entry.sequence)||0)>sequence)continue;const entryData=entry.data&&typeof entry.data==='object'?entry.data:{};for(const tile of (Array.isArray(entryData.tiles)?entryData.tiles:[]))board.set(`${tile.row}:${tile.column}`,tile);}const newKeys=new Set(newTiles.map(tile=>`${tile.row}:${tile.column}`));const sameRow=newTiles.every(tile=>Number(tile.row)===Number(newTiles[0].row));const direction=sameRow?'horizontal':'vertical';const fixed=direction==='horizontal'?Number(newTiles[0].row):Number(newTiles[0].column);let position=direction==='horizontal'?Number(newTiles[0].column):Number(newTiles[0].row);while(board.has(direction==='horizontal'?`${fixed}:${position-1}`:`${position-1}:${fixed}`))position-=1;const line=[];for(;board.has(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);position++){const tile=board.get(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);line.push({...tile,isNew:newKeys.has(`${tile.row}:${tile.column}`)});}return newTiles.every(tile=>line.some(lineTile=>Number(lineTile.row)===Number(tile.row)&&Number(lineTile.column)===Number(tile.column)))?line:newTiles.map(tile=>({...tile,isNew:true})); }
-function historyWordMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const line=historyBoardLine(item,state); const word=line.length?line.map(tile=>`<span class="history-letter${tile.isNew?'':' history-letter-existing'}">${escapeHtml(tile.face||'')}</span>`).join(''):escapeHtml(data.word||item.word||historyBoardWord(item,state)); const dictionary=data.dictionary&&typeof data.dictionary==='object'?data.dictionary:{}; const url=document.documentElement.lang==='en'?dictionary.wikiUrlEn:dictionary.wikiUrlDe; if(typeof url!=='string'||!/^https:\/\//i.test(url))return word; const translation=document.documentElement.lang==='en'?dictionary.german:dictionary.english; const popup=translation?`<span class="history-word-popup" role="tooltip">${escapeHtml(translation)}</span>`:''; return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`; }
-function historyLabelMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.type==='starter') return `${historyWordMarkup(item,state)} · Starterstein`; if(item.word||data.word)return `${historyWordMarkup(item,state)} · ${calculateMovePoints(item,state)} P`;return escapeHtml(historyLabel(item,state)); }
+function historyBoardLine(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const newTiles=Array.isArray(data.tiles)?data.tiles:[]; if(!newTiles.length)return []; const board=new Map();const entries=[...(state?.history||[])];if(state?.starter&&!entries.some(entry=>entry.type==='starter'))entries.unshift({type:'starter',sequence:0,data:state.starter});const sequence=Number(item.sequence)||Number.MAX_SAFE_INTEGER;for(const entry of entries){if((Number(entry.sequence)||0)>sequence)continue;const entryData=entry.data&&typeof entry.data==='object'?entry.data:{};for(const tile of (Array.isArray(entryData.tiles)?entryData.tiles:[]))board.set(`${tile.row}:${tile.column}`,tile);}const newKeys=new Set(newTiles.map(tile=>`${tile.row}:${tile.column}`));const sameRow=newTiles.every(tile=>Number(tile.row)===Number(newTiles[0].row));const direction=sameRow?'horizontal':'vertical';const fixed=direction==='horizontal'?Number(newTiles[0].row):Number(newTiles[0].column);let position=direction==='horizontal'?Number(newTiles[0].column):Number(newTiles[0].row);while(board.has(direction==='horizontal'?`${fixed}:${position-1}`:`${position-1}:${fixed}`))position-=1;const line=[];for(;board.has(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);position++){const tile=board.get(direction==='horizontal'?`${fixed}:${position}`:`${position}:${fixed}`);line.push({...tile,isNew:newKeys.has(`${tile.row}:${tile.column}`)});}return newTiles.every(tile=>line.some(lineTile=>Number(lineTile.row)===Number(tile.row)&&Number(lineTile.column)===Number(tile.column)))?line:newTiles.map(tile=>({...tile,isNew:true})); }
+function historyWordMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; const line=historyBoardLine(item,state); const plainWord=line.length?line.map(tile=>tile.face||'').join(''):String(data.word||item.word||historyBoardWord(item,state)); const word=line.length?line.map(tile=>`<span class="history-letter${tile.isNew?'':' history-letter-existing'}">${escapeHtml(tile.face||'')}</span>`).join(''):escapeHtml(plainWord); const dictionary=data.dictionary&&typeof data.dictionary==='object'?data.dictionary:{}; const url=document.documentElement.lang==='en'?dictionary.wikiUrlEn:dictionary.wikiUrlDe; const translation=document.documentElement.lang==='en'?dictionary.english:dictionary.german; const partOfSpeech=typeof dictionary.partOfSpeech==='string'?dictionary.partOfSpeech.split(':')[0]:''; const popupText=`${plainWord}${partOfSpeech?` (${partOfSpeech})`:''}${translation?`: ${translation}`:''}`; const popup=`<span class="history-word-popup" role="tooltip">${escapeHtml(popupText)}</span>`; if(typeof url!=='string'||!/^https:\/\//i.test(url))return word; return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`; }
+function historyLabelMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.type==='starter'||item.word||data.word)return historyWordMarkup(item,state);return escapeHtml(historyLabel(item,state)); }
+function historyPointsMarkup(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.type==='starter')return 'Starterstein';if(item.word||data.word)return `${calculateMovePoints(item,state)} P`;return ''; }
 function historyLabel(item, state) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.word||data.word){const word=historyBoardWord(item,state);return `${word} · ${calculateMovePoints(item,state)} P`;} if(item.type==='roll')return `Wurf: ${data.value??''}`; return item.type||'Ereignis'; }
 function selectFeedTab(tab) { feedTab=tab;feedUnread[tab]=0;updateFeedTabs(); }
 async function submitComment(event) { event.preventDefault(); const input=$('chatInput');const text=input.value.trim();if(!text||!session)return;const button=$('chatForm').querySelector('button');input.disabled=true;button.disabled=true;try { const comment=await call(`/api/rooms/${session.roomCode}/comments`,{method:'POST',body:JSON.stringify({text})},session);session={...session,state:{...session.state,comments:[...(session.state.comments||[]),comment]}};input.value='';show(session.state); } catch(e) { fail(e); } finally { input.disabled=false;button.disabled=false;input.focus(); } }
@@ -404,7 +409,7 @@ function bindBoardInteraction() {
 }
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.altKey || event.metaKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName)) return;
-  const vowels = {a:'a', e:'e', i:'I', o:'o', u:'u'};
+  const vowels = {a:'a', e:'e', i:'I', o:'o', u:'u', '1':'a', '2':'e', '3':'I', '4':'o', '5':'u'};
   const vowel = vowels[event.key.toLowerCase()];
   if (!vowel || !hoveredTile || hoveredTile.classList.contains('committed-tile')) return;
   event.preventDefault();
@@ -466,16 +471,53 @@ function updateTurnButton() {
   const checkButton = $('checkTurn');
   if (checkButton) checkButton.disabled = placedTiles.length === 0 || !isMyTurn;
 }
-function boardTilesForTurn() {
+function currentRulePayload() {
+  const code = session?.state?.rulesCode || '0AAAA';
+  if (!/^[0-9A-Ea-e][A-Za-z0-9_-]{4}$/.test(code) || code[0].toUpperCase() === 'F') return 0;
+  let body = 0;
+  for (const character of code.slice(1)) body = body * 64 + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(character);
+  return (body >> 4) & ((1 << 18) - 1);
+}
+function currentWordValidationScope() {
+  const scope = (currentRulePayload() >> 5) & 7;
+  return scope <= 5 ? scope : 0;
+}
+function allowDiagonalContacts() { return Boolean(currentRulePayload() & (1 << 8)); }
+function allBoardTilesForTurn() {
   const board = new Map();
   for (const entry of (session?.state?.history || [])) for (const tile of (entry.data?.tiles || [])) board.set(`${tile.row}:${tile.column}`, tile);
   const hasStarterHistory = (session?.state?.history || []).some(entry => entry.type === 'starter');
   if (!hasStarterHistory) for (const tile of (session?.state?.starter?.tiles || [])) board.set(`${tile.row}:${tile.column}`, tile);
   return board;
 }
+function boardTilesForTurn() {
+  const scope = currentWordValidationScope();
+  const includeStarter = scope === 1 || scope === 2 || scope === 4 || scope === 5;
+  const includeOwnHistory = scope >= 3;
+  const includeForeignHistory = scope === 2 || scope === 5;
+  const board = new Map();
+  for (const entry of (session?.state?.history || [])) {
+    if (entry.type === 'starter' ? includeStarter : (entry.actorId === session?.participantId ? includeOwnHistory : includeForeignHistory)) {
+      for (const tile of (entry.data?.tiles || [])) board.set(`${tile.row}:${tile.column}`, tile);
+    }
+  }
+  const hasStarterHistory = (session?.state?.history || []).some(entry => entry.type === 'starter');
+  if (!hasStarterHistory && includeStarter) for (const tile of (session?.state?.starter?.tiles || [])) board.set(`${tile.row}:${tile.column}`, tile);
+  return board;
+}
 function placedWords() {
   const board = boardTilesForTurn();
   for (const item of placedTiles) board.set(`${item.row}:${item.column}`, {row:item.row,column:item.column,consonant:item.tile.dataset.consonant,face:item.tile.querySelector('.tile-face').textContent,points:item.tile.querySelector('.tile-points').textContent ? Number(item.tile.querySelector('.tile-points').textContent) : 0});
+  const lineFor = (group, horizontal) => {
+    const sorted = group.slice().sort((a,b) => horizontal ? a.column-b.column : a.row-b.row);
+    const direction = horizontal ? [0, 1] : [1, 0];
+    let row = sorted[0].row;
+    let column = sorted[0].column;
+    while (board.has(`${row - direction[0]}:${column - direction[1]}`)) { row -= direction[0]; column -= direction[1]; }
+    const tiles = [];
+    while (board.has(`${row}:${column}`)) { tiles.push(board.get(`${row}:${column}`)); row += direction[0]; column += direction[1]; }
+    return {word:tiles.map(item => item.face).join(''),tiles,newTiles:group.map(item => board.get(`${item.row}:${item.column}`))};
+  };
   const remaining = new Set(placedTiles);
   const words = [];
   while (remaining.size) {
@@ -493,14 +535,15 @@ function placedWords() {
     const horizontal = group.every(item => item.row === group[0].row);
     const vertical = group.every(item => item.column === group[0].column);
     if (!horizontal && !vertical) return null;
-    const sorted = group.sort((a,b) => horizontal ? a.column-b.column : a.row-b.row);
-    const direction = horizontal ? [0, 1] : [1, 0];
-    let row = sorted[0].row;
-    let column = sorted[0].column;
-    while (board.has(`${row - direction[0]}:${column - direction[1]}`)) { row -= direction[0]; column -= direction[1]; }
-    const tiles = [];
-    while (board.has(`${row}:${column}`)) { tiles.push(board.get(`${row}:${column}`)); row += direction[0]; column += direction[1]; }
-    words.push({word:tiles.map(item => item.face).join(''),tiles,newTiles:sorted.map(item => board.get(`${item.row}:${item.column}`))});
+    if (group.length === 1) {
+      const horizontalWord = lineFor(group, true);
+      const verticalWord = lineFor(group, false);
+      if (horizontalWord.tiles.length > 1) words.push(horizontalWord);
+      if (verticalWord.tiles.length > 1) words.push(verticalWord);
+      if (horizontalWord.tiles.length === 1 && verticalWord.tiles.length === 1) words.push(horizontalWord);
+    } else {
+      words.push(lineFor(group, horizontal));
+    }
   }
   return words;
 }
@@ -530,15 +573,22 @@ function validKlingonWordForm(word) {
   return parse(0);
 }
 function moveConnectsToBoard() {
-  const existing = boardTilesForTurn();
+  const existing = allBoardTilesForTurn();
   for (const item of placedTiles) existing.delete(`${item.row}:${item.column}`);
   if (!existing.size) return true;
   return placedTiles.some(item => [[item.row - 1, item.column], [item.row + 1, item.column], [item.row, item.column - 1], [item.row, item.column + 1]].some(([row, column]) => existing.has(`${row}:${column}`)));
+}
+function createsForbiddenDiagonalContact() {
+  if (allowDiagonalContacts()) return false;
+  const existing = allBoardTilesForTurn();
+  const placed = new Set(placedTiles.map(item => `${item.row}:${item.column}`));
+  return placedTiles.some(item => [[item.row - 1, item.column - 1], [item.row - 1, item.column + 1], [item.row + 1, item.column - 1], [item.row + 1, item.column + 1]].some(([row, column]) => existing.has(`${row}:${column}`) || [...placed].some(key => key === `${row}:${column}`)));
 }
 function turnPayload() {
   if (!session || !placedTiles.length) return {payload:null,error:null};
   const words = placedWords();
   if (!words) return {payload:null,error:new Error('invalid_request')};
+  if (createsForbiddenDiagonalContact()) return {payload:null,error:new Error('diagonal_contact_not_allowed')};
   if (words.some(item => !validKlingonWordForm(item.word))) return {payload:null,error:new Error('invalid_word_form')};
   if (!moveConnectsToBoard()) return {payload:null,error:new Error('word_must_connect')};
   const tiles = words.flatMap(item => item.newTiles);
@@ -634,8 +684,10 @@ function show(state) {
   ensureLeaderActions();
   ensureTurnActions();
   moveLeaveButtonToHeader();
+  ensureRulesCodeDisplay();
   const gameHeader=document.querySelector('.game-room-header'); if(gameHeader)gameHeader.dataset.gameTitle=state.gameKey==='dice'?'SCRABBLE DICE':state.gameKey==='boggle'?'BOGGLE':'SCRABBLE';
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
+  $('rulesCodeDisplay').textContent = state.rulesCode || '';
   updatePageTitle();
   $('version').textContent = state.version;
   $('roll').hidden = true;

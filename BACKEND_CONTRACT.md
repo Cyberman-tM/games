@@ -41,6 +41,15 @@ Standard dem jeweiligen Spiel, `1` bis `15` setzen die Handgröße explizit.
 Das nächste Regelbit ist `allowMultipleWords`: `0` erlaubt höchstens ein vom
 Spieler angelegtes Wort pro Zug, `1` erlaubt beliebig viele. Querwörter sind
 global nicht erlaubt und werden nicht als Regelcode-Option angeboten.
+Die folgenden drei Regelbits bilden `wordValidationScope` als Enum mit sechs
+gültigen Werten: `0` neue eigene Steine, `1` neue eigene plus Starterstein,
+`2` neue eigene plus Starterstein und fremde Steine, `3` alle eigenen Steine,
+`4` alle eigenen plus Starterstein und `5` alle eigenen plus Starterstein und
+fremde Steine. Die Werte `6` und `7` bleiben reserviert. Bit 8 codiert
+`allowDiagonalContacts`. Bei `0` darf ein neu gelegter Stein keine
+neue diagonale Buchstabenfolge mit bereits liegenden Steinen erzeugen. Bei `1`
+ist das als Fortgeschrittenenvariante erlaubt; die diagonale Folge bleibt
+trotzdem kein zu prüfendes Wort.
 
 Beim Erstellen eines Raums wird der Ersteller immer als Spieler und Anführer angelegt. Zuschauer können nur einem bestehenden Raum über Raumname oder Raumcode beitreten. Der Raumzustand markiert den aktuellen Anführer über `ParticipantDto.isLeader`. Der Anführer muss immer die Rolle `player` haben.
 

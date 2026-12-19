@@ -1,7 +1,19 @@
 namespace KlingonGames.Api;
 
 public readonly record struct RuleCodeValue(int GameId, int SchemaVersion, int Payload);
-public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords);
+public enum WordValidationScope
+{
+    NewOwnTiles = 0,
+    NewOwnTilesAndStarter = 1,
+    NewOwnTilesStarterAndForeign = 2,
+    AllOwnTiles = 3,
+    AllOwnTilesAndStarter = 4,
+    AllOwnTilesStarterAndForeign = 5,
+    Reserved6 = 6,
+    Reserved7 = 7
+}
+
+public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords, WordValidationScope WordValidationScope, bool AllowDiagonalContacts);
 
 public static class RuleCode
 {
@@ -44,7 +56,7 @@ public static class RuleCode
         return true;
     }
 
-    public static RuleOptions Options(RuleCodeValue rules) => new(rules.Payload & 15, (rules.Payload & 16) != 0);
+    public static RuleOptions Options(RuleCodeValue rules) => new(rules.Payload & 15, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 8)) != 0);
 
     private static int Checksum(int gameId, int schemaVersion, int payload)
     {

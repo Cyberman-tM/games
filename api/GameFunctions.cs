@@ -226,10 +226,12 @@ public sealed class GameFunctions
         if (submittedWords.Any(item => item.Word.Length > 200)) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
         if (submittedWords.Any(item => !ValidKlingonWordForm(item.Word))) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
         if (!RuleCode.TryDecode(StoredRulesCode(room), out var activeRules)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
-        if (submittedWords.Count > 1 && !RuleCode.Options(activeRules).AllowMultipleWords) return Error(req, HttpStatusCode.BadRequest, "multiple_words_not_allowed");
         if (!input.Payload.TryGetProperty("tiles", out var submittedTileList) || submittedTileList.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var tiles = submittedTileList.Clone();
-        if (!TilesConnectToHistory(tiles, await ReadHistory(code))) return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
+        var turnHistory = await ReadHistory(code);
+        if (!RuleCode.Options(activeRules).AllowDiagonalContacts && CreatesDiagonalContact(tiles, turnHistory, Text(room, "StarterJson"))) return Error(req, HttpStatusCode.BadRequest, "diagonal_contact_not_allowed");
+        if (submittedWords.Count > 1 && !RuleCode.Options(activeRules).AllowMultipleWords) return Error(req, HttpStatusCode.BadRequest, "multiple_words_not_allowed");
+        if (!TilesConnectToHistory(tiles, turnHistory, Text(room, "StarterJson"))) return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
         var dictionaries = submittedWords.Select(item => KlingonDictionary.Lookup(item.Word)).ToArray();
         var points = input.Payload.TryGetProperty("points", out var suppliedPoints) && suppliedPoints.TryGetInt32(out var suppliedValue) ? suppliedValue : CalculateMovePoints(tiles);
         var data = JsonSerializer.SerializeToElement(new { word = string.Join(" ", submittedWords.Select(item => item.Word)), words = submittedWords.Select(item => new { word = item.Word, tiles = item.Tiles }), points, tiles, dictionary = dictionaries.Length == 1 ? dictionaries[0] : null, dictionaries }, JsonOptions);
@@ -561,10 +563,16 @@ public sealed class GameFunctions
         return result.OrderBy(item => item.Sequence).TakeLast(200).ToArray();
     }
 
-    private static bool TilesConnectToHistory(JsonElement tiles, IReadOnlyList<HistoryEventDto> history)
+    private static bool TilesConnectToHistory(JsonElement tiles, IReadOnlyList<HistoryEventDto> history, string? starterJson = null)
     {
         if (tiles.ValueKind != JsonValueKind.Array) return true;
         var existing = new HashSet<string>(history.SelectMany(entry => entry.Data.TryGetProperty("tiles", out var entryTiles) && entryTiles.ValueKind == JsonValueKind.Array ? entryTiles.EnumerateArray().Select(tile => $"{tile.GetProperty("row").GetInt32()}:{tile.GetProperty("column").GetInt32()}") : Array.Empty<string>()));
+        if (!string.IsNullOrWhiteSpace(starterJson))
+        {
+            using var starterDocument = JsonDocument.Parse(starterJson);
+            if (starterDocument.RootElement.TryGetProperty("tiles", out var starterTiles) && starterTiles.ValueKind == JsonValueKind.Array)
+                foreach (var tile in starterTiles.EnumerateArray()) existing.Add($"{tile.GetProperty("row").GetInt32()}:{tile.GetProperty("column").GetInt32()}");
+        }
         if (existing.Count == 0) return true;
         return tiles.EnumerateArray().Any(tile =>
         {
@@ -572,6 +580,21 @@ public sealed class GameFunctions
             var column = tile.GetProperty("column").GetInt32();
             return existing.Contains($"{row - 1}:{column}") || existing.Contains($"{row + 1}:{column}") || existing.Contains($"{row}:{column - 1}") || existing.Contains($"{row}:{column + 1}");
         });
+    }
+
+    private static bool CreatesDiagonalContact(JsonElement tiles, IReadOnlyList<HistoryEventDto> history, string? starterJson = null)
+    {
+        if (tiles.ValueKind != JsonValueKind.Array) return false;
+        var existing = new HashSet<string>(history.SelectMany(entry => entry.Data.TryGetProperty("tiles", out var entryTiles) && entryTiles.ValueKind == JsonValueKind.Array ? entryTiles.EnumerateArray().Select(tile => $"{tile.GetProperty("row").GetInt32()}:{tile.GetProperty("column").GetInt32()}") : Array.Empty<string>()));
+        if (!string.IsNullOrWhiteSpace(starterJson))
+        {
+            using var starterDocument = JsonDocument.Parse(starterJson);
+            if (starterDocument.RootElement.TryGetProperty("tiles", out var starterTiles) && starterTiles.ValueKind == JsonValueKind.Array)
+                foreach (var tile in starterTiles.EnumerateArray()) existing.Add($"{tile.GetProperty("row").GetInt32()}:{tile.GetProperty("column").GetInt32()}");
+        }
+        var placed = tiles.EnumerateArray().Select(tile => (Row: tile.GetProperty("row").GetInt32(), Column: tile.GetProperty("column").GetInt32())).ToArray();
+        var placedSet = placed.Select(tile => $"{tile.Row}:{tile.Column}").ToHashSet();
+        return placed.Any(tile => new[] { (tile.Row - 1, tile.Column - 1), (tile.Row - 1, tile.Column + 1), (tile.Row + 1, tile.Column - 1), (tile.Row + 1, tile.Column + 1) }.Any(position => existing.Contains($"{position.Item1}:{position.Item2}") || placedSet.Contains($"{position.Item1}:{position.Item2}")));
     }
 
     private static bool ValidKlingonWordForm(string word)
