@@ -29,7 +29,7 @@ const ruleOptions = value => {
   let body = 0;
   for (const character of codeValue.slice(1)) body = body * 64 + ruleCodeAlphabet.indexOf(character);
   const additionalTiles=(body >> 4) & 15;
-  return {handSizeOverride:additionalTiles===0?0:additionalTiles+1,allowMultipleWords:Boolean(body & 16),wordValidationScope:(body >> 5) & 7,forbidDiagonalContacts:Boolean(body & (1 << 8)),refillHand:Boolean(body & (1 << 9)),turnTimeLimitEnabled:Boolean(body & (1 << 10))};
+  return {handSizeOverride:additionalTiles===0?0:additionalTiles+1,allowMultipleWords:Boolean(body & 16),wordValidationScope:(body >> 5) & 7,refillHand:Boolean(body & (1 << 9)),turnTimeLimitEnabled:Boolean(body & (1 << 10)),boardMultiplierSet:(body >> 11) & 7};
 };
 const now = () => Date.now();
 const turnTimeLimitSeconds = room => { const stored=Math.max(0, Number(room.turnTimeLimitSeconds) || 0); return stored || (ruleOptions(room.rulesCode).turnTimeLimitEnabled ? 60 : 0); };
@@ -62,7 +62,6 @@ const calculateMovePoints = (tiles, rules = {countExistingTiles:false, boardMult
 const validKlingonWordForm = word => { if(!word)return false;if(word.length===2)return dictionaryLookup(word).known;if(['qIrq','pIqarD'].includes(word))return true;if(word.length<3||/[ou]w/.test(word))return false;const consonants=['tlh','ng','gh','ch','b','D','H','j','l','m','n','p','q','Q','r','S','t','v','w','y',"'"],vowels=['a','e','I','o','u'],memo=new Map(),parse=position=>{if(position===word.length)return true;if(memo.has(position))return memo.get(position);const consonant=consonants.find(value=>word.startsWith(value,position));if(!consonant){memo.set(position,false);return false;}let cursor=position+consonant.length;const vowel=vowels.find(value=>word.startsWith(value,cursor));if(!vowel){memo.set(position,false);return false;}cursor+=vowel.length;const endings=['rgh',"w'","y'"].filter(value=>word.startsWith(value,cursor)).map(value=>cursor+value.length);const next=consonants.find(value=>word.startsWith(value,cursor));if(next)endings.push(cursor+next.length);endings.push(cursor);const valid=endings.some(parse);memo.set(position,valid);return valid;};return parse(0);};
 const starterTiles = word => { const consonants=['tlh','ng','gh','ch','b','D','H','j','l','m','n','p','q','Q','r','S','t','v','w','y',"'"], vowels=['a','e','I','o','u']; const faces=[]; for(let position=0;position<word.length;){const consonant=consonants.find(value=>word.startsWith(value,position));if(consonant){faces.push({consonant,face:consonant});position+=consonant.length;continue;}const vowel=vowels.find(value=>word.startsWith(value,position));if(!vowel)return null;faces.push({consonant:'n',face:vowel});position+=vowel.length;} const start=Math.floor((12-faces.length)/2); return faces.map((tile,index)=>({row:start+index,column:11,consonant:tile.consonant,face:tile.face,points:tile.face&&vowels.includes(tile.face)?0:(tilePoints[tile.consonant]??0)})); };
 const moveConnectsToBoard = (tiles, history, starter) => { const existing=new Set((history||[]).flatMap(entry=>Array.isArray(entry.data?.tiles)?entry.data.tiles:[]).map(tile=>`${tile.row}:${tile.column}`)); for(const tile of (starter?.tiles||[])) existing.add(`${tile.row}:${tile.column}`); if(!existing.size)return true; return (Array.isArray(tiles)?tiles:[]).some(tile=>[[Number(tile.row)-1,Number(tile.column)],[Number(tile.row)+1,Number(tile.column)],[Number(tile.row),Number(tile.column)-1],[Number(tile.row),Number(tile.column)+1]].some(([row,column])=>existing.has(`${row}:${column}`))); };
-const createsForbiddenDiagonalContact = (tiles, history, starter, forbidDiagonalContacts) => { if (!forbidDiagonalContacts) return false; const existing=new Set((history||[]).flatMap(entry=>Array.isArray(entry.data?.tiles)?entry.data.tiles:[]).map(tile=>`${tile.row}:${tile.column}`)); for(const tile of (starter?.tiles||[])) existing.add(`${tile.row}:${tile.column}`); const placed=new Set((tiles||[]).map(tile=>`${tile.row}:${tile.column}`)); return (tiles||[]).some(tile=>[[-1,-1],[-1,1],[1,-1],[1,1]].some(([rowOffset,columnOffset])=>existing.has(`${Number(tile.row)+rowOffset}:${Number(tile.column)+columnOffset}`)||placed.has(`${Number(tile.row)+rowOffset}:${Number(tile.column)+columnOffset}`))); };
 const createBag = tileSet => tileSet.counts.flatMap(([consonant,count])=>Array.from({length:count},()=>consonant));
 const drawHand = (bag, count) => { const hand=[]; while(hand.length<count&&bag.length){const index=Math.floor(Math.random()*bag.length);const consonant=bag.splice(index,1)[0];hand.push({id:crypto.randomUUID(),consonant,points:tilePoints[consonant]});} return hand; };
 const state = room => ({roomCode:room.code,roomName:room.name,version:room.version,lastRoll:room.lastRoll ?? null,lastRoller:room.lastRoller ?? null,participants:[...room.participants.values()].map(p=>({id:p.id,displayName:p.profile.name,role:p.role,isLeader:p.id===room.leaderParticipantId,online:now()-p.lastSeen<15000,profile:p.profile})),roomLifecycle:room.lifecycle,gameStatus:room.gameStatus,gameId:room.gameId,gameKey:room.gameKey,rulesCode:room.rulesCode ?? ruleCodeDefault,currentTurnParticipantId:room.currentTurnParticipantId ?? null,turnTimeLimitSeconds:turnTimeLimitSeconds(room),turnDeadline:room.turnDeadline ? new Date(room.turnDeadline).toISOString() : null,startedAt:room.startedAt ? new Date(room.startedAt).toISOString() : null,starter:room.starter ?? null,comments:room.comments.slice(-100),history:room.history.slice(-200)});
@@ -96,13 +95,24 @@ const server = http.createServer(async (req,res) => {
       if(req.method==='POST'&&parts[3]==='actions'){expireTurn(room);
         const b=await body(req),payload=b.payload||{};
         if(!['end_turn','validate_turn'].includes(b.type))return error(res,400,'invalid_request');
+        const emptyTurn=b.type==='end_turn'&&payload.emptyTurn===true;
+        if(emptyTurn){
+          const players=[...room.participants.values()].filter(player=>player.role==='player');
+          let currentTurnParticipantId=room.currentTurnParticipantId;
+          if((!currentTurnParticipantId||!players.some(player=>player.id===currentTurnParticipantId))&&players.length===1)currentTurnParticipantId=players[0].id;
+          if(currentTurnParticipantId!==p.id)return error(res,409,'not_your_turn');
+          room.currentTurnParticipantId=players.length?players[(players.findIndex(player=>player.id===p.id)+1+players.length)%players.length].id:null;
+          setTurnDeadline(room);
+          room.version++;
+          room.history.push({sequence:room.history.length+1,type:'empty_turn',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{reason:'empty_turn',points:0,tiles:[]}});
+          return json(res,200,state(room));
+        }
         const submittedWords=Array.isArray(payload.words)?payload.words.map(item=>({word:typeof item.word==='string'?item.word.trim():'',tiles:Array.isArray(item.tiles)?item.tiles:null})):[];
         if(!submittedWords.length||submittedWords.some(item=>!item.word||item.word.length>200||!item.tiles))return error(res,400,'invalid_request');
         if(submittedWords.some(item=>!validKlingonWordForm(item.word)))return error(res,400,'invalid_word_form');
         if(!Array.isArray(payload.tiles))return error(res,400,'invalid_request');
         const tiles=payload.tiles;
         const options=ruleOptions(room.rulesCode);
-        if(createsForbiddenDiagonalContact(tiles,room.history,room.starter,options.forbidDiagonalContacts))return error(res,400,'diagonal_contact_not_allowed');
         if(submittedWords.length>1&&!options.allowMultipleWords)return error(res,400,'multiple_words_not_allowed');
         if(!moveConnectsToBoard(tiles,room.history,room.starter))return error(res,400,'word_must_connect');
         const players=[...room.participants.values()].filter(player=>player.role==='player');let currentTurnParticipantId=room.currentTurnParticipantId;

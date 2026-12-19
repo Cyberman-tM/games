@@ -160,7 +160,7 @@ füllt die Hand nach einem gültigen Zug aus dem gemeinsamen Steinpool bis zur
 Handgröße auf. Ohne diese Option bleibt nur die Anfangshand; ist der Pool leer,
 bleibt die Hand ebenfalls kleiner.
 
-Vorläufige Notiz, kommt später – Kategorie „Brett/Punkte“: Bits 10–12 sollen
+Vorläufige Notiz, kommt später – Kategorie „Brett/Punkte“: Bits 11–13 sollen
 Multiplikator-Bereichssätze auswählen. `0` bedeutet keine Spezialbereiche,
 `1`–`5` sind vordefinierte Sätze, `6` erlaubt später dem Spielführer eigene
 Bereiche und die Nutzungsart festzulegen, `7` bleibt reserviert. Bei den

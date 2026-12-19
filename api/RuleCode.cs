@@ -13,7 +13,19 @@ public enum WordValidationScope
     Reserved7 = 7
 }
 
-public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords, WordValidationScope WordValidationScope, bool ForbidDiagonalContacts, bool RefillHand, bool TurnTimeLimitEnabled);
+public enum BoardMultiplierSet
+{
+    None = 0,
+    Preset1 = 1,
+    Preset2 = 2,
+    Preset3 = 3,
+    Preset4 = 4,
+    Preset5 = 5,
+    LeaderDefined = 6,
+    Reserved = 7
+}
+
+public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords, WordValidationScope WordValidationScope, bool RefillHand, bool TurnTimeLimitEnabled, BoardMultiplierSet BoardMultiplierSet);
 
 public static class RuleCode
 {
@@ -58,14 +70,14 @@ public static class RuleCode
 
     // Vorläufige Kategorie: Ressourcen/Steine. Bit 9 aktiviert das Auffüllen der Hand aus dem gemeinsamen Pool.
     // Bit 10 markiert, dass ein Zugzeitlimit aktiv ist; die konkrete Dauer steht separat im Raumstatus.
-    // Kommt später: Bits 11-12 wählen den Brett-/Punkte-Multiplikatorsatz:
+    // Kommt später: Bits 11-13 wählen den Brett-/Punkte-Multiplikatorsatz:
     // 0 keine Spezialbereiche, 1-5 vordefinierte Sätze, 6 Spielführer definiert
     // Bereiche und Nutzungsart, 7 reserviert. Die Nutzungsart ist Bestandteil
     // des jeweiligen Satzes und wird nicht separat codiert.
     public static RuleOptions Options(RuleCodeValue rules)
     {
         var additionalTiles = rules.Payload & 15;
-        return new(additionalTiles == 0 ? 0 : additionalTiles + 1, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 8)) != 0, (rules.Payload & (1 << 9)) != 0, (rules.Payload & (1 << 10)) != 0);
+        return new(additionalTiles == 0 ? 0 : additionalTiles + 1, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 9)) != 0, (rules.Payload & (1 << 10)) != 0, (BoardMultiplierSet)((rules.Payload >> 11) & 7));
     }
 
     private static int Checksum(int gameId, int schemaVersion, int payload)

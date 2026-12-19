@@ -73,7 +73,7 @@ Regelcode mit aktivem Bit 10 ohne Dauer übernommen wird, gilt zunächst ein
 Standardwert von einer Minute; der Spielführer kann ihn vor dem Rundenstart
 ändern.
 
-Vorläufige Regelnotiz, kommt später: Bits 11–12 sollen den Brett-/Punkte-
+Vorläufige Regelnotiz, kommt später: Bits 11–13 sollen den Brett-/Punkte-
 Multiplikatorsatz auswählen. `0` bedeutet keine Spezialbereiche, `1`–`5`
 stehen für vordefinierte Bereichssätze, `6` für vom Spielführer definierte
 Bereiche und Nutzungsart, `7` bleibt reserviert. Die Nutzungsart wird bei den

@@ -244,6 +244,26 @@ public sealed class GameFunctions
         room = await ExpireTurnIfNeeded(code, room);
         var input = await JsonSerializer.DeserializeAsync<GameActionRequest>(req.Body, JsonOptions) ?? new();
         if (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (input.Type == "end_turn" && input.Payload.TryGetProperty("emptyTurn", out var emptyTurn) && emptyTurn.ValueKind == JsonValueKind.True)
+        {
+            var emptyTurnCurrentId = Text(room, "CurrentTurnParticipantId");
+            var emptyTurnPlayers = new List<TableEntity>();
+            await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) emptyTurnPlayers.Add(player);
+            if (string.IsNullOrWhiteSpace(emptyTurnCurrentId) && emptyTurnPlayers.Count == 1) emptyTurnCurrentId = emptyTurnPlayers[0].RowKey;
+            if (emptyTurnCurrentId != participant.RowKey) return Error(req, HttpStatusCode.Conflict, "not_your_turn");
+            var emptyTurnData = JsonSerializer.SerializeToElement(new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>() }, JsonOptions);
+            await AppendHistory(code, room, "empty_turn", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), emptyTurnData);
+            room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+            var nextPlayers = emptyTurnPlayers.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).ToList();
+            var emptyTurnIndex = nextPlayers.FindIndex(p => p.RowKey == participant.RowKey);
+            room["CurrentTurnParticipantId"] = nextPlayers.Count == 0 ? "" : nextPlayers[(emptyTurnIndex + 1 + nextPlayers.Count) % nextPlayers.Count].RowKey;
+            SetTurnDeadline(room, DateTimeOffset.UtcNow);
+            room["Version"] = Version(room) + 1;
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
+            await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+            await PublishSignal(code, Version(room));
+            return await Json(req, HttpStatusCode.OK, await State(code, room));
+        }
         var submittedWords = new List<(string Word, JsonElement Tiles)>();
         if (!input.Payload.TryGetProperty("words", out var wordsValue) || wordsValue.ValueKind != JsonValueKind.Array)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
@@ -259,7 +279,6 @@ public sealed class GameFunctions
         if (!input.Payload.TryGetProperty("tiles", out var submittedTileList) || submittedTileList.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var tiles = submittedTileList.Clone();
         var turnHistory = await ReadHistory(code);
-        if (RuleCode.Options(activeRules).ForbidDiagonalContacts && CreatesDiagonalContact(tiles, turnHistory, Text(room, "StarterJson"))) return Error(req, HttpStatusCode.BadRequest, "diagonal_contact_not_allowed");
         if (submittedWords.Count > 1 && !RuleCode.Options(activeRules).AllowMultipleWords) return Error(req, HttpStatusCode.BadRequest, "multiple_words_not_allowed");
         if (!TilesConnectToHistory(tiles, turnHistory, Text(room, "StarterJson"))) return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
         var dictionaries = submittedWords.Select(item => KlingonDictionary.Lookup(item.Word)).ToArray();
@@ -666,21 +685,6 @@ public sealed class GameFunctions
             var column = tile.GetProperty("column").GetInt32();
             return existing.Contains($"{row - 1}:{column}") || existing.Contains($"{row + 1}:{column}") || existing.Contains($"{row}:{column - 1}") || existing.Contains($"{row}:{column + 1}");
         });
-    }
-
-    private static bool CreatesDiagonalContact(JsonElement tiles, IReadOnlyList<HistoryEventDto> history, string? starterJson = null)
-    {
-        if (tiles.ValueKind != JsonValueKind.Array) return false;
-        var existing = new HashSet<string>(history.SelectMany(entry => entry.Data.TryGetProperty("tiles", out var entryTiles) && entryTiles.ValueKind == JsonValueKind.Array ? entryTiles.EnumerateArray().Select(tile => $"{tile.GetProperty("row").GetInt32()}:{tile.GetProperty("column").GetInt32()}") : Array.Empty<string>()));
-        if (!string.IsNullOrWhiteSpace(starterJson))
-        {
-            using var starterDocument = JsonDocument.Parse(starterJson);
-            if (starterDocument.RootElement.TryGetProperty("tiles", out var starterTiles) && starterTiles.ValueKind == JsonValueKind.Array)
-                foreach (var tile in starterTiles.EnumerateArray()) existing.Add($"{tile.GetProperty("row").GetInt32()}:{tile.GetProperty("column").GetInt32()}");
-        }
-        var placed = tiles.EnumerateArray().Select(tile => (Row: tile.GetProperty("row").GetInt32(), Column: tile.GetProperty("column").GetInt32())).ToArray();
-        var placedSet = placed.Select(tile => $"{tile.Row}:{tile.Column}").ToHashSet();
-        return placed.Any(tile => new[] { (tile.Row - 1, tile.Column - 1), (tile.Row - 1, tile.Column + 1), (tile.Row + 1, tile.Column - 1), (tile.Row + 1, tile.Column + 1) }.Any(position => existing.Contains($"{position.Item1}:{position.Item2}") || placedSet.Contains($"{position.Item1}:{position.Item2}")));
     }
 
     private static bool ValidKlingonWordForm(string word)
