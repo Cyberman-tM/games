@@ -224,7 +224,20 @@ function renderScrabbleBoard() {
     }
     grid.append(row);
   });
-  board.replaceChildren(grid);
+  const remaining = document.createElement('span');
+  remaining.id = 'remainingTiles';
+  remaining.className = 'remaining-tiles';
+  remaining.hidden = true;
+  remaining.setAttribute('aria-live', 'polite');
+  board.replaceChildren(grid, remaining);
+}
+function renderRemainingTiles(state) {
+  const counter = $('remainingTiles');
+  if (!counter) return;
+  const count = Number(state?.remainingTiles);
+  const available = Number.isInteger(count) && count >= 0;
+  counter.hidden = !available;
+  if (available) counter.textContent = `${document.documentElement.lang === 'en' ? 'Tiles remaining' : 'Verbleibende Steine'}: ${count}`;
 }
 function renderHistoryTiles(history) {
   const entries = (Array.isArray(history) ? history : []).filter(item => item.type === 'word' || item.type === 'starter');
@@ -738,6 +751,7 @@ function show(state) {
   } else {
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
+    renderRemainingTiles(state);
     const previewHistory = state.starter && !(state.history || []).some(item => item.type === 'starter') ? [...(state.history || []), {type:'starter', sequence:0, data:state.starter}] : state.history;
     renderHistoryTiles(previewHistory);
     if (session?.hand) renderRack(placedTiles.length ? rackTiles : (session.hand.tiles ?? []));

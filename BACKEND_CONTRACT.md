@@ -38,7 +38,7 @@ Server automatisch zum nächsten Spieler.
 
 Beim Erstellen kann optional ein kompakter `rulesCode` mitgegeben werden. Er ist
 fünf Zeichen lang, URL-sicher und wird im Raumstatus als `rulesCode` zurückgegeben.
-Der Standardcode ist `0AAAA`. Das erste Zeichen ist die Spielkennung als
+Der Standardcode ist `0ACAE`. Das erste Zeichen ist die Spielkennung als
 Hex-Ziffer; `F` ist für ein späteres erweitertes Format reserviert. Die vier
 restlichen Zeichen enthalten Schema-Version, Regelbits und Prüfsumme. Ungültige
 Codes werden mit `invalid_rules_code` abgelehnt. Das Regelpayload umfasst 18
@@ -89,7 +89,7 @@ POST /rooms/{roomCode}/rules
 ```
 
 ```json
-{ "rulesCode": "0AAAA" }
+{ "rulesCode": "0ACAE" }
 ```
 
 Der Server prüft den vollständigen Regelcode und gibt den aktualisierten

@@ -16,7 +16,6 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 - Gewinnoptionen wie höchste Rundenzahl, festes Gesamtpunkteziel oder begrenzte Rundenzahl.
 - Konfigurierbare Unentschieden-Regeln.
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
-- Probewörter zusammenstellen und bewerten, ohne sie auszuführen oder anderen zu zeigen.
 - Reststeine als optionale Spielhilfe anzeigen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
 - Unterbrochene Partien später fortsetzen.

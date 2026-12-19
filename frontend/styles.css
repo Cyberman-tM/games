@@ -12,6 +12,8 @@
  .avatar-motif-svg{display:block;width:78%;height:78%;background:currentColor;mask-position:center;mask-repeat:no-repeat;mask-size:contain;-webkit-mask-position:center;-webkit-mask-repeat:no-repeat;-webkit-mask-size:contain}.avatar-motif-svg-trefoil{mask-image:url("assets/avatar-trefoil.svg");-webkit-mask-image:url("assets/avatar-trefoil.svg")}.avatar-motif-svg-bop{mask-image:url("assets/avatar-bop.svg");-webkit-mask-image:url("assets/avatar-bop.svg")}
  .avatar-motif-svg-batleth{mask-image:url("assets/avatar-batleth.svg");-webkit-mask-image:url("assets/avatar-batleth.svg")}
 [hidden]{display:none!important}
+.game-room .board-surface{position:relative}
+.remaining-tiles{position:absolute;right:.7rem;bottom:.55rem;color:#243746;font-size:.8rem;font-weight:600;text-shadow:0 1px 1px #fff8;white-space:nowrap}
 .avatar-badge.avatar-font-piqad{line-height:1}
 .leader-badge{color:var(--gold);font-size:1.15rem;line-height:1;margin-left:.35rem}.leader-transfer{font-size:.75rem;padding:.25rem .4rem;margin:0;background:transparent}
 .participants-panel{display:grid;gap:1rem}.participant-group h3{margin:.75rem 0 .35rem;color:var(--gold);font-size:1rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}.participant-group ul{list-style:none;padding:0;margin:0}.participant-group li{margin:.35rem 0}.participant-group li:not(.empty){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:.65rem;line-height:1.2}.spectator-list{max-height:12rem;overflow-y:auto;padding-right:.35rem!important;scrollbar-color:var(--line) var(--panel)}

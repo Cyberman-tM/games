@@ -631,7 +631,14 @@ public sealed class GameFunctions
         JsonElement? starter = null;
         var starterJson = Text(room, "StarterJson");
         if (!string.IsNullOrWhiteSpace(starterJson)) using (var document = JsonDocument.Parse(starterJson)) starter = document.RootElement.Clone();
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"));
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room));
+    }
+
+    private static int? RemainingTiles(TableEntity room)
+    {
+        var bagJson = Text(room, "BagJson");
+        if (string.IsNullOrWhiteSpace(bagJson)) return null;
+        return JsonSerializer.Deserialize<List<string>>(bagJson, JsonOptions)?.Count ?? 0;
     }
 
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)

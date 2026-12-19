@@ -35,7 +35,7 @@ public static class RuleCode
 
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 0;
-    public static string Default => Encode(0, CurrentSchemaVersion, 0);
+    public static string Default => Encode(0, CurrentSchemaVersion, 1 << 9);
 
     public static string Encode(int gameId, int schemaVersion, int payload)
     {
