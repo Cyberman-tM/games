@@ -212,9 +212,11 @@ public sealed class GameFunctions
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
         var input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new();
+        if (input.TurnTimeLimitMinutes is < 0 or > 60) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var rulesCode = input.RulesCode.Trim();
         if (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         room["RulesCode"] = rulesCode;
+        room["TurnTimeLimitSeconds"] = RuleCode.Options(decodedRules).TurnTimeLimitEnabled ? Math.Max(1, input.TurnTimeLimitMinutes) * 60 : 0;
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
         await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
@@ -345,11 +347,19 @@ public sealed class GameFunctions
     {
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
-        var existingRoom = (await FindRoom(code))!;
+        var existingRoom = await FindRoom(code);
+        if (existingRoom is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var wasLeader = Text(existingRoom, "OwnerParticipantId") == participant.RowKey;
         var wasTurn = Text(existingRoom, "CurrentTurnParticipantId") == participant.RowKey;
         await ReleaseName(participant);
-        await participants.DeleteEntityAsync(participant.PartitionKey, participant.RowKey, participant.ETag);
+        try
+        {
+            await participants.DeleteEntityAsync(participant.PartitionKey, participant.RowKey, participant.ETag);
+        }
+        catch (RequestFailedException ex) when (ex.Status is 404 or 412)
+        {
+            // A concurrent heartbeat or leave may have changed/deleted the entity already.
+        }
         var room = wasLeader ? await SetLeader(code, await NextLeader(code)) : await BumpRoom(code);
         if (wasTurn)
         {
@@ -399,9 +409,9 @@ public sealed class GameFunctions
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
-        if (input.TurnTimeLimitMinutes is < 0 or > 60) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode) ? RuleCode.Default : input.RulesCode.Trim();
         if (code is null && (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        var initialTurnTimeLimitMinutes = code is null && RuleCode.TryDecode(rulesCode, out var initialRules) && RuleCode.Options(initialRules).TurnTimeLimitEnabled ? 1 : 0;
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
         if (string.IsNullOrWhiteSpace(profile.Name)) return Error(req, HttpStatusCode.BadRequest, "display_name_required");
         if (profile.Name.Trim().Length > 30) return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
@@ -416,7 +426,7 @@ public sealed class GameFunctions
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId)) return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
-            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["RulesCode"] = rulesCode, ["TurnTimeLimitSeconds"] = input.TurnTimeLimitMinutes * 60, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
+            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["RulesCode"] = rulesCode, ["TurnTimeLimitSeconds"] = initialTurnTimeLimitMinutes * 60, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
             return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, token, await State(code, (await rooms.GetEntityAsync<TableEntity>("room", code)).Value), ApiVersion, BackendVersion));

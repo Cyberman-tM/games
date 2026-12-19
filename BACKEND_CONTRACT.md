@@ -28,8 +28,9 @@ Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spie
 
 Räume haben einen frei wählbaren, serverweit eindeutigen `roomName`. Wird kein Name angegeben, erzeugt der Server einen Namen aus dem Raumcode. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
 
-Beim Erstellen kann zusätzlich `turnTimeLimitMinutes` gesetzt werden. Der Wert
-liegt zwischen `0` und `60`; `0` bedeutet kein Zugzeitlimit. Das Limit wird als
+Das Zugzeitlimit wird ausschließlich über die Regeleinstellungen des Spielführers
+gesetzt. `turnTimeLimitMinutes` wird beim Regelupdate zwischen `0` und `60`
+übergeben; `0` bedeutet kein Zugzeitlimit. Das Limit wird als
 `turnTimeLimitSeconds` im Raumzustand geführt und nach dem Rundenstart mit einer
 `turnDeadline` für den aktuellen Zug versehen. Die serverseitige Deadline ist
 verbindlich; der Client zeigt sie nur als Countdown an. Bei Ablauf wechselt der
@@ -66,7 +67,13 @@ Folge bleibt trotzdem kein zu prüfendes Wort. Bit 9 codiert `refillHand`: Bei
 jedem gültig beendeten Zug aus dem gemeinsamen Steinpool bis zur Handgröße
 aufgefüllt, solange der Pool noch Steine enthält.
 
-Vorläufige Regelnotiz, kommt später: Bits 10–12 sollen den Brett-/Punkte-
+Bit 10 markiert ein aktives Zugzeitlimit. Die konkrete Dauer wird nicht im
+Regelcode codiert, sondern separat als `turnTimeLimitMinutes` gesetzt. Wenn ein
+Regelcode mit aktivem Bit 10 ohne Dauer übernommen wird, gilt zunächst ein
+Standardwert von einer Minute; der Spielführer kann ihn vor dem Rundenstart
+ändern.
+
+Vorläufige Regelnotiz, kommt später: Bits 11–12 sollen den Brett-/Punkte-
 Multiplikatorsatz auswählen. `0` bedeutet keine Spezialbereiche, `1`–`5`
 stehen für vordefinierte Bereichssätze, `6` für vom Spielführer definierte
 Bereiche und Nutzungsart, `7` bleibt reserviert. Die Nutzungsart wird bei den

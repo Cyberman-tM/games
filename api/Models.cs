@@ -4,7 +4,7 @@ namespace KlingonGames.Api;
 
 public record AvatarConfig(string Type = "none", string? GravatarHash = null, string? Initials = null, string Font = "normal", string Background = "steel", string? ManagedId = null, string? Url = null, string? Proof = null, string? Motif = null, string InitialsColor = "#ffffff");
 public record ParticipantProfile(string Name, AvatarConfig? Avatar = null, string? Discord = null, string? Color = null, string Language = "de", string? Country = null);
-public record CreateRoomRequest(string DisplayName = "", string Role = "player", ParticipantProfile? Profile = null, string RoomName = "", string RulesCode = "", int TurnTimeLimitMinutes = 0);
+public record CreateRoomRequest(string DisplayName = "", string Role = "player", ParticipantProfile? Profile = null, string RoomName = "", string RulesCode = "");
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
@@ -20,4 +20,4 @@ public record SessionDto(string RoomCode, string ParticipantId, string SessionTo
 public record HeartbeatDto(long RoomVersion, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, string ApiVersion, string BackendVersion, long CommentSequence = 0, long HistorySequence = 0);
 public record RoomListItemDto(string RoomCode, string RoomName, int Players, int PlayerSlots, int Spectators, string RoomLifecycle, string GameStatus);
 public record StarterRequest(string Word = "");
-public record RulesCodeRequest(string RulesCode = "");
+public record RulesCodeRequest(string RulesCode = "", int TurnTimeLimitMinutes = 0);
