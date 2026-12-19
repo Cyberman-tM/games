@@ -466,7 +466,16 @@ function updateTurnButton() {
   const checkButton = $('checkTurn');
   if (checkButton) checkButton.disabled = placedTiles.length === 0 || !isMyTurn;
 }
+function boardTilesForTurn() {
+  const board = new Map();
+  for (const entry of (session?.state?.history || [])) for (const tile of (entry.data?.tiles || [])) board.set(`${tile.row}:${tile.column}`, tile);
+  const hasStarterHistory = (session?.state?.history || []).some(entry => entry.type === 'starter');
+  if (!hasStarterHistory) for (const tile of (session?.state?.starter?.tiles || [])) board.set(`${tile.row}:${tile.column}`, tile);
+  return board;
+}
 function placedWords() {
+  const board = boardTilesForTurn();
+  for (const item of placedTiles) board.set(`${item.row}:${item.column}`, {row:item.row,column:item.column,consonant:item.tile.dataset.consonant,face:item.tile.querySelector('.tile-face').textContent,points:item.tile.querySelector('.tile-points').textContent ? Number(item.tile.querySelector('.tile-points').textContent) : 0});
   const remaining = new Set(placedTiles);
   const words = [];
   while (remaining.size) {
@@ -485,7 +494,13 @@ function placedWords() {
     const vertical = group.every(item => item.column === group[0].column);
     if (!horizontal && !vertical) return null;
     const sorted = group.sort((a,b) => horizontal ? a.column-b.column : a.row-b.row);
-    words.push({word:sorted.map(item => item.tile.querySelector('.tile-face').textContent).join(''),tiles:sorted.map(item => ({row:item.row,column:item.column,consonant:item.tile.dataset.consonant,face:item.tile.querySelector('.tile-face').textContent,points:item.tile.querySelector('.tile-points').textContent ? Number(item.tile.querySelector('.tile-points').textContent) : 0}))});
+    const direction = horizontal ? [0, 1] : [1, 0];
+    let row = sorted[0].row;
+    let column = sorted[0].column;
+    while (board.has(`${row - direction[0]}:${column - direction[1]}`)) { row -= direction[0]; column -= direction[1]; }
+    const tiles = [];
+    while (board.has(`${row}:${column}`)) { tiles.push(board.get(`${row}:${column}`)); row += direction[0]; column += direction[1]; }
+    words.push({word:tiles.map(item => item.face).join(''),tiles,newTiles:sorted.map(item => board.get(`${item.row}:${item.column}`))});
   }
   return words;
 }
@@ -515,8 +530,8 @@ function validKlingonWordForm(word) {
   return parse(0);
 }
 function moveConnectsToBoard() {
-  const existing = new Set();
-  for (const entry of (session?.state?.history || [])) for (const tile of (entry.data?.tiles || [])) existing.add(`${tile.row}:${tile.column}`);
+  const existing = boardTilesForTurn();
+  for (const item of placedTiles) existing.delete(`${item.row}:${item.column}`);
   if (!existing.size) return true;
   return placedTiles.some(item => [[item.row - 1, item.column], [item.row + 1, item.column], [item.row, item.column - 1], [item.row, item.column + 1]].some(([row, column]) => existing.has(`${row}:${column}`)));
 }
@@ -526,9 +541,9 @@ function turnPayload() {
   if (!words) return {payload:null,error:new Error('invalid_request')};
   if (words.some(item => !validKlingonWordForm(item.word))) return {payload:null,error:new Error('invalid_word_form')};
   if (!moveConnectsToBoard()) return {payload:null,error:new Error('word_must_connect')};
-  const tiles = words.flatMap(item => item.tiles);
+  const tiles = words.flatMap(item => item.newTiles);
   const points = calculateMovePoints({data:{tiles}}, session.state);
-  return {payload:{word:words.map(item => item.word).join(' '),words,points,tiles},error:null};
+  return {payload:{word:words.map(item => item.word).join(' '),words:words.map(item => ({word:item.word,tiles:item.tiles})),points,tiles},error:null};
 }
 function logTurnAttempt(action, prepared) {
   console.debug('[Zug-Diagnose]', {
