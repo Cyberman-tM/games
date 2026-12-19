@@ -149,13 +149,18 @@ public sealed class GameFunctions
         catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
         var players = new List<TableEntity>();
         await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) players.Add(participant);
+        // The first room update above changed the ETag. Reload before applying
+        // the turn owner so the no-starter path does not write with a stale ETag.
+        room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
         room["CurrentTurnParticipantId"] = players.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).FirstOrDefault()?.RowKey ?? "";
+        var bag = CreateBag(tileSet);
         foreach (var participant in players)
         {
-            participant["HandJson"] = JsonSerializer.Serialize(DrawHand(tileSet), JsonOptions);
+            participant["HandJson"] = JsonSerializer.Serialize(DrawHand(bag, tileSet.HandSize), JsonOptions);
             participant["HandGranted"] = true;
             await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
         }
+        room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
         var starterJson = Text(room, "StarterJson");
         if (!string.IsNullOrWhiteSpace(starterJson))
         {
@@ -249,10 +254,13 @@ public sealed class GameFunctions
         if (!input.Payload.TryGetProperty("tiles", out var submittedTileList) || submittedTileList.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var tiles = submittedTileList.Clone();
         var turnHistory = await ReadHistory(code);
-        if (!RuleCode.Options(activeRules).AllowDiagonalContacts && CreatesDiagonalContact(tiles, turnHistory, Text(room, "StarterJson"))) return Error(req, HttpStatusCode.BadRequest, "diagonal_contact_not_allowed");
+        if (RuleCode.Options(activeRules).ForbidDiagonalContacts && CreatesDiagonalContact(tiles, turnHistory, Text(room, "StarterJson"))) return Error(req, HttpStatusCode.BadRequest, "diagonal_contact_not_allowed");
         if (submittedWords.Count > 1 && !RuleCode.Options(activeRules).AllowMultipleWords) return Error(req, HttpStatusCode.BadRequest, "multiple_words_not_allowed");
         if (!TilesConnectToHistory(tiles, turnHistory, Text(room, "StarterJson"))) return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
         var dictionaries = submittedWords.Select(item => KlingonDictionary.Lookup(item.Word)).ToArray();
+        var refillHand = RuleCode.Options(activeRules).RefillHand;
+        var tileSetForTurn = GameRuleCatalog.Resolve(activeRules);
+        if (tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var points = input.Payload.TryGetProperty("points", out var suppliedPoints) && suppliedPoints.TryGetInt32(out var suppliedValue) ? suppliedValue : CalculateMovePoints(tiles);
         var data = JsonSerializer.SerializeToElement(new { word = string.Join(" ", submittedWords.Select(item => item.Word)), words = submittedWords.Select(item => new { word = item.Word, tiles = item.Tiles }), points, tiles, dictionary = dictionaries.Length == 1 ? dictionaries[0] : null, dictionaries }, JsonOptions);
         var currentTurnId = Text(room, "CurrentTurnParticipantId");
@@ -280,6 +288,18 @@ public sealed class GameFunctions
         if (Text(room, "CurrentTurnParticipantId") != participant.RowKey) return Error(req, HttpStatusCode.Conflict, "not_your_turn");
         var history = await AppendHistory(code, room, "word", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), data);
         room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+        var handTiles = JsonSerializer.Deserialize<List<TileDto>>(Text(participant, "HandJson") ?? "[]", JsonOptions) ?? new();
+        var consumedConsonants = tiles.EnumerateArray().Select(tile => tile.TryGetProperty("consonant", out var consonant) ? consonant.GetString() : null).Where(value => !string.IsNullOrWhiteSpace(value)).ToList();
+        foreach (var consonant in consumedConsonants)
+        {
+            var handIndex = handTiles.FindIndex(tile => tile.Consonant == consonant);
+            if (handIndex >= 0) handTiles.RemoveAt(handIndex);
+        }
+        var bagTiles = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
+        if (refillHand) handTiles.AddRange(DrawHand(bagTiles, tileSetForTurn.HandSize - handTiles.Count));
+        participant["HandJson"] = JsonSerializer.Serialize(handTiles, JsonOptions);
+        await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
+        room["BagJson"] = JsonSerializer.Serialize(bagTiles, JsonOptions);
         var turnPlayers = new List<TableEntity>();
         await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) turnPlayers.Add(player);
         var ordered = turnPlayers.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).ToList();
@@ -442,11 +462,12 @@ public sealed class GameFunctions
         return candidates.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).Select(p => p.RowKey).FirstOrDefault();
     }
 
-    private static IReadOnlyList<TileDto> DrawHand(TileSetDefinition tileSet)
+    private static List<string> CreateBag(TileSetDefinition tileSet) => tileSet.Counts.SelectMany(item => Enumerable.Repeat(item.Key, item.Value)).ToList();
+
+    private static IReadOnlyList<TileDto> DrawHand(List<string> bag, int count)
     {
-        var bag = tileSet.Counts.SelectMany(item => Enumerable.Repeat(item.Key, item.Value)).ToList();
         var hand = new List<TileDto>();
-        while (hand.Count < tileSet.HandSize && bag.Count > 0)
+        while (hand.Count < count && bag.Count > 0)
         {
             var index = RandomNumberGenerator.GetInt32(bag.Count);
             var consonant = bag[index];
@@ -620,7 +641,8 @@ public sealed class GameFunctions
     private static bool ValidKlingonWordForm(string word)
     {
         if (string.IsNullOrWhiteSpace(word)) return false;
-        if (word is "oy" or "Do" or "cha" or "qIrq" or "pIqarD") return true;
+        if (word.Length == 2) return KlingonDictionary.Lookup(word).Known;
+        if (word is "qIrq" or "pIqarD") return true;
         if (word.Length < 3 || Regex.IsMatch(word, "[ou]w", RegexOptions.CultureInvariant)) return false;
         const string consonant = "(?:tlh|ng|gh|ch|b|D|H|j|l|m|n|p|q|Q|r|S|t|v|w|y|')";
         return Regex.IsMatch(word, $"^(?:{consonant}(?:a|e|I|o|u)(?:(?:rgh|w'|y')|{consonant})?)+$", RegexOptions.CultureInvariant);

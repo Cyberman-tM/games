@@ -21,15 +21,14 @@ Diese Regeln gelten für alle Spiele, die klingonische Wörter bilden.
 
 ### Ausnahmen für kurze Wörter
 
-Einzelne klingonische Wörter mit nur zwei Laut-/Buchstabensteinen können als
-Ausnahme zugelassen werden. Sie werden ausdrücklich in einer zentralen
-Ausnahmetabelle gepflegt und nicht über eine allgemeine Mindestlängenregel
+Einzelne klingonische Wörter mit nur zwei geschriebenen Buchstaben können als
+Ausnahme zugelassen werden. Sie müssen in der versionierten Wortdatenbank
+vorhanden sein und werden nicht über eine allgemeine Mindestlängenregel
 freigeschaltet.
 
 | Wort | Begründung |
 | --- | --- |
-| `Do` | Zugelassenes kurzes klingonisches Wort |
-| `cha` | Zugelassenes kurzes klingonisches Wort |
+| `Do` | Treffer in der Wortdatenbank |
 
 Die Zugprüfung muss neben der Mindestlänge und dem Zusammenhang später auch
 die Gültigkeit gegen das klingonische Wörterbuch prüfen.
@@ -70,8 +69,8 @@ Frontend als auch im lokalen und Azure-Backend ausgeführt. Die Implementierung
 probiert bei mehrdeutigen Zerlegungen mehrere Silbenaufteilungen. Sie bleibt
 eine vorläufige syntaktische Prüfung und ersetzt kein Wörterbuch.
 
-Als kurze Ausnahmen sind `Do` und `cha` in der zentralen Ausnahmeliste
-zugelassen.
+Zweistellige Wörter werden gegen die Wortdatenbank geprüft. `cha` ist kein
+zweistelliges Wort und erfüllt das normale formale Silbenmuster.
 
 Die formale Prüfung erkennt nur syntaktisch auffällige Wörter. Ob ein Wort
 tatsächlich existiert, grammatisch korrekt ist und im Spielwörterbuch
@@ -145,8 +144,8 @@ Legen und Bewerten werden noch ergänzt.
   mindestens einem neu gelegten Stein orthogonal an einen bereits liegenden
   Stein anschließen.
 - Die Wortprüfung ist als vorläufige Silbenmusterprüfung umgesetzt. Ein
-  Wörterbuch, vollständiger Anschlusszwang, Brettmultiplikatoren und das
-  Nachziehen von Spielsteinen sind noch zu definieren.
+  Wörterbuch, vollständiger Anschlusszwang und Brettmultiplikatoren sind noch
+  zu definieren.
 
 ### Rundenstart
 
@@ -155,6 +154,17 @@ Der Spielführer startet jede Runde über die dafür vorgesehene Aktion
 Rundenstatus sind umgesetzt. Nach dem Start ziehen die Spieler in fester
 Reihenfolge jeweils genau einmal; erst wenn der Zug beendet wurde, ist der
 nächste Spieler an der Reihe.
+
+Vorläufige Kategorie „Ressourcen/Steine“: Eine optionale Regelcode-Option
+füllt die Hand nach einem gültigen Zug aus dem gemeinsamen Steinpool bis zur
+Handgröße auf. Ohne diese Option bleibt nur die Anfangshand; ist der Pool leer,
+bleibt die Hand ebenfalls kleiner.
+
+Vorläufige Notiz, kommt später – Kategorie „Brett/Punkte“: Bits 10–12 sollen
+Multiplikator-Bereichssätze auswählen. `0` bedeutet keine Spezialbereiche,
+`1`–`5` sind vordefinierte Sätze, `6` erlaubt später dem Spielführer eigene
+Bereiche und die Nutzungsart festzulegen, `7` bleibt reserviert. Bei den
+vordefinierten Sätzen gehört die Nutzungsart zum Satz.
 
 ### Spielfeld
 

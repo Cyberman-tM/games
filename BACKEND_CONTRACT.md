@@ -46,10 +46,20 @@ gültigen Werten: `0` neue eigene Steine, `1` neue eigene plus Starterstein,
 `2` neue eigene plus Starterstein und fremde Steine, `3` alle eigenen Steine,
 `4` alle eigenen plus Starterstein und `5` alle eigenen plus Starterstein und
 fremde Steine. Die Werte `6` und `7` bleiben reserviert. Bit 8 codiert
-`allowDiagonalContacts`. Bei `0` darf ein neu gelegter Stein keine
-neue diagonale Buchstabenfolge mit bereits liegenden Steinen erzeugen. Bei `1`
-ist das als Fortgeschrittenenvariante erlaubt; die diagonale Folge bleibt
-trotzdem kein zu prüfendes Wort.
+`forbidDiagonalContacts`. Bei `0` sind diagonale Berührungen erlaubt. Bei `1`
+darf ein neu gelegter Stein keine neue diagonale Buchstabenfolge mit bereits
+liegenden Steinen erzeugen; das ist die erschwerte Variante. Die diagonale
+Folge bleibt trotzdem kein zu prüfendes Wort. Bit 9 codiert `refillHand`: Bei
+`0` erhält jeder Spieler nur die anfängliche Hand; bei `1` wird die Hand nach
+jedem gültig beendeten Zug aus dem gemeinsamen Steinpool bis zur Handgröße
+aufgefüllt, solange der Pool noch Steine enthält.
+
+Vorläufige Regelnotiz, kommt später: Bits 10–12 sollen den Brett-/Punkte-
+Multiplikatorsatz auswählen. `0` bedeutet keine Spezialbereiche, `1`–`5`
+stehen für vordefinierte Bereichssätze, `6` für vom Spielführer definierte
+Bereiche und Nutzungsart, `7` bleibt reserviert. Die Nutzungsart wird bei den
+vordefinierten Sätzen Bestandteil des jeweiligen Satzes und erhält kein
+separates Bit.
 
 Beim Erstellen eines Raums wird der Ersteller immer als Spieler und Anführer angelegt. Zuschauer können nur einem bestehenden Raum über Raumname oder Raumcode beitreten. Der Raumzustand markiert den aktuellen Anführer über `ParticipantDto.isLeader`. Der Anführer muss immer die Rolle `player` haben.
 
@@ -260,7 +270,7 @@ Ein History-Eintrag besitzt einen kleinen allgemeinen JSON-Umschlag. Spielabhän
 
 Die Kurzfelder werden auf dem Wire verwendet, die interne Implementierung darf verständliche Namen verwenden. `tlh` ist ein gültiger Sprachcode.
 
-Bei `word`- und `starter`-Ereignissen kann `data.dictionary` die Wörterbuchprüfung enthalten: `known` ist ein boolescher Treffer auf `entry_name`; `english`, `german`, `wikiUrlEn` und `wikiUrlDe` sind nullable. Ein fehlender Wörterbuchtreffer blockiert den Zug nicht, da Präfixe und Suffixe gültige Wortformen erzeugen können.
+Bei `word`- und `starter`-Ereignissen kann `data.dictionary` die Wörterbuchprüfung enthalten: `known` ist ein boolescher Treffer auf `entry_name`; `english`, `german`, `wikiUrlEn` und `wikiUrlDe` sind nullable. Ein fehlender Wörterbuchtreffer blockiert normale längere Wortformen nicht, da Präfixe und Suffixe gültige Wortformen erzeugen können. Zweistellige Wörter werden dagegen nur bei einem Wörterbuchtreffer akzeptiert.
 
 Der Signal-Blob wird erst nach dem erfolgreichen Schreiben eines neuen Historienereignisses aktualisiert.
 

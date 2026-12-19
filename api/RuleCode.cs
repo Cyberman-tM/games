@@ -13,7 +13,7 @@ public enum WordValidationScope
     Reserved7 = 7
 }
 
-public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords, WordValidationScope WordValidationScope, bool AllowDiagonalContacts);
+public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords, WordValidationScope WordValidationScope, bool ForbidDiagonalContacts, bool RefillHand);
 
 public static class RuleCode
 {
@@ -56,7 +56,12 @@ public static class RuleCode
         return true;
     }
 
-    public static RuleOptions Options(RuleCodeValue rules) => new(rules.Payload & 15, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 8)) != 0);
+    // Vorläufige Kategorie: Ressourcen/Steine. Bit 9 aktiviert das Auffüllen der Hand aus dem gemeinsamen Pool.
+    // Kommt später: Bits 10-12 wählen den Brett-/Punkte-Multiplikatorsatz:
+    // 0 keine Spezialbereiche, 1-5 vordefinierte Sätze, 6 Spielführer definiert
+    // Bereiche und Nutzungsart, 7 reserviert. Die Nutzungsart ist Bestandteil
+    // des jeweiligen Satzes und wird nicht separat codiert.
+    public static RuleOptions Options(RuleCodeValue rules) => new(rules.Payload & 15, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 8)) != 0, (rules.Payload & (1 << 9)) != 0);
 
     private static int Checksum(int gameId, int schemaVersion, int payload)
     {
