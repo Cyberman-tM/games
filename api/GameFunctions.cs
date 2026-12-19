@@ -27,7 +27,6 @@ public sealed class GameFunctions
     private const string ApiVersion = "1.0";
     private const string BackendVersion = "2026.12.15-dev";
     private static readonly IReadOnlyDictionary<string, int> TilePoints = new Dictionary<string, int>(StringComparer.Ordinal) { ["n"] = 1, ["H"] = 1, ["'"] = 1, ["r"] = 2, ["q"] = 2, ["m"] = 2, ["p"] = 2, ["j"] = 2, ["S"] = 2, ["D"] = 2, ["l"] = 2, ["gh"] = 2, ["b"] = 3, ["tlh"] = 3, ["ch"] = 3, ["Q"] = 3, ["v"] = 3, ["ng"] = 3, ["y"] = 3, ["w"] = 3, ["t"] = 3 };
-    private static readonly IReadOnlyDictionary<string, int> TileCounts = new Dictionary<string, int>(StringComparer.Ordinal) { ["n"] = 6, ["H"] = 6, ["'"] = 6, ["r"] = 5, ["q"] = 5, ["m"] = 5, ["p"] = 5, ["j"] = 4, ["S"] = 4, ["D"] = 4, ["l"] = 4, ["gh"] = 4, ["b"] = 3, ["tlh"] = 3, ["ch"] = 3, ["Q"] = 3, ["v"] = 3, ["ng"] = 3, ["y"] = 3, ["w"] = 3, ["t"] = 3 };
 
     public GameFunctions()
     {
@@ -140,6 +139,8 @@ public sealed class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
+        var tileSet = ResolveTileSet(room);
+        if (tileSet is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         room["RoundStarted"] = true;
         room["GameStatus"] = "active";
         room["Version"] = Version(room) + 1;
@@ -151,7 +152,7 @@ public sealed class GameFunctions
         room["CurrentTurnParticipantId"] = players.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).FirstOrDefault()?.RowKey ?? "";
         foreach (var participant in players)
         {
-            participant["HandJson"] = JsonSerializer.Serialize(DrawHand(), JsonOptions);
+            participant["HandJson"] = JsonSerializer.Serialize(DrawHand(tileSet), JsonOptions);
             participant["HandGranted"] = true;
             await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
         }
@@ -212,15 +213,36 @@ public sealed class GameFunctions
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(participant, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "forbidden");
         var input = await JsonSerializer.DeserializeAsync<GameActionRequest>(req.Body, JsonOptions) ?? new();
-        if (input.Type != "end_turn" || input.Payload.ValueKind != JsonValueKind.Object) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        if (!input.Payload.TryGetProperty("word", out var wordValue) || string.IsNullOrWhiteSpace(wordValue.GetString())) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        var word = wordValue.GetString()!.Trim();
-        if (word.Length > 200) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
-        if (!ValidKlingonWordForm(word)) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
-        if (input.Payload.TryGetProperty("tiles", out var submittedTiles) && !TilesConnectToHistory(submittedTiles, await ReadHistory(code))) return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
-        var dictionary = KlingonDictionary.Lookup(word);
-        var data = input.Payload.TryGetProperty("tiles", out var tiles) ? JsonSerializer.SerializeToElement(new { word, points = input.Payload.TryGetProperty("points", out var suppliedPoints) && suppliedPoints.TryGetInt32(out var points) ? points : CalculateMovePoints(tiles), tiles, dictionary }) : JsonSerializer.SerializeToElement(new { word, points = 0, dictionary });
+        if (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        var submittedWords = new List<(string Word, JsonElement Tiles)>();
+        if (!input.Payload.TryGetProperty("words", out var wordsValue) || wordsValue.ValueKind != JsonValueKind.Array)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        foreach (var wordValue in wordsValue.EnumerateArray())
+        {
+            if (wordValue.ValueKind != JsonValueKind.Object || !wordValue.TryGetProperty("word", out var nestedWord) || string.IsNullOrWhiteSpace(nestedWord.GetString()) || !wordValue.TryGetProperty("tiles", out var nestedTilesValue) || nestedTilesValue.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+            submittedWords.Add((nestedWord.GetString()!.Trim(), nestedTilesValue.Clone()));
+        }
+        if (submittedWords.Count == 0) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (submittedWords.Any(item => item.Word.Length > 200)) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
+        if (submittedWords.Any(item => !ValidKlingonWordForm(item.Word))) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
+        if (!RuleCode.TryDecode(StoredRulesCode(room), out var activeRules)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        if (submittedWords.Count > 1 && !RuleCode.Options(activeRules).AllowMultipleWords) return Error(req, HttpStatusCode.BadRequest, "multiple_words_not_allowed");
+        if (!input.Payload.TryGetProperty("tiles", out var submittedTileList) || submittedTileList.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        var tiles = submittedTileList.Clone();
+        if (!TilesConnectToHistory(tiles, await ReadHistory(code))) return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
+        var dictionaries = submittedWords.Select(item => KlingonDictionary.Lookup(item.Word)).ToArray();
+        var points = input.Payload.TryGetProperty("points", out var suppliedPoints) && suppliedPoints.TryGetInt32(out var suppliedValue) ? suppliedValue : CalculateMovePoints(tiles);
+        var data = JsonSerializer.SerializeToElement(new { word = string.Join(" ", submittedWords.Select(item => item.Word)), words = submittedWords.Select(item => new { word = item.Word, tiles = item.Tiles }), points, tiles, dictionary = dictionaries.Length == 1 ? dictionaries[0] : null, dictionaries }, JsonOptions);
         var currentTurnId = Text(room, "CurrentTurnParticipantId");
+        if (input.Type == "validate_turn")
+        {
+            var validationPlayers = new List<TableEntity>();
+            await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) validationPlayers.Add(player);
+            if (string.IsNullOrWhiteSpace(currentTurnId) && validationPlayers.Count == 1) currentTurnId = validationPlayers[0].RowKey;
+            else if (!string.IsNullOrWhiteSpace(currentTurnId) && validationPlayers.Count == 1 && validationPlayers[0].RowKey != currentTurnId) currentTurnId = validationPlayers[0].RowKey;
+            if (currentTurnId != participant.RowKey) return Error(req, HttpStatusCode.Conflict, "not_your_turn");
+            return await Json(req, HttpStatusCode.OK, new { valid = true, word = data.GetProperty("word"), words = data.GetProperty("words"), points = data.GetProperty("points"), dictionaries });
+        }
         if (string.IsNullOrWhiteSpace(currentTurnId))
         {
             var onlyPlayers = new List<TableEntity>();
@@ -328,6 +350,8 @@ public sealed class GameFunctions
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
+        var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode) ? RuleCode.Default : input.RulesCode.Trim();
+        if (code is null && !RuleCode.TryDecode(rulesCode, out _)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
         if (string.IsNullOrWhiteSpace(profile.Name)) return Error(req, HttpStatusCode.BadRequest, "display_name_required");
         if (profile.Name.Trim().Length > 30) return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
@@ -342,7 +366,7 @@ public sealed class GameFunctions
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId)) return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
-            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
+            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["RulesCode"] = rulesCode, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
             return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, token, await State(code, (await rooms.GetEntityAsync<TableEntity>("room", code)).Value), ApiVersion, BackendVersion));
@@ -396,11 +420,11 @@ public sealed class GameFunctions
         return candidates.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).Select(p => p.RowKey).FirstOrDefault();
     }
 
-    private static IReadOnlyList<TileDto> DrawHand()
+    private static IReadOnlyList<TileDto> DrawHand(TileSetDefinition tileSet)
     {
-        var bag = TileCounts.SelectMany(item => Enumerable.Repeat(item.Key, item.Value)).ToList();
+        var bag = tileSet.Counts.SelectMany(item => Enumerable.Repeat(item.Key, item.Value)).ToList();
         var hand = new List<TileDto>();
-        while (hand.Count < 7 && bag.Count > 0)
+        while (hand.Count < tileSet.HandSize && bag.Count > 0)
         {
             var index = RandomNumberGenerator.GetInt32(bag.Count);
             var consonant = bag[index];
@@ -500,7 +524,7 @@ public sealed class GameFunctions
         JsonElement? starter = null;
         var starterJson = Text(room, "StarterJson");
         if (!string.IsNullOrWhiteSpace(starterJson)) using (var document = JsonDocument.Parse(starterJson)) starter = document.RootElement.Clone();
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"), starter);
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), await ReadHistory(code), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room));
     }
 
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)
@@ -730,6 +754,8 @@ public sealed class GameFunctions
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string NameKey(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToUpperInvariant())));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
+    private static string StoredRulesCode(TableEntity room) => RuleCode.TryDecode(Text(room, "RulesCode"), out _) ? Text(room, "RulesCode")!.Trim().ToUpperInvariant() : RuleCode.Default;
+    private static TileSetDefinition? ResolveTileSet(TableEntity room) => RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? GameRuleCatalog.Resolve(rules) : null;
     private static bool IsRoundStarted(TableEntity entity) => entity.TryGetValue("RoundStarted", out var value) && value is bool started && started;
     private static string? ProfileColor(TableEntity participant)
     {

@@ -29,7 +29,11 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&'
 const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name ist zu lang.',room_required:'Bitte gib einen Raumnamen oder Code ein.',room_name_taken:'Dieser Raumname ist bereits vergeben.',name_taken:'Dieser Name ist bereits aktiv.',name_blocked:'Dieser Name ist nicht verfügbar.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.',managed_claim_invalid:'Der Managed-Avatar-Link ist ungültig.',managed_profile_invalid:'Das Managed-Profil ist momentan nicht verfügbar.',initials_invalid:'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.'};
 const errorTextsEn = {invalid_request:'Please check your input.',display_name_required:'Please enter a player name.',display_name_too_long:'The name is too long.',room_required:'Please enter a room name or code.',room_name_taken:'This room name is already in use.',name_taken:'This player name is already active.',name_blocked:'This name is not available.',room_not_found:'This room code was not found.',player_slots_full:'This room already has six players.',invalid_session:'This session is no longer valid.',forbidden:'This action is not allowed.',signal_unavailable:'The room status is currently unavailable.',managed_claim_invalid:'The managed-avatar link is invalid.',managed_profile_invalid:'The managed profile is currently unavailable.',initials_invalid:'pIqaD initials must contain up to three valid Klingon letters.'};
 Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',round_already_started:'Die Runde wurde bereits gestartet.',starter_already_set:'Der Starterstein wurde bereits gesetzt.',starter_word_too_long:'Das Starterwort passt nicht in die mittlere Spalte.',not_your_turn:'Du bist noch nicht an der Reihe.',invalid_word_form:'Das gelegte Wort entspricht keinem gültigen klingonischen Silbenmuster.',word_must_connect:'Der Zug muss an bereits liegende Steine anschließen.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
+Object.assign(errorTexts,{invalid_rules_code:'Der Regelcode ist ungültig.'});
+Object.assign(errorTexts,{multiple_words_not_allowed:'Mehrere Wörter sind in diesem Regelset nicht erlaubt.'});
 Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',starter_already_set:'The starter tile has already been set.',starter_word_too_long:'The starter word does not fit the center column.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',word_must_connect:'The move must connect to tiles already on the board.',comment_invalid:'The comment must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
+Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.'});
+Object.assign(errorTextsEn,{multiple_words_not_allowed:'Multiple words are not allowed by this ruleset.'});
 function errorText(error) { const texts=$('uiLanguage')?.value==='en'?errorTextsEn:errorTexts; return texts[error.message] || error.message || (texts===errorTextsEn?'The request could not be processed.':'Die Anfrage konnte nicht verarbeitet werden.'); }
 function markInvalid(id) { const field=$(id); field.classList.add('invalid'); field.setAttribute('aria-invalid','true'); field.focus(); }
 function clearInvalid(id) { const field=$(id); field.classList.remove('invalid'); field.removeAttribute('aria-invalid'); }
@@ -216,8 +220,14 @@ const tileVowels = ['a', 'e', 'I', 'o', 'u'];
 const tilePointValues = { n: 1, H: 1, "'": 1, r: 2, q: 2, m: 2, p: 2, j: 2, S: 2, D: 2, l: 2, gh: 2, b: 3, tlh: 3, ch: 3, Q: 3, v: 3, ng: 3, y: 3, w: 3, t: 3 };
 let rackTiles = [];
 let selectedTile = null;
+let hoveredTile = null;
 let placedTiles = [];
 function tilePoints(tile) { return tilePointValues[tile.consonant] ?? 0; }
+function setTileVowel(tile, vowel) {
+  if (!tile || tile.classList.contains('committed-tile')) return;
+  tile.dataset.faceIndex = String(tileVowels.indexOf(vowel) + 1);
+  updateTileFace(tile);
+}
 function updateTileFace(element) {
   const faceIndex = Number(element.dataset.faceIndex) % (tileVowels.length + 1);
   const face = faceIndex === 0 ? element.dataset.consonant : tileVowels[faceIndex - 1];
@@ -288,6 +298,8 @@ function createRackTile(tileData) {
     tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + (event.deltaY > 0 ? 1 : -1) + tileVowels.length + 1) % (tileVowels.length + 1));
     updateTileFace(tile);
   }, {passive: false});
+  tile.addEventListener('pointerenter', () => { hoveredTile = tile; });
+  tile.addEventListener('pointerleave', () => { if (hoveredTile === tile) hoveredTile = null; });
   tile.addEventListener('click', () => selectTile(tile));
   tile.addEventListener('dragstart', event => {
     if (tile.classList.contains('committed-tile')) {
@@ -308,10 +320,11 @@ function ensureRackControls() {
   if (!rack || !slots) return;
   const tools = document.createElement('div');
   tools.className = 'rack-tools';
-  tools.innerHTML = '<label for="rackSort">Hand sortieren</label><select id="rackSort"><option value="manual">Eigene Reihenfolge</option><option value="points">Nach Punktewert</option><option value="alphabetical">Alphabetisch</option></select>';
+  tools.innerHTML = '<label for="rackSort">Hand sortieren</label><select id="rackSort"><option value="manual">Eigene Reihenfolge</option><option value="points">Nach Punktewert</option><option value="alphabetical">Alphabetisch</option></select><input id="moveMessage" type="text" readonly aria-live="polite" placeholder="Zugmeldung">';
   rack.insertBefore(tools, slots);
   $('rackSort').addEventListener('change', event => sortRack(event.target.value));
 }
+function setMoveMessage(message) { const field=$('moveMessage'); if(field)field.value=message||''; }
 function sortRack(mode) {
   if (mode === 'points') rackTiles.sort((a, b) => tilePoints(b) - tilePoints(a) || a.consonant.localeCompare(b.consonant));
   if (mode === 'alphabetical') rackTiles.sort((a, b) => a.consonant.localeCompare(b.consonant));
@@ -389,6 +402,14 @@ function bindBoardInteraction() {
     document.querySelectorAll('.board-cell.board-hover').forEach(item => item.classList.remove('board-hover'));
   });
 }
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName)) return;
+  const vowels = {a:'a', e:'e', i:'I', o:'o', u:'u'};
+  const vowel = vowels[event.key.toLowerCase()];
+  if (!vowel || !hoveredTile || hoveredTile.classList.contains('committed-tile')) return;
+  event.preventDefault();
+  setTileVowel(hoveredTile, vowel);
+});
 function ensureLeaderActions() {
   if ($('leaderActions')) return;
   const panel = document.querySelector('.room-players');
@@ -420,6 +441,13 @@ function ensureTurnActions() {
   if ($('endTurn')) return;
   const actions = document.querySelector('.game-actions');
   if (!actions) return;
+  const checkButton = document.createElement('button');
+  checkButton.id = 'checkTurn';
+  checkButton.type = 'button';
+  checkButton.textContent = 'Zug prüfen';
+  checkButton.disabled = true;
+  checkButton.addEventListener('click', checkTurn);
+  actions.append(checkButton);
   const button = document.createElement('button');
   button.id = 'endTurn';
   button.type = 'button';
@@ -435,10 +463,31 @@ function updateTurnButton() {
   const currentTurn = storedTurn && players.some(player => player.id === storedTurn) ? storedTurn : (session?.state?.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
   const isMyTurn = !currentTurn || currentTurn === session.participantId;
   if (button) button.disabled = placedTiles.length === 0 || !isMyTurn;
+  const checkButton = $('checkTurn');
+  if (checkButton) checkButton.disabled = placedTiles.length === 0 || !isMyTurn;
 }
-function placedWord() {
-  const horizontal = placedTiles.every(item => item.row === placedTiles[0].row);
-  return [...placedTiles].sort((a,b) => horizontal ? a.column-b.column : a.row-b.row).map(item => item.tile.querySelector('.tile-face').textContent).join('');
+function placedWords() {
+  const remaining = new Set(placedTiles);
+  const words = [];
+  while (remaining.size) {
+    const start = remaining.values().next().value;
+    const group = [start];
+    remaining.delete(start);
+    for (let index = 0; index < group.length; index++) {
+      const current = group[index];
+      for (const candidate of [...remaining]) {
+        if (Math.abs(candidate.row - current.row) + Math.abs(candidate.column - current.column) !== 1) continue;
+        remaining.delete(candidate);
+        group.push(candidate);
+      }
+    }
+    const horizontal = group.every(item => item.row === group[0].row);
+    const vertical = group.every(item => item.column === group[0].column);
+    if (!horizontal && !vertical) return null;
+    const sorted = group.sort((a,b) => horizontal ? a.column-b.column : a.row-b.row);
+    words.push({word:sorted.map(item => item.tile.querySelector('.tile-face').textContent).join(''),tiles:sorted.map(item => ({row:item.row,column:item.column,consonant:item.tile.dataset.consonant,face:item.tile.querySelector('.tile-face').textContent,points:item.tile.querySelector('.tile-points').textContent ? Number(item.tile.querySelector('.tile-points').textContent) : 0}))});
+  }
+  return words;
 }
 const klingonConsonants = ['tlh','ng','gh','ch','b','D','H','j','l','m','n','p','q','Q','r','S','t','v','w','y',"'"];
 const klingonVowels = ['a','e','I','o','u'];
@@ -471,18 +520,59 @@ function moveConnectsToBoard() {
   if (!existing.size) return true;
   return placedTiles.some(item => [[item.row - 1, item.column], [item.row + 1, item.column], [item.row, item.column - 1], [item.row, item.column + 1]].some(([row, column]) => existing.has(`${row}:${column}`)));
 }
+function turnPayload() {
+  if (!session || !placedTiles.length) return {payload:null,error:null};
+  const words = placedWords();
+  if (!words) return {payload:null,error:new Error('invalid_request')};
+  if (words.some(item => !validKlingonWordForm(item.word))) return {payload:null,error:new Error('invalid_word_form')};
+  if (!moveConnectsToBoard()) return {payload:null,error:new Error('word_must_connect')};
+  const tiles = words.flatMap(item => item.tiles);
+  const points = calculateMovePoints({data:{tiles}}, session.state);
+  return {payload:{word:words.map(item => item.word).join(' '),words,points,tiles},error:null};
+}
+function logTurnAttempt(action, prepared) {
+  console.debug('[Zug-Diagnose]', {
+    action,
+    roomCode:session?.roomCode || null,
+    placedTiles:placedTiles.map(item => ({row:item.row,column:item.column,consonant:item.tile.dataset.consonant,face:item.tile.querySelector('.tile-face')?.textContent || '',points:item.tile.querySelector('.tile-points')?.textContent || ''})),
+    derivedWords:placedWords(),
+    payload:prepared?.payload || null,
+    localError:prepared?.error?.message || null
+  });
+}
+async function checkTurn() {
+  const prepared = turnPayload();
+  logTurnAttempt('validate_turn', prepared);
+  if (prepared.error) { setMoveMessage(`Zug nicht legal: ${errorText(prepared.error)}`); fail(prepared.error); updateTurnButton(); return; }
+  const payload = prepared.payload;
+  if (!payload) { updateTurnButton(); return; }
+  const button = $('checkTurn');
+  if (button) button.disabled = true;
+  setMoveMessage('Zug wird geprüft …');
+  try {
+    const result = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({type:'validate_turn',payload})}, session);
+    console.debug('[Zug-Diagnose] Antwort', {action:'validate_turn',roomCode:session.roomCode,result});
+    setMoveMessage(`Zug ist gültig · ${result.points ?? payload.points} P`);
+  } catch (error) {
+    setMoveMessage(`Zug nicht legal: ${errorText(error)}`);
+    fail(error);
+  } finally {
+    updateTurnButton();
+  }
+}
 async function submitTurn() {
   if (!session || !placedTiles.length) return;
-  const word = placedWord();
-  if (!validKlingonWordForm(word)) { updateTurnButton(); fail(new Error('invalid_word_form')); return; }
-  if (!moveConnectsToBoard()) { updateTurnButton(); fail(new Error('word_must_connect')); return; }
+  const prepared = turnPayload();
+  logTurnAttempt('end_turn', prepared);
+  if (prepared.error) { updateTurnButton(); fail(prepared.error); return; }
+  const payload = prepared.payload;
+  if (!payload) { updateTurnButton(); return; }
   setError('', true);
-  const tiles = placedTiles.map(item => ({row:item.row,column:item.column,consonant:item.tile.dataset.consonant,face:item.tile.querySelector('.tile-face').textContent,points:item.tile.querySelector('.tile-points').textContent ? Number(item.tile.querySelector('.tile-points').textContent) : 0}));
   const button = $('endTurn');
   if (button) button.disabled = true;
   try {
-    const points = calculateMovePoints({data:{tiles}}, session.state);
-    const state = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({type:'end_turn',payload:{word,points,tiles}})}, session);
+    const state = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({type:'end_turn',payload})}, session);
+    console.debug('[Zug-Diagnose] Antwort', {action:'end_turn',roomCode:session.roomCode,result:state});
     const placedData = new Set(placedTiles.map(item => item.tile._tileData));
     const hand = session.hand ? {...session.hand,tiles:(session.hand.tiles || []).filter(tile => !placedData.has(tile))} : session.hand;
     session = {...session,state,hand};
@@ -577,7 +667,8 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
   if ($('avatarType').value==='initials' && $('initialsFont').value==='piqad' && !validKlingonInitials($('initials').value.trim())) { markInvalid('initials'); setError(errorText(new Error('initials_invalid'))); return; }
   try {
     const currentProfile=await profile(); saveProfile(currentProfile);
-    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName})}, null);
+    const rulesCode = $('rulesCode')?.value.trim() || '';
+    const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName, rulesCode})}, null);
     session = {...nextSession, hand: await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)};
     $('setup').hidden=true; $('room').hidden=false; document.querySelector('main').classList.add('game-room-active'); $('roll').disabled = role !== 'player';
     setError(''); show(session.state); startPolling();

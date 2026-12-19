@@ -1,0 +1,54 @@
+namespace KlingonGames.Api;
+
+public readonly record struct RuleCodeValue(int GameId, int SchemaVersion, int Payload);
+public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords);
+
+public static class RuleCode
+{
+    private const string Base64Url = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    private const string GameHex = "0123456789ABCDEF";
+    private const int MaxPayload = (1 << 18) - 1;
+
+    public const int ExtendedGameId = 0xF;
+    public const int CurrentSchemaVersion = 0;
+    public static string Default => Encode(0, CurrentSchemaVersion, 0);
+
+    public static string Encode(int gameId, int schemaVersion, int payload)
+    {
+        if (gameId is < 0 or > 14) throw new ArgumentOutOfRangeException(nameof(gameId));
+        if (schemaVersion is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(schemaVersion));
+        if (payload is < 0 or > MaxPayload) throw new ArgumentOutOfRangeException(nameof(payload));
+        var checksum = Checksum(gameId, schemaVersion, payload);
+        var body = (schemaVersion << 22) | (payload << 4) | checksum;
+        return $"{GameHex[gameId]}{Base64Url[(body >> 18) & 63]}{Base64Url[(body >> 12) & 63]}{Base64Url[(body >> 6) & 63]}{Base64Url[body & 63]}";
+    }
+
+    public static bool TryDecode(string? code, out RuleCodeValue value)
+    {
+        value = default;
+        if (string.IsNullOrWhiteSpace(code) || code.Trim().Length != 5) return false;
+        code = code.Trim();
+        var gameId = GameHex.IndexOf(char.ToUpperInvariant(code[0]));
+        if (gameId < 0 || gameId == ExtendedGameId) return false;
+        var body = 0;
+        for (var index = 1; index < code.Length; index++)
+        {
+            var digit = Base64Url.IndexOf(code[index]);
+            if (digit < 0) return false;
+            body = (body << 6) | digit;
+        }
+        var schemaVersion = (body >> 22) & 3;
+        var payload = (body >> 4) & MaxPayload;
+        if ((body & 15) != Checksum(gameId, schemaVersion, payload)) return false;
+        value = new RuleCodeValue(gameId, schemaVersion, payload);
+        return true;
+    }
+
+    public static RuleOptions Options(RuleCodeValue rules) => new(rules.Payload & 15, (rules.Payload & 16) != 0);
+
+    private static int Checksum(int gameId, int schemaVersion, int payload)
+    {
+        var value = (payload ^ (payload >> 7) ^ (payload >> 13) ^ (gameId * 5) ^ (schemaVersion * 11)) & 15;
+        return value;
+    }
+}

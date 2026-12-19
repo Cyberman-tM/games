@@ -2,6 +2,8 @@
 
 ## Raum- und Spielstatus
 
+Während der unveröffentlichten Testphase besteht keine Abwärtskompatibilitätsgarantie für REST-Payloads, Regelcodes oder gespeicherte Spielzustände. Änderungen dürfen den aktuellen Vertrag direkt ersetzen. Vor einer Veröffentlichung wird diese Entscheidung neu bewertet.
+
 Raumlebenszyklus und Spielstatus werden getrennt geführt.
 
 ```text
@@ -25,6 +27,20 @@ Der Raum verweist auf die aktuelle Spielinstanz:
 Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spielinstanz erhält eine eigene `gameId` und eine eigene Historie.
 
 Räume haben einen frei wählbaren, serverweit eindeutigen `roomName`. Wird kein Name angegeben, erzeugt der Server einen Namen aus dem Raumcode. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
+
+Beim Erstellen kann optional ein kompakter `rulesCode` mitgegeben werden. Er ist
+fünf Zeichen lang, URL-sicher und wird im Raumstatus als `rulesCode` zurückgegeben.
+Der Standardcode ist `0AAAA`. Das erste Zeichen ist die Spielkennung als
+Hex-Ziffer; `F` ist für ein späteres erweitertes Format reserviert. Die vier
+restlichen Zeichen enthalten Schema-Version, Regelbits und Prüfsumme. Ungültige
+Codes werden mit `invalid_rules_code` abgelehnt. Das Regelpayload umfasst 18
+Bits; bei höchstens fünf verbleibenden freien Regelbits muss eine Erweiterung
+des Formats frühzeitig geprüft werden, bevor weitere Optionen codiert werden.
+Die allgemeine Handgröße verwendet vier dieser Bits: `0` überlässt den
+Standard dem jeweiligen Spiel, `1` bis `15` setzen die Handgröße explizit.
+Das nächste Regelbit ist `allowMultipleWords`: `0` erlaubt höchstens ein vom
+Spieler angelegtes Wort pro Zug, `1` erlaubt beliebig viele. Querwörter sind
+global nicht erlaubt und werden nicht als Regelcode-Option angeboten.
 
 Beim Erstellen eines Raums wird der Ersteller immer als Spieler und Anführer angelegt. Zuschauer können nur einem bestehenden Raum über Raumname oder Raumcode beitreten. Der Raumzustand markiert den aktuellen Anführer über `ParticipantDto.isLeader`. Der Anführer muss immer die Rolle `player` haben.
 
@@ -186,8 +202,14 @@ POST /rooms/{roomCode}/actions
 
 Das jeweilige Spiel definiert Validierung, Berechtigungen, Zustandsänderung, Historienereignis und Gewinnbedingung. Der Raumdienst übernimmt Sessionprüfung, Versionierung, Speicherung und Signalaktualisierung.
 
-Für Scrabble wird `end_turn` mit `payload.word`, `payload.points` und einem
-`payload.tiles`-Array übertragen. Das Wort wird vor dem Speichern gegen die
+Für Scrabble wird `end_turn` mit `payload.words`, `payload.points` und einem
+gemeinsamen `payload.tiles`-Array übertragen. Jeder Eintrag in `words` enthält
+ein `word` und die zugehörigen `tiles`. `validate_turn` verwendet
+dasselbe Payload und führt die Prüfungen ohne Historien- oder Zugänderung durch.
+Bei Erfolg antwortet die API mit `valid`, den Wörtern, den berechneten Punkten
+und den Wörterbuchprüfungen.
+
+Das Wort wird vor dem Speichern gegen die
 vorläufigen klingonischen Silbenmuster geprüft; bei einem ungültigen Muster
 antwortet die API mit `invalid_word_form`. Die Punkte umfassen aktuell die
 gebildete Kombination einschließlich verbundener bereits liegender Steine.

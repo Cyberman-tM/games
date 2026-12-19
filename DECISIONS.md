@@ -4,6 +4,8 @@
 
 Der Spieltyp wird im Spielraum oben mittig und deutlich angezeigt. Die Teilnehmerliste zeigt nur aktive Teilnehmer. Aktive Spieler erhalten eine kompakte zweizeilige Darstellung: Name und Kommunikationssprache in der ersten Zeile, Gesamtpunkte und Punkte der letzten Runde nebeneinander in der zweiten Zeile. Die Punktwerte verwenden zunächst `0` als Standard und erklären ihre Bedeutung über Hover-/Fokus-Texte. Avatar- und weitere Profildaten werden über ein antippbares beziehungsweise anklickbares Popup geöffnet.
 
+Querwörter gibt es im Spiel grundsätzlich nicht. Diese Regel ist global und nicht über den Regelcode veränderbar. Mehrere Wörter in einem Zug sind daher mehrere bewusst angelegte Wörter, keine zusätzlichen Wörter durch Kreuzungen.
+
 ## REST plus Polling
 
 Die Spiele sind rundenbasiert. Der PoC verwendet ein einsekündiges Polling, damit Würfe für andere Browser unmittelbar wirken. Das Intervall bleibt leicht änderbar; bei höherer Teilnehmerzahl kann es aus Kostengründen wieder erhöht oder später durch Echtzeitkommunikation ersetzt werden.
@@ -12,9 +14,19 @@ Die Spiele sind rundenbasiert. Der PoC verwendet ein einsekündiges Polling, dam
 
 Functions skaliert bei geringer Nutzung kostenarm. Table Storage passt zum einfachen Zustand und benötigt kein relationales Schema. Der Raumzustand enthält eine monotone `Version`; Teilnehmer werden separat gespeichert.
 
+## Regelcode und Bitbudget
+
+Der kompakte Regelcode verwendet vier Bit für die Spielkennung, zwei Bit für die Schema-Version, 18 Bit für Regeloptionen und vier Bit Prüfsumme. Die ersten vier Zeichenbits werden als sichtbare Hex-Spielkennung ausgegeben; `F` bleibt für ein erweitertes Format reserviert. Eine allgemeine Handgröße belegt vier Regelbits: `0` bedeutet, dass das Spiel seinen Standard anhand der Spielregeln bestimmt, `1` bis `15` sind explizite Handgrößen. Das nächste Regelbit ist `allowMultipleWords`: `0` erlaubt höchstens ein vom Spieler angelegtes Wort pro Zug, `1` erlaubt beliebig viele. Da Querwörter global ausgeschlossen sind, gibt es dafür keine zusätzliche Kreuzungslogik.
+
+Sobald höchstens fünf Regelbits frei bleiben, muss bei jeder weiteren Regeländerung ausdrücklich auf das knappe Bitbudget hingewiesen und frühzeitig eine Erweiterung des Regelcodeformats geprüft werden.
+
 ## Konsistenz bei parallelen Würfen
 
 Ein Wurf liest den Raum mit ETag und aktualisiert ihn mit `If-Match`. Bei einem ETag-Konflikt wird die Operation wiederholt. Dadurch erhält jeder erfolgreiche Wurf eine eigene Versionsnummer.
+
+## Keine Abwärtskompatibilität während der Testphase
+
+Bis auf Widerruf wird im unveröffentlichten PoC keine Abwärtskompatibilität benötigt. REST-Payloads, Regelcodes und gespeicherte Spielzustände dürfen direkt geändert werden; die Clients laden den aktuellen Stand neu. Diese Entscheidung gilt, solange nur der interne Einzeltest beziehungsweise eine kleine nicht veröffentlichte Testgruppe verwendet wird. Vor einer Veröffentlichung wird sie erneut bewertet.
 
 ## Identität im PoC
 

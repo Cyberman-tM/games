@@ -38,6 +38,7 @@
 .rack-tools{display:flex;align-items:center;gap:.5rem;margin-bottom:.55rem;color:var(--muted);font-size:.85rem}
 .rack-tools label{margin:0;color:var(--muted);font-size:.85rem}
 .rack-tools select{display:inline-block;width:auto;margin:0;padding:.3rem .45rem;font-size:.85rem}
+.rack-tools #moveMessage{min-width:12rem;flex:1;margin:0;padding:.3rem .45rem;color:var(--gold);background:#101820;border-color:var(--line);font-size:.85rem}
  .game-room-header{position:relative}.game-room-header::after{content:attr(data-game-title);position:absolute;left:50%;top:calc(50% - .4rem);transform:translate(-50%,-50%);color:var(--gold);font-size:clamp(1.35rem,3vw,2.4rem);font-weight:800;letter-spacing:.12em;text-shadow:2px 2px 0 #000;pointer-events:none}@media(max-width:700px){.game-room-header::after{position:static;transform:none;order:-1;align-self:center}}
 .game-room-header{min-height:4.5rem}.game-room-header::after{line-height:1;text-align:center}
  .participant-spectator .participant-summary-avatar{width:2.2rem;height:2.2rem}.participant-spectator .participant-summary-text{font-size:1.05rem}.participant-spectator .participant-first-line{min-height:2.2rem}
