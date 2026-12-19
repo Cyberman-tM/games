@@ -8,15 +8,13 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 - Scrabble und Scrabble Dice als getrennte Spielvarianten.
 - Boggle als eigene geplante Spielvariante beziehungsweise gleicher-Würfel-Spielmodus.
-- Das nachgezeichnete Spielbrett wird ausschließlich für Scrabble verwendet.
-- Spielsteine werden bei Scrabble und Scrabble Dice verwendet; bei Dice benötigen sie eine größere Darstellung.
 - Spielende, wenn keine Steine mehr verfügbar sind oder ein Punkteziel erreicht wurde.
 - Bei Dice viele kurze Runden; in einer typischen Runde mit vier Spielern kommt jeder Spieler genau einmal dran.
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
 - Konsonanten mit 1 bis 3 Punkten, Vokale ohne Punkte.
 - Regelprofile: klassisch, Punkteziel, maximale Rundenzahl, Schnellspiel und eigene Hausregeln.
 - Gewinnoptionen wie höchste Rundenzahl, festes Gesamtpunkteziel oder begrenzte Rundenzahl.
-- Optionales Zeitlimit pro Zug und konfigurierbare Unentschieden-Regeln.
+- Konfigurierbare Unentschieden-Regeln.
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
 - Probewörter zusammenstellen und bewerten, ohne sie auszuführen oder anderen zu zeigen.
 - Reststeine als optionale Spielhilfe anzeigen.
@@ -29,7 +27,7 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 - Einzelne Regeln bleiben für eigene Varianten veränderbar.
 - Jede ausgewählte Regelkombination erzeugt einen kopierbaren, stabilen Hash.
 - Gruppen können einen Regel-Hash austauschen und exakt dieselben Einstellungen laden.
-- Regelversion und Regel-Hash werden bei jeder Partie gespeichert.
+- Regelversion und Regel-Hash bei jeder Partie noch expliziter speichern und in der Historie ausweisen.
 
 ## Räume und Rollen
 
@@ -44,8 +42,6 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 - Wortprüfung mit Wortstämmen sowie möglichen Präfixen und Suffixen.
 - Prüfstatus: sicher gültig, regelbasiert ableitbar, unbekannt/manuell zu prüfen oder ungültig.
 - Option „mit boQwI'“: mögliche Wörter anzeigen, immer zusammen mit Übersetzung.
-- Nach jedem neuen Zug das gelegte Wort separat mit Übersetzung anzeigen.
-- Kanonische Wörter mit einem passenden Klingonwiki-Eintrag verlinken.
 - Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.
 - Lernmodus mit einer Liste aller gelegten Wörter und ihrer Übersetzungen.
 - Wortbestandteile und Begründung der Gültigkeit anzeigen.
@@ -74,11 +70,9 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 ## Chat und Zuschauer
 
-- Textchat für Spieler und Zuschauer.
 - Chat und Historie im selben Bereich als Tabs mit jeweils eigenem Ungelesen-Indikator.
 - Chat- und Historieninhalte jeweils in einem eigenen begrenzten Scrollbereich; Tab-Leiste sowie Eingabe oder Download bleiben sichtbar.
 - Optional Kommentare für Spieler während des eigenen Zuges ausblenden.
-- Zuschaueransicht mit aktuellem Brett, Punktestand und letztem Zug.
 - Später eventuell Zuschauer-Verzögerung für öffentliche oder turnierartige Partien.
 - Teilnehmer können andere Chat-Teilnehmer ignorieren oder stummschalten.
 
@@ -98,7 +92,6 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 - STL-Dateien als Vorlage für Würfel, Spielsteine und mögliche kosmetische Elemente verwenden.
 - Bei Dice die Würfel sichtbar rollen lassen.
-- Das normale Scrabble-Brett als eigene nachgezeichnete Darstellung in den Spielraum integrieren.
 - Für normales Scrabble weniger, dafür klare und kurze Animationen verwenden.
 - Letzten Zug farblich hervorheben und eine Vorschau vor der Bestätigung zeigen.
 - Animationen überspringbar und in reduzierter Form verfügbar machen.
@@ -113,7 +106,6 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 ## Geräte und Barrierearmut
 
-- Responsive Oberfläche für Desktop, Handheld und größere Mobilgeräte.
 - Tastatur- und Touch-Bedienung.
 - Gute Kontraste und Informationen nicht nur über Farben vermitteln.
 - Große Trefferflächen, Zoom-Unterstützung und umschaltbare Ansichten für kleine Bildschirme.
@@ -127,8 +119,6 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 ## Spielverlauf und Statistiken
 
-- Spielverlauf als strukturierte Daten speichern, nicht als Video.
-- Regeln, Spieler, Züge, Wörter, Punkte, Würfelergebnisse und Zeitpunkte speichern.
 - Replay mit Schritt-für-Schritt-Navigation.
 - Export und Import von Partien.
 - Persönliche Statistiken wie längstes Wort, höchste Runde und beste Punktzahl.
@@ -140,7 +130,6 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 - Historie anzeigen, wer welches Wort gelegt hat.
 - Für jeden Zug Wort, Übersetzung, Punkte, Spieler und Runde anzeigen.
-- Für Historieneinträge einen Download anbieten, da die Partie zunächst nicht dauerhaft gespeichert wird.
 - Historie für Zuschauer besonders nützlich machen.
 - Historie, Chat, Wörterbuch und Statistiken einzeln ein- und ausblendbar machen.
 - Auf kleinen Bildschirmen als eigene Ansicht oder ausklappbares Panel anbieten.

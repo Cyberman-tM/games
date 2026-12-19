@@ -75,3 +75,13 @@
 .icon-button{width:1.85rem;min-width:1.85rem;padding:.25rem .25rem;margin-right:.15rem}
 .game-room-meta{box-sizing:border-box;flex:0 1 24rem;width:24rem;min-width:0;overflow:visible;flex-wrap:nowrap;white-space:nowrap}.game-room-meta>*{flex:0 0 auto}.game-room-meta>#connection{display:block;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-color:var(--line) var(--panel)}.game-room-meta>span:has(#version){display:none}
 @media(max-width:700px){.game-room-meta{flex-basis:100%;width:100%}}
+
+/* Keep the room compact and keep overlay controls visually on the board. */
+.game-room-active{min-height:0}
+.game-room{min-height:0}
+.rules-code-editor>div{display:flex;align-items:center;gap:.45rem;justify-content:flex-end}
+.rules-code-editor>div input{flex:1 1 auto;width:auto;min-width:0;margin:0}
+.rules-code-editor>div button{flex:0 0 auto;margin:0}
+.game-stage>.room-shoulder-info{background:transparent;border-color:transparent;box-shadow:none;text-shadow:0 1px 2px #fff8}
+.game-stage>#turnInfo{left:1.25rem}
+.game-stage>#gameInfo{right:1.25rem}

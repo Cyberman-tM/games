@@ -30,3 +30,4 @@ Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für Azu
 - [AGENTS.md](AGENTS.md) – Arbeitsanweisungen
 - [OPEN_ISSUES.md](OPEN_ISSUES.md) – offene Punkte
 - [docs/possible-developments.md](docs/possible-developments.md) – mögliche spätere Entwicklungen
+- [docs/possible-developments-remaining.md](docs/possible-developments-remaining.md) – bereinigte Liste der noch offenen Entwicklungen
