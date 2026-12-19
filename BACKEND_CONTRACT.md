@@ -53,6 +53,20 @@ trotzdem kein zu prüfendes Wort.
 
 Beim Erstellen eines Raums wird der Ersteller immer als Spieler und Anführer angelegt. Zuschauer können nur einem bestehenden Raum über Raumname oder Raumcode beitreten. Der Raumzustand markiert den aktuellen Anführer über `ParticipantDto.isLeader`. Der Anführer muss immer die Rolle `player` haben.
 
+Vor Spielbeginn kann ausschließlich der Spielführer den Regelcode ändern:
+
+```text
+POST /rooms/{roomCode}/rules
+```
+
+```json
+{ "rulesCode": "0AAAA" }
+```
+
+Der Server prüft den vollständigen Regelcode und gibt den aktualisierten
+Raumstatus zurück. Nach dem Rundenstart wird die Änderung mit
+`round_already_started` abgelehnt.
+
 Die Anführerrolle kann ausschließlich vom aktuellen Anführer an einen anderen Spieler übertragen werden:
 
 ```text

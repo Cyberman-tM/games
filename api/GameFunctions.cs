@@ -195,6 +195,26 @@ public sealed class GameFunctions
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
+    [Function("UpdateRules")]
+    public async Task<HttpResponseData> UpdateRules([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/rules")] HttpRequestData req, string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var current = await Authenticate(req, code);
+        if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
+        var input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new();
+        var rulesCode = input.RulesCode.Trim().ToUpperInvariant();
+        if (!RuleCode.TryDecode(rulesCode, out _)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        room["RulesCode"] = rulesCode;
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
     [Function("GetHand")]
     public async Task<HttpResponseData> GetHand([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms/{code}/hand")] HttpRequestData req, string code)
     {
