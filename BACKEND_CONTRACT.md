@@ -28,6 +28,13 @@ Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spie
 
 Räume haben einen frei wählbaren, serverweit eindeutigen `roomName`. Wird kein Name angegeben, erzeugt der Server einen Namen aus dem Raumcode. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
 
+Beim Erstellen kann zusätzlich `turnTimeLimitMinutes` gesetzt werden. Der Wert
+liegt zwischen `0` und `60`; `0` bedeutet kein Zugzeitlimit. Das Limit wird als
+`turnTimeLimitSeconds` im Raumzustand geführt und nach dem Rundenstart mit einer
+`turnDeadline` für den aktuellen Zug versehen. Die serverseitige Deadline ist
+verbindlich; der Client zeigt sie nur als Countdown an. Bei Ablauf wechselt der
+Server automatisch zum nächsten Spieler.
+
 Beim Erstellen kann optional ein kompakter `rulesCode` mitgegeben werden. Er ist
 fünf Zeichen lang, URL-sicher und wird im Raumstatus als `rulesCode` zurückgegeben.
 Der Standardcode ist `0AAAA`. Das erste Zeichen ist die Spielkennung als
@@ -136,6 +143,9 @@ Beispielanforderung:
 
 Die Antwort enthält mindestens die aktuelle Raumversion und die Backend-Version.
 
+Wenn ein Zugzeitlimit aktiv ist, kann der Heartbeat außerdem eine abgelaufene
+Deadline verarbeiten und dadurch die `roomVersion` erhöhen.
+
 ## Raum-Chat
 
 Teilnehmer dürfen authentifiziert kurze Nachrichten in den Raum senden:
@@ -153,7 +163,7 @@ Nachrichten sind auf 500 Zeichen begrenzt. Die API übernimmt Anzeigename und op
 
 ## Spiel-Historie
 
-Historienereignisse werden unabhängig vom Chat unter `history/{roomCode}/{gameKey}/{gameId}/{sequence}.json` abgelegt. Das allgemeine Format enthält `sequence`, Spieltyp, Spielinstanz, optionalen Akteur und ein spielabhängiges `data`-Objekt. Wenn ein Spiel Zug- oder Rundennummern führt, liegen diese als `data.move` beziehungsweise `data.round` vor. Der Raumzustand enthält die letzten 200 Ereignisse unter `history`; `historySequence` wird zusätzlich im Heartbeat geführt. Bis zur Anbindung der eigentlichen Spiele wird der bestehende Würfelzug vorübergehend als Ereignistyp `roll` mit `data.move` und `data.value` aufgezeichnet.
+Historienereignisse werden unabhängig vom Chat unter `history/{roomCode}/{gameKey}/{gameId}/{sequence}.json` abgelegt. Das allgemeine Format enthält `sequence`, Spieltyp, Spielinstanz, optionalen Akteur und ein spielabhängiges `data`-Objekt. Wenn ein Spiel Zug- oder Rundennummern führt, liegen diese als `data.move` beziehungsweise `data.round` vor. Der Raumzustand enthält die letzten 200 Ereignisse unter `history`; `historySequence` wird zusätzlich im Heartbeat geführt. Bis zur Anbindung der eigentlichen Spiele wird der bestehende Würfelzug vorübergehend als Ereignistyp `roll` mit `data.move` und `data.value` aufgezeichnet. Läuft ein Scrabble-Zug ab, wird ein Ereignis vom Typ `timeout` mit `data.reason = "time_expired"` und der übersprungenen `data.skippedParticipantId` angelegt.
 
 ## Versionen
 
