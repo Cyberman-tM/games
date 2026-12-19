@@ -212,7 +212,7 @@ public sealed class GameFunctions
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
         var input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new();
-        var rulesCode = input.RulesCode.Trim().ToUpperInvariant();
+        var rulesCode = input.RulesCode.Trim();
         if (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         room["RulesCode"] = rulesCode;
         room["Version"] = Version(room) + 1;
