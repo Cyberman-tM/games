@@ -864,7 +864,7 @@ public sealed class GameFunctions
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string NameKey(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToUpperInvariant())));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
-    private static string StoredRulesCode(TableEntity room) => RuleCode.TryDecode(Text(room, "RulesCode"), out _) ? Text(room, "RulesCode")!.Trim().ToUpperInvariant() : RuleCode.Default;
+    private static string StoredRulesCode(TableEntity room) => RuleCode.TryDecode(Text(room, "RulesCode"), out _) ? Text(room, "RulesCode")!.Trim() : RuleCode.Default;
     private static TileSetDefinition? ResolveTileSet(TableEntity room) => RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? GameRuleCatalog.Resolve(rules) : null;
     private static bool IsRoundStarted(TableEntity entity) => entity.TryGetValue("RoundStarted", out var value) && value is bool started && started;
     private static string? ProfileColor(TableEntity participant)
