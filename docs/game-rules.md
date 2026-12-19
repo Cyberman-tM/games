@@ -113,8 +113,8 @@ Legen und Bewerten werden noch ergänzt.
 ### Spielsteine
 
 - Jeder Spieler erhält zu Beginn eine zufällige Hand von Spielsteinen.
-- Die Handgröße beträgt vorläufig 7 Spielsteine und soll über die Regeln
-  änderbar sein.
+- Die Handgröße beträgt vorläufig 7 Spielsteine und kann über die Regeln auf
+  2 bis 16 Spielsteine geändert werden.
 - Ein Spielstein repräsentiert entweder einen Mitlaut oder einen der fünf
   Selbstlaute.
 - Die konkrete Darstellung der Selbstlaute und Mitlaute auf den Spielsteinen

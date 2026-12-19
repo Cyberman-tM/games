@@ -61,7 +61,11 @@ public static class RuleCode
     // 0 keine Spezialbereiche, 1-5 vordefinierte Sätze, 6 Spielführer definiert
     // Bereiche und Nutzungsart, 7 reserviert. Die Nutzungsart ist Bestandteil
     // des jeweiligen Satzes und wird nicht separat codiert.
-    public static RuleOptions Options(RuleCodeValue rules) => new(rules.Payload & 15, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 8)) != 0, (rules.Payload & (1 << 9)) != 0);
+    public static RuleOptions Options(RuleCodeValue rules)
+    {
+        var additionalTiles = rules.Payload & 15;
+        return new(additionalTiles == 0 ? 0 : additionalTiles + 1, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 8)) != 0, (rules.Payload & (1 << 9)) != 0);
+    }
 
     private static int Checksum(int gameId, int schemaVersion, int payload)
     {

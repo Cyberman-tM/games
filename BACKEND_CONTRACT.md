@@ -46,8 +46,10 @@ des Formats frühzeitig geprüft werden, bevor weitere Optionen codiert werden.
 Aktuell ist ausschließlich die Spielkennung `0` für Scrabble implementiert und
 wählbar. Weitere Spielkennungen werden erst freigeschaltet, wenn ihr
 Spielfeld, ihre Steine und ihre Zuglogik vollständig vorhanden sind.
-Die allgemeine Handgröße verwendet vier dieser Bits: `0` überlässt den
-Standard dem jeweiligen Spiel, `1` bis `15` setzen die Handgröße explizit.
+Die allgemeine Handgröße verwendet vier Bits als Zähler für zusätzliche Steine:
+`0` überlässt die Handgröße dem jeweiligen Spiel, `1` bedeutet insgesamt `2`
+Steine und `15` insgesamt `16` Steine. Eine Ein-Stein-Hand kann daher nicht
+codiert werden.
 Das nächste Regelbit ist `allowMultipleWords`: `0` erlaubt höchstens ein vom
 Spieler angelegtes Wort pro Zug, `1` erlaubt beliebig viele. Querwörter sind
 global nicht erlaubt und werden nicht als Regelcode-Option angeboten.

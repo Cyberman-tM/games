@@ -28,7 +28,8 @@ const ruleOptions = value => {
   const codeValue = typeof value === 'string' && value.trim() ? value.trim() : ruleCodeDefault;
   let body = 0;
   for (const character of codeValue.slice(1)) body = body * 64 + ruleCodeAlphabet.indexOf(character);
-  return {handSizeOverride:(body >> 4) & 15,allowMultipleWords:Boolean(body & 16),wordValidationScope:(body >> 5) & 7,forbidDiagonalContacts:Boolean(body & (1 << 8)),refillHand:Boolean(body & (1 << 9))};
+  const additionalTiles=(body >> 4) & 15;
+  return {handSizeOverride:additionalTiles===0?0:additionalTiles+1,allowMultipleWords:Boolean(body & 16),wordValidationScope:(body >> 5) & 7,forbidDiagonalContacts:Boolean(body & (1 << 8)),refillHand:Boolean(body & (1 << 9))};
 };
 const now = () => Date.now();
 const turnTimeLimitSeconds = room => Math.max(0, Number(room.turnTimeLimitSeconds) || 0);
