@@ -76,8 +76,10 @@ betreffenden Worts.
 
 ### Spielkennung
 
-- `0`: klingonisches Scrabble, derzeit der einzige angebotene Spieltyp
-- `1` bis `14`: Platz für weitere Spielvarianten
+- `0`: klingonisches Scrabble mit Standardcode `AAAAAEAAQ`
+- `1`: Scrabble Dice mit Standardcode `AAAAAAAFc`. Der Code enthält nur
+  die Spielkennung. Weitere Dice-Regeln und Profile sind in Vorbereitung.
+- `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
 ### Zugzeitprofil

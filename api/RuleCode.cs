@@ -45,6 +45,14 @@ public static class RuleCode
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 0;
     public static string Default => Encode(0, CurrentSchemaVersion, 1L << 12);
+    public static string DiceDefault => Encode(1, CurrentSchemaVersion, 1);
+
+    public static string? GameKey(RuleCodeValue rules) => rules.GameId switch
+    {
+        0 => "scrabble",
+        1 when rules.Payload == 1 => "dice",
+        _ => null
+    };
 
     public static string Encode(int gameId, int schemaVersion, long payload)
     {

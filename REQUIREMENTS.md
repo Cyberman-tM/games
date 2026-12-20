@@ -4,6 +4,8 @@
 
 - Raumliste, Raumerstellung und Beitritt als Spieler oder Zuschauer
 - Scrabble-Brett, private Hände, Starterwort, Zugprüfung und Punktewertung
+- Spieltypwechsel zu [Scrabble Dice](docs/scrabble-dice.md) mit eigener
+  Regelkennung und lokaler Vorschau für drehbare und bewegliche Würfel
 - Regelbildschirm und kopierbarer neunstelliger Regelcode
 - Raumchat und gemeinsame Zug-Historie
 - Versionsabgleich über Signal und Heartbeat
@@ -42,9 +44,10 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
 
 - Der gemeinsame Einstieg verwendet „Raum betreten oder erstellen“ bzw. „Enter or create room“.
 - Ein leeres Raumfeld erzeugt automatisch einen Raum; der Platzhalter erklärt diesen Fall.
-- Die Auswahl „Profildaten in diesem Browser merken“ betrifft nur die öffentlichen Profildaten. Der technische Raumzugang wird nicht dauerhaft gespeichert.
+- „Profildaten in diesem Browser merken“ speichert das Profil im Browser. Beim erfolgreichen Import eines Managed Avatars wird die Option automatisch aktiviert und das übernommene Profil direkt gespeichert. Der Raumzugang wird nur für die laufende Sitzung gehalten.
 - Avatar-Typen sind: kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.
-- Die Avatar-Anpassung zeigt nur die für den gewählten Typ sinnvollen Felder. Bei Initialen wird kein Motiv angeboten, bei einem Motiv keine Initialen; die Gravatar-E-Mail erscheint nur bei Gravatar.
-- Motive werden kontrolliert aus bereitgestellten Assets zusammengesetzt. Aktuell vorhanden sind Trefoil, Bird of Prey, Faust, Buch, Würfel und Bat'leth. Die frühere Dekorationsschicht wird nicht verwendet.
-- Hintergrund- und Vordergrundfarbe werden über eine gemeinsame Farbauswahl geändert; die beiden Vorschaukreise sind ebenfalls klickbar. SVG-Motive können die Vordergrundfarbe übernehmen.
-- Die Avatar-Vorschau wird vollständig im Browser erzeugt. Die dekorative pIqaD-Schrift wird nur für klingonischen Text verwendet; deutsche und englische UI-Texte bleiben in normaler Schrift.
+- Für Initialen stehen die Systemschrift, Lexend und pIqaD zur Auswahl. Das Eingabefeld erlaubt bis zu zwölf Zeichen. Bei pIqaD prüft das Frontend vor dem Raumbeitritt, dass die Eingabe aus einem bis drei gültigen klingonischen Zeichen besteht. `ch`, `gh`, `ng` und `tlh` zählen jeweils als ein Zeichen.
+- Die sechs Motive stammen aus dem Projekt. Trefoil, Bird of Prey und Bat’leth übernehmen als SVG-Masken die Vordergrundfarbe. Faust, Buch und Würfel sind PNGs mit festen Motivfarben.
+- Initialen und Motive haben eine gemeinsame Farbauswahl für Hintergrund und Vordergrund. Die beiden Farbvorschauen sind anklickbar. Die Oberfläche bietet Militärgrün als Vorgabe an. Beide Backends lehnen den Vorgabewert `military` als Hintergrund ab und akzeptieren denselben Farbwert `#30452f` als freie Farbe.
+- Die Vorschau wird im Browser aufgebaut. Gravatar und Managed Avatars erscheinen darin als Bilder, die der Browser von der jeweiligen Bildadresse lädt. Bei Gravatar wandelt der Browser die E-Mail in eine Bild-ID um. Ein gespeichertes Profil kann diese ID wiederverwenden.
+- Der Import und der aktuelle Stand der [Managed Avatars](docs/managed-avatars.md) sind separat beschrieben.

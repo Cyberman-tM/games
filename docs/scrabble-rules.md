@@ -11,7 +11,7 @@ sechs aktive Spielerplätze. Zuschauer treten bestehenden Räumen bei und belege
 keinen Spielerplatz. Wer beim Start oder während einer aktiven Partie als
 Spieler beitritt, wird automatisch Zuschauer.
 
-Der Spielführer startet die Partie einmal pro Raum. Der erste Zug gehört dem
+Der Spielführer startet das aktuell gewählte Scrabble-Spiel. Der erste Zug gehört dem
 frühesten beigetretenen Spieler. Die Züge rotieren in Beitrittsreihenfolge.
 Eine vollständige Runde umfasst einen Zug jedes teilnehmenden Spielers.
 Der aktuelle Spielablauf führt keinen Rundenzähler.
@@ -115,12 +115,12 @@ der Zug null Punkte. Zählt der gewählte Punkteumfang das liegende
 
 ## Beschlossene oder vorbereitete Spielenden
 
-Im aktuellen Spielablauf beendet der Spielführer die Partie manuell.
-Folgende automatische Endbedingungen sind beschlossen oder im Regelcode
-vorbereitet. Ihre Auswertung ist noch nicht umgesetzt:
+Der Spielführer kann die Partie manuell beenden. Legt ein Spieler seine
+letzten Handsteine, endet die Partie automatisch, wenn seine Hand nach dem
+Zug leer bleibt. Bei aktiver Handauffüllung zieht er zuerst die verfügbaren
+Steine nach. Der letzte Wortzug zählt vollständig zur Gesamtpunktzahl.
 
-- Ohne Auffüllen legt ein Spieler alle eigenen Steine ab.
-- Mit Auffüllen ist der Vorrat leer und ein Spieler legt seine restlichen Steine ab.
+Weitere automatische Endbedingungen sind vorbereitet:
 - Das Gesamtzeitlimit, das Punkteziel oder die maximale Rundenzahl ist erreicht.
 - Alle Spieler passen in derselben Runde und Bit `28` ist gesetzt.
 
@@ -130,7 +130,8 @@ neu gezogen werden. Verworfene Steine kehren nicht in den Vorrat zurück.
 Der Server erkennt die vollständige Passrunde derzeit noch nicht.
 
 Bei einem Spielende soll die höchste Gesamtpunktzahl gewinnen. Der Server
-speichert beim manuellen Ende derzeit den Spielstatus und das Endereignis.
+speichert den Spielstatus und den Grund für das Ende. Die Auswertung des
+Siegers steht noch aus.
 
 ## Offene Entscheidungen
 

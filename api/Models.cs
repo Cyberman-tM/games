@@ -23,3 +23,4 @@ public record HeartbeatDto(long RoomVersion, string RoomLifecycle, string GameSt
 public record RoomListItemDto(string RoomCode, string RoomName, int Players, int PlayerSlots, int Spectators, string RoomLifecycle, string GameStatus);
 public record StarterRequest(string Word = "");
 public record RulesCodeRequest(string RulesCode = "", int TurnTimeLimitMinutes = 0);
+public record GameSelectionRequest(string GameKey = "");

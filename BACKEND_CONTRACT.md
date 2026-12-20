@@ -16,6 +16,7 @@ Alle folgenden REST-Pfade beginnen mit `/api`.
 | `GET /rooms/{roomCode}/state` | Liefert den Raumzustand. |
 | `POST /rooms/{roomCode}/heartbeat` | Aktualisiert die Anwesenheit und liefert Versions- und Sequenzstände. |
 | `POST /rooms/{roomCode}/leader` | Der Spielführer übergibt die Rolle mit `{ "participantId": "…" }` an einen Spieler. |
+| `POST /rooms/{roomCode}/game` | Der Spielführer wählt mit `{ "gameKey": "scrabble" }` oder `{ "gameKey": "dice" }` den Spieltyp. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. |
 
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
@@ -31,12 +32,33 @@ aktive Spielerplätze. Für die Platzprüfung zählen die als online geltenden
 Spieler. Zuschauer treten bestehenden Räumen bei und belegen keinen Spielerplatz.
 Der Zustand kennzeichnet den Spielführer mit `participants[].isLeader`.
 
+## Managed Avatars
+
+`POST /managed/{id}/claim` erwartet `{ "claimCode": "…" }`. Azure antwortet
+bei einem gültigen Claim mit `{ "profile": { … } }`. Das Profil enthält
+den Managed Avatar für den späteren Raumbeitritt. Ein deaktivierter Eintrag
+blockiert neue Claims. Mit einem bereits importierten Profil ist der Beitritt
+weiterhin möglich. Der lokale Testserver antwortet für diesen Endpunkt mit
+`404 managed_claim_invalid`.
+Der [Import- und Bereitstellungsablauf](docs/managed-avatars.md) steht separat.
+
 ## Raumzustand und Synchronisation
 
 `roomLifecycle` beschreibt den Raumlebenszyklus. Der separate `gameStatus`
-wechselt für Scrabble von `waiting` über `active` zu `ended`. `gameId`
-und `gameKey` können im Raumzustand leer sein. Die Scrabble-Historie verwendet
-bei fehlender Kennung die Ersatzwerte `temporary` und `scrabble`.
+wechselt für Scrabble von `waiting` über `active` zu `ended`. `gameKey`
+bezeichnet den Spieltyp und `gameId` das gewählte Spiel im Raum.
+Beim Wechsel des Spieltyps erhält der Raum eine neue `gameId` und den Status
+`waiting`. Der Server lädt den Standardregelcode des gewählten Spiels.
+Teilnehmer, Sitzungen und Chat bleiben im Raum. Brett, Starterentwurf,
+Vorrat, Hände, Punkte, Zugzeit und die sichtbare Partiehistorie beginnen
+leer. Frühere Ereignisse bleiben gespeichert. Die Historiensequenz läuft
+raumweit weiter. Bei älteren Räumen kann `gameId` bis zum ersten Wechsel
+leer sein.
+
+Der Wechsel ist vor dem Start und nach Partieende möglich. Beim Start und
+während einer laufenden Partie antwortet `/game` auf einen Wechselversuch
+mit `409 game_switch_unavailable`. Die erneute Wahl des aktuellen Spieltyps
+gibt den aktuellen Raumzustand zurück.
 
 `state` enthält unter anderem `version`, `participants`, `rulesCode`,
 `currentTurnParticipantId`, `turnTimeLimitSeconds`, `turnDeadline`,
@@ -86,9 +108,9 @@ Daten im Arbeitsspeicher.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start `rulesCode` und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | Der Spielführer setzt vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
-| `POST /rooms/{roomCode}/start` | Der Spielführer startet einmal pro Raum, verteilt die Hände und aktiviert den ersten Zug. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Scrabble-Spiel, verteilt die Hände und aktiviert den ersten Zug. Antwort ist der Raumzustand. |
 | `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |
 | `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug. |
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet die aktive Partie. Antwort ist der Raumzustand. |
@@ -98,6 +120,12 @@ für Scrabble. Der Regelcode legt die Anfangshandgröße fest. Das Zugzeitprofil
 bestimmt die Dauer. Bei Profil `7` nimmt das Regelupdate einen separaten
 Wert von einer bis sechzig Minuten an. Bei Raumerstellung, fehlendem Wert
 oder dem API-Wert `0` gilt für dieses Profil eine Minute.
+
+Spielkennung `1` und Standardcode `AAAAAAAFc` gehören zu Scrabble Dice.
+Der Spieltyp kann ausgewählt werden. Start, Starterwort, Züge und Würfeln
+antworten in diesem Modus vorerst mit `409 game_not_ready`.
+Die [Dice-Vorschau](docs/scrabble-dice.md#bedienung-der-vorschau) verwaltet
+Beispielwürfel und Platzierungen lokal im Browser.
 
 Der lokale Testserver prüft abgelaufene Deadlines unter anderem im
 Sekundentakt. Azure prüft sie bei einer authentifizierten Anfrage an
@@ -112,7 +140,9 @@ muss bei belegtem Brett jede zusammenhängende Gruppe neu gelegter Steine
 orthogonal an vorhandene Steine anschließen.
 
 Ein Wortzug sendet `type: "validate_turn"` oder `type: "end_turn"` mit
-`payload.tiles`. Die Liste enthält jeden neu gelegten Stein einmal mit
+`payload.tiles`. Der Client sendet außerdem die aktuelle `gameId`, sofern
+vorhanden. Der Server weist eine mitgesendete Kennung aus einer anderen
+Partie mit `409 version_conflict` zurück. Die Liste enthält jeden neu gelegten Stein einmal mit
 `id`, `row`, `column`, `face` und `consonant`. Die `id` stammt aus
 `/hand`. Beide Backends prüfen Steinbesitz, eindeutige Stein-IDs und
 belegbare Brettfelder. Das Backend rekonstruiert das
@@ -138,8 +168,15 @@ und `dictionaries`. Die Punktzahl stammt aus der Summe der einzelnen
 Wortwerte gemäß [Punkteumfang](docs/rule-code-format.md#punkteumfang).
 Bei bereits liegenden Steinen bestimmt das ursprüngliche Historienereignis
 die Zuordnung zu eigenen Steinen, fremden Steinen oder Startersteinen.
-`end_turn` speichert ein `word`-Ereignis, aktualisiert Hand
-und Zugfolge und gibt den Raumzustand zurück. Ein Passzug sendet
+`end_turn` speichert ein `word`-Ereignis, aktualisiert die Hand
+und gibt den Raumzustand zurück. Bleibt die Hand nach einem Wortzug leer,
+folgt ein `game_end`-Ereignis mit `reason: "hand_emptied"`. Bei aktiver
+Handauffüllung wird zuerst aus dem Vorrat nachgezogen. Wortzug und
+Spielende erhöhen die Raumversion zusammen einmal. Bei Spielende ist
+`gameStatus` gleich `ended`. `currentTurnParticipantId` und `turnDeadline`
+sind dann `null`.
+
+Ein Passzug sendet
 `{ "type": "end_turn", "payload": { "emptyTurn": true } }` und speichert
 `empty_turn`. Manuelles Spielende speichert `game_end` mit
 `reason: "manual"`.

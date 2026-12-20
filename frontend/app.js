@@ -36,6 +36,8 @@ Object.assign(errorTexts,{multiple_words_not_allowed:'In diesem Regelset müssen
 Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',starter_already_set:'The starter tile has already been set.',starter_word_too_long:'The starter word does not fit the center column.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',word_must_connect:'The move must connect to tiles already on the board.',comment_invalid:'The comment must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
 Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.'});
 Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
+Object.assign(errorTexts,{game_not_ready:'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',game_switch_unavailable:'Beende zuerst die laufende Partie.'});
+Object.assign(errorTextsEn,{game_not_ready:'Scrabble Dice gameplay is in development.',game_switch_unavailable:'End the current game before switching.'});
 Object.assign(errorTextsEn,{multiple_words_not_allowed:'In this ruleset, all newly placed tiles must belong to one word.',tile_must_form_word:'Each newly placed tile must form a word.'});
 Object.assign(errorTexts,{tile_not_in_hand:'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',history_unavailable:'Der Spielverlauf ist nicht verfügbar.',version_conflict:'Der Raumzustand hat sich geändert. Bitte versuche es erneut.'});
 Object.assign(errorTextsEn,{tile_not_in_hand:'At least one placed tile is not in your current hand.',history_unavailable:'The game history is unavailable.',version_conflict:'The room state changed. Please try again.'});
@@ -218,13 +220,24 @@ function updateRulesPanel(state) {
   ensureRulesPanel();
   const en = $('uiLanguage').value === 'en';
   const isLeader = state.participants?.some(participant => participant.id === session?.participantId && participant.isLeader);
-  const editable = Boolean(isLeader && state.gameStatus === 'waiting' && !session?.hand?.granted);
+  const dice = state.gameKey === 'dice';
+  const editable = Boolean(!dice && isLeader && state.gameStatus === 'waiting' && !session?.hand?.granted);
   const code = state.rulesCode || ruleCodeDefault;
   const content = $('rulesContent');
   const renderKey = JSON.stringify([sessionRun, state.roomCode, code, state.turnTimeLimitSeconds, editable, en]);
   if (content.dataset.renderKey === renderKey) return;
   content.dataset.renderKey = renderKey;
   hideRulesInfo();
+  const input = $('rulesCodeEditor');
+  input.value = code;
+  input.readOnly = !editable;
+  $('applyRulesCode').disabled = !editable;
+  $('applyRulesCode').textContent = en ? 'Apply' : 'Übernehmen';
+  if (dice) {
+    content.innerHTML = `<p class="hint">${en?'Scrabble Dice is selected. Gameplay is in development.':'Scrabble Dice ist ausgewählt. Der Spielablauf ist in Vorbereitung.'}</p>`;
+    clearRulesCodeError();
+    return;
+  }
 
   const [game, ...fields] = ruleFields(en);
   content.innerHTML = `
@@ -245,11 +258,6 @@ function updateRulesPanel(state) {
   const decoded = decodeRulesCode(code);
   const customMinutes = ((decoded?.payload >> 13) & 7) === 7 ? Math.round((Number(state.turnTimeLimitSeconds) || 0)/60) : 1;
   $('ruleCustomTurnTime').value = Math.max(1, customMinutes);
-  const input = $('rulesCodeEditor');
-  input.value = code;
-  input.readOnly = !editable;
-  $('applyRulesCode').disabled = !editable;
-  $('applyRulesCode').textContent = en ? 'Apply' : 'Übernehmen';
   previewRulesCode();
 }
 async function copyRulesPanel() { const input=$('rulesCodeEditor');if(!input?.value)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else {input.select();document.execCommand('copy');}showCopySuccess('copyRulesPanel');}catch {setError($('uiLanguage').value==='en'?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
@@ -330,7 +338,11 @@ function historyLabel(item) {
   if (item.type === 'roll') return `${en?'Roll':'Wurf'}: ${data.value ?? ''}`;
   if (item.type === 'timeout') return en?'Time expired':'Zeit abgelaufen';
   if (item.type === 'empty_turn') return en?'Empty turn':'Leerer Zug';
-  if (item.type === 'game_end') return en?'Game ended manually':'Partie manuell beendet';
+  if (item.type === 'game_end') {
+    if (data.reason === 'hand_emptied') return en?'Game ended: hand emptied':'Partie beendet: Hand leer';
+    if (data.reason === 'manual') return en?'Game ended manually':'Partie manuell beendet';
+    return en?'Game ended':'Partie beendet';
+  }
   return item.type || (en?'Event':'Ereignis');
 }
 function selectFeedTab(tab) { feedTab=tab;feedUnread[tab]=0;updateFeedTabs(); }
@@ -355,6 +367,7 @@ function applyGeneratedLanguage() {
   text($('endTurn'), 'Zug beenden', 'End turn');
   text($('startRound'), 'Runde starten', 'Start round');
   text($('endGame'), 'Partie beenden', 'End game');
+  setLabelText('gameSelection', uiText('Spieltyp', 'Game type'));
   text($('leaderActions')?.querySelector('h2'), 'Spielführung', 'Game management');
   if (session?.state?.starter) text($('setStarter'), 'Starterstein ändern', 'Change starter tile');
   else text($('setStarter'), 'Starterstein setzen', 'Set starter tile');
@@ -455,7 +468,7 @@ function renderScrabbleBoard() {
 function renderRemainingTiles(state) {
   const counter = $('remainingTiles');
   if (!counter) return;
-  const count = Number(state?.remainingTiles);
+  const count = state?.remainingTiles;
   const available = Number.isInteger(count) && count >= 0;
   counter.hidden = !available;
   if (available) counter.textContent = `${document.documentElement.lang === 'en' ? 'Tiles remaining' : 'Verbleibende Steine'}: ${count}`;
@@ -525,6 +538,7 @@ function clearTileSelection() {
   document.querySelectorAll('.board-cell.board-target,.board-cell.board-hover').forEach(cell => cell.classList.remove('board-target', 'board-hover'));
 }
 function selectTile(tile) {
+  if (session?.state?.gameStatus === 'ended') return;
   if (tile.classList.contains('committed-tile')) return;
   const players = session?.state?.participants?.filter(player => player.role === 'player' && player.online) ?? [];
   const storedTurn = session?.state?.currentTurnParticipantId;
@@ -569,7 +583,7 @@ function createRackTile(tileData) {
   const tile = document.createElement('button');
   tile.type = 'button';
   tile.className = 'rack-tile';
-  tile.draggable = true;
+  tile.draggable = session?.state?.gameStatus !== 'ended';
   tile._tileData = tileData;
   tile.dataset.consonant = tileData.consonant;
   tile.dataset.faceIndex = '0';
@@ -706,8 +720,9 @@ function ensureLeaderActions() {
   leaderActions.className = 'room-leader-actions';
   leaderActions.hidden = true;
   const en=document.documentElement.lang==='en';
-  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
+  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><label>${en?'Game type':'Spieltyp'} <select id="gameSelection"><option value="scrabble">Scrabble</option><option value="dice">Scrabble Dice</option></select></label><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
   panel.append(leaderActions);
+  $('gameSelection').addEventListener('change', selectGame);
   $('startRound').addEventListener('click', startRound);
   $('setStarter').addEventListener('click', setStarter);
   $('endGame').addEventListener('click', endGame);
@@ -726,20 +741,26 @@ function ensureRoomControls() {
   }
 }
 function formatDuration(seconds) { const value = Math.max(0, Math.floor(Number(seconds) || 0)); return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
-function discardPendingMove() { clearTileSelection(); placedTiles.forEach(item => item.tile.remove()); placedTiles = []; rackTiles = []; }
+function discardPendingMove() { clearTileSelection(); placedTiles.forEach(item => item.tile.remove()); placedTiles = []; rackTiles = []; hoveredTile = null; }
 async function applyRoomState(next, run) {
   const current = session;
   if (!current || run !== sessionRun || next.version <= current.state.version) return;
   const isPlayer = next.participants.some(player => player.id === current.participantId && player.role === 'player');
-  const hand = isPlayer && next.gameStatus === 'active' && !current.hand?.granted
+  const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
+  const hand = isPlayer && next.gameStatus === 'active' && (newGame || !current.hand?.granted)
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
     : null;
   if (!session || run !== sessionRun || next.version <= session.state.version) return;
   const previous = session.state;
+  if (newGame) {
+    discardPendingMove();
+    setMoveMessage('');
+    feedUnread.history = 0;
+  }
   const previousTimeouts = new Set((previous.history || []).filter(item => item.type === 'timeout').map(item => item.sequence));
-  if ((next.history || []).some(item => item.type === 'timeout' &&
+  if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
       item.actorId === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
-  session = {...session, state:next, hand:session.hand?.granted ? session.hand : hand ?? session.hand};
+  session = {...session, state:next, hand:newGame ? hand : session.hand?.granted ? session.hand : hand ?? session.hand};
   show(next);
 }
 function renderRoomInfo(state) {
@@ -753,6 +774,8 @@ function renderRoomInfo(state) {
   const players = state.participants?.filter(item => item.role === 'player') || [];
   const current = players.find(item => item.id === state.currentTurnParticipantId);
   const en=document.documentElement.lang==='en';
+  const ended = state.gameStatus === 'ended';
+  const endEvent = ended ? state.history?.findLast(item => item.type === 'game_end') : null;
   const name = current?.displayName || (state.gameStatus === 'active' ? (en?'nobody yet':'noch niemand') : (en?'Round has not started':'Runde noch nicht gestartet'));
   const render = () => {
     const deadline = state.turnDeadline ? new Date(state.turnDeadline).getTime() : 0;
@@ -765,13 +788,16 @@ function renderRoomInfo(state) {
       call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => applyRoomState(next, run)).catch(() => {});
     }
     const timer = state.turnTimeLimitSeconds > 0 && deadline ? `<strong>${formatDuration(remaining)}</strong>` : (en?'no limit':'kein Limit');
-    left.innerHTML = `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><strong>${escapeHtml(name)}</strong><span>${timer}</span>`;
-    const started = state.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(state.startedAt).getTime()) / 1000)) : 0;
+    left.innerHTML = ended
+      ? `<strong>${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
+      : `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><strong>${escapeHtml(name)}</strong><span>${timer}</span>`;
+    const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
+    const started = state.startedAt ? Math.max(0, Math.floor((time - new Date(state.startedAt).getTime()) / 1000)) : 0;
     right.innerHTML = `<span class="room-info-label">${en?'Game information':'Spielinformation'}</span><span>${en?'Game time':'Spielzeit'} <strong>${formatDuration(started)}</strong></span><span>${en?'Turn time':'Zugzeit'}: ${state.turnTimeLimitSeconds > 0 ? `${Math.floor(state.turnTimeLimitSeconds / 60)} min.` : (en?'unlimited':'unbegrenzt')}</span>`;
   };
   render();
   if (roomClockTimer) clearInterval(roomClockTimer);
-  roomClockTimer = setInterval(render, 1000);
+  roomClockTimer = ended ? null : setInterval(render, 1000);
 }
 function renderInitialHandNotice(state) {
   const notice = $('initialHandNotice');
@@ -849,7 +875,7 @@ async function checkTurn() {
   if (button) button.disabled = true;
   setMoveMessage(uiText('Zug wird geprüft …', 'Checking move …'));
   try {
-    const result = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({type:'validate_turn',payload})}, session);
+    const result = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({gameId:session.state.gameId, type:'validate_turn',payload})}, session);
     setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
   } catch (error) {
     setMoveMessage(`${uiText('Ungültiger Zug', 'Invalid move')}: ${errorText(error)}`);
@@ -860,6 +886,8 @@ async function checkTurn() {
 }
 async function submitTurn() {
   if (!session) return;
+  const current = session;
+  const run = sessionRun;
   const prepared = turnPayload();
   let payload = prepared.payload;
   if (prepared.empty) {
@@ -871,8 +899,10 @@ async function submitTurn() {
   const button = $('endTurn');
   if (button) button.disabled = true;
   try {
-    const state = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({type:'end_turn',payload})}, session);
-    const hand = await call(`/api/rooms/${session.roomCode}/hand`, {}, {...session,state});
+    const state = await call(`/api/rooms/${current.roomCode}/actions`, {method:'POST',body:JSON.stringify({gameId:current.state.gameId, type:'end_turn',payload})}, current);
+    if (run !== sessionRun || state.gameId !== session?.state?.gameId) return;
+    const hand = await call(`/api/rooms/${current.roomCode}/hand`, {}, current);
+    if (run !== sessionRun || state.gameId !== session?.state?.gameId) return;
     const committedMove = (state.history || []).slice().reverse().find(item => item.type === 'word' && item.actorId === session.participantId);
     const committedPoints = committedMove?.data?.points;
     setMoveMessage(prepared.empty
@@ -887,6 +917,7 @@ async function submitTurn() {
     setError('', true);
     show(state);
   } catch (error) {
+    if (run !== sessionRun) return;
     updateTurnButton();
     fail(error);
   }
@@ -901,7 +932,7 @@ function syncFeedHeight() {
   const feed = $('roomFeed');
   const rack = document.querySelector('.tile-rack');
   if (!feed || !rack) return;
-  if (window.matchMedia('(max-width: 1050px)').matches) {
+  if (rack.hidden || window.matchMedia('(max-width: 1050px)').matches) {
     feed.style.removeProperty('height');
     return;
   }
@@ -909,6 +940,7 @@ function syncFeedHeight() {
   feed.style.height = `${Math.max(0, height)}px`;
 }
 function markCurrentTurn(players, state) {
+  if (state.gameStatus !== 'active') return;
   const storedTurn = state.currentTurnParticipantId;
   const currentId = storedTurn && players.some(player => player.id === storedTurn) ? storedTurn : (state.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
   document.querySelectorAll('#players .participant-row').forEach((row, index) => {
@@ -925,22 +957,27 @@ function show(state) {
   moveLeaveButtonToHeader();
   ensureRulesCodeDisplay();
   ensureRulesPanel();
-  const gameHeader=document.querySelector('.game-room-header'); if(gameHeader)gameHeader.dataset.gameTitle=state.gameKey==='dice'?'SCRABBLE DICE':state.gameKey==='boggle'?'BOGGLE':'SCRABBLE';
+  const dice = state.gameKey === 'dice';
+  const gameHeader=document.querySelector('.game-room-header'); if(gameHeader)gameHeader.dataset.gameTitle=dice?'SCRABBLE DICE':'SCRABBLE';
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('roomCodeDisplay').textContent = state.roomCode || '';
   $('rulesCodeDisplay').textContent = state.rulesCode || '';
   updatePageTitle();
   renderRoomInfo(state);
   $('roll').hidden = true;
-  if (state.gameKey === 'dice') {
+  document.querySelector('.tile-rack').hidden = dice;
+  $('checkTurn').hidden = dice;
+  $('endTurn').hidden = dice;
+  $('result').classList.toggle('dice-board', dice);
+  if (dice) {
     $('result').classList.remove('scrabble-board');
-    $('result').textContent = state.lastRoll ? `${state.lastRoll} – ${state.lastRoller}` : ($('uiLanguage').value==='en'?'No roll yet':'Noch kein Wurf');
+    renderDicePreview($('result'), state, session?.participantId, document.documentElement.lang);
   } else {
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
     renderRemainingTiles(state);
     renderBoardState(state);
-    if (session?.hand) renderRack(placedTiles.length ? rackTiles : (session.hand.tiles ?? []));
+    renderRack(placedTiles.length ? rackTiles : (session?.hand?.tiles ?? []));
     bindRackInteraction();
     bindBoardInteraction();
   }
@@ -949,12 +986,16 @@ function show(state) {
   updateRulesToggleLabel();
   iconifyCopyButtons();
   $('leaderActions').hidden = !isLeader;
-  $('startRound').disabled = Boolean(session?.hand?.granted || state.gameStatus !== 'waiting');
+  $('gameSelection').value = state.gameKey || 'scrabble';
+  $('gameSelection').disabled = state.gameStatus === 'active';
+  $('startRound').hidden = dice;
+  $('startRound').disabled = state.gameStatus !== 'waiting';
   const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
-  $('setStarter').hidden = state.gameKey === 'dice';
+  $('setStarter').hidden = dice;
   $('setStarter').textContent = $('uiLanguage').value==='en' ? (state.starter ? 'Change starter tile' : 'Set starter tile') : (state.starter ? 'Starterstein ändern' : 'Starterstein setzen');
   $('setStarter').disabled = state.gameStatus !== 'waiting' || starterSet;
   $('endGame').disabled = state.gameStatus !== 'active';
+  $('endGame').hidden = dice;
   updateTurnButton();
   requestAnimationFrame(syncFeedHeight);
   const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
@@ -998,15 +1039,34 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
     startPolling();
   } catch(e) { if(fallbackPath&&e.message==='room_not_found')return enter(fallbackPath,role,roomName); fail(e); return false; }
 }
+async function selectGame(event) {
+  if (!session) return;
+  const current = session;
+  const run = sessionRun;
+  const select = event.target;
+  select.disabled = true;
+  try {
+    const next = await call(`/api/rooms/${current.roomCode}/game`, {method:'POST', body:JSON.stringify({gameKey:select.value})}, current);
+    if (run !== sessionRun) return;
+    await applyRoomState(next, run);
+    setError('', true);
+  } catch (error) {
+    fail(error, run);
+  } finally {
+    if (run === sessionRun && session) {
+      select.value = session.state.gameKey || 'scrabble';
+      select.disabled = session.state.gameStatus === 'active';
+    }
+  }
+}
 async function startRound() {
   if (!session) return;
   const button = $('startRound');
   if (button) button.disabled = true;
   try {
+    const run = sessionRun;
     const state = await call(`/api/rooms/${session.roomCode}/start`, {method:'POST'}, session);
-    const hand = await call(`/api/rooms/${session.roomCode}/hand`, {}, session);
-    session = {...session, state, hand};
-    show(state);
+    await applyRoomState(state, run);
   } catch (error) {
     if (button) button.disabled = false;
     fail(error);
@@ -1020,6 +1080,7 @@ async function endGame() {
   if (button) button.disabled = true;
   try {
     const state = await call(`/api/rooms/${session.roomCode}/end`, {method:'POST'}, session);
+    discardPendingMove();
     session = {...session, state};
     setMoveMessage(en ? 'Game ended manually' : 'Partie manuell beendet');
     show(state);

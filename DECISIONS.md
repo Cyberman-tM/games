@@ -41,8 +41,10 @@ nach Azure-Teilausfällen ist zurückgestellt.
 Teilnehmer erhalten pro Beitritt eine Kennung und ein Session-Token.
 Das Projekt verwendet derzeit keine Spielerkonten. Aktive Anzeigenamen
 und Raumnamen sind serverweit eindeutig. Azure verwaltet Namensreservierungen
-über `NameClaims`. Profildaten bleiben nur auf ausdrücklichen Wunsch im
-Browser gespeichert. Die Avatar-Vorschau entsteht im Client.
+über `NameClaims`. Das Browserprofil wird über die Option „Profildaten in
+diesem Browser merken“ gespeichert. Ein erfolgreicher Import eines
+[Managed Avatars](docs/managed-avatars.md) aktiviert die Option und speichert
+das übernommene Profil direkt. Die Avatar-Vorschau wird im Client aufgebaut.
 
 ## Änderungen während der Testphase
 

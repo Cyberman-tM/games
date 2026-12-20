@@ -139,6 +139,7 @@ public sealed class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
+        if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         var tileSet = ResolveTileSet(room);
         if (tileSet is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
@@ -161,7 +162,7 @@ public sealed class GameFunctions
         }
         foreach (var participant in playersInJoinOrder)
         {
-            await StoreHand(participant, DrawHand(bag, tileSet.HandSize));
+            await StoreHand(participant, DrawHand(bag, tileSet.HandSize), Text(room, "GameId"));
         }
         room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
         room["GameStatus"] = "active";
@@ -197,6 +198,7 @@ public sealed class GameFunctions
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         room["GameStatus"] = "ended";
+        room.Remove("CurrentTurnParticipantId");
         room.Remove("TurnDeadline");
         var data = JsonSerializer.SerializeToElement(new { reason = "manual" }, JsonOptions);
         if (await AppendHistory(code, room, "game_end", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", current.RowKey, Text(current, "DisplayName"), data) is null)
@@ -212,7 +214,7 @@ public sealed class GameFunctions
         var current = await Authenticate(req, code);
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
-        if (Text(room, "GameKey") == "dice") return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "starter_already_set");
         var input = await JsonSerializer.DeserializeAsync<StarterRequest>(req.Body, JsonOptions) ?? new();
         var word = input.Word.Trim();
@@ -224,7 +226,8 @@ public sealed class GameFunctions
         room["StarterJson"] = JsonSerializer.Serialize(new { word, tiles = tiles.Value }, JsonOptions);
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
-        await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
@@ -241,12 +244,44 @@ public sealed class GameFunctions
         var input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new();
         if (input.TurnTimeLimitMinutes is < 0 or > 60) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var rulesCode = input.RulesCode.Trim();
-        if (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        if (!RuleCode.TryDecode(rulesCode, out var decodedRules) || RuleCode.GameKey(decodedRules) != RoomGameKey(room)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         room["RulesCode"] = rulesCode;
         room["TurnTimeLimitSeconds"] = TurnTimeSecondsForRules(decodedRules, input.TurnTimeLimitMinutes);
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
-        await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    [Function("SelectGame")]
+    public async Task<HttpResponseData> SelectGame([HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/game")] HttpRequestData req, string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var current = await Authenticate(req, code);
+        if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        var input = await JsonSerializer.DeserializeAsync<GameSelectionRequest>(req.Body, JsonOptions) ?? new();
+        if (input.GameKey is not ("scrabble" or "dice")) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (input.GameKey == RoomGameKey(room)) return await Json(req, HttpStatusCode.OK, await State(code, room));
+        if (GameStatus(room) == "active" || (IsRoundStarted(room) && GameStatus(room) == "waiting"))
+            return Error(req, HttpStatusCode.Conflict, "game_switch_unavailable");
+
+        room["GameKey"] = input.GameKey;
+        room["GameId"] = Guid.NewGuid().ToString("N");
+        room["GameStatus"] = "waiting";
+        room["RoundStarted"] = false;
+        room["RulesCode"] = input.GameKey == "dice" ? RuleCode.DiceDefault : RuleCode.Default;
+        room["TurnTimeLimitSeconds"] = 0;
+        foreach (var field in new[] { "StarterJson", "BagJson", "CurrentTurnParticipantId", "TurnDeadline", "StartedAt",
+                     "InitialHandRequiredTiles", "InitialHandAvailableTiles", "LastRoll", "LastRoller" })
+            room.Remove(field);
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
@@ -256,8 +291,11 @@ public sealed class GameFunctions
     {
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
-        var tiles = JsonSerializer.Deserialize<IReadOnlyList<TileDto>>(Text(participant, "HandJson") ?? "[]", JsonOptions) ?? Array.Empty<TileDto>();
-        return await Json(req, HttpStatusCode.OK, new PrivateHandDto(tiles, participant.GetBoolean("HandGranted") == true));
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var granted = GameStatus(room) != "waiting" && HasHandForGame(participant, Text(room, "GameId"));
+        var tiles = granted ? ReadHand(participant) : new List<TileDto>();
+        return await Json(req, HttpStatusCode.OK, new PrivateHandDto(tiles, granted));
     }
 
     [Function("GameAction")]
@@ -268,9 +306,12 @@ public sealed class GameFunctions
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(participant, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         room = await ExpireTurnIfNeeded(code, room);
         var input = await JsonSerializer.DeserializeAsync<GameActionRequest>(req.Body, JsonOptions) ?? new();
+        if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
+        if (!string.IsNullOrEmpty(input.GameId) && input.GameId != Text(room, "GameId")) return Error(req, HttpStatusCode.Conflict, "version_conflict");
         if (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         var turnPlayers = new List<TableEntity>();
@@ -293,9 +334,10 @@ public sealed class GameFunctions
         if (!RuleCode.TryDecode(StoredRulesCode(room), out var activeRules)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         if (!input.Payload.TryGetProperty("tiles", out var submittedTileList) || submittedTileList.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var tiles = submittedTileList.Clone();
-        var board = BuildBoard(await ReadHistory(code));
+        var board = BuildBoard(await ReadHistory(code, room));
         var placedPositions = new HashSet<(int Row, int Column)>();
-        var handTiles = JsonSerializer.Deserialize<List<TileDto>>(Text(participant, "HandJson") ?? "[]", JsonOptions) ?? new();
+        var gameId = Text(room, "GameId");
+        var handTiles = HasHandForGame(participant, gameId) ? ReadHand(participant) : new List<TileDto>();
         var tilesById = handTiles.ToDictionary(tile => tile.Id, StringComparer.Ordinal);
         var playedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tile in tiles.EnumerateArray())
@@ -344,12 +386,25 @@ public sealed class GameFunctions
         var bagTiles = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
         if (refillHand) handTiles.AddRange(DrawHand(bagTiles, tileSetForTurn.HandSize - handTiles.Count));
         room["BagJson"] = JsonSerializer.Serialize(bagTiles, JsonOptions);
-        room["CurrentTurnParticipantId"] = nextPlayerId;
-        SetTurnDeadline(room, DateTimeOffset.UtcNow);
-        if (await AppendHistory(code, room, "word", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), data, publish: false) is null)
+        var handEmptied = handTiles.Count == 0;
+        if (handEmptied)
+        {
+            room["GameStatus"] = "ended";
+            room.Remove("CurrentTurnParticipantId");
+            room.Remove("TurnDeadline");
+        }
+        else
+        {
+            room["CurrentTurnParticipantId"] = nextPlayerId;
+            SetTurnDeadline(room, DateTimeOffset.UtcNow);
+        }
+        (string Type, JsonElement Data)? gameEnd = handEmptied
+            ? ("game_end", JsonSerializer.SerializeToElement(new { reason = "hand_emptied" }, JsonOptions))
+            : null;
+        if (await AppendHistory(code, room, "word", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), data, publish: false, followUp: gameEnd) is null)
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
-        await StoreHand(participant, handTiles);
-        await PublishSignal(code, Version(room));
+        if (await StoreTurnHand(participant, handTiles, gameId))
+            await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
@@ -374,7 +429,7 @@ public sealed class GameFunctions
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         room = await ExpireTurnIfNeeded(code, room);
         await Touch(participant);
-        return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), Text(room, "GameKey"), ApiVersion, BackendVersion, room.GetInt64("CommentSequence") ?? 0, room.GetInt64("HistorySequence") ?? 0));
+        return await Json(req, HttpStatusCode.OK, new HeartbeatDto(Version(room), Lifecycle(room), GameStatus(room), Text(room, "GameId"), RoomGameKey(room), ApiVersion, BackendVersion, room.GetInt64("CommentSequence") ?? 0, room.GetInt64("HistorySequence") ?? 0));
     }
 
     [Function("LeaveRoom")]
@@ -396,7 +451,7 @@ public sealed class GameFunctions
             // A concurrent heartbeat or leave may have changed/deleted the entity already.
         }
         var room = wasLeader ? await SetLeader(code, await NextLeader(code)) : await BumpRoom(code);
-        if (wasTurn)
+        if (wasTurn && GameStatus(room) == "active" && Text(room, "GameId") == Text(existingRoom, "GameId"))
         {
             var nextPlayers = new List<TableEntity>();
             await foreach (var candidate in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) nextPlayers.Add(candidate);
@@ -422,18 +477,22 @@ public sealed class GameFunctions
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
-            room["Version"] = Version(room) + 1;
+            if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
+            if (GameStatus(room) == "ended") return Error(req, HttpStatusCode.Gone, "room_expired");
             var roll = Random.Shared.Next(1, 7);
             room["LastRoll"] = roll;
             room["LastRoller"] = Text(participant, "DisplayName");
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try
             {
-                await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
-                room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
-                var history = await AppendHistory(code, room, "roll", Text(room, "GameKey") ?? "temporary", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), JsonSerializer.SerializeToElement(new { move = (room.GetInt64("HistorySequence") ?? 0) + 1, value = roll }));
-                room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
-                if (history is null) await PublishSignal(code, Version(room));
+                if (history is null)
+                {
+                    room["Version"] = Version(room) + 1;
+                    await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+                    await PublishSignal(code, Version(room));
+                }
+                else if (await AppendHistory(code, room, "roll", RoomGameKey(room), Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), JsonSerializer.SerializeToElement(new { move = (room.GetInt64("HistorySequence") ?? 0) + 1, value = roll })) is null)
+                    continue;
                 return await Json(req, HttpStatusCode.OK, await State(code, room));
             }
             catch (RequestFailedException ex) when (ex.Status == 412) { }
@@ -445,8 +504,8 @@ public sealed class GameFunctions
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
         var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode) ? RuleCode.Default : input.RulesCode.Trim();
-        if (code is null && (!RuleCode.TryDecode(rulesCode, out var decodedRules) || GameRuleCatalog.Resolve(decodedRules) is null)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
-        var initialTurnTimeLimitMinutes = code is null && RuleCode.TryDecode(rulesCode, out var initialRules) ? TurnTimeSecondsForRules(initialRules, 0) / 60 : 0;
+        var gameKey = RuleCode.TryDecode(rulesCode, out var initialRules) ? RuleCode.GameKey(initialRules) : null;
+        if (code is null && gameKey is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
         if (string.IsNullOrWhiteSpace(profile.Name)) return Error(req, HttpStatusCode.BadRequest, "display_name_required");
         if (profile.Name.Trim().Length > 30) return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
@@ -461,7 +520,7 @@ public sealed class GameFunctions
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId)) return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
-            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["RoundStarted"] = false, ["RulesCode"] = rulesCode, ["TurnTimeLimitSeconds"] = initialTurnTimeLimitMinutes * 60, ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
+            await rooms.AddEntityAsync(new TableEntity("room", code) { ["Version"] = 1L, ["RoomName"] = roomName, ["PlayerSlots"] = 6, ["RoomLifecycle"] = "open", ["GameStatus"] = "waiting", ["GameId"] = Guid.NewGuid().ToString("N"), ["GameKey"] = gameKey!, ["RoundStarted"] = false, ["RulesCode"] = rulesCode, ["TurnTimeLimitSeconds"] = TurnTimeSecondsForRules(initialRules, 0), ["CreatedAt"] = DateTimeOffset.UtcNow, ["LastActivityAt"] = DateTimeOffset.UtcNow, ["OwnerParticipantId"] = id });
             var token = await AddParticipant(code, id, profile, input.Role);
             await PublishSignal(code, 1);
             return await Json(req, HttpStatusCode.OK, new SessionDto(code, id, token, await State(code, (await rooms.GetEntityAsync<TableEntity>("room", code)).Value), ApiVersion, BackendVersion));
@@ -518,12 +577,40 @@ public sealed class GameFunctions
 
     private static List<string> CreateBag(TileSetDefinition tileSet) => tileSet.Counts.SelectMany(item => Enumerable.Repeat(item.Key, item.Value)).ToList();
 
-    private Task StoreHand(TableEntity participant, IReadOnlyList<TileDto> hand) =>
+    private static List<TileDto> ReadHand(TableEntity participant) =>
+        JsonSerializer.Deserialize<List<TileDto>>(Text(participant, "HandJson") ?? "[]", JsonOptions) ?? new();
+
+    private static bool HasHandForGame(TableEntity participant, string? gameId) =>
+        (Text(participant, "HandGameId") ?? "") == (gameId ?? "") && participant.GetBoolean("HandGranted") == true;
+
+    private Task StoreHand(TableEntity participant, IReadOnlyList<TileDto> hand, string? gameId, ETag etag = default) =>
         participants.UpdateEntityAsync(new TableEntity(participant.PartitionKey, participant.RowKey)
         {
             ["HandJson"] = JsonSerializer.Serialize(hand, JsonOptions),
-            ["HandGranted"] = true
-        }, ETag.All, TableUpdateMode.Merge);
+            ["HandGranted"] = true,
+            ["HandGameId"] = gameId ?? ""
+        }, etag == default ? ETag.All : etag, TableUpdateMode.Merge);
+
+    private async Task<bool> StoreTurnHand(TableEntity participant, IReadOnlyList<TileDto> hand, string? gameId)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            if (!HasHandForGame(participant, gameId)) return false;
+            try
+            {
+                await StoreHand(participant, hand, gameId, participant.ETag);
+                return true;
+            }
+            catch (RequestFailedException ex) when (ex.Status == 404) { return false; }
+            catch (RequestFailedException ex) when (ex.Status == 412)
+            {
+                var latest = await participants.GetEntityIfExistsAsync<TableEntity>(participant.PartitionKey, participant.RowKey);
+                if (!latest.HasValue) return false;
+                participant = latest.Value!;
+            }
+        }
+        throw new RequestFailedException(409, "Participant hand conflict.");
+    }
 
     private static IReadOnlyList<TileDto> DrawHand(List<string> bag, int count)
     {
@@ -657,7 +744,7 @@ public sealed class GameFunctions
 
     private async Task<RoomStateDto> State(string code, TableEntity room)
     {
-        var fullHistory = await ReadHistory(code);
+        var fullHistory = await ReadHistory(code, room);
         var boardTiles = BuildBoard(fullHistory).Select(entry => new BoardTileDto(
             entry.Key.Row, entry.Key.Column,
             entry.Value.Tile.GetProperty("consonant").GetString() ?? "",
@@ -690,7 +777,7 @@ public sealed class GameFunctions
         else if (room.GetInt32("InitialHandRequiredTiles") is int required &&
                  room.GetInt32("InitialHandAvailableTiles") is int available)
             shortage = new(required, available);
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), Text(room, "GameKey"), await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room), boardTiles, shortage);
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), RoomGameKey(room), await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room), boardTiles, shortage);
     }
 
     private static InitialHandShortageDto? GetInitialHandShortage(TileSetDefinition tileSet, int playerCount)
@@ -724,17 +811,19 @@ public sealed class GameFunctions
         return result.OrderBy(item => item.Sequence).TakeLast(100).ToArray();
     }
 
-    private async Task<IReadOnlyList<HistoryEventDto>> ReadHistory(string code)
+    private async Task<IReadOnlyList<HistoryEventDto>> ReadHistory(string code, TableEntity room)
     {
         if (history is null) return Array.Empty<HistoryEventDto>();
         var result = new List<HistoryEventDto>();
-        await foreach (var blob in history.GetBlobsAsync(prefix: $"{code.ToUpperInvariant()}/"))
+        var gameId = Text(room, "GameId");
+        var prefix = gameId is null ? $"{code.ToUpperInvariant()}/" : $"{code.ToUpperInvariant()}/{RoomGameKey(room)}/{gameId}/";
+        await foreach (var blob in history.GetBlobsAsync(prefix: prefix))
         {
             try
             {
                 var response = await history.GetBlobClient(blob.Name).DownloadContentAsync();
                 var entry = response.Value.Content.ToObjectFromJson<HistoryEventDto>(JsonOptions);
-                if (entry is not null) result.Add(entry);
+                if (entry is not null && entry.GameId == (gameId ?? "temporary")) result.Add(entry);
             }
             catch (RequestFailedException) { }
         }
@@ -902,18 +991,24 @@ public sealed class GameFunctions
         return face is not null && TilePoints.TryGetValue(face, out var points) ? points : 0;
     }
 
-    private async Task<HistoryEventDto?> AppendHistory(string code, TableEntity room, string type, string? gameKey, string? gameId, string? actorId, string? displayName, JsonElement data, bool publish = true)
+    private async Task<HistoryEventDto?> AppendHistory(string code, TableEntity room, string type, string? gameKey, string? gameId, string? actorId, string? displayName, JsonElement data, bool publish = true, (string Type, JsonElement Data)? followUp = null)
     {
         if (history is null) return null;
         var sequence = (room.GetInt64("HistorySequence") ?? 0) + 1;
-        room["HistorySequence"] = sequence;
+        room["HistorySequence"] = followUp.HasValue ? sequence + 1 : sequence;
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
         try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
         catch (RequestFailedException ex) when (ex.Status == 412) { return null; }
         var entry = new HistoryEventDto(sequence, type, gameKey, gameId, actorId, displayName, DateTimeOffset.UtcNow, data);
         var gamePath = $"{gameKey ?? "unknown"}/{gameId ?? "unknown"}";
-        await history.GetBlobClient($"{code.ToUpperInvariant()}/{gamePath}/{sequence}.json").UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
+        var prefix = $"{code.ToUpperInvariant()}/{gamePath}";
+        await history.GetBlobClient($"{prefix}/{sequence}.json").UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
+        if (followUp is { } next)
+        {
+            var nextEntry = entry with { Sequence = sequence + 1, Type = next.Type, Data = next.Data };
+            await history.GetBlobClient($"{prefix}/{nextEntry.Sequence}.json").UploadAsync(BinaryData.FromObjectAsJson(nextEntry, JsonOptions), overwrite: false);
+        }
         if (publish) await PublishSignal(code, Version(room));
         return entry;
     }
@@ -1025,6 +1120,7 @@ public sealed class GameFunctions
     private static string NameKey(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToUpperInvariant())));
     private static string? Text(TableEntity entity, string key) => entity.TryGetValue(key, out var value) ? value?.ToString() : null;
     private static string StoredRulesCode(TableEntity room) => RuleCode.TryDecode(Text(room, "RulesCode"), out _) ? Text(room, "RulesCode")!.Trim() : RuleCode.Default;
+    private static string RoomGameKey(TableEntity room) => Text(room, "GameKey") ?? "scrabble";
     private static TileSetDefinition? ResolveTileSet(TableEntity room) => RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? GameRuleCatalog.Resolve(rules) : null;
     private static bool IsRoundStarted(TableEntity entity) => entity.TryGetValue("RoundStarted", out var value) && value is bool started && started;
     private static string? ProfileColor(TableEntity participant)

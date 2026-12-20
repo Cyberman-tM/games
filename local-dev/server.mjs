@@ -20,6 +20,7 @@ const encodeRuleCode = (gameId, schemaVersion, payload) => {
   return code;
 };
 const ruleCodeDefault = encodeRuleCode(0, 0, 1n << 12n);
+const diceRuleCode = encodeRuleCode(1, 0, 1n);
 const decodeRuleCode = value => {
   const codeValue = typeof value === 'string' && value.trim() ? value.trim() : ruleCodeDefault;
   if (!/^[A-Za-z0-9_-]{9}$/.test(codeValue)) return null;
@@ -31,6 +32,11 @@ const decodeRuleCode = value => {
   if (schemaVersion !== 0 || gameId === 15) return null;
   if (Number(body & 255n) !== ruleCodeChecksum(gameId, schemaVersion, payload)) return null;
   return {gameId, schemaVersion, payload};
+};
+const gameKeyForRules = rulesCode => {
+  const rules = decodeRuleCode(rulesCode);
+  if (rules?.gameId === 0) return 'scrabble';
+  return rules?.gameId === 1 && rules.payload === 1n ? 'dice' : null;
 };
 const ruleOptions = value => {
   const decoded = decodeRuleCode(value) ?? decodeRuleCode(ruleCodeDefault);
@@ -46,6 +52,16 @@ const turnTimeSecondsForRules = (rulesCode, customMinutes) => {
 };
 const turnTimeLimitSeconds = room => turnTimeSecondsForRules(room.rulesCode, (room.turnTimeLimitSeconds || 0) / 60);
 const setTurnDeadline = room => { const limit = turnTimeLimitSeconds(room); room.turnDeadline = limit > 0 && room.currentTurnParticipantId ? now() + limit * 1000 : null; };
+const finishGame = (room, player, reason) => {
+  room.gameStatus = 'ended';
+  room.currentTurnParticipantId = null;
+  room.turnDeadline = null;
+  room.history.push({
+    sequence: room.history.length + 1, type: 'game_end', gameKey: room.gameKey || 'scrabble',
+    gameId: room.gameId || 'temporary', actorId: player.id, displayName: player.profile.name,
+    createdAt: new Date().toISOString(), data: {reason}
+  });
+};
 const expireTurn = room => {
   const deadline = Number(room.turnDeadline || 0);
   if (!deadline || deadline > now() || !room.currentTurnParticipantId || !turnTimeLimitSeconds(room)) return false;
@@ -151,12 +167,13 @@ function buildBoard(history) {
 }
 
 function state(room) {
-  const boardTiles = [...buildBoard(room.history).values()].map(({tile, type, sequence}) => ({
+  const history = room.history.slice(room.gameHistoryStart);
+  const boardTiles = [...buildBoard(history).values()].map(({tile, type, sequence}) => ({
     row:tile.row, column:tile.column, consonant:tile.consonant, face:tile.face,
     sequence, isStarter:type === 'starter'
   }));
   const scores = new Map();
-  for (const entry of room.history) {
+  for (const entry of history) {
     if (entry.type !== 'word' || !entry.actorId) continue;
     const points = Number.isInteger(entry.data?.points) ? entry.data.points : 0;
     scores.set(entry.actorId, {totalPoints:(scores.get(entry.actorId)?.totalPoints ?? 0) + points, lastWordPoints:points});
@@ -174,8 +191,8 @@ function state(room) {
     turnTimeLimitSeconds:turnTimeLimitSeconds(room), turnDeadline:room.turnDeadline ? new Date(room.turnDeadline).toISOString() : null,
     startedAt:room.startedAt ? new Date(room.startedAt).toISOString() : null,
     remainingTiles:Array.isArray(room.bag) ? room.bag.length : null, starter:room.starter ?? null,
-    boardTiles, comments:room.comments.slice(-100), history:room.history.slice(-200),
-    initialHandShortage:room.gameStatus === 'waiting'
+    boardTiles, comments:room.comments.slice(-100), history:history.slice(-200),
+    initialHandShortage:room.gameStatus === 'waiting' && room.gameKey === 'scrabble'
       ? getInitialHandShortage(resolveTileSet(room.rulesCode), playersInJoinOrder(room).length)
       : room.initialHandShortage ?? null
   };
@@ -196,7 +213,31 @@ const server = http.createServer(async (req,res) => {
     if(req.method==='GET' && (u.pathname==='/' || u.pathname.startsWith('/frontend/'))){const file=(u.pathname==='/'||u.pathname==='/frontend/')?'index.html':u.pathname.slice('/frontend/'.length);const content=await fs.readFile(path.join(root,file));const type=file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':file.endsWith('.svg')?'image/svg+xml':'text/html';res.writeHead(200,{'content-type':type});return res.end(content);}
     if(req.method==='GET' && parts[0]==='api' && parts[1]==='rooms' && parts.length===2)return json(res,200,roomList(u.searchParams.get('name')||''));
     if(req.method==='POST' && parts[0]==='api' && parts[1]==='managed' && parts[3]==='claim')return error(res,404,'managed_claim_invalid');
-      if(req.method==='POST' && parts[0]==='api' && parts[1]==='rooms' && parts.length===2){const b=await body(req);const p={id:crypto.randomUUID(),token:token(),profile:profile(b),role:'player',lastSeen:now()},rulesCode=typeof b.rulesCode==='string'&&b.rulesCode.trim()?b.rulesCode.trim():ruleCodeDefault;if(!resolveTileSet(rulesCode))return error(res,400,'invalid_rules_code');if(b.role==='spectator')return error(res,400,'spectator_requires_existing_room');if(!p.profile.name?.trim())return error(res,400,'display_name_required');if(p.profile.name.trim().length>30)return error(res,400,'display_name_too_long');if(!valid(p.profile)||b.role&&b.role!=='player')return error(res,400,'invalid_request');if(nameInUse(p.profile.name))return error(res,409,'name_taken');const c=code(),room={code:c,name:typeof b.roomName==='string'&&b.roomName.trim()?b.roomName.trim():`Raum ${c}`,playerSlots:6,version:1,lifecycle:'open',gameStatus:'waiting',gameId:null,gameKey:null,rulesCode,turnTimeLimitSeconds:turnTimeSecondsForRules(rulesCode, 0),turnDeadline:null,startedAt:null,lastRoll:null,lastRoller:null,leaderParticipantId:p.id,participants:new Map([[p.id,p]]),comments:[],history:[]};if(room.name.length>60)return error(res,400,'invalid_request');if(roomNameInUse(room.name))return error(res,409,'room_name_taken');rooms.set(c,room);return json(res,200,session(room,p));}
+      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'rooms' && parts.length === 2) {
+        const input = await body(req);
+        const rulesCode = typeof input.rulesCode === 'string' && input.rulesCode.trim() ? input.rulesCode.trim() : ruleCodeDefault;
+        const gameKey = gameKeyForRules(rulesCode);
+        if (!gameKey) return error(res,400,'invalid_rules_code');
+        if (input.role === 'spectator') return error(res,400,'spectator_requires_existing_room');
+        const owner = {id:crypto.randomUUID(), token:token(), profile:profile(input), role:'player', lastSeen:now()};
+        if (!owner.profile.name?.trim()) return error(res,400,'display_name_required');
+        if (owner.profile.name.trim().length > 30) return error(res,400,'display_name_too_long');
+        if (!valid(owner.profile) || (input.role && input.role !== 'player')) return error(res,400,'invalid_request');
+        if (nameInUse(owner.profile.name)) return error(res,409,'name_taken');
+        const roomCode = code();
+        const roomName = typeof input.roomName === 'string' && input.roomName.trim() ? input.roomName.trim() : `Raum ${roomCode}`;
+        if (roomName.length > 60) return error(res,400,'invalid_request');
+        if (roomNameInUse(roomName)) return error(res,409,'room_name_taken');
+        const room = {
+          code:roomCode, name:roomName, playerSlots:6, version:1, lifecycle:'open', gameStatus:'waiting',
+          gameId:crypto.randomUUID(), gameKey, gameHistoryStart:0, rulesCode,
+          turnTimeLimitSeconds:turnTimeSecondsForRules(rulesCode, 0), turnDeadline:null, startedAt:null,
+          lastRoll:null, lastRoller:null, leaderParticipantId:owner.id, participants:new Map([[owner.id,owner]]),
+          comments:[], history:[]
+        };
+        rooms.set(roomCode,room);
+        return json(res,200,session(room,owner));
+      }
     if(parts[0]==='api'&&parts[1]==='rooms'&&parts[2]){
       const room=rooms.get(parts[2].toUpperCase()); if(!room)return error(res,404,'room_not_found');
       if (req.method === 'POST' && parts[3] === 'participants') {
@@ -217,12 +258,45 @@ const server = http.createServer(async (req,res) => {
         return json(res,200,session(room,p));
       }
       const p=auth(req,room); if(!p)return error(res,401,'invalid_session');
-      if(req.method==='POST'&&parts[3]==='rules'){if(p.id!==room.leaderParticipantId)return error(res,403,'forbidden');if(room.roundStarted)return error(res,409,'round_already_started');const b=await body(req),rulesCode=typeof b.rulesCode==='string'?b.rulesCode.trim():'';const requestedLimit=Number(b.turnTimeLimitMinutes??0);if(!Number.isInteger(requestedLimit)||requestedLimit<0||requestedLimit>60)return error(res,400,'invalid_request');if(!rulesCode||!resolveTileSet(rulesCode))return error(res,400,'invalid_rules_code');room.rulesCode=rulesCode;room.turnTimeLimitSeconds=turnTimeSecondsForRules(rulesCode, requestedLimit);room.version++;return json(res,200,state(room));}
+      if (req.method === 'POST' && parts[3] === 'game') {
+        const {gameKey} = await body(req);
+        if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+        if (!['scrabble','dice'].includes(gameKey)) return error(res,400,'invalid_request');
+        if (gameKey === room.gameKey) return json(res,200,state(room));
+        if (room.gameStatus === 'active' || (room.roundStarted && room.gameStatus === 'waiting'))
+          return error(res,409,'game_switch_unavailable');
+        Object.assign(room, {
+          gameKey, gameId:crypto.randomUUID(), gameStatus:'waiting', roundStarted:false,
+          rulesCode:gameKey === 'dice' ? diceRuleCode : ruleCodeDefault,
+          turnTimeLimitSeconds:0, turnDeadline:null, startedAt:null, currentTurnParticipantId:null,
+          lastRoll:null, lastRoller:null, starter:null, bag:null, initialHandShortage:null,
+          gameHistoryStart:room.history.length, version:room.version+1
+        });
+        for (const player of playersInJoinOrder(room)) {
+          player.hand = [];
+          player.handGranted = false;
+        }
+        return json(res,200,state(room));
+      }
+      if (req.method === 'POST' && parts[3] === 'rules') {
+        const b = await body(req);
+        if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+        if (room.roundStarted) return error(res,409,'round_already_started');
+        const rulesCode = typeof b.rulesCode === 'string' ? b.rulesCode.trim() : '';
+        const requestedLimit = Number(b.turnTimeLimitMinutes ?? 0);
+        if (!Number.isInteger(requestedLimit) || requestedLimit < 0 || requestedLimit > 60) return error(res,400,'invalid_request');
+        if (!rulesCode || gameKeyForRules(rulesCode) !== room.gameKey) return error(res,400,'invalid_rules_code');
+        room.rulesCode = rulesCode;
+        room.turnTimeLimitSeconds = turnTimeSecondsForRules(rulesCode, requestedLimit);
+        room.version++;
+        return json(res,200,state(room));
+      }
       if(req.method==='POST'&&parts[3]==='comments'){const b=await body(req),text=typeof b.text==='string'?b.text.trim():'';if(!text||text.length>500)return error(res,400,'comment_invalid');const comment={sequence:room.comments.length+1,displayName:p.profile.name,color:p.profile.color||null,text,createdAt:new Date().toISOString()};room.comments.push(comment);room.version++;return json(res,200,comment);}
       if(req.method==='POST'&&parts[3]==='leader'){if(p.id!==room.leaderParticipantId)return error(res,403,'forbidden');const b=await body(req);const target=room.participants.get(b.participantId);if(!target||target.role!=='player')return error(res,400,'leader_must_be_player');room.leaderParticipantId=target.id;room.version++;return json(res,200,state(room));}
       if (req.method === 'POST' && parts[3] === 'start') {
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
         if (room.roundStarted) return error(res,409,'round_already_started');
+        if (room.gameKey === 'dice') return error(res,409,'game_not_ready');
         const tileSet = resolveTileSet(room.rulesCode);
         if (!tileSet) return error(res,400,'invalid_rules_code');
         const players = playersInJoinOrder(room);
@@ -245,15 +319,36 @@ const server = http.createServer(async (req,res) => {
         room.version++;
         return json(res,200,state(room));
       }
-      if(req.method==='POST'&&parts[3]==='end'){if(p.id!==room.leaderParticipantId)return error(res,403,'forbidden');if(room.gameStatus!=='active')return error(res,409,'game_not_active');room.gameStatus='ended';room.turnDeadline=null;room.version++;room.history.push({sequence:room.history.length+1,type:'game_end',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{reason:'manual'}});return json(res,200,state(room));}
-      if(req.method==='POST'&&parts[3]==='starter'){if(p.id!==room.leaderParticipantId)return error(res,403,'forbidden');if(room.gameKey==='dice'||room.roundStarted)return error(res,409,'starter_already_set');const b=await body(req),word=typeof b.word==='string'?b.word.trim():'';if(!word||word.length>200)return error(res,400,'invalid_request');if(!validKlingonWordForm(word))return error(res,400,'invalid_word_form');const tiles=starterTiles(word);if(!tiles||tiles.length>11)return error(res,400,'starter_word_too_long');room.starter={word,tiles};room.version++;return json(res,200,state(room));}
+      if (req.method === 'POST' && parts[3] === 'end') {
+        if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+        if (room.gameStatus !== 'active') return error(res,409,'game_not_active');
+        finishGame(room, p, 'manual');
+        room.version++;
+        return json(res,200,state(room));
+      }
+      if (req.method === 'POST' && parts[3] === 'starter') {
+        const input = await body(req);
+        if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+        if (room.gameKey === 'dice') return error(res,409,'game_not_ready');
+        if (room.roundStarted) return error(res,409,'starter_already_set');
+        const word = typeof input.word === 'string' ? input.word.trim() : '';
+        if (!word || word.length > 200) return error(res,400,'invalid_request');
+        if (!validKlingonWordForm(word)) return error(res,400,'invalid_word_form');
+        const tiles = starterTiles(word);
+        if (!tiles || tiles.length > 11) return error(res,400,'starter_word_too_long');
+        room.starter = {word,tiles};
+        room.version++;
+        return json(res,200,state(room));
+      }
       if(req.method==='GET'&&parts[3]==='hand')return json(res,200,hand(p));
       if (req.method === 'POST' && parts[3] === 'actions') {
         const b = await body(req);
         const payload = b?.payload;
         if (room.participants.get(p.id) !== p) return error(res,401,'invalid_session');
         if (p.role !== 'player') return error(res,403,'forbidden');
+        if (room.gameKey === 'dice') return error(res,409,'game_not_ready');
         if (room.gameStatus !== 'active') return error(res,409,'game_not_active');
+        if (b?.gameId && b.gameId !== room.gameId) return error(res,409,'version_conflict');
         if (!['end_turn','validate_turn'].includes(b?.type) || !payload || typeof payload !== 'object' || Array.isArray(payload))
           return error(res,400,'invalid_request');
         expireTurn(room);
@@ -280,7 +375,7 @@ const server = http.createServer(async (req,res) => {
         if (playedIds.size !== tiles.length || tiles.some(tile => handById.get(tile.id)?.consonant !== tile.consonant))
           return error(res,400,'tile_not_in_hand');
 
-        const board = buildBoard(room.history);
+        const board = buildBoard(room.history.slice(room.gameHistoryStart));
         if (tiles.some(tile => board.has(tilePosition(tile)))) return error(res,400,'invalid_request');
         if (board.size && !placementConnectsToBoard(board, tiles)) return error(res,400,'word_must_connect');
         for (const tile of tiles) board.set(tilePosition(tile), {tile});
@@ -310,16 +405,20 @@ const server = http.createServer(async (req,res) => {
           const {handSize} = resolveTileSet(room.rulesCode);
           p.hand.push(...drawHand(room.bag, handSize - p.hand.length));
         }
-        room.currentTurnParticipantId = nextPlayerId;
-        setTurnDeadline(room);
-        room.version++;
         room.history.push({sequence:room.history.length+1,type:'word',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{word:submittedWords.map(item=>item.word).join(' '),words:submittedWords,points,tiles,dictionary:dictionaries.length===1?dictionaries[0]:null,dictionaries}});
+        if (p.hand.length === 0) {
+          finishGame(room, p, 'hand_emptied');
+        } else {
+          room.currentTurnParticipantId = nextPlayerId;
+          setTurnDeadline(room);
+        }
+        room.version++;
         return json(res,200,state(room));
       }
       if(req.method==='POST'&&parts[3]==='heartbeat'){p.lastSeen=now();expireTurn(room);return json(res,200,heartbeat(room));}
       if(req.method==='POST'&&parts[3]==='leave'){const wasLeader=p.id===room.leaderParticipantId;const wasTurn=room.currentTurnParticipantId===p.id;room.participants.delete(p.id);if(wasLeader){const next=[...room.participants.values()].find(candidate=>candidate.role==='player'&&now()-candidate.lastSeen<15000);room.leaderParticipantId=next?.id||null;}if(wasTurn){const nextTurn=playersInJoinOrder(room)[0];room.currentTurnParticipantId=nextTurn?.id||'';setTurnDeadline(room);}room.version++;return json(res,200,{ok:true});}
       if(req.method==='GET'&&parts[3]==='state'){p.lastSeen=now();expireTurn(room);return json(res,200,state(room));}
-      if(req.method==='POST'&&parts[3]==='roll'){if(p.role!=='player')return error(res,403,'forbidden');if(room.lifecycle!=='open'||room.gameStatus==='ended')return error(res,410,'room_expired');p.lastSeen=now();const roll=Math.floor(Math.random()*6)+1;room.version++;room.lastRoll=roll;room.lastRoller=p.profile.name;room.history.push({sequence:room.history.length+1,type:'roll',gameKey:room.gameKey||'temporary',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{move:room.history.length+1,value:roll}});return json(res,200,state(room));}
+      if(req.method==='POST'&&parts[3]==='roll'){if(p.role!=='player')return error(res,403,'forbidden');if(room.gameKey==='dice')return error(res,409,'game_not_ready');if(room.lifecycle!=='open'||room.gameStatus==='ended')return error(res,410,'room_expired');p.lastSeen=now();const roll=Math.floor(Math.random()*6)+1;room.version++;room.lastRoll=roll;room.lastRoller=p.profile.name;room.history.push({sequence:room.history.length+1,type:'roll',gameKey:room.gameKey||'temporary',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{move:room.history.length+1,value:roll}});return json(res,200,state(room));}
     }
     return error(res,404,'not_found');
   } catch(e){return error(res,400,'invalid_request');}

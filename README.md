@@ -16,7 +16,17 @@ Node.js `26.13.1` geprüft.
 node local-dev/server.mjs
 ```
 
-Danach `http://localhost:7071/frontend/` öffnen. Ein Raum kann ohne Namen automatisch erzeugt werden; bestehende Räume lassen sich über Raumname oder sechsstelligen Raumcode betreten. Die Daten des lokalen Servers gehen beim Neustart verloren.
+Der lokale Server stellt seine REST-API unter `http://localhost:7071/api/`
+bereit. Die HTML-Seite liegt unter `http://localhost:7071/frontend/`.
+Für einen vollständig lokalen Browser-Test braucht das Frontend eine lokale
+Konfiguration mit `API_BASE_URL = ""` und `SIGNAL_BASE_URL = "/signals"`.
+Die versionierte [Frontend-Konfiguration](frontend/config.js) verweist auf
+Azure. Auch eine über localhost ausgelieferte Seite nutzt diese Ziele,
+solange die Konfiguration nicht lokal überschrieben wird.
+
+Ein Raum kann ohne Namen automatisch erzeugt werden. Bestehende Räume
+lassen sich über Raumname oder sechsstelligen Raumcode betreten. Die Daten
+des lokalen Servers gehen beim Neustart verloren.
 
 ## Azure Functions
 
@@ -28,12 +38,15 @@ Partiehistorie verfügbar.
 
 ## Dokumentation
 
+- [Einstieg für einen neuen Chat](docs/chat-handoff.md) – maßgebliche Quellen, Stand und geprüfte Fälle
 - [REQUIREMENTS.md](REQUIREMENTS.md) – Anforderungen und Abnahmestatus
 - [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
 - [BACKEND_CONTRACT.md](BACKEND_CONTRACT.md) – aktueller REST-Vertrag
 - [Scrabble-Regeln](docs/scrabble-rules.md) – Spielablauf, Wertung und geplante Regeln
+- [Scrabble Dice](docs/scrabble-dice.md) – Spieltypwechsel, Regelcode und aktueller Stand
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten
+- [Managed Avatars](docs/managed-avatars.md) – Bereitstellung, Import und aktuelles Verhalten
 - [docs/name-moderation.md](docs/name-moderation.md) – gesperrte Namen und Wortlisten
 - [AGENTS.md](AGENTS.md) – Arbeitsanweisungen
 - [OPEN_ISSUES.md](OPEN_ISSUES.md) – offene Punkte
