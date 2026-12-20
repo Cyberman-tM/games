@@ -5,7 +5,8 @@
 - Raumliste, Raumerstellung und Beitritt als Spieler oder Zuschauer
 - Scrabble-Brett, private Hände, Starterwort, Zugprüfung und Punktewertung
 - Spieltypwechsel zu [Scrabble Dice](docs/scrabble-dice.md) mit eigener
-  Regelkennung und lokaler Vorschau für drehbare und bewegliche Würfel
+  Regelkennung, privaten Würfeln, Zugprüfung, Wertung und neuer Austeilung
+  zum Rundenwechsel
 - Regelbildschirm und kopierbarer neunstelliger Regelcode
 - Raumchat und gemeinsame Zug-Historie
 - Versionsabgleich über Signal und Heartbeat

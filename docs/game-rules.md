@@ -1,8 +1,8 @@
 # Spielregeln
 
 [Klingonisches Scrabble](scrabble-rules.md) ist spielbar.
-[Scrabble Dice](scrabble-dice.md) ist als eigener Spieltyp mit einer lokalen
-Vorschau für drehbare und bewegliche Würfel verfügbar. Die Ideen zu
+[Scrabble Dice](scrabble-dice.md) ist als eigener Spieltyp mit drehbaren
+Würfeln, Wortprüfung und Rundenwechsel verfügbar. Die Ideen zu
 [Boggle](possible-developments-remaining.md#boggle) stehen in den
 Entwicklungsnotizen.
 

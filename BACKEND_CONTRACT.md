@@ -110,7 +110,7 @@ Daten im Arbeitsspeicher.
 | --- | --- |
 | `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | Der Spielführer setzt vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
-| `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice legt er die Zuordnung des Starterwürfels fest. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
 | `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |
 | `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug. |
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet die aktive Partie. Antwort ist der Raumzustand. |
@@ -122,13 +122,26 @@ Wert von einer bis sechzig Minuten an. Bei Raumerstellung, fehlendem Wert
 oder dem API-Wert `0` gilt für dieses Profil eine Minute.
 
 Spielkennung `1` und Standardcode `AAAAAAAFc` gehören zu Scrabble Dice.
-Start und manuelles Ende sind verfügbar. Starterwort, Züge und Würfeln
-antworten in diesem Modus mit `409 game_not_ready`.
-Die [Dice-Vorschau](docs/scrabble-dice.md#bedienung-der-vorschau) verwaltet
-Beispielwürfel und Platzierungen lokal im Browser.
+Start, Zugprüfung, Zugende und manuelles Spielende sind verfügbar.
+Starterwort und der Würfel-Endpunkt `/roll` antworten weiterhin mit
+`409 game_not_ready`. Die [Dice-Bedienung](docs/scrabble-dice.md#würfel-bedienen)
+verwendet Beispielwürfel im Warteraum und private Hände während der Partie.
+
+Beim Austeilen legt der Server pro normalem Würfel einen Konsonanten und
+gegebenenfalls einen Vokal fest. Dice-Handsteine haben zusätzlich zu den
+Scrabble-Feldern `dieId` und `vowel`. Bei der Trefoil-Seite und dem
+Starterwürfel `00` ist `vowel` gleich `null`. Der Server prüft beim Legen,
+ob der gewählte `face` zur ausgeteilten Seite gehört. Die Position liegt
+im Dice-Raster in Reihe 0–6 und Spalte 1–13.
+
+Bei Dice kommt zu `gameId` in `/actions` die aktuelle `diceTurn` des
+Raumzustands. Eine veraltete Kennung ergibt `409 version_conflict`.
+`diceRound` bezeichnet die aktuelle Runde. Nach dem letzten Zug oder
+Passzug der Runde leert der Server das Brett und teilt die Würfel neu aus.
+Der Zugverlauf und die Gesamtpunkte bleiben erhalten.
 `state.starterDieParticipantId` benennt in Scrabble Dice den ersten
 Spieler in Beitrittsreihenfolge. Dessen Vorschau enthält den Starterwürfel.
-Beim Start speichert der Server diese Zuordnung für die Partie. Verlässt
+Beim Austeilen speichert der Server diese Zuordnung für die Runde. Verlässt
 der Empfänger die laufende Partie, ist das Feld `null`. Bei einem
 anderen Spieltyp ist es ebenfalls `null`.
 

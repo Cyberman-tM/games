@@ -100,7 +100,8 @@
 .rules-game-selection { display: flex; flex: none; align-items: center; gap: .55rem; margin-bottom: .65rem; }
 .rules-game-selection label { margin: 0; color: var(--gold); font-weight: 600; }
 .rules-game-selection select { width: auto; margin: 0; padding: .2rem .4rem; color: var(--text); background: var(--panel); }
-.dice-slot > .dice-die { container-type: inline-size; cursor: grab; }
+.dice-slot > .dice-die { container-type: inline-size; cursor: grab; touch-action: none; user-select: none; }
+.dice-slot > .dice-die:disabled { opacity: 1; cursor: default; }
 .dice-slot > .dice-die:active { cursor: grabbing; }
 .dice-die::before,
 .dice-die::after {
@@ -130,6 +131,14 @@
 .dice-letter + .dice-letter,
 .dice-flipped .dice-letter:first-child { top: 69%; }
 .dice-flipped .dice-letter + .dice-letter { top: 31%; }
+.dice-trefoil {
+  width: 23%;
+  height: 23%;
+  background: #212a2e;
+  mask: url("assets/avatar-trefoil.svg") center / contain no-repeat;
+}
+.dice-move-message { color: #243746; }
+.dice-move-message:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .dice-letter { transition: none; } }
 .board-grid{width:95%;height:82.5%;margin:auto;display:grid;grid-template-rows:repeat(12,minmax(0,1fr));gap:.12rem;transform:translateY(15%)}
 .board-row{width:100%;margin:0;display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:.12rem;min-height:0}

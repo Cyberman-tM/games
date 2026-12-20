@@ -13,6 +13,8 @@ let sessionRun = 0;
 let roomListTimer = null;
 let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
+let moveMessage = '';
+let turnRequest = null;
 let savedGravatarHash = null;
 let managedAvatar = null;
 let managedName = null;
@@ -38,6 +40,8 @@ Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.'});
 Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
 Object.assign(errorTexts,{game_not_ready:'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',game_switch_unavailable:'Beende zuerst die laufende Partie.'});
 Object.assign(errorTextsEn,{game_not_ready:'Scrabble Dice gameplay is in development.',game_switch_unavailable:'End the current game before switching.'});
+Object.assign(errorTexts,{dice_too_many_players:'Scrabble Dice hat Würfel für bis zu sechs Spieler.'});
+Object.assign(errorTextsEn,{dice_too_many_players:'Scrabble Dice has dice for up to six players.'});
 Object.assign(errorTextsEn,{multiple_words_not_allowed:'In this ruleset, all newly placed tiles must belong to one word.',tile_must_form_word:'Each newly placed tile must form a word.'});
 Object.assign(errorTexts,{tile_not_in_hand:'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',history_unavailable:'Der Spielverlauf ist nicht verfügbar.',version_conflict:'Der Raumzustand hat sich geändert. Bitte versuche es erneut.'});
 Object.assign(errorTextsEn,{tile_not_in_hand:'At least one placed tile is not in your current hand.',history_unavailable:'The game history is unavailable.',version_conflict:'The room state changed. Please try again.'});
@@ -300,7 +304,7 @@ function updateRulesPanel(state) {
   $('applyRulesCode').disabled = !editable;
   $('applyRulesCode').textContent = en ? 'Apply' : 'Übernehmen';
   if (dice) {
-    content.innerHTML = `<p class="hint">${en?'Scrabble Dice is selected. Gameplay is in development.':'Scrabble Dice ist ausgewählt. Der Spielablauf ist in Vorbereitung.'}</p>`;
+    content.innerHTML = `<p class="hint">${en?'Two dice per player and a starter die for the first player. The board resets after each round.':'Zwei Würfel pro Spieler und ein Starterwürfel für den ersten Spieler. Nach jeder Runde wird das Brett geleert.'}</p>`;
     clearRulesCodeError();
     return;
   }
@@ -687,7 +691,11 @@ function ensureRackControls() {
   rack.insertBefore(tools, slots);
   $('rackSort').addEventListener('change', event => sortRack(event.target.value));
 }
-function setMoveMessage(message) { const field=$('moveMessage'); if(field)field.value=message||''; }
+function setMoveMessage(message) {
+  moveMessage = message || '';
+  if ($('moveMessage')) $('moveMessage').value = moveMessage;
+  if ($('diceMoveMessage')) $('diceMoveMessage').textContent = moveMessage;
+}
 function sortRack(mode) {
   if (mode === 'points') rackTiles.sort((a, b) => tilePoints(b) - tilePoints(a) || a.consonant.localeCompare(b.consonant));
   if (mode === 'alphabetical') rackTiles.sort((a, b) => a.consonant.localeCompare(b.consonant));
@@ -811,7 +819,9 @@ async function applyRoomState(next, run) {
   if (!current || run !== sessionRun || next.version <= current.state.version) return;
   const isPlayer = next.participants.some(player => player.id === current.participantId && player.role === 'player');
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
-  const hand = isPlayer && next.gameKey !== 'dice' && next.gameStatus === 'active' && (newGame || !current.hand?.granted)
+  const newDiceRound = next.gameKey === 'dice' && next.diceRound !== current.state.diceRound;
+  const hand = isPlayer && next.gameStatus === 'active' && (newGame || newDiceRound ||
+      (!current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null)))
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
     : null;
   if (!session || run !== sessionRun || next.version <= session.state.version) return;
@@ -824,7 +834,7 @@ async function applyRoomState(next, run) {
   const previousTimeouts = new Set((previous.history || []).filter(item => item.type === 'timeout').map(item => item.sequence));
   if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
       item.actorId === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
-  session = {...session, state:next, hand:newGame ? hand : session.hand?.granted ? session.hand : hand ?? session.hand};
+  session = {...session, state:next, hand:hand ?? (newGame ? null : session.hand)};
   show(next);
 }
 function renderRoomInfo(state) {
@@ -912,16 +922,23 @@ function ensureTurnActions() {
 }
 function updateTurnButton() {
   const button = $('endTurn');
+  const state = session?.state;
+  const dice = state?.gameKey === 'dice';
   const players = session?.state?.participants?.filter(player => player.role === 'player') ?? [];
-  const storedTurn = session?.state?.currentTurnParticipantId;
-  const currentTurn = players.some(player => player.id === storedTurn) ? storedTurn : (players.length === 1 ? players[0].id : null);
-  const isMyTurn = Boolean(currentTurn && currentTurn === session?.participantId);
-  if (button) button.disabled = session?.state?.gameStatus !== 'active' || !isMyTurn;
+  const storedTurn = state?.currentTurnParticipantId;
+  const currentTurn = players.some(player => player.id === storedTurn) ? storedTurn : (!dice && players.length === 1 ? players[0].id : null);
+  const ready = state?.gameStatus === 'active' && currentTurn === session?.participantId &&
+    (!dice || (state.diceTurn != null && session.hand?.granted)) && turnRequest?.run !== sessionRun;
+  if (button) button.disabled = !ready;
   const checkButton = $('checkTurn');
-  if (checkButton) checkButton.disabled = session?.state?.gameStatus !== 'active' || placedTiles.length === 0 || !isMyTurn;
+  if (checkButton) checkButton.disabled = !ready || turnPayload().empty;
 }
 function currentRulePayload() { return decodeRulesCode(session?.state?.rulesCode || ruleCodeDefault)?.payload ?? 0; }
 function turnPayload() {
+  if (session?.state?.gameKey === 'dice') {
+    const tiles = dicePreviews.get($('result'))?.placements() ?? [];
+    return {payload:{tiles},empty:tiles.length === 0};
+  }
   const tiles = placedTiles.map(item => ({
     id: item.tile._tileData?.id,
     row: item.row,
@@ -932,24 +949,33 @@ function turnPayload() {
   return {payload:{tiles},empty:tiles.length === 0};
 }
 async function checkTurn() {
+  if (!session || $('checkTurn')?.disabled) return;
+  const current = session;
+  const run = sessionRun;
   const prepared = turnPayload();
   if (prepared.empty) { updateTurnButton(); return; }
   const payload = prepared.payload;
-  const button = $('checkTurn');
-  if (button) button.disabled = true;
+  const request = turnRequest = {run};
+  updateTurnButton();
   setMoveMessage(uiText('Zug wird geprüft …', 'Checking move …'));
   try {
-    const result = await call(`/api/rooms/${session.roomCode}/actions`, {method:'POST',body:JSON.stringify({gameId:session.state.gameId, type:'validate_turn',payload})}, session);
-    setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
+    const result = await call(`/api/rooms/${current.roomCode}/actions`, {method:'POST',body:JSON.stringify({
+      gameId:current.state.gameId, diceTurn:current.state.diceTurn, type:'validate_turn',payload
+    })}, current);
+    if (run === sessionRun && session?.state?.gameId === current.state.gameId &&
+        JSON.stringify(turnPayload().payload) === JSON.stringify(payload))
+      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
   } catch (error) {
+    if (run !== sessionRun) return;
     setMoveMessage(`${uiText('Ungültiger Zug', 'Invalid move')}: ${errorText(error)}`);
     fail(error);
   } finally {
+    if (turnRequest === request) turnRequest = null;
     updateTurnButton();
   }
 }
 async function submitTurn() {
-  if (!session) return;
+  if (!session || $('endTurn')?.disabled) return;
   const current = session;
   const run = sessionRun;
   const prepared = turnPayload();
@@ -960,11 +986,13 @@ async function submitTurn() {
     payload = {emptyTurn:true};
   }
   setError('', true);
-  const button = $('endTurn');
-  if (button) button.disabled = true;
+  const request = turnRequest = {run};
+  updateTurnButton();
   try {
-    const state = await call(`/api/rooms/${current.roomCode}/actions`, {method:'POST',body:JSON.stringify({gameId:current.state.gameId, type:'end_turn',payload})}, current);
-    if (run !== sessionRun || state.gameId !== session?.state?.gameId) return;
+    const state = await call(`/api/rooms/${current.roomCode}/actions`, {method:'POST',body:JSON.stringify({
+      gameId:current.state.gameId, diceTurn:current.state.diceTurn, type:'end_turn',payload
+    })}, current);
+    if (run !== sessionRun || state.gameId !== session?.state?.gameId || state.version < session.state.version) return;
     const hand = await call(`/api/rooms/${current.roomCode}/hand`, {}, current);
     if (run !== sessionRun || state.gameId !== session?.state?.gameId) return;
     const committedMove = (state.history || []).slice().reverse().find(item => item.type === 'word' && item.actorId === session.participantId);
@@ -982,8 +1010,10 @@ async function submitTurn() {
     show(state);
   } catch (error) {
     if (run !== sessionRun) return;
-    updateTurnButton();
     fail(error);
+  } finally {
+    if (turnRequest === request) turnRequest = null;
+    updateTurnButton();
   }
 }
 function moveLeaveButtonToHeader() {
@@ -1022,6 +1052,7 @@ function show(state) {
   ensureRulesCodeDisplay();
   ensureRulesPanel();
   const dice = state.gameKey === 'dice';
+  const player = state.participants.find(participant => participant.id === session?.participantId);
   const gameHeader=document.querySelector('.game-room-header'); if(gameHeader)gameHeader.dataset.gameTitle=dice?'SCRABBLE DICE':'SCRABBLE';
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('roomCodeDisplay').textContent = state.roomCode || '';
@@ -1030,12 +1061,15 @@ function show(state) {
   renderRoomInfo(state);
   $('roll').hidden = true;
   document.querySelector('.tile-rack').hidden = dice;
-  $('checkTurn').hidden = dice;
-  $('endTurn').hidden = dice;
+  $('checkTurn').hidden = $('endTurn').hidden = dice && player?.role !== 'player';
   $('result').classList.toggle('dice-board', dice);
   if (dice) {
     $('result').classList.remove('scrabble-board');
-    renderDicePreview($('result'), state, session?.participantId, document.documentElement.lang);
+    renderDicePreview($('result'), state, session?.participantId, document.documentElement.lang, session?.hand, () => {
+      setMoveMessage('');
+      updateTurnButton();
+    });
+    $('diceMoveMessage').textContent = moveMessage;
   } else {
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
@@ -1087,7 +1121,7 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
     const rulesCode = $('rulesCode')?.value.trim() || '';
     const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName, rulesCode})}, null);
     const joinedRole = nextSession.state.participants.find(participant => participant.id === nextSession.participantId)?.role;
-    const hand = joinedRole === 'player' && nextSession.state.gameKey !== 'dice'
+    const hand = joinedRole === 'player'
       ? await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
       : null;
     session = {...nextSession, hand};

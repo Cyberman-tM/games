@@ -43,7 +43,7 @@ Partiehistorie verfügbar.
 - [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
 - [BACKEND_CONTRACT.md](BACKEND_CONTRACT.md) – aktueller REST-Vertrag
 - [Scrabble-Regeln](docs/scrabble-rules.md) – Spielablauf, Wertung und geplante Regeln
-- [Scrabble Dice](docs/scrabble-dice.md) – Spieltypwechsel, Regelcode und aktueller Stand
+- [Scrabble Dice](docs/scrabble-dice.md) – Würfelsatz, Zugprüfung und Rundenwechsel
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten
 - [Managed Avatars](docs/managed-avatars.md) – Bereitstellung, Import und aktuelles Verhalten

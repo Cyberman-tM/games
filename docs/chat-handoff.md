@@ -41,8 +41,9 @@ Diese Beispiele helfen, frühere Fehlinterpretationen zu vermeiden:
 ## Umsetzung und Prüfung
 
 - [Scrabble Dice](scrabble-dice.md) dokumentiert den Spieltypwechsel,
-  den eigenen Regelcode, den Würfelsatz und die lokale Vorschau mit drehbaren
-  Würfeln auf einem Raster. Auswürfeln und Spielablauf stehen aus.
+  den Würfelsatz, drehbare Würfel, Zugprüfung und Rundenwechsel. Nach
+  jedem Durchlauf leert der Server das Brett und verteilt die Würfel neu.
+  Trefoil-Neuwürfe und ein automatisches Spielende per Punkteziel stehen aus.
 - Einstiegspunkte für Codeänderungen sind
   [Frontend](../frontend/app.js), [Azure-API](../api/GameFunctions.cs),
   [Regelcode](../api/RuleCode.cs) und [lokaler Server](../local-dev/server.mjs).

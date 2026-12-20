@@ -3,30 +3,34 @@
 ## Aktueller Stand
 
 Scrabble Dice ist als eigener Spieltyp auswählbar. Das Regelpanel zeigt
-den Dice-Standardcode `AAAAAAAFc` mit der Spielkennung `1`. Das Spielfeld
-enthält eine lokale Vorschau für die Bedienung. Würfeln, Zugablauf und
-Wertung sind in Vorbereitung.
+den Dice-Standardcode `AAAAAAAFc` mit der Spielkennung `1`. Im Warteraum
+stehen Beispielwürfel zur Verfügung. Beim Partiestart teilt der Server
+die Würfel aus und legt ihre sichtbaren Seiten fest.
 
-### Bedienung der Vorschau
+### Würfel bedienen
 
-Spieler erhalten zwei Beispielwürfel auf ihrer Ablage. Der erste Spieler
-nach Beitrittsreihenfolge erhält zusätzlich den Starterwürfel `00`, in der
-Vorschau mit `ch`. Verlässt er den Warteraum, erhält der nächste Spieler in
-Beitrittsreihenfolge den Starterwürfel. Zuschauer sehen das leere
-Vorschaufeld. Das Raster umfasst 13 Spalten und sieben Reihen und
+Spieler erhalten im Warteraum zwei Beispielwürfel auf ihrer Ablage. Der
+erste Spieler nach Beitrittsreihenfolge erhält als Beispiel zusätzlich
+den Starterwürfel `00` mit `ch`. Verlässt er den Warteraum, rückt der
+nächste Spieler nach. Zuschauer sehen das öffentliche Brett. Das Raster
+umfasst 13 Spalten und sieben Reihen und
 passt sich in voller Breite an die Ansicht an. Jede zweite Raute ist
 leicht dunkler eingefärbt. Die Töne basieren auf dem Scrabble-Brett.
 Benachbarte Rauten berühren
-sich an ihren Spitzen. Ein Würfel lässt sich ziehen oder anklicken und auf
-ein freies Feld setzen. Das gilt auch für das Umsetzen auf dem Brett und
-das Zurücklegen auf einen freien Ablageplatz.
+sich an ihren Spitzen. Ein kurzer Klick oder Tipp markiert den Würfel.
+Ein weiterer Klick oder Tipp auf ein freies Feld setzt ihn. Würfel können
+auch gezogen, auf dem Brett umgesetzt oder auf einen freien Ablageplatz
+zurückgelegt werden.
 
-Mit **Würfel drehen** tauscht ein ausgewählter normaler Würfel seine beiden
-Buchstaben. Das Mausrad über einem normalen Würfel oder die Taste `R` bei
-ausgewähltem oder fokussiertem Würfel drehen ihn ebenfalls. Oben steht
-der gewählte Buchstabe. Beim Starterwürfel steht der Konsonant oben.
-Jeder Spieler sieht die eigenen Platzierungen im aktuellen Browser. Ein
-Neuladen oder Spieltypwechsel setzt die Vorschau zurück.
+Ein Druck von etwa einer halben Sekunde tauscht Konsonant und Vokal,
+solange der Zeiger auf dem Würfel ruhig bleibt. **Würfel drehen**, das
+Mausrad oder die Taste `R` sind weitere Möglichkeiten. Oben steht der
+gewählte Buchstabe. Bei Starter- und Trefoil-Seiten steht der Konsonant
+oben. Die Trefoil-Option zum erneuten Würfeln ist noch in Vorbereitung.
+
+Während der Partie kann nur der Spieler am Zug seine Würfel bewegen.
+Die eigenen Platzierungen bleiben bis zum Zugende lokal. Bestätigte
+Würfel erscheinen bei allen Teilnehmern auf dem Brett.
 
 ## Regeln für Scrabble Dice
 
@@ -90,7 +94,9 @@ Die drei Punktbereiche der Druckvorlage geben dafür keine Form vor.
 
 ### Runden und Wertung
 
-Sobald alle Spieler ihren Zug gemacht haben, beginnt eine neue Runde.
+Sobald alle Spieler ihren Zug beendet haben, wird das Brett geleert.
+Der Server verteilt die Würfel für die nächste Runde neu. Der
+Gesamtpunktestand und die bisherigen Züge bleiben erhalten.
 Üblicherweise endet die Partie beim Erreichen eines Punkteziels. Die
 Spieler können auch ohne festes Punkteziel spielen und selbst entscheiden,
 wann sie aufhören.
@@ -99,6 +105,12 @@ Die Buchstaben haben dieselben Punktwerte wie beim
 [normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Vokale
 bringen null Punkte. Konsonanten bringen je nach Buchstabe ein bis drei
 Punkte.
+
+**Zug prüfen** prüft alle neu gebildeten Wörter und zeigt den Zugwert an.
+**Zug beenden** prüft den Zug erneut, speichert die gelegten Würfel und
+schreibt den Zugwert gut. Ein leerer Zug zählt als Passen. Wie im
+Scrabble-Standard zählen die neu gelegten Buchstaben, und alle von ihnen
+gebildeten Wörter müssen gültig sein.
 
 ## Spieltyp im Raum wechseln
 
@@ -123,11 +135,10 @@ Der Spielführer prüft das Regelset im Regelpanel und wählt unter
 **Spielführung → Partie starten**. Damit wird die Partie aktiv und ihr
 Regelcode festgeschrieben. Derzeit ist der Dice-Standardcode das verfügbare
 Regelset. Der Server legt den ersten Zug und den Starterwürfel beim Start
-anhand der Beitrittsreihenfolge fest. Die Vorschau zeigt an, wer am Zug ist.
+anhand der Beitrittsreihenfolge fest. Das Spielfeld zeigt an, wer am Zug ist.
 
 Während der Partie bleibt der Spieltyp gesperrt. Der Spielführer kann
-die Partie beenden und anschließend den Spieltyp wechseln. Die Würfel
-bleiben in dieser Ausbaustufe eine lokale Vorschau.
+die Partie beenden und anschließend den Spieltyp wechseln.
 
 ## Technischer Stand
 
@@ -137,10 +148,9 @@ Felder `gameKey` für den Spieltyp und `gameId` für die jeweilige Partie.
 Das [Regelcode-Format](rule-code-format.md#spielkennung) führt die Kennungen
 und Standardcodes beider Varianten.
 
-Lokal geprüft wurden der Wechsel im Warteraum und nach Partieende, die
-Synchronisation des Raumzustands, das Zurücksetzen des Spielzustands und der
-erneute Start von Scrabble. In Edge wurden die Würfelbedienung, schmale
-Ansichten, der Spieltypwechsel im Regelpanel und die Zuteilung des
-Starterwürfels in zwei Tabs geprüft. Der Build der Azure-API war
+Lokal geprüft wurden die privaten Hände, zulässige Würfelseiten,
+Zugberechtigungen, Wortprüfung, Wertung und das Austeilen nach
+Rundenende. In Edge wurden kurzer Klick, langes Drücken, Ziehen per
+Touch und ein gewerteter Wortzug geprüft. Der Build der Azure-API war
 erfolgreich. Der Mehrbrowser-Abnahmetest gegen die bereitgestellte
 Azure-API steht aus.
