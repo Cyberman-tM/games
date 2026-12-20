@@ -9,19 +9,23 @@ Wertung sind in Vorbereitung.
 
 ### Bedienung der Vorschau
 
-Spieler erhalten zwei Beispielwürfel auf ihrer Ablage. Zuschauer sehen das
-leere Vorschaufeld. Das Raster umfasst 13 Spalten und sieben Reihen.
-Benachbarte Rauten berühren
+Spieler erhalten zwei Beispielwürfel auf ihrer Ablage. Der erste Spieler
+nach Beitrittsreihenfolge erhält zusätzlich den Starterwürfel `00`, in der
+Vorschau mit `ch`. Verlässt er den Raum, erhält der nächste Spieler in
+Beitrittsreihenfolge den Starterwürfel. Zuschauer sehen das leere
+Vorschaufeld. Das Raster umfasst 13 Spalten und sieben Reihen und
+passt sich in voller Breite an die Ansicht an. Spielfläche und Felder
+verwenden die Farben des Scrabble-Bretts. Benachbarte Rauten berühren
 sich an ihren Spitzen. Ein Würfel lässt sich ziehen oder anklicken und auf
 ein freies Feld setzen. Das gilt auch für das Umsetzen auf dem Brett und
 das Zurücklegen auf einen freien Ablageplatz.
 
-Mit **Würfel drehen** tauscht der ausgewählte Würfel seine beiden
-Buchstaben. Das Mausrad über einem Würfel oder die Taste `R` bei
+Mit **Würfel drehen** tauscht ein ausgewählter normaler Würfel seine beiden
+Buchstaben. Das Mausrad über einem normalen Würfel oder die Taste `R` bei
 ausgewähltem oder fokussiertem Würfel drehen ihn ebenfalls. Oben steht
-der gewählte Buchstabe. Jeder Spieler sieht die eigenen Platzierungen im
-aktuellen Browser. Ein Neuladen oder Spieltypwechsel setzt die Vorschau
-zurück.
+der gewählte Buchstabe. Beim Starterwürfel steht der Konsonant oben.
+Jeder Spieler sieht die eigenen Platzierungen im aktuellen Browser. Ein
+Neuladen oder Spieltypwechsel setzt die Vorschau zurück.
 
 ## Regeln für Scrabble Dice
 
@@ -97,9 +101,10 @@ Punkte.
 
 ## Spieltyp im Raum wechseln
 
-1. Als Spielführer im Bereich **Spielführung → Spieltyp** Scrabble Dice oder
-   Scrabble auswählen. Die Auswahl ist vor dem Start und nach Partieende
-   möglich.
+1. Als Spielführer **Regeln anzeigen** öffnen und unter **Spieltyp**
+   Scrabble Dice oder Scrabble auswählen. Die Auswahl ist vor dem Start
+   und nach Partieende möglich. Die anderen Teilnehmer sehen den aktuellen
+   Spieltyp im Regelpanel.
 2. Der Raum erhält eine neue Partiekennung und lädt den
    Standardregelcode der gewählten Variante. Beim Wechsel zurück zu
    Scrabble gilt wieder `AAAAAEAAQ`.
@@ -121,7 +126,8 @@ und Standardcodes beider Varianten.
 
 Lokal geprüft wurden der Wechsel im Warteraum und nach Partieende, die
 Synchronisation des Raumzustands, das Zurücksetzen des Spielzustands und der
-erneute Start von Scrabble. In Edge wurden Drehen, Ziehen, Platzieren,
-Umsetzen und Zurücklegen sowie die Darstellung bei schmaler Fensterbreite
-geprüft. Der Build der Azure-API war erfolgreich. Der Mehrbrowser-Abnahmetest
-gegen die bereitgestellte Azure-API steht aus.
+erneute Start von Scrabble. In Edge wurden die Würfelbedienung, schmale
+Ansichten, der Spieltypwechsel im Regelpanel und die Zuteilung des
+Starterwürfels in zwei Tabs geprüft. Der Build der Azure-API war
+erfolgreich. Der Mehrbrowser-Abnahmetest gegen die bereitgestellte
+Azure-API steht aus.

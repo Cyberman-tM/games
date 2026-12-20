@@ -126,6 +126,9 @@ Der Spieltyp kann ausgewählt werden. Start, Starterwort, Züge und Würfeln
 antworten in diesem Modus vorerst mit `409 game_not_ready`.
 Die [Dice-Vorschau](docs/scrabble-dice.md#bedienung-der-vorschau) verwaltet
 Beispielwürfel und Platzierungen lokal im Browser.
+`state.starterDieParticipantId` benennt in Scrabble Dice den ersten
+Spieler in Beitrittsreihenfolge. Dessen Vorschau enthält den Starterwürfel.
+Ohne Spieler oder bei einem anderen Spieltyp ist das Feld `null`.
 
 Der lokale Testserver prüft abgelaufene Deadlines unter anderem im
 Sekundentakt. Azure prüft sie bei einer authentifizierten Anfrage an

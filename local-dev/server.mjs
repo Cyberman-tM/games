@@ -168,6 +168,7 @@ function buildBoard(history) {
 
 function state(room) {
   const history = room.history.slice(room.gameHistoryStart);
+  const players = playersInJoinOrder(room);
   const boardTiles = [...buildBoard(history).values()].map(({tile, type, sequence}) => ({
     row:tile.row, column:tile.column, consonant:tile.consonant, face:tile.face,
     sequence, isStarter:type === 'starter'
@@ -192,8 +193,9 @@ function state(room) {
     startedAt:room.startedAt ? new Date(room.startedAt).toISOString() : null,
     remainingTiles:Array.isArray(room.bag) ? room.bag.length : null, starter:room.starter ?? null,
     boardTiles, comments:room.comments.slice(-100), history:history.slice(-200),
+    starterDieParticipantId:room.gameKey === 'dice' ? players[0]?.id ?? null : null,
     initialHandShortage:room.gameStatus === 'waiting' && room.gameKey === 'scrabble'
-      ? getInitialHandShortage(resolveTileSet(room.rulesCode), playersInJoinOrder(room).length)
+      ? getInitialHandShortage(resolveTileSet(room.rulesCode), players.length)
       : room.initialHandShortage ?? null
   };
 }

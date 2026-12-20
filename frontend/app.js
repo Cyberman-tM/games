@@ -72,7 +72,6 @@ function ruleFields(en) {
   const numbered = (label, count) => Array.from({length:count}, (_, index) => `${label} ${index+1}`);
   const minutes = value => `${value} min`;
   return [
-    ['ruleGameType', 0, 15, en?'Game type':'Spieltyp', ['Scrabble']],
     ['ruleHandSize', 4, 15, en?'Hand size':'Handgröße', [en?'Game default (7)':'Spielstandard (7)', ...Array.from({length:15}, (_, i) => String(i+2))], 'hand'],
     ['ruleMultipleWords', 8, 1, en?'Allow multiple words per turn':'Mehrere Wörter pro Zug erlauben', null, 'multiple'],
     ['ruleScoringScope', 9, 7, en?'Tiles that score':'Punkteumfang', wordScopeLabels(en), 'scope'],
@@ -89,7 +88,7 @@ function renderRuleField({id, label, options, info}, en) {
   const help = info ? ruleInfoButton(info, en ? `Explain ${label}` : `${label} erklären`) : '';
   if (!options) return `<li class="rule-field"><label class="inline-rule-control"><input id="${id}" type="checkbox"> ${label}</label>${help}</li>`;
   const labelMarkup = `<span class="rule-field-label"><label for="${id}">${label}</label>${help}</span>`;
-  if (id === 'ruleGameType' || id === 'ruleHandSize') {
+  if (id === 'ruleHandSize') {
     const choices = options.map((name, value) => `<option value="${value}">${escapeHtml(name)}</option>`).join('');
     return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select></li>`;
   }
@@ -127,7 +126,8 @@ function previewRulesCode() {
   updateCustomTurnTime();
 }
 function ruleCodeFromControls() {
-  const current = decodeRulesCode($('rulesCodeEditor').value.trim()) ?? decodeRulesCode(session.state.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
+  const draft = decodeRulesCode($('rulesCodeEditor').value.trim());
+  const current = draft?.gameId === 0 ? draft : decodeRulesCode(session.state.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
   let payload = BigInt(current.payload);
   for (const {id, shift, mask, options} of ruleFields($('uiLanguage').value === 'en')) {
     const control = $(id);
@@ -215,9 +215,75 @@ function ruleInfoButton(key,label) { return `<button type="button" class="rule-i
 function ruleInfoText(key,en) { const texts={global:{de:'Diese Regeln legen fest, wie Wörter auf dem Spielfeld gebildet und geprüft werden. Horizontale und vertikale Reihen können Wörter bilden; diagonale Reihen gelten nicht als Wörter.',en:'These rules define how words are formed and checked on the board. Horizontal and vertical rows can form words; diagonal rows do not count as words.'},game:{de:'Der Spieltyp bestimmt die grundlegenden Abläufe und den verfügbaren Regelsatz. Weitere Spieltypen können später eigene Optionen erhalten.',en:'The game type determines the basic flow and the available rule set. Additional game types may receive their own options later.'},hand:{de:'Legt fest, wie viele Spielsteine ein Spieler höchstens auf der Hand haben darf. Spielstandard verwendet die für diesen Spieltyp vorgesehene Größe.',en:'Sets the maximum number of tiles a player may hold. Game default uses the hand size defined for this game type.'},multiple:{de:'Bei ausgeschalteter Option müssen alle neu gelegten Steine zu einem Wort gehören. Weitere Wörter, die dabei senkrecht oder waagerecht entstehen, zählen ebenfalls.',en:'When disabled, all newly placed tiles must belong to one word. Additional words formed horizontally or vertically still count.'},scope:{de:'Legt fest, welche Steine bei der Wortprüfung berücksichtigt werden. Damit kann zwischen einer Prüfung der neu gelegten Steine und einer umfassenderen Prüfung gewählt werden.',en:'Defines which tiles are considered during word validation. This can range from checking only newly placed tiles to checking a more comprehensive word area.'},diagonal:{de:'Standardmäßig sind diagonale Berührungen erlaubt. Ist diese Option aktiviert, wird ein Zug abgelehnt, wenn dadurch diagonal benachbarte Buchstabenfolgen entstehen.',en:'Diagonal contacts are allowed by default. When enabled, a move is rejected if it creates diagonally adjacent letter sequences.'},refill:{de:'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',en:'When enabled, new tiles are drawn automatically after a valid turn until the hand size is reached or the bag is empty.'}}; return texts[key]?.[en?'en':'de']||''; }
 function showRulesInfo(key,source) { const popup=$('rulesInfoPopup');if(!popup)return;const en=$('uiLanguage')?.value==='en';popup.dataset.ruleInfo=key;$('rulesInfoTitle').textContent=en?'Rule information':'Regelhinweis';$('rulesInfoText').textContent=key==='scope'?(en?'Sets which tiles in a word earn points. Every word is checked in full.':'Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.') : ruleInfoText(key,en);popup.hidden=false;document.querySelectorAll('.rule-info-button').forEach(button=>button.setAttribute('aria-expanded',button===source?'true':'false'));source?.focus(); }
 function hideRulesInfo() { const popup=$('rulesInfoPopup');if(!popup)return;popup.hidden=true;document.querySelectorAll('.rule-info-button').forEach(button=>button.setAttribute('aria-expanded','false')); }
-function ensureRulesPanel() { if($('rulesPanel'))return;const meta=document.querySelector('.game-room-meta');const button=document.createElement('button');button.id='rulesButton';button.type='button';button.textContent='Regeln anzeigen';meta?.prepend(button);const panel=document.createElement('section');panel.id='rulesPanel';panel.className='rules-panel';panel.hidden=true;panel.setAttribute('aria-label','Regeln');panel.innerHTML='<div class="rules-panel-header"><h2>Regeln</h2></div><div id="rulesContent"></div><div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden><button id="closeRulesInfo" type="button" aria-label="Regelhinweis schließen">×</button><h3 id="rulesInfoTitle"></h3><p id="rulesInfoText"></p></div><div class="rules-code-editor"><label for="rulesCodeEditor">Regelcode</label><div><input id="rulesCodeEditor" maxlength="9" pattern="[A-Za-z0-9_\\-]{9}" autocapitalize="none" spellcheck="false"><button id="applyRulesCode" type="button">Übernehmen</button><button id="copyRulesPanel" type="button">Code kopieren</button></div><p id="rulesEditHint"></p></div>';$('roomFeed')?.append(panel);button.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)updateRulesPanel(session.state);updateRulesToggleLabel();});$('copyRulesPanel').addEventListener('click',copyRulesPanel);$('applyRulesCode').addEventListener('click',applyRulesCode);$('rulesContent').addEventListener('change',event=>{if(event.target.matches('select, input[type=checkbox]')){if(event.target.matches('select'))updateRuleProfileKey(event.target);updateCustomTurnTime();$('rulesCodeEditor').value=ruleCodeFromControls();clearRulesCodeError();}});$('rulesContent').addEventListener('click',event=>{const info=event.target.closest('[data-rule-info]');if(info){const popup=$('rulesInfoPopup');if(!popup.hidden&&popup.dataset.ruleInfo===info.dataset.ruleInfo)hideRulesInfo();else showRulesInfo(info.dataset.ruleInfo,info);}});$('closeRulesInfo').addEventListener('click',hideRulesInfo);$('rulesCodeEditor').addEventListener('input',previewRulesCode);}
+function ensureRulesPanel() {
+  if ($('rulesPanel')) return;
+  const button = document.createElement('button');
+  button.id = 'rulesButton';
+  button.type = 'button';
+  button.textContent = 'Regeln anzeigen';
+  document.querySelector('.game-room-meta')?.prepend(button);
+  const panel = document.createElement('section');
+  panel.id = 'rulesPanel';
+  panel.className = 'rules-panel';
+  panel.hidden = true;
+  panel.setAttribute('aria-label', 'Regeln');
+  panel.innerHTML = `
+    <div class="rules-panel-header"><h2>Regeln</h2></div>
+    <div class="rules-game-selection">
+      <label id="gameSelectionLabel" for="gameSelection">Spieltyp</label>
+      <select id="gameSelection" disabled><option value="scrabble">Scrabble</option><option value="dice">Scrabble Dice</option></select>
+    </div>
+    <div id="rulesContent"></div>
+    <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
+      <button id="closeRulesInfo" type="button" aria-label="Regelhinweis schließen">×</button>
+      <h3 id="rulesInfoTitle"></h3><p id="rulesInfoText"></p>
+    </div>
+    <div class="rules-code-editor">
+      <label for="rulesCodeEditor">Regelcode</label>
+      <div><input id="rulesCodeEditor" maxlength="9" pattern="[A-Za-z0-9_\\-]{9}" autocapitalize="none" spellcheck="false">
+        <button id="applyRulesCode" type="button">Übernehmen</button><button id="copyRulesPanel" type="button">Code kopieren</button></div>
+      <p id="rulesEditHint"></p>
+    </div>`;
+  $('roomFeed')?.append(panel);
+  button.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) updateRulesPanel(session.state);
+    updateRulesToggleLabel();
+  });
+  $('gameSelection').addEventListener('change', selectGame);
+  $('copyRulesPanel').addEventListener('click', copyRulesPanel);
+  $('applyRulesCode').addEventListener('click', applyRulesCode);
+  $('rulesContent').addEventListener('change', event => {
+    if (!event.target.matches('select, input[type=checkbox]')) return;
+    if (event.target.matches('select')) updateRuleProfileKey(event.target);
+    updateCustomTurnTime();
+    $('rulesCodeEditor').value = ruleCodeFromControls();
+    clearRulesCodeError();
+  });
+  $('rulesContent').addEventListener('click', event => {
+    const info = event.target.closest('[data-rule-info]');
+    if (!info) return;
+    const popup = $('rulesInfoPopup');
+    if (!popup.hidden && popup.dataset.ruleInfo === info.dataset.ruleInfo) hideRulesInfo();
+    else showRulesInfo(info.dataset.ruleInfo, info);
+  });
+  $('closeRulesInfo').addEventListener('click', hideRulesInfo);
+  $('rulesCodeEditor').addEventListener('input', previewRulesCode);
+}
+function canSelectGame(state) {
+  return ['waiting', 'ended'].includes(state.gameStatus) &&
+    state.participants.some(participant => participant.id === session?.participantId && participant.isLeader);
+}
+function updateGameSelection(state) {
+  const select = $('gameSelection');
+  $('gameSelectionLabel').textContent = uiText('Spieltyp', 'Game type');
+  const pending = select.dataset.pendingRun === String(sessionRun);
+  if (!pending) select.value = state.gameKey || 'scrabble';
+  select.disabled = pending || !canSelectGame(state);
+}
 function updateRulesPanel(state) {
   ensureRulesPanel();
+  updateGameSelection(state);
   const en = $('uiLanguage').value === 'en';
   const isLeader = state.participants?.some(participant => participant.id === session?.participantId && participant.isLeader);
   const dice = state.gameKey === 'dice';
@@ -239,12 +305,11 @@ function updateRulesPanel(state) {
     return;
   }
 
-  const [game, ...fields] = ruleFields(en);
+  const fields = ruleFields(en);
   content.innerHTML = `
     <div class="rules-group"><h3>${en?'Global rules':'Globale Regeln'}</h3>
       <ul><li>${en?'Words run horizontally or vertically. Diagonal contact is allowed.':'Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.'}</li></ul>
     </div>
-    <div class="rules-group"><ul>${renderRuleField(game, en)}</ul></div>
     <div class="rules-group"><h3>${en?'Turn rules':'Zugregeln'}</h3>
       <ul>${fields.slice(0, 5).map(field => renderRuleField(field, en)).join('')}
         <li class="rule-field" hidden><label class="rule-field-label" for="ruleCustomTurnTime">${en?'Minutes per turn':'Minuten pro Zug'}</label>
@@ -367,7 +432,6 @@ function applyGeneratedLanguage() {
   text($('endTurn'), 'Zug beenden', 'End turn');
   text($('startRound'), 'Runde starten', 'Start round');
   text($('endGame'), 'Partie beenden', 'End game');
-  setLabelText('gameSelection', uiText('Spieltyp', 'Game type'));
   text($('leaderActions')?.querySelector('h2'), 'Spielführung', 'Game management');
   if (session?.state?.starter) text($('setStarter'), 'Starterstein ändern', 'Change starter tile');
   else text($('setStarter'), 'Starterstein setzen', 'Set starter tile');
@@ -720,9 +784,8 @@ function ensureLeaderActions() {
   leaderActions.className = 'room-leader-actions';
   leaderActions.hidden = true;
   const en=document.documentElement.lang==='en';
-  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><label>${en?'Game type':'Spieltyp'} <select id="gameSelection"><option value="scrabble">Scrabble</option><option value="dice">Scrabble Dice</option></select></label><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
+  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
   panel.append(leaderActions);
-  $('gameSelection').addEventListener('change', selectGame);
   $('startRound').addEventListener('click', startRound);
   $('setStarter').addEventListener('click', setStarter);
   $('endGame').addEventListener('click', endGame);
@@ -985,9 +1048,7 @@ function show(state) {
   updateRulesPanel(state);
   updateRulesToggleLabel();
   iconifyCopyButtons();
-  $('leaderActions').hidden = !isLeader;
-  $('gameSelection').value = state.gameKey || 'scrabble';
-  $('gameSelection').disabled = state.gameStatus === 'active';
+  $('leaderActions').hidden = !isLeader || dice;
   $('startRound').hidden = dice;
   $('startRound').disabled = state.gameStatus !== 'waiting';
   const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
@@ -1044,7 +1105,12 @@ async function selectGame(event) {
   const current = session;
   const run = sessionRun;
   const select = event.target;
-  select.disabled = true;
+  if (!canSelectGame(current.state) || select.disabled) {
+    updateGameSelection(current.state);
+    return;
+  }
+  select.dataset.pendingRun = String(run);
+  updateGameSelection(current.state);
   try {
     const next = await call(`/api/rooms/${current.roomCode}/game`, {method:'POST', body:JSON.stringify({gameKey:select.value})}, current);
     if (run !== sessionRun) return;
@@ -1053,10 +1119,8 @@ async function selectGame(event) {
   } catch (error) {
     fail(error, run);
   } finally {
-    if (run === sessionRun && session) {
-      select.value = session.state.gameKey || 'scrabble';
-      select.disabled = session.state.gameStatus === 'active';
-    }
+    if (select.dataset.pendingRun === String(run)) delete select.dataset.pendingRun;
+    if (session) updateGameSelection(session.state);
   }
 }
 async function startRound() {

@@ -17,13 +17,14 @@ function renderDicePreview(board, state, participantId, language) {
     board.replaceChildren(preview.element);
   }
   preview.setLanguage(language);
+  preview.setStarterDie(canMove && state.starterDieParticipantId === participantId);
 }
 
 function createDicePreview(canMove) {
   const element = document.createElement('div');
   element.className = 'dice-preview';
   element.innerHTML = `
-    <div class="dice-grid-scroll"><div class="dice-grid" role="group"></div></div>
+    <div class="dice-grid" role="group"></div>
     <div class="dice-preview-tools" hidden>
       <div class="dice-rack" role="group"></div>
       <button class="dice-rotate" type="button" disabled></button>
@@ -36,9 +37,9 @@ function createDicePreview(canMove) {
   const status = element.querySelector('.dice-preview-label');
   const gridTargets = [];
   const rackTargets = [];
-  const dice = [];
   let language;
   let selected = null;
+  let starterDie = null;
   let dragTarget = null;
   tools.hidden = !canMove;
   grid.style.setProperty('--dice-columns', dicePreviewColumns);
@@ -57,30 +58,61 @@ function createDicePreview(canMove) {
     return slot;
   }
 
-  for (let index = 0; index < dicePreviewColumns * dicePreviewRows; index++) createSlot(grid, gridTargets);
-  if (canMove) {
-    for (const {id, consonant, vowel} of dicePreviewFaces) {
-      const slot = createSlot(rack, rackTargets);
-      const die = document.createElement('button');
-      die.type = 'button';
-      die.className = 'dice-die';
-      die.draggable = true;
-      die.dataset.dieId = id;
-      die.setAttribute('aria-pressed', 'false');
-      for (const letter of [consonant, vowel]) {
-        const half = document.createElement('span');
-        half.className = 'dice-letter';
-        half.textContent = letter;
-        die.append(half);
-      }
-      dice.push(die);
-      slot.firstElementChild.hidden = true;
-      slot.append(die);
+  function createRackDie({id, consonant, vowel}) {
+    const slot = createSlot(rack, rackTargets);
+    const die = document.createElement('button');
+    die.type = 'button';
+    die.className = 'dice-die';
+    die.draggable = true;
+    die.dataset.dieId = id;
+    die.setAttribute('aria-pressed', 'false');
+    for (const letter of vowel ? [consonant, vowel] : [consonant]) {
+      const half = document.createElement('span');
+      half.className = 'dice-letter';
+      half.textContent = letter;
+      die.append(half);
     }
+    slot.firstElementChild.hidden = true;
+    slot.append(die);
+    return die;
+  }
+
+  for (let index = 0; index < dicePreviewColumns * dicePreviewRows; index++) createSlot(grid, gridTargets);
+  if (canMove) dicePreviewFaces.forEach(createRackDie);
+
+  function labelRackTargets() {
+    rackTargets.forEach((target, index) => {
+      target.setAttribute('aria-label', language === 'en' ? `Rack slot ${index + 1}` : `Ablageplatz ${index + 1}`);
+    });
+  }
+
+  function setStarterDie(granted) {
+    if (granted === Boolean(starterDie)) return;
+    if (granted) {
+      starterDie = createRackDie({id:'00', consonant:'ch'});
+      diceLabel(starterDie);
+    } else {
+      if (selected === starterDie) {
+        setDragTarget(null);
+        select(null);
+      }
+      starterDie.parentElement.firstElementChild.hidden = false;
+      starterDie.remove();
+      starterDie = null;
+      const emptyIndex = rackTargets.findLastIndex(target => !target.hidden);
+      const [emptyTarget] = rackTargets.splice(emptyIndex, 1);
+      emptyTarget.parentElement.remove();
+    }
+    labelRackTargets();
+    select(selected);
   }
 
   function diceLabel(die) {
     const [consonant, vowel] = Array.from(die.children, half => half.textContent);
+    if (!vowel) {
+      die.setAttribute('aria-label', language === 'en' ? `Starter die, top ${consonant}` : `Starterwürfel, oben ${consonant}`);
+      return;
+    }
     const [top, bottom] = die.classList.contains('dice-flipped') ? [vowel, consonant] : [consonant, vowel];
     die.setAttribute('aria-label', language === 'en'
       ? `Die, top ${top}, bottom ${bottom}`
@@ -100,13 +132,12 @@ function createDicePreview(canMove) {
       const column = index % dicePreviewColumns + 1;
       target.setAttribute('aria-label', en ? `Row ${row}, column ${column}` : `Reihe ${row}, Spalte ${column}`);
     });
-    rackTargets.forEach((target, index) => {
-      target.setAttribute('aria-label', en ? `Rack slot ${index + 1}` : `Ablageplatz ${index + 1}`);
-    });
-    dice.forEach(diceLabel);
+    labelRackTargets();
+    element.querySelectorAll('.dice-die').forEach(diceLabel);
   }
 
   function rotateDie(die) {
+    if (die.children.length !== 2) return;
     die.classList.toggle('dice-flipped');
     diceLabel(die);
   }
@@ -121,7 +152,7 @@ function createDicePreview(canMove) {
     selected?.setAttribute('aria-pressed', 'false');
     selected = die;
     selected?.setAttribute('aria-pressed', 'true');
-    rotate.disabled = !selected;
+    rotate.disabled = selected?.children.length !== 2;
     element.classList.toggle('dice-selection', Boolean(selected));
     const center = Math.floor(gridTargets.length / 2);
     const entryTarget = gridTargets[center].hidden ? gridTargets.find(target => !target.hidden) : gridTargets[center];
@@ -153,7 +184,7 @@ function createDicePreview(canMove) {
   });
   element.addEventListener('wheel', event => {
     const die = event.target.closest('.dice-die');
-    if (!die) return;
+    if (die?.children.length !== 2) return;
     event.preventDefault();
     rotateDie(die);
   }, {passive:false});
@@ -163,10 +194,10 @@ function createDicePreview(canMove) {
       select(null);
       return;
     }
-    const die = event.target.closest('.dice-die');
-    if (event.key.toLowerCase() === 'r' && (die || selected)) {
+    const die = event.target.closest('.dice-die') || selected;
+    if (event.key.toLowerCase() === 'r' && die?.children.length === 2) {
       event.preventDefault();
-      rotateDie(die || selected);
+      rotateDie(die);
       return;
     }
     const index = gridTargets.indexOf(event.target);
@@ -212,5 +243,5 @@ function createDicePreview(canMove) {
     select(null);
   });
 
-  return {element, setLanguage};
+  return {element, setLanguage, setStarterDie};
 }

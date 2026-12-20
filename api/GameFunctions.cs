@@ -759,12 +759,25 @@ public sealed class GameFunctions
             scores[actorId] = (scores.GetValueOrDefault(actorId).Total + points, points);
         }
         var list = new List<ParticipantDto>();
+        var gameKey = RoomGameKey(room);
+        string? starterDieParticipantId = null;
+        var earliestJoin = DateTimeOffset.MaxValue;
         await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
         {
             var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(p, "ProfileJson") ?? "{}", JsonOptions);
             var seen = p.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
             var score = scores.GetValueOrDefault(p.RowKey);
-            list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", Text(p, "Role") ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile, score.Total, score.LastWord));
+            var role = Text(p, "Role");
+            list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", role ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile, score.Total, score.LastWord));
+            if (gameKey == "dice" && role == "player")
+            {
+                var joinedAt = p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue;
+                if (starterDieParticipantId is null || joinedAt < earliestJoin)
+                {
+                    starterDieParticipantId = p.RowKey;
+                    earliestJoin = joinedAt;
+                }
+            }
         }
         var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
         JsonElement? starter = null;
@@ -777,7 +790,7 @@ public sealed class GameFunctions
         else if (room.GetInt32("InitialHandRequiredTiles") is int required &&
                  room.GetInt32("InitialHandAvailableTiles") is int available)
             shortage = new(required, available);
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), RoomGameKey(room), await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room), boardTiles, shortage);
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), gameKey, await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room), boardTiles, shortage, starterDieParticipantId);
     }
 
     private static InitialHandShortageDto? GetInitialHandShortage(TileSetDefinition tileSet, int playerCount)
