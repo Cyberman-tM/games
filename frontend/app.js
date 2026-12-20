@@ -51,28 +51,27 @@ const turnTimeProfiles = [0, 1, 2, 5, 10, 15, 30];
 function ruleFields(en) {
   const unlimited = en ? 'Unlimited' : 'Unbegrenzt';
   const custom = en ? 'Leader-defined' : 'Freie Eingabe';
-  const reserved = en ? 'Reserved' : 'Reserviert';
   const numbered = (label, count) => Array.from({length:count}, (_, index) => `${label} ${index+1}`);
   const minutes = value => `${value} min`;
   return [
     ['ruleGameType', 0, 15, en?'Game type':'Spieltyp', ['Scrabble']],
     ['ruleHandSize', 4, 15, en?'Hand size':'Handgröße', [en?'Game default (7)':'Spielstandard (7)', ...Array.from({length:15}, (_, i) => String(i+2))], 'hand'],
     ['ruleMultipleWords', 8, 1, en?'Allow multiple words per turn':'Mehrere Wörter pro Zug erlauben', null, 'multiple'],
-    ['ruleScoringScope', 9, 7, en?'Tiles that score':'Punkteumfang', [...wordScopeLabels(en), reserved, reserved], 'scope'],
+    ['ruleScoringScope', 9, 7, en?'Tiles that score':'Punkteumfang', wordScopeLabels(en), 'scope'],
     ['ruleRefillHand', 12, 1, en?'Refill hand':'Hand auffüllen', null, 'refill'],
     ['ruleTurnTimeLimit', 13, 7, en?'Turn time limit':'Zugzeitlimit', [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]],
-    ['ruleBoardMultipliers', 16, 7, en?'Board multipliers':'Brettmultiplikatoren', [en?'None':'Keine', ...numbered(en?'Set':'Satz', 5), custom, reserved]],
+    ['ruleBoardMultipliers', 16, 7, en?'Board multipliers':'Brettmultiplikatoren', [en?'None':'Keine', ...numbered(en?'Set':'Satz', 5), custom]],
     ['ruleTotalTimeLimit', 19, 7, en?'Total time limit':'Gesamtzeitlimit', [unlimited, ...[15,30,60,90,120,180].map(minutes), custom]],
-    ['ruleScoreTarget', 22, 7, en?'Score target':'Punkteziel', [unlimited, ...[50,100,150,250,500].map(value => `${value} ${en?'points':'Punkte'}`), custom, reserved]],
-    ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...numbered(en?'Profile':'Profil', 5).map(label => `${label} (${en?'TBD':'noch offen'})`), custom, reserved]],
+    ['ruleScoreTarget', 22, 7, en?'Score target':'Punkteziel', [unlimited, ...[50,100,150,250,500].map(value => `${value} ${en?'points':'Punkte'}`), custom]],
+    ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...numbered(en?'Profile':'Profil', 5).map(label => `${label} (${en?'TBD':'noch offen'})`), custom]],
     ['ruleAllPass', 28, 1, en?'When everyone passes':'Wenn alle Spieler passen', [en?'Discard and draw new hands':'Hände verwerfen und neu ziehen', en?'End the game':'Partie beenden']]
   ].map(([id, shift, mask, label, options, info]) => ({id, shift, mask, label, options, info}));
 }
 function renderRuleField({id, label, options, info}, en) {
   const help = info ? ruleInfoButton(info, en ? `Explain ${label}` : `${label} erklären`) : '';
-  if (!options) return `<li><label class="inline-rule-control"><input id="${id}" type="checkbox"> ${label}</label> ${help}</li>`;
+  if (!options) return `<li class="rule-field"><label class="inline-rule-control"><input id="${id}" type="checkbox"> ${label}</label>${help}</li>`;
   const choices = options.map((name, value) => `<option value="${value}">${escapeHtml(name)}</option>`).join('');
-  return `<li><label for="${id}">${label}</label> ${help} <select id="${id}">${choices}</select></li>`;
+  return `<li class="rule-field"><span class="rule-field-label"><label for="${id}">${label}</label>${help}</span><select id="${id}">${choices}</select></li>`;
 }
 function updateCustomTurnTime() {
   const custom = $('ruleCustomTurnTime');
@@ -96,10 +95,14 @@ function previewRulesCode() {
 }
 function ruleCodeFromControls() {
   const current = decodeRulesCode($('rulesCodeEditor').value.trim()) ?? decodeRulesCode(session.state.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
-  let payload = BigInt(current.payload) & ~((1n << 29n) - 1n);
-  for (const {id, shift, options} of ruleFields($('uiLanguage').value === 'en')) {
+  let payload = BigInt(current.payload);
+  for (const {id, shift, mask, options} of ruleFields($('uiLanguage').value === 'en')) {
     const control = $(id);
-    payload |= BigInt(options ? control.value : Number(control.checked)) << BigInt(shift);
+    // A code can contain a reserved value with no matching dropdown option.
+    if (options && control.value === '') continue;
+    const bitOffset = BigInt(shift);
+    const value = BigInt(options ? control.value : Number(control.checked));
+    payload = (payload & ~(BigInt(mask) << bitOffset)) | (value << bitOffset);
   }
   return encodeRulesCode(Number(payload & 15n), current.schemaVersion, payload);
 }
@@ -200,7 +203,7 @@ function updateRulesPanel(state) {
     <div class="rules-group"><ul>${renderRuleField(game, en)}</ul></div>
     <div class="rules-group"><h3>${en?'Turn rules':'Zugregeln'}</h3>
       <ul>${fields.slice(0, 5).map(field => renderRuleField(field, en)).join('')}
-        <li hidden><label for="ruleCustomTurnTime">${en?'Minutes per turn':'Minuten pro Zug'}</label>
+        <li class="rule-field" hidden><label class="rule-field-label" for="ruleCustomTurnTime">${en?'Minutes per turn':'Minuten pro Zug'}</label>
           <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>
       </ul>
     </div>
