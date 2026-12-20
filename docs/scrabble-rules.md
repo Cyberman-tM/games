@@ -1,0 +1,142 @@
+# Klingonisches Scrabble
+
+Diese Regeln gelten für normales Scrabble. Geplante Regeln und offene
+Entscheidungen stehen in eigenen Abschnitten. Das
+[Regelcode-Format](rule-code-format.md) beschreibt die Einstellungsmöglichkeiten.
+
+## Partie und Zugfolge
+
+Der Raumersteller ist Spieler und Spielführer. Ein Raum bietet standardmäßig
+sechs aktive Spielerplätze. Zuschauer treten bestehenden Räumen bei und belegen
+keinen Spielerplatz. Wer beim Start oder während einer aktiven Partie als
+Spieler beitritt, wird automatisch Zuschauer.
+
+Der Spielführer startet die Partie einmal pro Raum. Der erste Zug gehört dem
+frühesten beigetretenen Spieler. Die Züge rotieren in Beitrittsreihenfolge.
+Eine vollständige Runde umfasst einen Zug jedes teilnehmenden Spielers.
+Der aktuelle Spielablauf führt keinen Rundenzähler.
+
+Ein Spieler kann Steine legen oder passen. Beim Passen bleibt die Hand
+zunächst erhalten und der nächste Spieler ist an der Reihe. Ein optionales
+Zugzeitlimit überspringt den aktuellen Spieler bei Ablauf. Der Spielführer
+kann eine aktive Partie manuell beenden.
+
+## Steine, Vorrat und Hand
+
+Jeder Stein entspricht einem sechsseitigen Würfel mit einem Konsonanten und
+den fünf Vokalen `a`, `e`, `I`, `o`, `u`. Der Apostroph ist ein Konsonant.
+`ch`, `gh`, `ng` und `tlh` zählen jeweils als ein Laut und belegen ein Feld.
+
+| Würfel je Konsonant | Konsonanten |
+| ---: | --- |
+| 3 | `Q`, `b`, `ch`, `ng`, `t`, `tlh`, `v`, `w`, `y` |
+| 4 | `D`, `S`, `gh`, `j`, `l` |
+| 5 | `m`, `p`, `q`, `r` |
+| 6 | `'`, `H`, `n` |
+
+Spieler erhalten zufällige Steine aus dem gemeinsamen Vorrat von 85 Steinen. Die Handgröße
+beträgt standardmäßig sieben, per Regelcode sind zwei bis sechzehn möglich.
+Vor dem Start zeigt der Raum einen Hinweis, wenn der Vorrat für die
+eingestellten Anfangshände nicht reicht. Der Server prüft den Bedarf
+beim Start erneut und teilt in Beitrittsreihenfolge aus. Die Hand jedes
+Spielers wird bis zur eingestellten Größe aufgefüllt, solange Steine
+vorhanden sind. Später an der Reihe stehende Spieler können dadurch eine
+kleinere oder leere Anfangshand erhalten. Bei sechs Spielern mit Handgröße
+16 braucht man zum Beispiel 96 Steine. Die ersten fünf Spieler erhalten
+je 16 Steine, der sechste erhält die verbleibenden fünf.
+
+Bit `12` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
+Vorrat reicht. Passen und abgelehnte Züge lösen kein Auffüllen aus.
+
+## Spielfeld und Starterwort
+
+Das Brett hat zwölf Reihen auf einem Raster mit 21 Spalten. Die seitlichen
+Halbbreiten des Entwurfs betragen von oben nach unten
+`9 | 10,5 | 10,5 | 10,5 | 10,5 | 10,5 | 9,5 | 8,5 | 8,5 | 7,5 | 7,5 | 4,5`.
+Die erste Reihe hat in der Mitte eine Lücke von drei Feldbreiten.
+
+Der Spielführer kann vor dem Start ein Starterwort setzen oder ändern.
+Es unterliegt der Wortprüfung und darf höchstens elf Lautzeichen umfassen.
+Für die Mindestlänge gilt die normale Wortprüfung ab zwei Lautzeichen.
+Der Server zentriert es vertikal in den elf belegbaren Feldern der mittleren
+Spalte. Der Starter verbraucht keine Steine aus dem gemeinsamen Vorrat.
+Das Auslegen des Starters bringt null Punkte. In späteren Zügen zählen
+Startersteine innerhalb eines neu gebildeten Worts, wenn der gewählte
+[Punkteumfang](rule-code-format.md#punkteumfang) sie einschließt.
+
+Auf einem leeren Brett kann der erste Wortzug frei liegen. Passen lässt das
+Brett leer. Sobald Steine auf dem Brett liegen, muss sich von jedem neuen
+Stein aus über waagerecht oder senkrecht benachbarte neue Steine ein
+bereits liegender Stein erreichen lassen. Ein einzelner neuer Stein kann
+direkt anschließen. Das gilt auch für den ersten Zug bei gesetztem Starterwort.
+
+## Wortbildung und Wertung
+
+Alle neu gebildeten zusammenhängenden waagerechten und senkrechten Folgen
+ab zwei Lautzeichen werden vollständig geprüft. Jeder neu gelegte Stein muss
+zu mindestens einem gebildeten Wort gehören. Ein neu gelegter Stein kann
+gleichzeitig ein waagerechtes und ein senkrechtes Wort bilden. Diagonale
+Berührungen sind erlaubt. Diagonale Folgen bilden keine Wörter.
+
+Ist Bit `8` ausgeschaltet, müssen die neu gelegten Steine in einem gemeinsamen
+Wort liegen. Weitere Wörter, die dabei entstehen, zählen mit. Mit gesetztem
+Bit sind außerdem getrennte Wortgruppen in einem Zug möglich. Sie dürfen
+zum Beispiel an unterschiedlichen Stellen desselben Starterworts anliegen.
+Alle dabei gebildeten Wörter müssen die Wortprüfung bestehen.
+
+Beispiel: Beim senkrechten Starterwort `tlhIngan` kann man ein `Q`
+links neben `I` und ein `ch` links neben `a` anlegen. Mit gesetztem
+Bit `8` sind `QI` und `cha` im selben Zug möglich. Beide Gruppen
+berühren einen Starterstein. Eine zusätzliche Wortgruppe frei an einer
+anderen Stelle des Bretts wäre in diesem Zug ungültig.
+
+Für die Zulassung gilt die [klingonische Wortprüfung](klingon-word-validation-proposal.md).
+`Do` und `cha` bestehen jeweils aus zwei Lautzeichen und sind in der
+Wortdatenbank enthalten.
+
+| Punkte | Sichtbare Würfelseite |
+| ---: | --- |
+| 0 | Vokale |
+| 1 | `n`, `H`, `'` |
+| 2 | `r`, `q`, `m`, `p`, `j`, `S`, `D`, `l`, `gh` |
+| 3 | `b`, `tlh`, `ch`, `Q`, `v`, `ng`, `y`, `w`, `t` |
+
+Der Server berechnet jedes Wort separat und addiert die Wortwerte zum Zugwert.
+Der [Punkteumfang](rule-code-format.md#punkteumfang) legt fest, ob zusätzlich
+zu den neu gelegten Steinen bereits liegende eigene, fremde oder Startersteine
+Punkte beitragen. Standardmäßig zählen nur die neu gelegten Steine. Ein Stein,
+der zu zwei gewerteten Wörtern gehört, kann in beide Wortwerte eingehen. Ein
+neu gelegter Stein wird dabei einmal von der Hand abgezogen.
+
+Beispiel: Du legst ein `a` an ein bereits liegendes `ch`. Geprüft wird in
+jedem Profil das vollständige Wort `cha`. Im Standardprofil bringt
+der Zug null Punkte. Zählt der gewählte Punkteumfang das liegende
+`ch` mit, bringt der Zug drei Punkte.
+
+## Beschlossene oder vorbereitete Spielenden
+
+Im aktuellen Spielablauf beendet der Spielführer die Partie manuell.
+Folgende automatische Endbedingungen sind beschlossen oder im Regelcode
+vorbereitet. Ihre Auswertung ist noch nicht umgesetzt:
+
+- Ohne Auffüllen legt ein Spieler alle eigenen Steine ab.
+- Mit Auffüllen ist der Vorrat leer und ein Spieler legt seine restlichen Steine ab.
+- Das Gesamtzeitlimit, das Punkteziel oder die maximale Rundenzahl ist erreicht.
+- Alle Spieler passen in derselben Runde und Bit `28` ist gesetzt.
+
+Bei vollständiger Passrunde und ausgeschaltetem Bit `28` sollen alle
+aktuellen Hände verworfen und in Zugreihenfolge aus dem verbliebenen Vorrat
+neu gezogen werden. Verworfene Steine kehren nicht in den Vorrat zurück.
+Der Server erkennt die vollständige Passrunde derzeit noch nicht.
+
+Bei einem Spielende soll die höchste Gesamtpunktzahl gewinnen. Der Server
+speichert beim manuellen Ende derzeit den Spielstatus und das Endereignis.
+
+## Offene Entscheidungen
+
+- Konkrete Rundenzahl-Vorgaben, Gleichstand und Minuspunkte für Reststeine.
+- Definition und Wirkung der Multiplikatorsätze.
+- Umgang mit getrennten oder ausgeschiedenen Spielern und Neustart im Raum.
+- Wörterbuchprofile, Wörterbuchversion je Partie und Zulassung weiterer
+  abgeleiteter Wortformen.
+- Joker, Bonus für eine geleerte Hand und zusätzliche Wertungssonderfälle.

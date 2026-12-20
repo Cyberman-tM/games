@@ -1,26 +1,19 @@
 # Anforderungen
 
-## PoC 01 – Multiplayer-Würfel
+## Aktueller Spielumfang
 
-Implementiert:
-
-- Räume über einen gemeinsamen Einstieg erstellen oder per Raumname/sechsstelliger Raumkennung beitreten
-- Spielername mit maximal 30 Zeichen sowie Rolle Spieler/Zuschauer
-- Teilnehmerliste mit aktivem/inaktivem Status
-- Serverseitiger Würfelwurf von 1 bis 6
-- Letztes Ergebnis, auslösender Spieler und monoton steigende Versionsnummer
-- Polling standardmäßig alle eine Sekunde
-- Zuschauer können nicht würfeln
-- Optimistische ETag-Aktualisierung verhindert verlorene parallele Würfe
-- Verschiedene Räume sind voneinander getrennt
+- Raumliste, Raumerstellung und Beitritt als Spieler oder Zuschauer
+- Scrabble-Brett, private Hände, Starterwort, Zugprüfung und Punktewertung
+- Regelbildschirm und kopierbarer neunstelliger Regelcode
+- Raumchat und gemeinsame Zug-Historie
+- Versionsabgleich über Signal und Heartbeat
 
 ## Teststatus
 
 Lokal implementiert und gegen Azure deploybar. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
-## Nicht Teil dieses PoC
-
-Spielregeln, Wörterbuch, Chat, Lobby, Konten, Ranglisten und aufwendiges Design.
+Spielregeln und offene Regeldetails stehen in den
+[Scrabble-Regeln](docs/scrabble-rules.md).
 
 ## LandingPage / Raumauswahl
 
@@ -32,9 +25,11 @@ Die LandingPage soll bieten:
 - ausdrücklichen Hinweis, Session-Tokens nicht dauerhaft zu speichern
 - Erstellen eines Raums mit frei wählbarem, serverweit eindeutigem Namen
 - automatisch generierten Raumnamen, falls kein Name eingegeben wird
-- Auswahl der Rolle Spieler/Zuschauer für den jeweiligen Beitritt oder die Raumerstellung
+- Auswahl der Rolle Spieler/Zuschauer beim Beitritt zu einem bestehenden Raum
 - Liste der bis zu zehn aktuell verfügbaren Räume
-- Beitritt als Zuschauer oder als Spieler, sofern ein Spielerplatz frei ist
+- Vor dem Start Beitritt als Spieler bei freiem Spielerplatz oder als
+  Zuschauer. Beim Start und in einer aktiven Partie wandelt der Server
+  einen Spielerbeitritt automatisch in einen Zuschauerbeitritt um.
 - maximal sechs aktive Spieler pro Raum als Standardgrenze
 - Möglichkeit, lokale Anwendungsdaten zu löschen
 - Hinweis auf gespeicherte und nicht gespeicherte Daten
@@ -45,7 +40,7 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
 
 ## Aktueller LandingPage- und Avatar-Stand
 
-- Der gemeinsame Einstieg verwendet den Buttontext `yIchu'!` unabhängig von der UI-Sprache.
+- Der gemeinsame Einstieg verwendet „Raum betreten oder erstellen“ bzw. „Enter or create room“.
 - Ein leeres Raumfeld erzeugt automatisch einen Raum; der Platzhalter erklärt diesen Fall.
 - Die Auswahl „Profildaten in diesem Browser merken“ betrifft nur die öffentlichen Profildaten. Der technische Raumzugang wird nicht dauerhaft gespeichert.
 - Avatar-Typen sind: kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.

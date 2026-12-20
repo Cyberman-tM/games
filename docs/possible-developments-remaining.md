@@ -1,20 +1,16 @@
-# Verbleibende geplante Entwicklungen
+# Mögliche zukünftige Entwicklungen
 
-Diese Liste ist eine bereinigte Kopie von
-`possible-developments.md`. Bereits umgesetzte Funktionen wurden entfernt.
-Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
+Diese Liste sammelt Ideen für spätere Ausbaustufen. Aktuelle Scrabble-Regeln
+und ihre noch offenen Entscheidungen stehen in den
+[Scrabble-Regeln](scrabble-rules.md).
 
 ## Spiele und Regeln
 
 - Scrabble und Scrabble Dice als getrennte Spielvarianten.
 - Boggle als eigene geplante Spielvariante beziehungsweise gleicher-Würfel-Spielmodus.
-- Spielende, wenn keine Steine mehr verfügbar sind oder ein Punkteziel erreicht wurde.
 - Bei Dice viele kurze Runden; in einer typischen Runde mit vier Spielern kommt jeder Spieler genau einmal dran.
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
-- Konsonanten mit 1 bis 3 Punkten, Vokale ohne Punkte.
-- Regelprofile: klassisch, Punkteziel, maximale Rundenzahl, Schnellspiel und eigene Hausregeln.
-- Gewinnoptionen wie höchste Rundenzahl, festes Gesamtpunkteziel oder begrenzte Rundenzahl.
-- Konfigurierbare Unentschieden-Regeln.
+- [Automatische Spielenden und offene Wertungsfragen](scrabble-rules.md#beschlossene-oder-vorbereitete-spielenden).
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
 - Reststeine als optionale Spielhilfe anzeigen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
@@ -24,16 +20,19 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 - Vorschläge wie „Klassisch“, „Anfänger“, „Schnellspiel“, „Wettkampf“ oder „Hausregel“.
 - Einzelne Regeln bleiben für eigene Varianten veränderbar.
-- Jede ausgewählte Regelkombination erzeugt einen kopierbaren, stabilen Hash.
-- Gruppen können einen Regel-Hash austauschen und exakt dieselben Einstellungen laden.
-- Regelversion und Regel-Hash bei jeder Partie noch expliziter speichern und in der Historie ausweisen.
+- Benannte Regelsets ergänzen und freie Raumwerte zusammen mit dem Regelcode austauschbar machen.
+- Regelcode und freie Raumwerte je Partie in der Historie ausweisen.
 
 ## Räume und Rollen
 
 - Ein Raum bleibt bestehen, bis er aktiv aufgegeben wird oder alle Beteiligten über längere Zeit inaktiv sind.
-- Spieler können nach einer Runde aufhören und Zuschauer werden; Zuschauer können anschließend einen frei gewordenen Spielerplatz übernehmen.
+- Möglicher späterer Rollenwechsel in derselben Partie, etwa wenn ein
+  Spieler aufhört. Der aktuelle Beitritt als Zuschauer bleibt davon
+  unabhängig. Eine Übernahme laufender Spielerplätze ist noch offen.
 - Rejoin nach einem Verbindungsabbruch sowie sichtbarer AFK-Status.
-- Spielleiter-Funktionen wie Pausieren, Aufräumen und Beenden.
+- Spielleiter-Funktionen zum Pausieren und Aufräumen.
+- Raumname zusätzlich zur Raumkennung im teilbaren Link übergeben.
+- Optional die aktiven Spieler eines Raums direkt in der Lobby anzeigen.
 
 ## Wörter, Prüfung und Lernen
 
@@ -51,9 +50,9 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 - Persönliche Schrift- und Übersetzungseinstellungen pro Spieler.
 - Integration der quja'-Bildschirmtastatur, besonders für mobile Geräte.
 - Wörterbuch unabhängig vom Spiel öffnen, sofern das Regelprofil dies erlaubt.
-- Mehrsprachige Übersetzungen, zunächst Deutsch und Englisch.
+- Weitere Übersetzungssprachen über die bereits angezeigten deutschen und
+  englischen Wörterbucheinträge hinaus.
 - Mehrdeutige Wörter mit der gemeinten Bedeutung versehen.
-- Wortart anzeigen, sofern sie in den Daten vorhanden ist.
 - Unterschiedliche Wörterbuchprofile, zum Beispiel offiziell belegte Wörter oder zusätzlich akzeptierte Community-Wörter.
 - Wörterbuchversion pro Partie speichern.
 - Optionale Aussprachehilfe, falls Audioaufnahmen verfügbar sind.
@@ -63,17 +62,19 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 - Mögliche Wörter anzeigen.
 - Übersetzungen anzeigen.
 - Grammatische Prüfung vor dem Zug.
-- Wortprüfung nach dem Zug.
-- Punktevorschau.
+- Automatische Punktevorschau während des Legens. „Zug prüfen“ liefert
+  bereits die serverseitig berechnete Punktzahl.
 - Zusätzliches Zeitbudget.
+- Hinweise pro Spieler abstufen, etwa von Wortlänge oder Anfang bis zum
+  vollständigen Lösungsvorschlag.
+- Probezüge zum privaten Üben und Bewerten.
 
 ## Chat und Zuschauer
 
-- Chat und Historie im selben Bereich als Tabs mit jeweils eigenem Ungelesen-Indikator.
-- Chat- und Historieninhalte jeweils in einem eigenen begrenzten Scrollbereich; Tab-Leiste sowie Eingabe oder Download bleiben sichtbar.
 - Optional Kommentare für Spieler während des eigenen Zuges ausblenden.
 - Später eventuell Zuschauer-Verzögerung für öffentliche oder turnierartige Partien.
 - Teilnehmer können andere Chat-Teilnehmer ignorieren oder stummschalten.
+- Sprachkommunikation kann über externe Dienste erfolgen.
 
 ## Alternative Spielmodi
 
@@ -176,7 +177,8 @@ Unklare oder nur teilweise umgesetzte Punkte bleiben bewusst enthalten.
 
 - Zuschauer dürfen verdeckte Buchstaben nicht über die API erhalten.
 - Doppelklicks und wiederholte Requests dürfen keinen Zug doppelt ausführen.
-- Alte Partien müssen nach Regeländerungen korrekt darstellbar bleiben.
+- Für spätere Replays den Regelsatz einer Partie mitführen. Die interne
+  Testphase folgt der [Entscheidung zur Abwärtskompatibilität](../DECISIONS.md#änderungen-während-der-testphase).
 - Der Server bestimmt Würfel- und Spielergebnisse; Animationen stellen sie nur dar.
 - Chatverlauf und Spielaufzeichnung getrennt behandeln.
 - Azure-Nutzung überwachen und eine Kostenwarnung vorsehen.
@@ -191,9 +193,9 @@ Partiedaten unterschiedlich darstellen.
 ## Mögliche Reihenfolge
 
 1. Raum- und Rejoin-Verhalten stabilisieren.
-2. Regelprofile, Spielende und den eigentlichen Spielraum ergänzen.
-3. Wortprüfung, Übersetzungen und boQwI'-Modus umsetzen.
-4. Chat, Zuschauerwechsel und strukturierte Spielaufzeichnung ergänzen.
+2. Regelprofile für das automatische Spielende anbinden.
+3. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
+4. Rollenwechsel und vollständige Spielaufzeichnung ergänzen.
 5. Responsive und barrierearme Darstellung ausbauen.
 6. Animationen und Sounds hinzufügen.
 7. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.

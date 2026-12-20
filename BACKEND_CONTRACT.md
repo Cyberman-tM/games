@@ -1,336 +1,167 @@
 # Backend-Vertrag
 
-## Raum- und Spielstatus
+Die Schnittstelle gilt für Azure Functions und den lokalen Testserver.
+[Spielregeln](docs/scrabble-rules.md) und [Regelcode](docs/rule-code-format.md)
+sind separat beschrieben.
 
-Während der unveröffentlichten Testphase besteht keine Abwärtskompatibilitätsgarantie für REST-Payloads, Regelcodes oder gespeicherte Spielzustände. Änderungen dürfen den aktuellen Vertrag direkt ersetzen. Vor einer Veröffentlichung wird diese Entscheidung neu bewertet.
+## Räume und Sessions
 
-Raumlebenszyklus und Spielstatus werden getrennt geführt.
+Alle folgenden REST-Pfade beginnen mit `/api`.
 
-```text
-RoomLifecycle: open | closing | expired | deleted
-GameStatus:    waiting | active | ended
-```
+| Methode und Pfad | Eingabe und Ergebnis |
+| --- | --- |
+| `GET /rooms` | Ohne Namensfilter bis zu zehn offene Räume mit aktiven Teilnehmern. `?name=…` sucht nach einem passenden Raumnamen. |
+| `POST /rooms` | Erstellt einen Raum mit `profile`, optionalem `roomName` und `rulesCode`. Der Ersteller wird Spieler und Spielführer. |
+| `POST /rooms/{roomCode}/participants` | Beitritt mit `profile` und gewünschter `role`. Beim Start und während einer aktiven Partie vergibt der Server die Rolle `spectator`. |
+| `GET /rooms/{roomCode}/state` | Liefert den Raumzustand. |
+| `POST /rooms/{roomCode}/heartbeat` | Aktualisiert die Anwesenheit und liefert Versions- und Sequenzstände. |
+| `POST /rooms/{roomCode}/leader` | Der Spielführer übergibt die Rolle mit `{ "participantId": "…" }` an einen Spieler. |
+| `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. |
 
-Ein Raum kann nach dem Ende eines Spiels für ein neues Spiel weiterverwendet werden.
+Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
+`state`, `apiVersion` und `backendVersion`. Geschützte Raumaktionen erwarten
+`Authorization: Bearer <sessionToken>`. Azure speichert einen Token-Hash.
+Der lokale Testserver hält die Session-Daten im Arbeitsspeicher. Das Frontend
+hält das Token für die laufende Session.
 
-Der Raum verweist auf die aktuelle Spielinstanz:
+Raum- und Teilnehmernamen sind unter aktiven Räumen bzw. Teilnehmern eindeutig.
+Der Raumname wird bei Bedarf aus dem sechsstelligen Raumcode erzeugt.
+Spielernamen sind auf 30 Zeichen begrenzt. Standardmäßig gibt es sechs
+aktive Spielerplätze. Für die Platzprüfung zählen die als online geltenden
+Spieler. Zuschauer treten bestehenden Räumen bei und belegen keinen Spielerplatz.
+Der Zustand kennzeichnet den Spielführer mit `participants[].isLeader`.
 
-```json
-{
-  "roomCode": "8VY48W",
-  "currentGameId": "game-02",
-  "currentGameKey": "dice",
-  "gameStatus": "active"
-}
-```
+## Raumzustand und Synchronisation
 
-Ein neues Spiel ist erst nach dem Ende des vorherigen Spiels möglich. Jede Spielinstanz erhält eine eigene `gameId` und eine eigene Historie.
+`roomLifecycle` beschreibt den Raumlebenszyklus. Der separate `gameStatus`
+wechselt für Scrabble von `waiting` über `active` zu `ended`. `gameId`
+und `gameKey` können im Raumzustand leer sein. Die Scrabble-Historie verwendet
+bei fehlender Kennung die Ersatzwerte `temporary` und `scrabble`.
 
-Räume haben einen frei wählbaren, serverweit eindeutigen `roomName`. Wird kein Name angegeben, erzeugt der Server einen Namen aus dem Raumcode. Der technische sechsstellige `roomCode` bleibt davon getrennt. Standardmäßig sind sechs aktive Spielerplätze vorgesehen; Zuschauer zählen nicht zu diesem Limit.
+`state` enthält unter anderem `version`, `participants`, `rulesCode`,
+`currentTurnParticipantId`, `turnTimeLimitSeconds`, `turnDeadline`,
+`startedAt`, `remainingTiles` und den Starterentwurf `starter`. Das
+vollständige belegte Brett steht in `boardTiles`. Jeder Eintrag enthält
+`row`, `column`, `consonant`, `face`, die Ereignisnummer `sequence`
+und `isStarter`. Der Starterentwurf vor dem Start bleibt separat.
+`participants` enthält je Teilnehmer `totalPoints` und `lastWordPoints`
+aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
+zuletzt gespeicherten Wortzug dieses Spielers. Passen und Zeitablauf ändern
+diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
 
-Das Zugzeitlimit wird ausschließlich über die Regeleinstellungen des Spielführers
-gesetzt. `turnTimeLimitMinutes` wird beim Regelupdate zwischen `0` und `60`
-übergeben; `0` bedeutet kein Zugzeitlimit. Das Limit wird als
-`turnTimeLimitSeconds` im Raumzustand geführt und nach dem Rundenstart mit einer
-`turnDeadline` für den aktuellen Zug versehen. Die serverseitige Deadline ist
-verbindlich; der Client zeigt sie nur als Countdown an. Bei Ablauf wechselt der
-Server automatisch zum nächsten Spieler.
+`initialHandShortage` ist bei einem Engpass ein Objekt mit `requiredTiles`
+und `availableTiles`, sonst `null`. Die Vorschau im Warteraum berücksichtigt
+alle noch im Raum geführten Spieler, auch wenn sie offline sind. Beim Start
+wird der Bedarf erneut berechnet und ein Engpass für die Partie gespeichert.
+Der Raum zeigt beim Warten und nach dem Start die benötigte und verfügbare
+Steinzahl an. Anfangshände werden in Beitrittsreihenfolge bis zur eingestellten
+Handgröße ausgeteilt, solange Steine verfügbar sind.
 
-Beim Erstellen kann optional ein kompakter `rulesCode` mitgegeben werden. Er ist
-fünf Zeichen lang, URL-sicher und wird im Raumstatus als `rulesCode` zurückgegeben.
-Der Standardcode ist `0ACAE`. Das erste Zeichen ist die Spielkennung als
-Hex-Ziffer; `F` ist für ein späteres erweitertes Format reserviert. Die vier
-restlichen Zeichen enthalten Schema-Version, Regelbits und Prüfsumme. Ungültige
-Codes werden mit `invalid_rules_code` abgelehnt. Das Regelpayload umfasst 18
-Bits; bei höchstens fünf verbleibenden freien Regelbits muss eine Erweiterung
-des Formats frühzeitig geprüft werden, bevor weitere Optionen codiert werden.
-Aktuell ist ausschließlich die Spielkennung `0` für Scrabble implementiert und
-wählbar. Weitere Spielkennungen werden erst freigeschaltet, wenn ihr
-Spielfeld, ihre Steine und ihre Zuglogik vollständig vorhanden sind.
-Die allgemeine Handgröße verwendet vier Bits als Zähler für zusätzliche Steine:
-`0` überlässt die Handgröße dem jeweiligen Spiel, `1` bedeutet insgesamt `2`
-Steine und `15` insgesamt `16` Steine. Eine Ein-Stein-Hand kann daher nicht
-codiert werden.
-Das nächste Regelbit ist `allowMultipleWords`: `0` erlaubt höchstens ein vom
-Spieler angelegtes Wort pro Zug, `1` erlaubt beliebig viele. Querwörter sind
-global nicht erlaubt und werden nicht als Regelcode-Option angeboten.
-Die folgenden drei Regelbits bilden `wordValidationScope` als Enum mit sechs
-gültigen Werten: `0` neue eigene Steine, `1` neue eigene plus Starterstein,
-`2` neue eigene plus Starterstein und fremde Steine, `3` alle eigenen Steine,
-`4` alle eigenen plus Starterstein und `5` alle eigenen plus Starterstein und
-fremde Steine. Die Werte `6` und `7` bleiben reserviert. Bit 8 codiert
-`forbidDiagonalContacts`. Bei `0` sind diagonale Berührungen erlaubt. Bei `1`
-darf ein neu gelegter Stein keine neue diagonale Buchstabenfolge mit bereits
-liegenden Steinen erzeugen; das ist die erschwerte Variante. Die diagonale
-Folge bleibt trotzdem kein zu prüfendes Wort. Bit 9 codiert `refillHand`: Bei
-`0` erhält jeder Spieler nur die anfängliche Hand; bei `1` wird die Hand nach
-jedem gültig beendeten Zug aus dem gemeinsamen Steinpool bis zur Handgröße
-aufgefüllt, solange der Pool noch Steine enthält.
+Der Client fragt etwa sekündlich den Signal-Blob ab. Der Heartbeat läuft
+etwa alle fünf Sekunden. Er liefert `roomVersion`, `historySequence`,
+`commentSequence` sowie Status- und Versionsfelder. Ohne Aktivität gilt
+ein Teilnehmer nach etwa 15 Sekunden als offline. Bei einer höheren Version
+lädt der Client den Zustand mit bis zu 200 Historienereignissen und
+100 Kommentaren über `/state`. Ältere Einträge dürfen aus der Verlaufsliste
+herausfallen. Für Brett, Punktestand und Zugprüfung verwendet der Server
+die vollständige Partiehistorie.
+Der CSV-Export enthält den geladenen Historienausschnitt mit Sequenz,
+Spieler und Ereignis. Bei Wortzügen stehen die gebildeten Wörter und
+der gespeicherte Zugwert in der Ereignisspalte, auch bei null Punkten.
 
-Bit 10 markiert ein aktives Zugzeitlimit. Die konkrete Dauer wird nicht im
-Regelcode codiert, sondern separat als `turnTimeLimitMinutes` gesetzt. Wenn ein
-Regelcode mit aktivem Bit 10 ohne Dauer übernommen wird, gilt zunächst ein
-Standardwert von einer Minute; der Spielführer kann ihn vor dem Rundenstart
-ändern.
-
-Vorläufige Regelnotiz, kommt später: Bits 11–13 sollen den Brett-/Punkte-
-Multiplikatorsatz auswählen. `0` bedeutet keine Spezialbereiche, `1`–`5`
-stehen für vordefinierte Bereichssätze, `6` für vom Spielführer definierte
-Bereiche und Nutzungsart, `7` bleibt reserviert. Die Nutzungsart wird bei den
-vordefinierten Sätzen Bestandteil des jeweiligen Satzes und erhält kein
-separates Bit.
-
-Beim Erstellen eines Raums wird der Ersteller immer als Spieler und Anführer angelegt. Zuschauer können nur einem bestehenden Raum über Raumname oder Raumcode beitreten. Der Raumzustand markiert den aktuellen Anführer über `ParticipantDto.isLeader`. Der Anführer muss immer die Rolle `player` haben.
-
-Vor Spielbeginn kann ausschließlich der Spielführer den Regelcode ändern:
+Azure verwendet diese relativen Blob-Pfade:
 
 ```text
-POST /rooms/{roomCode}/rules
-```
-
-```json
-{ "rulesCode": "0ACAE" }
-```
-
-Der Server prüft den vollständigen Regelcode und gibt den aktualisierten
-Raumstatus zurück. Nach dem Rundenstart wird die Änderung mit
-`round_already_started` abgelehnt.
-
-Die Anführerrolle kann ausschließlich vom aktuellen Anführer an einen anderen Spieler übertragen werden:
-
-```text
-POST /rooms/{roomCode}/leader
-```
-
-```json
-{
-  "participantId": "participant-id"
-}
-```
-
-Verlässt der Anführer den Raum, wird der älteste aktive Spieler automatisch Anführer. Gibt es keinen weiteren Spieler, bleibt der Raum vorübergehend ohne Anführer.
-
-Die LandingPage kann bis zu zehn offene Räume über einen öffentlichen Endpunkt laden:
-
-```text
-GET /rooms
-GET /rooms?name=<roomName>
-```
-
-Die Antwort enthält nur Raumname, Raumcode, Spieler-/Zuschauerzahlen, Spielerlimit und Status. Räume ohne aktuell aktive Teilnehmer werden nicht gelistet.
-
-Die Namenssuche liefert passende aktive Räume und wird beim gemeinsamen Einstieg verwendet. Aktive Teilnehmernamen sind serverweit eindeutig, unabhängig von Raum und Rolle. Aktive Raumnamen sind ebenfalls serverweit eindeutig; Räume ohne aktuell aktive Teilnehmer blockieren den Namen nicht und werden nicht gelistet.
-
-Spielernamen sind auf 30 Zeichen begrenzt. Die Teilnehmerdarstellung verwendet feste Spalten; längere bestehende Namen werden im Client gekürzt dargestellt.
-
-Zusätzliche gesperrte Namen liegen in der privaten Tabelle `BlockedNames`. Namen aus `ManagedProfiles` sind standardmäßig reserviert; ein gültiger Managed-Claim darf den eigenen reservierten Namen verwenden.
-
-## Session und Heartbeat
-
-Beim Beitritt stellt die API eine `participantId` und ein zufälliges `sessionToken` aus. Das Backend speichert nur den Token-Hash. Das Token wird nur im laufenden Frontend-Prozess gehalten und nicht dauerhaft in `localStorage` gespeichert. Es wird mit dem `Authorization`-Header übertragen:
-
-```http
-Authorization: Bearer <sessionToken>
-```
-
-Der Client sendet ungefähr alle fünf Sekunden einen Heartbeat. Nach etwa 15 Sekunden ohne erfolgreichen Heartbeat gilt ein Teilnehmer als offline. Ein Heartbeat prüft auch, ob der Raum noch verfügbar ist.
-
-```text
-POST /rooms/{roomCode}/heartbeat
-```
-
-Beispielanforderung:
-
-```json
-{
-  "roomVersion": 42,
-  "historySequence": 18,
-  "commentSequence": 7,
-  "clientVersion": "frontend-..."
-}
-```
-
-Die Antwort enthält mindestens die aktuelle Raumversion und die Backend-Version.
-
-Wenn ein Zugzeitlimit aktiv ist, kann der Heartbeat außerdem eine abgelaufene
-Deadline verarbeiten und dadurch die `roomVersion` erhöhen.
-
-## Raum-Chat
-
-Teilnehmer dürfen authentifiziert kurze Nachrichten in den Raum senden:
-
-```text
-POST /rooms/{roomCode}/comments
-Authorization: Bearer <sessionToken>
-```
-
-```json
-{ "text": "Qapla'!" }
-```
-
-Nachrichten sind auf 500 Zeichen begrenzt. Die API übernimmt Anzeigename und optionale Kommentarfarbe aus dem Profil und liefert eine sequenzierte `CommentDto` zurück. Die aktuellen maximal 100 Kommentare sind Bestandteil des Raumzustands unter `comments`. Eine neue Nachricht erhöht die `roomVersion` und löst die normale Raum-Synchronisation aus.
-
-## Spiel-Historie
-
-Historienereignisse werden unabhängig vom Chat unter `history/{roomCode}/{gameKey}/{gameId}/{sequence}.json` abgelegt. Das allgemeine Format enthält `sequence`, Spieltyp, Spielinstanz, optionalen Akteur und ein spielabhängiges `data`-Objekt. Wenn ein Spiel Zug- oder Rundennummern führt, liegen diese als `data.move` beziehungsweise `data.round` vor. Der Raumzustand enthält die letzten 200 Ereignisse unter `history`; `historySequence` wird zusätzlich im Heartbeat geführt. Bis zur Anbindung der eigentlichen Spiele wird der bestehende Würfelzug vorübergehend als Ereignistyp `roll` mit `data.move` und `data.value` aufgezeichnet. Läuft ein Scrabble-Zug ab, wird ein Ereignis vom Typ `timeout` mit `data.reason = "time_expired"` und der übersprungenen `data.skippedParticipantId` angelegt.
-
-## Versionen
-
-```text
-roomVersion       alle sichtbaren Raumänderungen
-historySequence   Spielzüge der aktuellen Spielinstanz
-commentSequence   Kommentare
-```
-
-Der Signal-Blob enthält nur die `roomVersion` und wird direkt vom Client abgefragt. Bei einer höheren Version lädt der Client den verbindlichen Zustand oder fehlende Daten nach.
-
-## Allgemeiner Spielvertrag
-
-### Scrabble-Rundenstart und private Hand
-
-Der aktuelle Spielführer darf eine Scrabble-Runde genau einmal starten:
-
-```text
-POST /rooms/{roomCode}/start
-```
-
-Beim Start verteilt der Server jedem Spieler sieben zufällige Mitlaut-Steine.
-Die Hand wird ausschließlich über den authentifizierten privaten Endpunkt des
-jeweiligen Spielers ausgeliefert:
-
-```text
-GET /rooms/{roomCode}/hand
-```
-
-Beispielantwort:
-
-```json
-{
-  "tiles": [
-    { "id": "...", "consonant": "H", "points": 1 }
-  ],
-  "granted": true
-}
-```
-
-Die Hand ist kein Bestandteil des öffentlichen Raumstatus. Nach erfolgreicher
-Vergabe ist der Rundenstart nicht erneut möglich.
-
-Der Spielführer kann vor dem Start einer Scrabble-Runde optional einen
-Starterstein setzen oder ändern:
-
-```text
-POST /rooms/{roomCode}/starter
-```
-
-```json
-{ "word": "..." }
-```
-
-Das Wort muss dem vorläufigen klingonischen Silbenmuster entsprechen und in die
-mittlere Spalte passen. Mit dem Rundenstart wird der aktuelle Entwurf als
-Historientyp `starter` mit null Punkten gespeichert. Danach ist er unveränderlich.
-Der nächste Spieler muss an diesen Steinen anlegen; spätere Züge dürfen an jedem
-bereits liegenden Wort anschließen.
-
-Der öffentliche Raumstatus enthält während einer aktiven Runde
-`currentTurnParticipantId`. Nur dieser Spieler darf `end_turn` über den
-allgemeinen Aktionsendpunkt senden. Nach einem gültigen Zug wird der Wert auf
-den nächsten Spieler gesetzt; ein Zug außerhalb der Reihenfolge antwortet mit
-`not_your_turn`.
-
-Spielaktionen werden allgemein übertragen:
-
-```text
-POST /rooms/{roomCode}/actions
-```
-
-```json
-{
-  "gameId": "game-02",
-  "type": "roll",
-  "payload": {},
-  "expectedVersion": 42,
-  "requestId": "..."
-}
-```
-
-Das jeweilige Spiel definiert Validierung, Berechtigungen, Zustandsänderung, Historienereignis und Gewinnbedingung. Der Raumdienst übernimmt Sessionprüfung, Versionierung, Speicherung und Signalaktualisierung.
-
-Für Scrabble wird `end_turn` mit `payload.words`, `payload.points` und einem
-gemeinsamen `payload.tiles`-Array übertragen. Jeder Eintrag in `words` enthält
-ein `word` und die zugehörigen `tiles`. `validate_turn` verwendet
-dasselbe Payload und führt die Prüfungen ohne Historien- oder Zugänderung durch.
-Bei Erfolg antwortet die API mit `valid`, den Wörtern, den berechneten Punkten
-und den Wörterbuchprüfungen.
-
-Das Wort wird vor dem Speichern gegen die
-vorläufigen klingonischen Silbenmuster geprüft; bei einem ungültigen Muster
-antwortet die API mit `invalid_word_form`. Die Punkte umfassen aktuell die
-gebildete Kombination einschließlich verbundener bereits liegender Steine.
-
-## Blob-Pfade
-
-```text
-signals/{roomCode}
+signals/{roomCode}.json
 history/{roomCode}/{gameKey}/{gameId}/{sequence}.json
 comments/{roomCode}/{sequence}.json
 ```
 
-Ein History-Eintrag besitzt einen kleinen allgemeinen JSON-Umschlag. Spielabhängige Daten liegen in `d`:
+Der Signal-Blob enthält die Raumversion. Historienereignisse verwenden
+`sequence`, `type`, `gameKey`, `gameId`, `actorId`, `createdAt` und
+das ereignisspezifische Objekt `data`. Der lokale Testserver führt diese
+Daten im Arbeitsspeicher.
+
+## Scrabble
+
+| Methode und Pfad | Eingabe und Ergebnis |
+| --- | --- |
+| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start `rulesCode` und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/starter` | Der Spielführer setzt vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/start` | Der Spielführer startet einmal pro Raum, verteilt die Hände und aktiviert den ersten Zug. Antwort ist der Raumzustand. |
+| `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |
+| `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug. |
+| `POST /rooms/{roomCode}/end` | Der Spielführer beendet die aktive Partie. Antwort ist der Raumzustand. |
+
+Beim Erstellen ohne Regelcode gilt `AAAAAEAAQ`. Spielkennung `0` steht
+für Scrabble. Der Regelcode legt die Anfangshandgröße fest. Das Zugzeitprofil
+bestimmt die Dauer. Bei Profil `7` nimmt das Regelupdate einen separaten
+Wert von einer bis sechzig Minuten an. Bei Raumerstellung, fehlendem Wert
+oder dem API-Wert `0` gilt für dieses Profil eine Minute.
+
+Der lokale Testserver prüft abgelaufene Deadlines unter anderem im
+Sekundentakt. Azure prüft sie bei einer authentifizierten Anfrage an
+`/state`, `/heartbeat` oder `/actions`. Beim Verarbeiten des Ablaufs
+wird der Zug weitergegeben und ein `timeout`-Ereignis mit
+`reason: "time_expired"` und `skippedParticipantId` gespeichert.
+
+Das Starterwort darf höchstens elf klingonische Lautzeichen enthalten.
+Mehrzeichen-Konsonanten zählen als ein Lautzeichen. Beim Start wird der
+Entwurf als Ereignis `starter` mit null Punkten gespeichert. In einem Wortzug
+muss bei belegtem Brett jede zusammenhängende Gruppe neu gelegter Steine
+orthogonal an vorhandene Steine anschließen.
+
+Ein Wortzug sendet `type: "validate_turn"` oder `type: "end_turn"` mit
+`payload.tiles`. Die Liste enthält jeden neu gelegten Stein einmal mit
+`id`, `row`, `column`, `face` und `consonant`. Die `id` stammt aus
+`/hand`. Beide Backends prüfen Steinbesitz, eindeutige Stein-IDs und
+belegbare Brettfelder. Das Backend rekonstruiert das
+Brett aus der Partiehistorie und ermittelt darauf die vollständigen neu
+gebildeten Wörter. Jeder neue Stein muss zu mindestens einem Wort gehören.
+Jeder Antwort-Eintrag in `words` enthält `word` und die vollständige
+Steinfolge in `tiles`. Ein Beispiel für eine Zugprüfung auf leerem Brett:
 
 ```json
 {
-  "v": 1,
-  "t": "roll",
-  "a": "Kahless",
-  "d": {
-    "n": 5
+  "type": "validate_turn",
+  "payload": {
+    "tiles": [
+      { "id": "<Hand-ID für ch>", "row": 5, "column": 11, "consonant": "ch", "face": "ch" },
+      { "id": "<Hand-ID für n>", "row": 5, "column": 12, "consonant": "n", "face": "a" }
+    ]
   }
 }
 ```
 
-Die Kurzfelder werden auf dem Wire verwendet, die interne Implementierung darf verständliche Namen verwenden. `tlh` ist ein gültiger Sprachcode.
+`validate_turn` liefert bei Erfolg `valid`, `word`, `words`, `points`
+und `dictionaries`. Die Punktzahl stammt aus der Summe der einzelnen
+Wortwerte gemäß [Punkteumfang](docs/rule-code-format.md#punkteumfang).
+Bei bereits liegenden Steinen bestimmt das ursprüngliche Historienereignis
+die Zuordnung zu eigenen Steinen, fremden Steinen oder Startersteinen.
+`end_turn` speichert ein `word`-Ereignis, aktualisiert Hand
+und Zugfolge und gibt den Raumzustand zurück. Ein Passzug sendet
+`{ "type": "end_turn", "payload": { "emptyTurn": true } }` und speichert
+`empty_turn`. Manuelles Spielende speichert `game_end` mit
+`reason: "manual"`.
 
-Bei `word`- und `starter`-Ereignissen kann `data.dictionary` die Wörterbuchprüfung enthalten: `known` ist ein boolescher Treffer auf `entry_name`; `english`, `german`, `wikiUrlEn` und `wikiUrlDe` sind nullable. Ein fehlender Wörterbuchtreffer blockiert normale längere Wortformen nicht, da Präfixe und Suffixe gültige Wortformen erzeugen können. Zweistellige Wörter werden dagegen nur bei einem Wörterbuchtreffer akzeptiert.
+Die [Wortprüfung](docs/klingon-word-validation-proposal.md) verlangt für
+zwei Lautzeichen einen Wörterbuchtreffer. `dictionaries` liefert je Wort
+unter anderem `known`, `partOfSpeech`, `english`, `german`,
+`wikiUrlEn` und `wikiUrlDe`. Bei einem Einzelwort kann der Historieneintrag
+den Treffer zusätzlich in `data.dictionary` führen.
 
-Der Signal-Blob wird erst nach dem erfolgreichen Schreiben eines neuen Historienereignisses aktualisiert.
+## Chat
 
-## Sprachneutrale Fehler
+`POST /api/rooms/{roomCode}/comments` nimmt `{ "text": "Qapla'!" }` an.
+Nachrichten sind auf 500 Zeichen begrenzt. Die Antwort enthält `sequence`,
+`displayName`, `color`, `text` und `createdAt`. Eine neue Nachricht
+erhöht die Raumversion.
 
-API-Fehler enthalten Codes, aber keine anzuzeigenden Texte:
+## Fehler
 
-```json
-{
-  "error": "room_expired"
-}
-```
-
-Vorgesehene Codes:
-
-```text
-invalid_request
-invalid_session
-forbidden
-room_not_found
-version_conflict
-room_expired
-round_already_started
-not_your_turn
-name_taken
-room_name_taken
-spectator_requires_existing_room
-leader_must_be_player
-payload_too_large
-invalid_word_form
-word_must_connect
-rate_limited
-```
-
-Das Frontend übersetzt die Codes abhängig von der gewählten Sprache.
-
-## Synchronisation der Historie
-
-Ein normaler Spielzug liefert nur das neu entstandene Ereignis zurück. Der Client hängt es lokal an seine Historie an. Verlorene oder mehrere fehlende Ereignisse werden beim Heartbeat gesammelt oder direkt aus den History-Blobs nachgeladen.
-
-Der Client ist nur Cache. Die serverseitige Historie bleibt verbindlich.
+Fehlerantworten verwenden `{ "error": "<code>" }`. Das Frontend übersetzt
+die Codes für die Anzeige. Beispiele sind `invalid_session`, `forbidden`,
+`room_not_found`, `invalid_rules_code`, `round_already_started`,
+`game_not_active`, `not_your_turn`, `word_must_connect`,
+`invalid_word_form`, `tile_must_form_word`, `tile_not_in_hand`,
+`history_unavailable` und `multiple_words_not_allowed`.

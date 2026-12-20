@@ -8,6 +8,6 @@ That project documents the upstream source as the boQwI' data repository:
 
 <https://github.com/De7vID/klingon-assistant-data>
 
-The API uses the database read-only for a permissive word match. A missing
-match does not reject a word because valid Klingon forms may contain prefixes
-and suffixes.
+Both backends use the database read-only. Exactly two Klingon letters after
+normalization require a dictionary match on the original spelling. Longer
+forms are checked for syntax and may pass without a dictionary match.

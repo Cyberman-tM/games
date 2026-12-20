@@ -49,9 +49,9 @@ Weitere festgehaltene Hinweise:
 - Als bekannte Canon-Ausnahmen sind `qIrq` und `pIqarD` dokumentiert; beide
   sind klingonische Formen nichtklingonischer Namen.
 
-Diese Notizen dienen später als mögliche Grundlage für Silben- und
-Wortvalidierung. Sie ersetzen weder ein Wörterbuch noch die noch zu
-beschließenden Spielregeln.
+Die [klingonische Wortprüfung](klingon-word-validation-proposal.md)
+beschreibt, welche Regeln das Spiel aus dieser sprachlichen Grundlage
+umsetzt.
 
 ## Konsonantencluster
 

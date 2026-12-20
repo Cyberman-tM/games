@@ -1,7 +1,13 @@
 # Offene Punkte
 
 - Mehrbrowser-Abnahmetest gegen die veröffentlichte API fehlt.
-- Teilnehmerkennung ist nicht gegen Übernahme geschützt; für öffentlichen Betrieb braucht es ein Session-Token oder andere Zugriffskontrolle.
+- Rejoin und Umgang mit Offline-Spielern in der Zugfolge bleiben offen.
+  Neue Teilnehmer treten einer laufenden Partie als Zuschauer bei.
+  Aktuell zählt die Platzprüfung nur Online-Spieler. Austeilung und
+  Zugfolge berücksichtigen auch Offline-Spieler, die den Raum noch nicht
+  verlassen haben.
+- Zurückgestellt: Wiederherstellung nach Teilausfällen beim getrennten
+  Speichern von Raum, Hand und Historie in Azure.
 - Aufräumen veralteter Teilnehmer und Räume ist noch nicht automatisiert.
 - Rate-Limits und Missbrauchsschutz fehlen.
 - Die LandingPage lädt Länderflaggen von FlagCDN und die Klingonenflagge von Wikimedia Commons; für eine vollständig unabhängige Auslieferung könnten diese Assets später lokal übernommen werden.

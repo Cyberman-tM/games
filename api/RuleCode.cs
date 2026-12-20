@@ -1,7 +1,7 @@
 namespace KlingonGames.Api;
 
-public readonly record struct RuleCodeValue(int GameId, int SchemaVersion, int Payload);
-public enum WordValidationScope
+public readonly record struct RuleCodeValue(int GameId, int SchemaVersion, long Payload);
+public enum ScoringScope
 {
     NewOwnTiles = 0,
     NewOwnTilesAndStarter = 1,
@@ -25,64 +25,77 @@ public enum BoardMultiplierSet
     Reserved = 7
 }
 
-public readonly record struct RuleOptions(int HandSizeOverride, bool AllowMultipleWords, WordValidationScope WordValidationScope, bool RefillHand, bool TurnTimeLimitEnabled, BoardMultiplierSet BoardMultiplierSet);
+public readonly record struct RuleOptions(
+    int HandSizeOverride,
+    bool AllowMultipleWords,
+    ScoringScope ScoringScope,
+    bool RefillHand,
+    int TurnTimeProfile,
+    BoardMultiplierSet BoardMultiplierSet,
+    int TotalTimeProfile,
+    int ScoreTargetProfile,
+    int RoundCountProfile,
+    bool AllPassEndsGame);
 
 public static class RuleCode
 {
     private const string Base64Url = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    private const string GameHex = "0123456789ABCDEF";
-    private const int MaxPayload = (1 << 18) - 1;
+    private const long MaxPayload = (1L << 42) - 1;
 
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 0;
-    public static string Default => Encode(0, CurrentSchemaVersion, 1 << 9);
+    public static string Default => Encode(0, CurrentSchemaVersion, 1L << 12);
 
-    public static string Encode(int gameId, int schemaVersion, int payload)
+    public static string Encode(int gameId, int schemaVersion, long payload)
     {
         if (gameId is < 0 or > 14) throw new ArgumentOutOfRangeException(nameof(gameId));
-        if (schemaVersion is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(schemaVersion));
+        if (schemaVersion is < 0 or > 15) throw new ArgumentOutOfRangeException(nameof(schemaVersion));
         if (payload is < 0 or > MaxPayload) throw new ArgumentOutOfRangeException(nameof(payload));
         var checksum = Checksum(gameId, schemaVersion, payload);
-        var body = (schemaVersion << 22) | (payload << 4) | checksum;
-        return $"{GameHex[gameId]}{Base64Url[(body >> 18) & 63]}{Base64Url[(body >> 12) & 63]}{Base64Url[(body >> 6) & 63]}{Base64Url[body & 63]}";
+        ulong body = ((ulong)schemaVersion << 50) | ((ulong)payload << 8) | (uint)checksum;
+        return string.Concat(Enumerable.Range(0, 9).Select(index => Base64Url[(int)((body >> (48 - index * 6)) & 63)]));
     }
 
     public static bool TryDecode(string? code, out RuleCodeValue value)
     {
         value = default;
-        if (string.IsNullOrWhiteSpace(code) || code.Trim().Length != 5) return false;
+        if (string.IsNullOrWhiteSpace(code) || code.Trim().Length != 9) return false;
         code = code.Trim();
-        var gameId = GameHex.IndexOf(char.ToUpperInvariant(code[0]));
-        if (gameId < 0 || gameId == ExtendedGameId) return false;
-        var body = 0;
-        for (var index = 1; index < code.Length; index++)
+        ulong body = 0;
+        foreach (var character in code)
         {
-            var digit = Base64Url.IndexOf(code[index]);
+            var digit = Base64Url.IndexOf(character);
             if (digit < 0) return false;
-            body = (body << 6) | digit;
+            body = (body << 6) | (uint)digit;
         }
-        var schemaVersion = (body >> 22) & 3;
-        var payload = (body >> 4) & MaxPayload;
-        if ((body & 15) != Checksum(gameId, schemaVersion, payload)) return false;
+        var schemaVersion = (int)((body >> 50) & 15);
+        var payload = (long)((body >> 8) & (ulong)MaxPayload);
+        var gameId = (int)(payload & 15);
+        if (gameId == ExtendedGameId || schemaVersion != CurrentSchemaVersion) return false;
+        if ((body & 255) != (ulong)Checksum(gameId, schemaVersion, payload)) return false;
         value = new RuleCodeValue(gameId, schemaVersion, payload);
         return true;
     }
 
-    // Vorläufige Kategorie: Ressourcen/Steine. Bit 9 aktiviert das Auffüllen der Hand aus dem gemeinsamen Pool.
-    // Bit 10 markiert, dass ein Zugzeitlimit aktiv ist; die konkrete Dauer steht separat im Raumstatus.
-    // Kommt später: Bits 11-13 wählen den Brett-/Punkte-Multiplikatorsatz:
-    // 0 keine Spezialbereiche, 1-5 vordefinierte Sätze, 6 Spielführer definiert
-    // Bereiche und Nutzungsart, 7 reserviert. Die Nutzungsart ist Bestandteil
-    // des jeweiligen Satzes und wird nicht separat codiert.
     public static RuleOptions Options(RuleCodeValue rules)
     {
-        var additionalTiles = rules.Payload & 15;
-        return new(additionalTiles == 0 ? 0 : additionalTiles + 1, (rules.Payload & 16) != 0, (WordValidationScope)((rules.Payload >> 5) & 7), (rules.Payload & (1 << 9)) != 0, (rules.Payload & (1 << 10)) != 0, (BoardMultiplierSet)((rules.Payload >> 11) & 7));
+        var additionalTiles = (int)((rules.Payload >> 4) & 15);
+        return new(
+            additionalTiles == 0 ? 0 : additionalTiles + 1,
+            (rules.Payload & (1L << 8)) != 0,
+            (ScoringScope)((rules.Payload >> 9) & 7),
+            (rules.Payload & (1L << 12)) != 0,
+            (int)((rules.Payload >> 13) & 7),
+            (BoardMultiplierSet)((rules.Payload >> 16) & 7),
+            (int)((rules.Payload >> 19) & 7),
+            (int)((rules.Payload >> 22) & 7),
+            (int)((rules.Payload >> 25) & 7),
+            (rules.Payload & (1L << 28)) != 0);
     }
 
-    private static int Checksum(int gameId, int schemaVersion, int payload)
+    private static int Checksum(int gameId, int schemaVersion, long payload)
     {
-        var value = (payload ^ (payload >> 7) ^ (payload >> 13) ^ (gameId * 5) ^ (schemaVersion * 11)) & 15;
-        return value;
+        var value = payload ^ (payload >> 8) ^ (payload >> 16) ^ (payload >> 24) ^ (payload >> 32) ^ (gameId * 0x5D) ^ (schemaVersion * 0xA7);
+        return (int)(value & 255);
     }
 }

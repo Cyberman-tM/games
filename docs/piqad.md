@@ -15,7 +15,9 @@ gh  → g
 ng  → f
 ```
 
-Danach folgen die Einzelzeichen gemäß der KApIqaDRoman-Zuordnung. Beispielsweise wird `Qapla'` zu `qaplz` und `tlhIngan` zu `xifan`. Deutsche, englische oder sonstige nicht-klingonische Texte werden nicht mit der pIqaD-Schrift formatiert.
+Danach folgen die Einzelzeichen gemäß der KApIqaDRoman-Zuordnung.
+`Qapla'` wird zu `qaplaz` und `tlhIngan` zu `xifan`. Deutsche und
+englische UI-Texte bleiben in normaler Schrift.
 
 ```css
 @font-face {
