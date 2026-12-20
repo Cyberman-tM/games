@@ -14,8 +14,9 @@ nach Beitrittsreihenfolge erhält zusätzlich den Starterwürfel `00`, in der
 Vorschau mit `ch`. Verlässt er den Warteraum, erhält der nächste Spieler in
 Beitrittsreihenfolge den Starterwürfel. Zuschauer sehen das leere
 Vorschaufeld. Das Raster umfasst 13 Spalten und sieben Reihen und
-passt sich in voller Breite an die Ansicht an. Spielfläche und Felder
-verwenden die Farben des Scrabble-Bretts. Benachbarte Rauten berühren
+passt sich in voller Breite an die Ansicht an. Jede zweite Raute ist
+leicht dunkler eingefärbt. Die Töne basieren auf dem Scrabble-Brett.
+Benachbarte Rauten berühren
 sich an ihren Spitzen. Ein Würfel lässt sich ziehen oder anklicken und auf
 ein freies Feld setzen. Das gilt auch für das Umsetzen auf dem Brett und
 das Zurücklegen auf einen freien Ablageplatz.

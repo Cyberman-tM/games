@@ -1126,15 +1126,23 @@ async function selectGame(event) {
 }
 async function startRound() {
   if (!session) return;
+  const current = session;
+  const run = sessionRun;
   const button = $('startRound');
   if (button) button.disabled = true;
   try {
-    const run = sessionRun;
-    const state = await call(`/api/rooms/${session.roomCode}/start`, {method:'POST'}, session);
+    const state = await call(`/api/rooms/${current.roomCode}/start`, {method:'POST'}, current);
     await applyRoomState(state, run);
+    if (run === sessionRun) setError('', true);
   } catch (error) {
-    if (button) button.disabled = false;
-    fail(error);
+    if (run !== sessionRun) return;
+    if (button) button.disabled = session?.state?.gameStatus !== 'waiting';
+    if (current.state.gameKey === 'dice' && error.message === 'game_not_ready') {
+      setError(uiText('Der Dice-Partiestart ist auf dem verbundenen Server noch nicht verfügbar.',
+        'Starting Scrabble Dice is not available on the connected server yet.'), true);
+      return;
+    }
+    fail(error, run);
   }
 }
 async function endGame() {

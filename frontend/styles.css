@@ -43,6 +43,10 @@
   padding: .3rem;
   border: 1px solid var(--line);
   border-radius: .35rem;
+  background: color-mix(in srgb, var(--board-background) 96%, var(--line));
+}
+.dice-grid > .dice-slot:nth-child(even) {
+  --dice-field-background: color-mix(in srgb, var(--board-field-background) 92%, var(--line));
 }
 @media (max-width: 700px) {
   .game-room:has(.dice-board) { grid-template-columns: minmax(0, 1fr); }
@@ -66,12 +70,14 @@
   position: absolute;
   inset: 14.645%;
   border: 1px solid var(--line);
-  background: var(--board-field-background);
+  background: var(--dice-field-background, var(--board-field-background));
   box-shadow: inset 0 .18rem .2rem #53657255;
   transform: rotate(45deg);
   pointer-events: none;
 }
-.dice-selection .dice-target:not(:disabled)::before { background: var(--board-active-field); }
+.dice-selection .dice-target:not(:disabled)::before {
+  background: color-mix(in srgb, var(--dice-field-background, var(--board-field-background)) 55%, var(--board-active-field));
+}
 .dice-slot > .dice-drop-target::before,
 .dice-slot > .dice-target:focus-visible::before { border-color: var(--red); }
 .dice-rack {
