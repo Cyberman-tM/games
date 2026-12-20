@@ -11,7 +11,7 @@ Wertung sind in Vorbereitung.
 
 Spieler erhalten zwei Beispielwürfel auf ihrer Ablage. Der erste Spieler
 nach Beitrittsreihenfolge erhält zusätzlich den Starterwürfel `00`, in der
-Vorschau mit `ch`. Verlässt er den Raum, erhält der nächste Spieler in
+Vorschau mit `ch`. Verlässt er den Warteraum, erhält der nächste Spieler in
 Beitrittsreihenfolge den Starterwürfel. Zuschauer sehen das leere
 Vorschaufeld. Das Raster umfasst 13 Spalten und sieben Reihen und
 passt sich in voller Breite an die Ansicht an. Spielfläche und Felder
@@ -115,6 +115,18 @@ Punkte.
 
 Ein neuer Raum kann über das Feld **Regelcode** auch direkt mit
 `AAAAAAAFc` als Scrabble-Dice-Raum erstellt werden.
+
+## Partie starten und Regeln festschreiben
+
+Der Spielführer prüft das Regelset im Regelpanel und wählt unter
+**Spielführung → Partie starten**. Damit wird die Partie aktiv und ihr
+Regelcode festgeschrieben. Derzeit ist der Dice-Standardcode das verfügbare
+Regelset. Der Server legt den ersten Zug und den Starterwürfel beim Start
+anhand der Beitrittsreihenfolge fest. Die Vorschau zeigt an, wer am Zug ist.
+
+Während der Partie bleibt der Spieltyp gesperrt. Der Spielführer kann
+die Partie beenden und anschließend den Spieltyp wechseln. Die Würfel
+bleiben in dieser Ausbaustufe eine lokale Vorschau.
 
 ## Technischer Stand
 

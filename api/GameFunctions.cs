@@ -139,37 +139,50 @@ public sealed class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
-        if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
+        var dice = RoomGameKey(room) == "dice";
         var tileSet = ResolveTileSet(room);
-        if (tileSet is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
-        room["RoundStarted"] = true;
-        room["LastActivityAt"] = DateTimeOffset.UtcNow;
-        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
-        catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
+        if (dice ? StoredRulesCode(room) != RuleCode.DiceDefault : tileSet is null)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        if (!dice)
+        {
+            room["RoundStarted"] = true;
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
+            try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+            catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
+        }
         var players = new List<TableEntity>();
         await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) players.Add(participant);
-        // The first room update above changed the ETag. Reload before applying
-        // the turn owner so the no-starter path does not write with a stale ETag.
-        room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+        // Scrabble's reservation changed the ETag before its hands are dealt.
+        if (!dice) room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
         var playersInJoinOrder = players.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).ToArray();
         room["CurrentTurnParticipantId"] = playersInJoinOrder.FirstOrDefault()?.RowKey ?? "";
-        var bag = CreateBag(tileSet);
-        if (GetInitialHandShortage(tileSet, playersInJoinOrder.Length) is { } shortage)
+        if (dice)
         {
-            room["InitialHandRequiredTiles"] = shortage.RequiredTiles;
-            room["InitialHandAvailableTiles"] = shortage.AvailableTiles;
+            room["StarterDieParticipantId"] = Text(room, "CurrentTurnParticipantId") ?? "";
         }
-        foreach (var participant in playersInJoinOrder)
+        else if (tileSet is not null)
         {
-            await StoreHand(participant, DrawHand(bag, tileSet.HandSize), Text(room, "GameId"));
+            var bag = CreateBag(tileSet);
+            if (GetInitialHandShortage(tileSet, playersInJoinOrder.Length) is { } shortage)
+            {
+                room["InitialHandRequiredTiles"] = shortage.RequiredTiles;
+                room["InitialHandAvailableTiles"] = shortage.AvailableTiles;
+            }
+            foreach (var participant in playersInJoinOrder)
+            {
+                await StoreHand(participant, DrawHand(bag, tileSet.HandSize), Text(room, "GameId"));
+            }
+            room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
         }
-        room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
+        var startedAt = DateTimeOffset.UtcNow;
+        room["RoundStarted"] = true;
         room["GameStatus"] = "active";
-        room["StartedAt"] = DateTimeOffset.UtcNow;
-        SetTurnDeadline(room, DateTimeOffset.UtcNow);
+        room["StartedAt"] = startedAt;
+        room["LastActivityAt"] = startedAt;
+        SetTurnDeadline(room, startedAt);
         var starterJson = Text(room, "StarterJson");
-        if (!string.IsNullOrWhiteSpace(starterJson))
+        if (!dice && !string.IsNullOrWhiteSpace(starterJson))
         {
             using var starterDocument = JsonDocument.Parse(starterJson);
             var starterData = JsonSerializer.SerializeToElement(new { word = starterDocument.RootElement.GetProperty("word").GetString(), points = 0, tiles = starterDocument.RootElement.GetProperty("tiles") }, JsonOptions);
@@ -276,7 +289,7 @@ public sealed class GameFunctions
         room["RulesCode"] = input.GameKey == "dice" ? RuleCode.DiceDefault : RuleCode.Default;
         room["TurnTimeLimitSeconds"] = 0;
         foreach (var field in new[] { "StarterJson", "BagJson", "CurrentTurnParticipantId", "TurnDeadline", "StartedAt",
-                     "InitialHandRequiredTiles", "InitialHandAvailableTiles", "LastRoll", "LastRoller" })
+                     "InitialHandRequiredTiles", "InitialHandAvailableTiles", "LastRoll", "LastRoller", "StarterDieParticipantId" })
             room.Remove(field);
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
@@ -760,6 +773,7 @@ public sealed class GameFunctions
         }
         var list = new List<ParticipantDto>();
         var gameKey = RoomGameKey(room);
+        var gameStatus = GameStatus(room);
         string? starterDieParticipantId = null;
         var earliestJoin = DateTimeOffset.MaxValue;
         await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
@@ -769,7 +783,7 @@ public sealed class GameFunctions
             var score = scores.GetValueOrDefault(p.RowKey);
             var role = Text(p, "Role");
             list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", role ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile, score.Total, score.LastWord));
-            if (gameKey == "dice" && role == "player")
+            if (gameKey == "dice" && gameStatus == "waiting" && role == "player")
             {
                 var joinedAt = p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue;
                 if (starterDieParticipantId is null || joinedAt < earliestJoin)
@@ -779,11 +793,15 @@ public sealed class GameFunctions
                 }
             }
         }
+        if (gameKey == "dice" && gameStatus != "waiting")
+        {
+            var starterId = Text(room, "StarterDieParticipantId");
+            starterDieParticipantId = list.Any(participant => participant.Id == starterId) ? starterId : null;
+        }
         var lastRoll = room.TryGetValue("LastRoll", out var value) ? value switch { int i => i, long l => (int)l, _ => (int?)null } : null;
         JsonElement? starter = null;
         var starterJson = Text(room, "StarterJson");
         if (!string.IsNullOrWhiteSpace(starterJson)) using (var document = JsonDocument.Parse(starterJson)) starter = document.RootElement.Clone();
-        var gameStatus = GameStatus(room);
         InitialHandShortageDto? shortage = null;
         if (gameStatus == "waiting" && ResolveTileSet(room) is { } tileSet)
             shortage = GetInitialHandShortage(tileSet, list.Count(participant => participant.Role == "player"));

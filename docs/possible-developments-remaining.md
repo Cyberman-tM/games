@@ -7,7 +7,6 @@ und ihre noch offenen Entscheidungen stehen in den
 ## Spiele und Regeln
 
 - Scrabble und Scrabble Dice als getrennte Spielvarianten.
-- Boggle als eigene geplante Spielvariante beziehungsweise gleicher-Würfel-Spielmodus.
 - Bei Dice viele kurze Runden; in einer typischen Runde mit vier Spielern kommt jeder Spieler genau einmal dran.
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
 - [Automatische Spielenden und offene Wertungsfragen](scrabble-rules.md#beschlossene-oder-vorbereitete-spielenden).
@@ -15,6 +14,18 @@ und ihre noch offenen Entscheidungen stehen in den
 - Reststeine als optionale Spielhilfe anzeigen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
 - Unterbrochene Partien später fortsetzen.
+
+### Boggle
+
+Für Boggle werden die [Scrabble-Dice-Würfel](scrabble-dice.md) fest
+vorgelegt. Alle Spieler beginnen mit derselben Anordnung. Jeder Spieler
+kann die Würfel in seiner eigenen Ansicht drehen und damit pro Würfel
+zwischen Konsonant und Vokal wechseln. Die Änderungen gelten nur für
+diesen Spieler.
+
+Ein Spieler markiert ein Wort, indem er die Würfel in Buchstabenreihenfolge
+anklickt. Anschließend fügt er das markierte Wort seinem persönlichen
+Wortpool hinzu.
 
 ### Benannte Regelsets
 

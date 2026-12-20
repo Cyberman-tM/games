@@ -110,7 +110,7 @@ Daten im Arbeitsspeicher.
 | --- | --- |
 | `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | Der Spielführer setzt vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
-| `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Scrabble-Spiel, verteilt die Hände und aktiviert den ersten Zug. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice legt er die Zuordnung des Starterwürfels fest. Antwort ist der Raumzustand. |
 | `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |
 | `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug. |
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet die aktive Partie. Antwort ist der Raumzustand. |
@@ -122,13 +122,15 @@ Wert von einer bis sechzig Minuten an. Bei Raumerstellung, fehlendem Wert
 oder dem API-Wert `0` gilt für dieses Profil eine Minute.
 
 Spielkennung `1` und Standardcode `AAAAAAAFc` gehören zu Scrabble Dice.
-Der Spieltyp kann ausgewählt werden. Start, Starterwort, Züge und Würfeln
-antworten in diesem Modus vorerst mit `409 game_not_ready`.
+Start und manuelles Ende sind verfügbar. Starterwort, Züge und Würfeln
+antworten in diesem Modus mit `409 game_not_ready`.
 Die [Dice-Vorschau](docs/scrabble-dice.md#bedienung-der-vorschau) verwaltet
 Beispielwürfel und Platzierungen lokal im Browser.
 `state.starterDieParticipantId` benennt in Scrabble Dice den ersten
 Spieler in Beitrittsreihenfolge. Dessen Vorschau enthält den Starterwürfel.
-Ohne Spieler oder bei einem anderen Spieltyp ist das Feld `null`.
+Beim Start speichert der Server diese Zuordnung für die Partie. Verlässt
+der Empfänger die laufende Partie, ist das Feld `null`. Bei einem
+anderen Spieltyp ist es ebenfalls `null`.
 
 Der lokale Testserver prüft abgelaufene Deadlines unter anderem im
 Sekundentakt. Azure prüft sie bei einer authentifizierten Anfrage an

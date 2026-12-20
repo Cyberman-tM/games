@@ -18,6 +18,7 @@ function renderDicePreview(board, state, participantId, language) {
   }
   preview.setLanguage(language);
   preview.setStarterDie(canMove && state.starterDieParticipantId === participantId);
+  preview.setStatus(state);
 }
 
 function createDicePreview(canMove) {
@@ -25,14 +26,13 @@ function createDicePreview(canMove) {
   element.className = 'dice-preview';
   element.innerHTML = `
     <div class="dice-grid" role="group"></div>
-    <div class="dice-preview-tools" hidden>
+    <div class="dice-preview-tools">
       <div class="dice-rack" role="group"></div>
       <button class="dice-rotate" type="button" disabled></button>
-      <span class="dice-preview-label"></span>
+      <span class="dice-preview-label" role="status"></span>
     </div>`;
   const grid = element.querySelector('.dice-grid');
   const rack = element.querySelector('.dice-rack');
-  const tools = element.querySelector('.dice-preview-tools');
   const rotate = element.querySelector('.dice-rotate');
   const status = element.querySelector('.dice-preview-label');
   const gridTargets = [];
@@ -41,7 +41,7 @@ function createDicePreview(canMove) {
   let selected = null;
   let starterDie = null;
   let dragTarget = null;
-  tools.hidden = !canMove;
+  rack.hidden = rotate.hidden = !canMove;
   grid.style.setProperty('--dice-columns', dicePreviewColumns);
 
   function createSlot(parent, targets) {
@@ -126,7 +126,6 @@ function createDicePreview(canMove) {
     grid.setAttribute('aria-label', en ? 'Scrabble Dice board' : 'Scrabble-Dice-Spielfeld');
     rack.setAttribute('aria-label', en ? 'Dice rack' : 'Würfelablage');
     rotate.textContent = en ? 'Rotate die' : 'Würfel drehen';
-    status.textContent = en ? 'Local preview' : 'Lokale Vorschau';
     gridTargets.forEach((target, index) => {
       const row = Math.floor(index / dicePreviewColumns) + 1;
       const column = index % dicePreviewColumns + 1;
@@ -134,6 +133,19 @@ function createDicePreview(canMove) {
     });
     labelRackTargets();
     element.querySelectorAll('.dice-die').forEach(diceLabel);
+  }
+
+  function setStatus(state) {
+    const en = language === 'en';
+    const currentPlayer = state.participants.find(player => player.id === state.currentTurnParticipantId);
+    const previewLabel = en ? 'Local preview' : 'Lokale Vorschau';
+    let gameLabel = en ? 'Waiting for start' : 'Wartet auf den Start';
+    if (state.gameStatus === 'ended') gameLabel = en ? 'Game ended' : 'Partie beendet';
+    if (state.gameStatus === 'active') gameLabel = currentPlayer
+      ? (en ? `Current turn: ${currentPlayer.displayName}` : `Am Zug: ${currentPlayer.displayName}`)
+      : (en ? 'Game started' : 'Partie gestartet');
+    const text = `${gameLabel} · ${previewLabel}`;
+    if (status.textContent !== text) status.textContent = text;
   }
 
   function rotateDie(die) {
@@ -243,5 +255,5 @@ function createDicePreview(canMove) {
     select(null);
   });
 
-  return {element, setLanguage, setStarterDie};
+  return {element, setLanguage, setStarterDie, setStatus};
 }

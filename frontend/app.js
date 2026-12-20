@@ -430,7 +430,8 @@ function applyGeneratedLanguage() {
   const text = (element, de, english) => { if (element) element.textContent = uiText(de, english); };
   text($('checkTurn'), 'Zug prüfen', 'Check move');
   text($('endTurn'), 'Zug beenden', 'End turn');
-  text($('startRound'), 'Runde starten', 'Start round');
+  if (session?.state?.gameKey === 'dice') text($('startRound'), 'Partie starten', 'Start game');
+  else text($('startRound'), 'Runde starten', 'Start round');
   text($('endGame'), 'Partie beenden', 'End game');
   text($('leaderActions')?.querySelector('h2'), 'Spielführung', 'Game management');
   if (session?.state?.starter) text($('setStarter'), 'Starterstein ändern', 'Change starter tile');
@@ -810,7 +811,7 @@ async function applyRoomState(next, run) {
   if (!current || run !== sessionRun || next.version <= current.state.version) return;
   const isPlayer = next.participants.some(player => player.id === current.participantId && player.role === 'player');
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
-  const hand = isPlayer && next.gameStatus === 'active' && (newGame || !current.hand?.granted)
+  const hand = isPlayer && next.gameKey !== 'dice' && next.gameStatus === 'active' && (newGame || !current.hand?.granted)
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
     : null;
   if (!session || run !== sessionRun || next.version <= session.state.version) return;
@@ -1048,15 +1049,13 @@ function show(state) {
   updateRulesPanel(state);
   updateRulesToggleLabel();
   iconifyCopyButtons();
-  $('leaderActions').hidden = !isLeader || dice;
-  $('startRound').hidden = dice;
+  $('leaderActions').hidden = !isLeader;
   $('startRound').disabled = state.gameStatus !== 'waiting';
   const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
   $('setStarter').hidden = dice;
   $('setStarter').textContent = $('uiLanguage').value==='en' ? (state.starter ? 'Change starter tile' : 'Set starter tile') : (state.starter ? 'Starterstein ändern' : 'Starterstein setzen');
   $('setStarter').disabled = state.gameStatus !== 'waiting' || starterSet;
   $('endGame').disabled = state.gameStatus !== 'active';
-  $('endGame').hidden = dice;
   updateTurnButton();
   requestAnimationFrame(syncFeedHeight);
   const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
@@ -1088,7 +1087,9 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
     const rulesCode = $('rulesCode')?.value.trim() || '';
     const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName, rulesCode})}, null);
     const joinedRole = nextSession.state.participants.find(participant => participant.id === nextSession.participantId)?.role;
-    const hand = joinedRole === 'player' ? await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession) : null;
+    const hand = joinedRole === 'player' && nextSession.state.gameKey !== 'dice'
+      ? await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
+      : null;
     session = {...nextSession, hand};
     $('setup').hidden=true; $('room').hidden=false; document.querySelector('main').classList.add('game-room-active'); $('roll').disabled = joinedRole !== 'player';
     setError(''); show(session.state);

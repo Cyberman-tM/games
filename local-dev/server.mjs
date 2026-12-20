@@ -169,6 +169,7 @@ function buildBoard(history) {
 function state(room) {
   const history = room.history.slice(room.gameHistoryStart);
   const players = playersInJoinOrder(room);
+  const starterDieParticipantId = room.gameStatus === 'waiting' ? players[0]?.id : room.starterDieParticipantId;
   const boardTiles = [...buildBoard(history).values()].map(({tile, type, sequence}) => ({
     row:tile.row, column:tile.column, consonant:tile.consonant, face:tile.face,
     sequence, isStarter:type === 'starter'
@@ -193,7 +194,7 @@ function state(room) {
     startedAt:room.startedAt ? new Date(room.startedAt).toISOString() : null,
     remainingTiles:Array.isArray(room.bag) ? room.bag.length : null, starter:room.starter ?? null,
     boardTiles, comments:room.comments.slice(-100), history:history.slice(-200),
-    starterDieParticipantId:room.gameKey === 'dice' ? players[0]?.id ?? null : null,
+    starterDieParticipantId:room.gameKey === 'dice' && room.participants.has(starterDieParticipantId) ? starterDieParticipantId : null,
     initialHandShortage:room.gameStatus === 'waiting' && room.gameKey === 'scrabble'
       ? getInitialHandShortage(resolveTileSet(room.rulesCode), players.length)
       : room.initialHandShortage ?? null
@@ -271,7 +272,7 @@ const server = http.createServer(async (req,res) => {
           gameKey, gameId:crypto.randomUUID(), gameStatus:'waiting', roundStarted:false,
           rulesCode:gameKey === 'dice' ? diceRuleCode : ruleCodeDefault,
           turnTimeLimitSeconds:0, turnDeadline:null, startedAt:null, currentTurnParticipantId:null,
-          lastRoll:null, lastRoller:null, starter:null, bag:null, initialHandShortage:null,
+          lastRoll:null, lastRoller:null, starter:null, starterDieParticipantId:null, bag:null, initialHandShortage:null,
           gameHistoryStart:room.history.length, version:room.version+1
         });
         for (const player of playersInJoinOrder(room)) {
@@ -298,23 +299,27 @@ const server = http.createServer(async (req,res) => {
       if (req.method === 'POST' && parts[3] === 'start') {
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
         if (room.roundStarted) return error(res,409,'round_already_started');
-        if (room.gameKey === 'dice') return error(res,409,'game_not_ready');
+        const dice = room.gameKey === 'dice';
         const tileSet = resolveTileSet(room.rulesCode);
-        if (!tileSet) return error(res,400,'invalid_rules_code');
+        if (dice ? room.rulesCode !== diceRuleCode : !tileSet) return error(res,400,'invalid_rules_code');
         const players = playersInJoinOrder(room);
-        room.initialHandShortage = getInitialHandShortage(tileSet, players.length);
-        const bag = createBag(tileSet);
-        for (const player of players) {
-          player.hand = drawHand(bag, tileSet.handSize);
-          player.handGranted = true;
-        }
-        room.bag = bag;
         room.currentTurnParticipantId = players[0]?.id ?? null;
+        if (dice) {
+          room.starterDieParticipantId = room.currentTurnParticipantId;
+        } else {
+          room.initialHandShortage = getInitialHandShortage(tileSet, players.length);
+          const bag = createBag(tileSet);
+          for (const player of players) {
+            player.hand = drawHand(bag, tileSet.handSize);
+            player.handGranted = true;
+          }
+          room.bag = bag;
+        }
         room.startedAt = now();
         room.roundStarted = true;
         setTurnDeadline(room);
         room.gameStatus = 'active';
-        if (room.starter) {
+        if (!dice && room.starter) {
           room.history.push({sequence:room.history.length+1,type:'starter',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{word:room.starter.word,points:0,tiles:room.starter.tiles,dictionary:room.starter.dictionary}});
           room.starter = null;
         }

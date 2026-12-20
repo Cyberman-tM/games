@@ -2,9 +2,9 @@
 
 [Klingonisches Scrabble](scrabble-rules.md) ist spielbar.
 [Scrabble Dice](scrabble-dice.md) ist als eigener Spieltyp mit einer lokalen
-Vorschau für drehbare und bewegliche Würfel verfügbar. Der Dice-Spielablauf
-und Boggle stehen unter den
-[möglichen Entwicklungen](possible-developments-remaining.md).
+Vorschau für drehbare und bewegliche Würfel verfügbar. Die Ideen zu
+[Boggle](possible-developments-remaining.md#boggle) stehen in den
+Entwicklungsnotizen.
 
 - [Scrabble-Regeln](scrabble-rules.md) beschreiben den Spielablauf,
   die Punktewertung, die Steinverteilung und die geplanten Spielenden.
