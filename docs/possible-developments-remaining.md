@@ -1,13 +1,13 @@
 # Mögliche zukünftige Entwicklungen
 
-Diese Liste sammelt Ideen für spätere Ausbaustufen. Aktuelle Scrabble-Regeln
-und ihre noch offenen Entscheidungen stehen in den
-[Scrabble-Regeln](scrabble-rules.md).
+Diese Liste sammelt Ideen für spätere Ausbaustufen. Aktuelle Regeln und
+offene Entscheidungen stehen in den Spielbeschreibungen für
+[Scrabble](scrabble-rules.md) und [Scrabble Dice](scrabble-dice.md).
 
 ## Spiele und Regeln
 
-- Scrabble und Scrabble Dice als getrennte Spielvarianten.
-- Bei Dice viele kurze Runden; in einer typischen Runde mit vier Spielern kommt jeder Spieler genau einmal dran.
+- Bei Scrabble Dice einen Würfel mit Trefoil-Seite erneut würfeln können.
+- Automatisches Partieende bei Scrabble Dice über ein einstellbares Punkteziel.
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
 - [Automatische Spielenden und offene Wertungsfragen](scrabble-rules.md#beschlossene-oder-vorbereitete-spielenden).
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
@@ -139,21 +139,20 @@ Wortpool hinzu.
 
 ### Zug- und Wort-Historie
 
-- Historie anzeigen, wer welches Wort gelegt hat.
-- Für jeden Zug Wort, Übersetzung, Punkte, Spieler und Runde anzeigen.
+- Die vorhandene Historie mit Wörtern, Punkten, Spielern und Dice-Runden
+  um Übersetzungen direkt im Verlauf ergänzen.
 - Historie für Zuschauer besonders nützlich machen.
 - Historie, Chat, Wörterbuch und Statistiken einzeln ein- und ausblendbar machen.
 - Auf kleinen Bildschirmen als eigene Ansicht oder ausklappbares Panel anbieten.
 
 ## Bedienkomfort und Layout
 
-- Eigene Spielsteine automatisch sortieren.
-- Spielsteine manuell umsortieren können.
 - Persönlicher Notizbereich für mögliche Wörter.
 - Vollbildmodus.
 - Brett unabhängig vom restlichen Interface vergrößern.
 - Brett drehen oder spiegeln, ohne die Spielkoordinaten zu verändern.
-- Bedienungsanleitung und Regeln jederzeit während der Partie öffnen.
+- Bedienungsanleitung während der Partie öffnen. Das Regelpanel ist
+  bereits verfügbar.
 - Persönliche Einstellungen lokal im Browser speichern.
 - Nicht essentielle Bereiche dauerhaft ausblendbar machen.
 - Präsentationsansicht für Discord-Übertragung oder Beamer.

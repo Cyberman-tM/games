@@ -201,7 +201,7 @@ function buildBoard(history, diceRound) {
 function state(room) {
   const history = room.history.slice(room.gameHistoryStart);
   const players = playersInJoinOrder(room);
-  const starterDieParticipantId = room.gameStatus === 'waiting' ? players[0]?.id : room.starterDieParticipantId;
+  const starterDieParticipantId = room.gameStatus === 'waiting' ? null : room.starterDieParticipantId;
   const boardTiles = [...buildBoard(history, room.diceRound).values()].map(({tile, type, sequence}) => ({
     row:tile.row, column:tile.column, consonant:tile.consonant, face:tile.face,
     sequence, isStarter:type === 'starter', vowel:tile.vowel ?? null, dieId:tile.dieId ?? null
@@ -384,7 +384,7 @@ const server = http.createServer(async (req,res) => {
         return json(res,200,state(room));
       }
       if (req.method === 'GET' && parts[3] === 'hand') {
-        const diceHand = room.diceHands?.get(p.id);
+        const diceHand = room.gameStatus === 'waiting' ? null : room.diceHands?.get(p.id);
         return json(res,200,room.gameKey === 'dice' ? {tiles:diceHand ?? [],granted:Boolean(diceHand)} : hand(p));
       }
       if (req.method === 'POST' && parts[3] === 'actions') {

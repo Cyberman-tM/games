@@ -6,7 +6,9 @@ Spielernamen werden in drei Gruppen geprüft:
 2. `ManagedProfiles` reserviert Namen für serverseitig verwaltete Profile.
 3. `BlockedNames` enthält zusätzliche manuelle Sperren.
 
-`BlockedNames` liegt im privaten Haupt-Storage. Partition Key ist `name`, Row Key ist der SHA-256-Namensschlüssel. Mit `Active=false` kann eine Sperre deaktiviert werden, ohne den Datensatz zu löschen.
+`BlockedNames` liegt im privaten Haupt-Storage. Partition Key ist `name`,
+Row Key ist der SHA-256-Namensschlüssel. Zum Deaktivieren einer Sperre
+`Active` auf die Zeichenfolge `false` in Kleinschreibung setzen.
 
 ## Externe Wortlisten
 

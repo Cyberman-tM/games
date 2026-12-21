@@ -4,9 +4,16 @@
 
 - Raumliste, Raumerstellung und Beitritt als Spieler oder Zuschauer
 - Scrabble-Brett, private Hände, Starterwort, Zugprüfung und Punktewertung
-- Spieltypwechsel zu [Scrabble Dice](docs/scrabble-dice.md) mit eigener
-  Regelkennung, privaten Würfeln, Zugprüfung, Wertung und neuer Austeilung
-  zum Rundenwechsel
+- Spieltypwechsel im Regelpanel durch den Spielführer vor dem Start und
+  nach Partieende
+- Private Würfel bei [Scrabble Dice](docs/scrabble-dice.md) ab dem Start
+  durch den Spielführer. Der zuerst beigetretene Spieler eröffnet die
+  Runde mit dem Starterwürfel. Nach einem Zug pro Spieler leert der Server
+  das Brett und teilt für die nächste Runde neu aus.
+- Beide Spieltypen haben eine separate Ablage, eine Zugmeldung und
+  Schaltflächen für Zugprüfung und Zugende unter dem Brett. Nur Scrabble
+  bietet eine Sortierung. Scrabble Dice bietet stattdessen eine
+  Schaltfläche zum Drehen.
 - Regelbildschirm und kopierbarer neunstelliger Regelcode
 - Raumchat und gemeinsame Zug-Historie
 - Versionsabgleich über Signal und Heartbeat
@@ -15,8 +22,8 @@
 
 Lokal implementiert und gegen Azure deploybar. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
-Spielregeln und offene Regeldetails stehen in den
-[Scrabble-Regeln](docs/scrabble-rules.md).
+Die [Übersicht der Spielregeln](docs/game-rules.md) führt zu beiden
+Spieltypen und ihren offenen Regeldetails.
 
 ## LandingPage / Raumauswahl
 

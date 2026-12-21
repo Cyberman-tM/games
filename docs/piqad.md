@@ -2,9 +2,10 @@
 
 ## Dekorative Darstellung
 
-Für dekorative UI-Elemente verwendet das Projekt lateinischen Klingonisch-Text zusammen mit der Schriftart `KApIqaDRoman`. Der Text bleibt dadurch durchsuchbar und kopierbar.
-
-Die LandingPage bietet dafür eine lokale Umschaltoption. Die Einstellung ist eine reine Darstellungseinstellung und ändert weder gespeicherte Texte noch die Übertragung an das Backend.
+Die pIqaD-Option der LandingPage stellt Seitentitel und Motto in der
+Schriftart `KApIqaDRoman` dar. Beim Kopieren dieser Elemente erhält man
+die Xifan-Hol-Zeichen, die der Font als pIqaD darstellt. Die Einstellung
+bleibt im Browser. Initialen-Avatare haben eine eigene Schriftwahl.
 
 Vor der Darstellung wird klingonischer Text in die Eingabezeichen der verwendeten Schrift umgesetzt. Die Mehrbuchstaben-Zeichen werden zuerst behandelt:
 

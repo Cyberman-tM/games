@@ -1,13 +1,14 @@
 # Technische Entscheidungen
 
-Die [Scrabble-Regeln](docs/scrabble-rules.md) führen die Spielentscheidungen.
+Die [Spielregeln](docs/game-rules.md) führen zu den Entscheidungen für
+Scrabble und Scrabble Dice.
 Das [Regelcode-Format](docs/rule-code-format.md) enthält Bitbelegung und
 Profilwerte. Der [Backend-Vertrag](BACKEND_CONTRACT.md) beschreibt die
 Schnittstelle.
 
 ## Regelentscheidungen festhalten
 
-Eine Spielregel steht verbindlich in den Scrabble-Regeln. Bitwerte und
+Eine Spielregel steht verbindlich in der Doku des jeweiligen Spieltyps. Bitwerte und
 technische Übertragung stehen in den verlinkten Fachdokumenten. Der
 Entwicklungsplan enthält Vorschläge. [Offene Punkte](OPEN_ISSUES.md) enthält
 Lücken und zurückgestellte Arbeiten.
@@ -23,7 +24,9 @@ ihre Ausnahmen existiert.
 Azure Functions verwaltet Räume und Teilnehmer in Table Storage. Azure
 speichert Ereignisse und Kommentare getrennt in Blob Storage. Der
 lokale Testserver nutzt für den Spielzustand den Arbeitsspeicher.
-Azure nutzt ETags für konkurrierende Aktualisierungen.
+Azure nutzt ETags für konkurrierende Aktualisierungen. Bei Scrabble liegen
+die Hände in den Teilnehmerzeilen. Bei Scrabble Dice liegen Hände,
+Zugreihenfolge, Rundennummer und Zugkennung gemeinsam in der Raumzeile.
 
 Der Client fragt den kleinen Signal-Blob mit der Raumversion regelmäßig ab.
 Er lädt bei höherer Version den Raumzustand über die API. Der Heartbeat
@@ -31,8 +34,9 @@ meldet Anwesenheit sowie Versionen und Sequenzen. Die Historie des Servers
 bleibt für alle Clients maßgeblich.
 
 Die Verlaufsliste zeigt höchstens 200 Historienereignisse. Brett und
-Punktestände stehen separat im Raumzustand und bleiben auch beim Neuladen
-vollständig. Der Server leitet sie aus der vollständigen Partiehistorie ab,
+Punktestände stehen separat im Raumzustand. Für das Dice-Brett zählen
+die Züge der aktuellen Runde, für den Punktestand die Züge der ganzen
+Partie. Der Server leitet beides aus der vollständigen Partiehistorie ab,
 die er auch für Zugprüfung und Wertung verwendet. Die Wiederherstellung
 nach Azure-Teilausfällen ist zurückgestellt.
 

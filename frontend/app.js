@@ -13,7 +13,6 @@ let sessionRun = 0;
 let roomListTimer = null;
 let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
-let moveMessage = '';
 let turnRequest = null;
 let savedGravatarHash = null;
 let managedAvatar = null;
@@ -455,8 +454,10 @@ function applyGeneratedLanguage() {
   const move = $('moveMessage');
   if (move) move.placeholder = uiText('Zugmeldung', 'Move message');
   const tileRack = document.querySelector('.tile-rack');
-  tileRack?.setAttribute('aria-label', uiText('Eigene Spielsteine', 'Own tiles'));
-  text(tileRack?.querySelector('h2'), 'Eigene Spielsteine', 'Own tiles');
+  const rackLabel = session?.state?.gameKey === 'dice' ? uiText('Eigene Würfel', 'Own dice') : uiText('Eigene Spielsteine', 'Own tiles');
+  tileRack?.setAttribute('aria-label', rackLabel);
+  const rackHeading = tileRack?.querySelector('h2');
+  if (rackHeading) rackHeading.textContent = rackLabel;
   document.querySelectorAll('.board-row').forEach((row, index) =>
     row.setAttribute('aria-label', uiText(`Brettreihe ${index + 1}`, `Board row ${index + 1}`)));
   document.querySelectorAll('.rack-tile').forEach(updateTileLabel);
@@ -692,9 +693,8 @@ function ensureRackControls() {
   $('rackSort').addEventListener('change', event => sortRack(event.target.value));
 }
 function setMoveMessage(message) {
-  moveMessage = message || '';
-  if ($('moveMessage')) $('moveMessage').value = moveMessage;
-  if ($('diceMoveMessage')) $('diceMoveMessage').textContent = moveMessage;
+  const field = $('moveMessage');
+  if (field) field.value = message || '';
 }
 function sortRack(mode) {
   if (mode === 'points') rackTiles.sort((a, b) => tilePoints(b) - tilePoints(a) || a.consonant.localeCompare(b.consonant));
@@ -1048,6 +1048,7 @@ function show(state) {
   ensureRoomControls();
   ensureLeaderActions();
   ensureTurnActions();
+  ensureRackControls();
   moveLeaveButtonToHeader();
   ensureRulesCodeDisplay();
   ensureRulesPanel();
@@ -1060,7 +1061,8 @@ function show(state) {
   updatePageTitle();
   renderRoomInfo(state);
   $('roll').hidden = true;
-  document.querySelector('.tile-rack').hidden = dice;
+  document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
+  document.querySelector('.rack-slots').hidden = dice;
   $('checkTurn').hidden = $('endTurn').hidden = dice && player?.role !== 'player';
   $('result').classList.toggle('dice-board', dice);
   if (dice) {
@@ -1069,8 +1071,8 @@ function show(state) {
       setMoveMessage('');
       updateTurnButton();
     });
-    $('diceMoveMessage').textContent = moveMessage;
   } else {
+    removeDicePreview($('result'));
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
     renderRemainingTiles(state);
@@ -1121,7 +1123,8 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
     const rulesCode = $('rulesCode')?.value.trim() || '';
     const nextSession = await call(path, {method:'POST', body:JSON.stringify({profile:currentProfile, role, roomName, rulesCode})}, null);
     const joinedRole = nextSession.state.participants.find(participant => participant.id === nextSession.participantId)?.role;
-    const hand = joinedRole === 'player'
+    const waitingForDice = nextSession.state.gameKey === 'dice' && nextSession.state.gameStatus === 'waiting';
+    const hand = joinedRole === 'player' && !waitingForDice
       ? await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
       : null;
     session = {...nextSession, hand};

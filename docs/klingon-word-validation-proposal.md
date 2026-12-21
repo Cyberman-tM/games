@@ -5,7 +5,8 @@ aus Brett und neu gelegten Steinen. Jeder neu gelegte Stein muss zu
 mindestens einem dieser Wörter gehören. Die Wortprüfung verwendet das
 vollständige Wort und ist unabhängig vom
 [Punkteumfang](rule-code-format.md#punkteumfang). Die Prüfung gilt für
-Wortzüge und Starterwörter. Die
+Wortzüge in Scrabble und Scrabble Dice sowie für das Starterwort
+in normalem Scrabble. Die
 [Phonologie-Notizen](klingon-phonology-notes.md) liefern die sprachliche
 Grundlage.
 

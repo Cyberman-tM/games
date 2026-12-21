@@ -45,7 +45,7 @@ Der [Import- und Bereitstellungsablauf](docs/managed-avatars.md) steht separat.
 ## Raumzustand und Synchronisation
 
 `roomLifecycle` beschreibt den Raumlebenszyklus. Der separate `gameStatus`
-wechselt für Scrabble von `waiting` über `active` zu `ended`. `gameKey`
+wechselt in beiden Spieltypen von `waiting` über `active` zu `ended`. `gameKey`
 bezeichnet den Spieltyp und `gameId` das gewählte Spiel im Raum.
 Beim Wechsel des Spieltyps erhält der Raum eine neue `gameId` und den Status
 `waiting`. Der Server lädt den Standardregelcode des gewählten Spiels.
@@ -64,14 +64,17 @@ gibt den aktuellen Raumzustand zurück.
 `currentTurnParticipantId`, `turnTimeLimitSeconds`, `turnDeadline`,
 `startedAt`, `remainingTiles` und den Starterentwurf `starter`. Das
 vollständige belegte Brett steht in `boardTiles`. Jeder Eintrag enthält
-`row`, `column`, `consonant`, `face`, die Ereignisnummer `sequence`
-und `isStarter`. Der Starterentwurf vor dem Start bleibt separat.
+`row`, `column`, `consonant`, `face`, die Ereignisnummer `sequence`,
+`isStarter`, `vowel` und `dieId`. `isStarter` markiert Steine des
+Scrabble-Starterworts. In Scrabble Dice enthält das Brett nur die
+bestätigten Züge der aktuellen Runde. Dort bezeichnet `dieId: "00"`
+den Starterwürfel. Der Starterentwurf vor dem Start bleibt separat.
 `participants` enthält je Teilnehmer `totalPoints` und `lastWordPoints`
 aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
 zuletzt gespeicherten Wortzug dieses Spielers. Passen und Zeitablauf ändern
 diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
 
-`initialHandShortage` ist bei einem Engpass ein Objekt mit `requiredTiles`
+Bei Scrabble ist `initialHandShortage` bei einem Engpass ein Objekt mit `requiredTiles`
 und `availableTiles`, sonst `null`. Die Vorschau im Warteraum berücksichtigt
 alle noch im Raum geführten Spieler, auch wenn sie offline sind. Beim Start
 wird der Bedarf erneut berechnet und ein Engpass für die Partie gespeichert.
@@ -104,12 +107,12 @@ Der Signal-Blob enthält die Raumversion. Historienereignisse verwenden
 das ereignisspezifische Objekt `data`. Der lokale Testserver führt diese
 Daten im Arbeitsspeicher.
 
-## Scrabble
+## Spielaktionen
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
 | `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
-| `POST /rooms/{roomCode}/starter` | Der Spielführer setzt vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
 | `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |
 | `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug. |
@@ -121,41 +124,52 @@ bestimmt die Dauer. Bei Profil `7` nimmt das Regelupdate einen separaten
 Wert von einer bis sechzig Minuten an. Bei Raumerstellung, fehlendem Wert
 oder dem API-Wert `0` gilt für dieses Profil eine Minute.
 
-Spielkennung `1` und Standardcode `AAAAAAAFc` gehören zu Scrabble Dice.
-Start, Zugprüfung, Zugende und manuelles Spielende sind verfügbar.
-Starterwort und der Würfel-Endpunkt `/roll` antworten weiterhin mit
-`409 game_not_ready`. Die [Dice-Bedienung](docs/scrabble-dice.md#würfel-bedienen)
-verwendet Beispielwürfel im Warteraum und private Hände während der Partie.
-
-Beim Austeilen legt der Server pro normalem Würfel einen Konsonanten und
-gegebenenfalls einen Vokal fest. Dice-Handsteine haben zusätzlich zu den
-Scrabble-Feldern `dieId` und `vowel`. Bei der Trefoil-Seite und dem
-Starterwürfel `00` ist `vowel` gleich `null`. Der Server prüft beim Legen,
-ob der gewählte `face` zur ausgeteilten Seite gehört. Die Position liegt
-im Dice-Raster in Reihe 0–6 und Spalte 1–13.
-
-Bei Dice kommt zu `gameId` in `/actions` die aktuelle `diceTurn` des
-Raumzustands. Eine veraltete Kennung ergibt `409 version_conflict`.
-`diceRound` bezeichnet die aktuelle Runde. Nach dem letzten Zug oder
-Passzug der Runde leert der Server das Brett und teilt die Würfel neu aus.
-Der Zugverlauf und die Gesamtpunkte bleiben erhalten.
-`state.starterDieParticipantId` benennt in Scrabble Dice den ersten
-Spieler in Beitrittsreihenfolge. Dessen Vorschau enthält den Starterwürfel.
-Beim Austeilen speichert der Server diese Zuordnung für die Runde. Verlässt
-der Empfänger die laufende Partie, ist das Feld `null`. Bei einem
-anderen Spieltyp ist es ebenfalls `null`.
-
-Der lokale Testserver prüft abgelaufene Deadlines unter anderem im
+Bei Scrabble prüft der lokale Testserver abgelaufene Deadlines unter anderem im
 Sekundentakt. Azure prüft sie bei einer authentifizierten Anfrage an
 `/state`, `/heartbeat` oder `/actions`. Beim Verarbeiten des Ablaufs
 wird der Zug weitergegeben und ein `timeout`-Ereignis mit
 `reason: "time_expired"` und `skippedParticipantId` gespeichert.
 
-Das Starterwort darf höchstens elf klingonische Lautzeichen enthalten.
+Das Scrabble-Starterwort darf höchstens elf klingonische Lautzeichen enthalten.
 Mehrzeichen-Konsonanten zählen als ein Lautzeichen. Beim Start wird der
-Entwurf als Ereignis `starter` mit null Punkten gespeichert. In einem Wortzug
-muss bei belegtem Brett jede zusammenhängende Gruppe neu gelegter Steine
-orthogonal an vorhandene Steine anschließen.
+Entwurf als Ereignis `starter` mit null Punkten gespeichert.
+
+### Scrabble Dice
+
+Spielkennung `1` und der einzige derzeit verfügbare Regelcode `AAAAAAAFc`
+gehören zu Scrabble Dice. Die Endpunkte für Starterwort und `/roll`
+antworten mit `409 game_not_ready`. Für Dice gilt
+`turnTimeLimitSeconds: 0`. `turnDeadline` und `remainingTiles` sind
+`null`. Im Warteraum liefert `/hand` eine leere Liste mit
+`granted: false`. Bei mehr als sechs Spielern in der Teilnehmerliste
+antwortet `/start` mit `409 dice_too_many_players`.
+
+Der Server teilt zwei normale Würfel pro Spieler aus und legt für
+jeden Würfel den Konsonanten und gegebenenfalls den Vokal fest. Die
+Würfel in `/hand` haben zusätzlich `dieId` und `vowel`. Bei der
+Trefoil-Seite und dem Starterwürfel `00` ist `vowel` gleich `null`.
+Der Server prüft beim Legen, ob `face` zur ausgeteilten Seite gehört.
+Das Raster belegt die Reihen 0–6 und die Spalten 1–13.
+
+Bei Dice sendet der Client mit `/actions` zusätzlich die aktuelle
+`diceTurn` aus dem Raumzustand. Eine fehlende oder veraltete Zugkennung
+ergibt `409 version_conflict`. `diceTurn` steigt beim Weitergeben des
+Zugs auch über Rundengrenzen hinweg. `diceRound` bezeichnet die Nummer
+der laufenden Runde, beginnend bei 1. Nach dem letzten Zug oder Passzug
+leert der Server das Brett und teilt die Würfel neu aus. Zugverlauf
+und Gesamtpunkte bleiben erhalten. Die Ereignisse `word` und
+`empty_turn` speichern die Rundennummer in `data.round`.
+
+`state.starterDieParticipantId` hält fest, wer für die jeweilige
+Runde den Starterwürfel erhält. Das ist der erste Spieler in
+Beitrittsreihenfolge. Das Feld ist vor dem ersten Austeilen, nach dem
+Austritt des Empfängers bis zum nächsten Austeilen und bei normalem
+Scrabble `null`.
+
+### Wortzüge und Wertung
+
+In beiden Spieltypen muss bei belegtem Brett jede zusammenhängende
+Gruppe neu gelegter Steine orthogonal an vorhandene Steine anschließen.
 
 Ein Wortzug sendet `type: "validate_turn"` oder `type: "end_turn"` mit
 `payload.tiles`. Der Client sendet außerdem die aktuelle `gameId`, sofern
@@ -184,12 +198,14 @@ Steinfolge in `tiles`. Ein Beispiel für eine Zugprüfung auf leerem Brett:
 `validate_turn` liefert bei Erfolg `valid`, `word`, `words`, `points`
 und `dictionaries`. Die Punktzahl stammt aus der Summe der einzelnen
 Wortwerte gemäß [Punkteumfang](docs/rule-code-format.md#punkteumfang).
-Bei bereits liegenden Steinen bestimmt das ursprüngliche Historienereignis
+Scrabble Dice wertet nur die neu gelegten Buchstaben. Bei Scrabble
+bestimmt das ursprüngliche Historienereignis für bereits liegende Steine
 die Zuordnung zu eigenen Steinen, fremden Steinen oder Startersteinen.
 `end_turn` speichert ein `word`-Ereignis, aktualisiert die Hand
-und gibt den Raumzustand zurück. Bleibt die Hand nach einem Wortzug leer,
-folgt ein `game_end`-Ereignis mit `reason: "hand_emptied"`. Bei aktiver
-Handauffüllung wird zuerst aus dem Vorrat nachgezogen. Wortzug und
+und gibt den Raumzustand zurück. Bei Scrabble folgt ein
+`game_end`-Ereignis mit `reason: "hand_emptied"`, wenn die Hand nach
+einem Wortzug leer bleibt. Bei aktiver Handauffüllung wird zuerst
+aus dem Vorrat nachgezogen. Wortzug und
 Spielende erhöhen die Raumversion zusammen einmal. Bei Spielende ist
 `gameStatus` gleich `ended`. `currentTurnParticipantId` und `turnDeadline`
 sind dann `null`.

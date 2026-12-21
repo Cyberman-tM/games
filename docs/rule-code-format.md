@@ -25,7 +25,10 @@ höchstwertigen Bits. Innerhalb des Gesamtwerts gilt:
 ## Payload
 
 Die aktuell festgelegten Felder belegen 29 der 42 Payload-Bits. Die übrigen
-13 Bits bleiben für spätere Regeln und Siegbedingungen frei.
+13 Bits bleiben für spätere Regeln und Siegbedingungen frei. Die
+Regelprofile in Bits 4–28 beschreiben normales Scrabble. Derzeit
+akzeptieren beide Backends für Scrabble Dice ausschließlich den
+Standardcode `AAAAAAAFc`.
 
 | Payload-Bits | Größe | Bedeutung |
 | --- | ---: | --- |
@@ -77,8 +80,8 @@ betreffenden Worts.
 ### Spielkennung
 
 - `0`: klingonisches Scrabble mit Standardcode `AAAAAEAAQ`
-- `1`: Scrabble Dice mit Standardcode `AAAAAAAFc`. Der Code enthält nur
-  die Spielkennung. Weitere Dice-Regeln und Profile sind in Vorbereitung.
+- `1`: Scrabble Dice mit Standardcode `AAAAAAAFc`. Im Payload ist
+  nur die Spielkennung gesetzt. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 

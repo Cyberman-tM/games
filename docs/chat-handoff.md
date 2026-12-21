@@ -3,24 +3,27 @@
 ## Wo der aktuelle Stand steht
 
 - [Arbeitsanweisungen](../AGENTS.md) gelten für Änderungen und Git.
-- [Scrabble-Regeln](scrabble-rules.md) sind die maßgebliche Spielbeschreibung.
+- [Scrabble-Regeln](scrabble-rules.md) und [Scrabble Dice](scrabble-dice.md)
+  beschreiben den jeweiligen Spieltyp.
 - [Regelcode-Format](rule-code-format.md) enthält Bitbelegung und Profilwerte.
 - [Klingonische Wortprüfung](klingon-word-validation-proposal.md) erklärt
   Lautzählung, Silbenprüfung und Wörterbuchabgleich.
 - [Backend-Vertrag](../BACKEND_CONTRACT.md) beschreibt die Schnittstelle, die
   Frontend, Azure-API und lokaler Testserver gemeinsam verwenden.
-- [Offene Punkte](../OPEN_ISSUES.md) und die offenen Entscheidungen in den
-  Scrabble-Regeln unterscheiden Lücken, geplante Regeln und zurückgestellte Arbeit.
+- [Offene Punkte](../OPEN_ISSUES.md) und die beiden Spielbeschreibungen
+  führen geplante Regeln und zurückgestellte Arbeiten.
 
 ## Stand beim Chatwechsel
 
-Normaler klingonischer Scrabble-Modus. Frontend und Regelpanel sind
-deutsch und englisch verfügbar. Das Panel hat goldene Überschriften,
+Klingonisches Scrabble und Scrabble Dice sind als eigene Spieltypen
+verfügbar. Der Spielführer wählt den Spieltyp im Regelpanel und startet
+die Partie über die Spielführung. Frontend und Regelpanel sind deutsch und
+englisch verfügbar. Das Panel hat goldene Überschriften,
 kompakte Profilfelder mit kurzen Schlüsseln und ausführliche Menüoptionen.
 Reservierte Werte fehlen in den Menüs. Ein im Code vorhandener reservierter
 Wert bleibt beim Bearbeiten eines anderen Felds erhalten.
 
-Diese Beispiele helfen, frühere Fehlinterpretationen zu vermeiden:
+Für normales Scrabble gilt:
 
 - `cha` sind zwei Lautzeichen. Das optionale Starterwort hat höchstens
   elf Lautzeichen. Auf leerem Brett darf der erste Wortzug frei liegen.
@@ -41,14 +44,19 @@ Diese Beispiele helfen, frühere Fehlinterpretationen zu vermeiden:
 ## Umsetzung und Prüfung
 
 - [Scrabble Dice](scrabble-dice.md) dokumentiert den Spieltypwechsel,
-  den Würfelsatz, drehbare Würfel, Zugprüfung und Rundenwechsel. Nach
-  jedem Durchlauf leert der Server das Brett und verteilt die Würfel neu.
+  den Würfelsatz, drehbare Würfel, Zugprüfung und Rundenwechsel. Im
+  Warteraum gibt es keine Würfel. Beim Start erhält der erste Spieler
+  nach Beitrittsreihenfolge den Starterwürfel, auch wenn jemand anderes
+  die Partie startet. Nach jedem Durchlauf leert der Server das Brett
+  und verteilt die Würfel neu. Ablage, Zugmeldung und Zugschaltflächen
+  liegen wie bei Scrabble unter dem Brett.
   Trefoil-Neuwürfe und ein automatisches Spielende per Punkteziel stehen aus.
 - Einstiegspunkte für Codeänderungen sind
   [Frontend](../frontend/app.js), [Azure-API](../api/GameFunctions.cs),
   [Regelcode](../api/RuleCode.cs) und [lokaler Server](../local-dev/server.mjs).
-- Gesamtzeit, Punkteziel, Rundenzahl, Passrunde und Brettmultiplikatoren
-  sind im Regelcode vorbereitet. Ihre Spielwirkung steht noch aus. Aktive
+- Bei normalem Scrabble sind Gesamtzeit, Punkteziel, Rundenzahl, Passrunde
+  und Brettmultiplikatoren im Regelcode vorbereitet. Ihre Spielwirkung
+  steht noch aus. Aktive
   Zeitregel ist die Zugzeit. Die Partie kann manuell enden und endet
   automatisch, wenn nach einem gültigen Wortzug und möglichem Auffüllen
   keine Steine auf der Hand des Spielers bleiben.
@@ -56,7 +64,10 @@ Diese Beispiele helfen, frühere Fehlinterpretationen zu vermeiden:
   Anschlussregeln, Engpass, Brettstand nach mehr als 200 Ereignissen sowie
   Sprachwechsel und CSV geprüft. Der lokale REST-Test für das automatische
   Ende deckt Handauffüllung mit und ohne Restvorrat sowie deaktivierte
-  Auffüllung ab. Der Mehrbrowser-Abnahmetest gegen Azure steht aus.
+  Auffüllung ab. Bei Dice wurden außerdem der Start nach Übergabe der
+  Spielführung, Rundenwechsel sowie die gemeinsame Anordnung von Ablage,
+  Meldungen und Schaltflächen in Edge geprüft. Der Mehrbrowser-Abnahmetest
+  gegen Azure steht aus.
 - Ein Push auf `main` startet das Azure-Deployment. Bei Änderungen am
   Frontend startet auch das Deployment zu GitHub Pages. Den Status der
   laufenden Workflows getrennt vom Git-Stand prüfen.

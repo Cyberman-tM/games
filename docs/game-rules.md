@@ -2,7 +2,8 @@
 
 [Klingonisches Scrabble](scrabble-rules.md) ist spielbar.
 [Scrabble Dice](scrabble-dice.md) ist als eigener Spieltyp mit drehbaren
-Würfeln, Wortprüfung und Rundenwechsel verfügbar. Die Ideen zu
+Würfeln und Rundenwechsel verfügbar. Beide Spieltypen verwenden dieselbe
+klingonische Wortprüfung und dieselben Buchstabenwerte. Die Ideen zu
 [Boggle](possible-developments-remaining.md#boggle) stehen in den
 Entwicklungsnotizen.
 

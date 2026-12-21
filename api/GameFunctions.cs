@@ -316,7 +316,7 @@ public sealed class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         if (RoomGameKey(room) == "dice")
         {
-            var diceHand = ReadDiceHands(room).GetValueOrDefault(participant.RowKey);
+            var diceHand = GameStatus(room) == "waiting" ? null : ReadDiceHands(room).GetValueOrDefault(participant.RowKey);
             return await Json(req, HttpStatusCode.OK, new PrivateHandDto(diceHand ?? [], diceHand is not null));
         }
         var granted = GameStatus(room) != "waiting" && HasHandForGame(participant, Text(room, "GameId"));
@@ -860,7 +860,6 @@ public sealed class GameFunctions
         var gameKey = RoomGameKey(room);
         var gameStatus = GameStatus(room);
         string? starterDieParticipantId = null;
-        var earliestJoin = DateTimeOffset.MaxValue;
         await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
         {
             var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(p, "ProfileJson") ?? "{}", JsonOptions);
@@ -868,15 +867,6 @@ public sealed class GameFunctions
             var score = scores.GetValueOrDefault(p.RowKey);
             var role = Text(p, "Role");
             list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", role ?? "player", DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile, score.Total, score.LastWord));
-            if (gameKey == "dice" && gameStatus == "waiting" && role == "player")
-            {
-                var joinedAt = p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue;
-                if (starterDieParticipantId is null || joinedAt < earliestJoin)
-                {
-                    starterDieParticipantId = p.RowKey;
-                    earliestJoin = joinedAt;
-                }
-            }
         }
         if (gameKey == "dice" && gameStatus != "waiting")
         {

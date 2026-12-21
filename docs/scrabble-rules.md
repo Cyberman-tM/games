@@ -48,6 +48,12 @@ je 16 Steine, der sechste erhält die verbleibenden fünf.
 Bit `12` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
 Vorrat reicht. Passen und abgelehnte Züge lösen kein Auffüllen aus.
 
+Die eigene Ablage, die Zugmeldung und die Schaltflächen **Zug prüfen**
+und **Zug beenden** liegen unter dem Brett. Ein Mausradschritt über
+einem unbestätigten Stein wechselt zwischen seinem Konsonanten und den
+fünf Vokalen. In der Ablage lassen sich Steine per Ziehen umsortieren,
+nach Punktewert ordnen oder alphabetisch sortieren.
+
 ## Spielfeld und Starterwort
 
 Das Brett hat zwölf Reihen auf einem Raster mit 21 Spalten. Die seitlichen

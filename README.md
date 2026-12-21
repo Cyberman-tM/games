@@ -1,7 +1,8 @@
 # Klingonische Online-Spiele
 
-Das Projekt bietet klingonisches Scrabble für mehrere Browser. Spieler teilen
-sich ein Brett und einen Raum mit Regelbildschirm, Chat und Zugverlauf.
+Das Projekt bietet klingonisches Scrabble und Scrabble Dice für mehrere
+Browser. Beide Spiele teilen sich den Raum mit Regelpanel, Chat und
+Zugverlauf. Der Spielführer wählt den Spieltyp im Regelpanel.
 
 ## Status
 
@@ -42,6 +43,7 @@ Partiehistorie verfügbar.
 - [REQUIREMENTS.md](REQUIREMENTS.md) – Anforderungen und Abnahmestatus
 - [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
 - [BACKEND_CONTRACT.md](BACKEND_CONTRACT.md) – aktueller REST-Vertrag
+- [Spielregeln](docs/game-rules.md) – Übersicht beider Spieltypen
 - [Scrabble-Regeln](docs/scrabble-rules.md) – Spielablauf, Wertung und geplante Regeln
 - [Scrabble Dice](docs/scrabble-dice.md) – Würfelsatz, Zugprüfung und Rundenwechsel
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile

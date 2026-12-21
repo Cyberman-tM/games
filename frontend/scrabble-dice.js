@@ -1,49 +1,57 @@
 const dicePreviewColumns = 13;
 const dicePreviewRows = 7;
 const diceDragType = 'application/x-scrabble-dice';
-const dicePreviewFaces = [
-  {id:'09', consonant:'tlh', vowel:'u'},
-  {id:'11', consonant:'ng', vowel:'a'}
-];
 const dicePreviews = new WeakMap();
 
 function renderDicePreview(board, state, participantId, language, hand, onChange) {
   const isPlayer = state.participants.some(player => player.id === participantId && player.role === 'player');
   const waiting = state.gameStatus === 'waiting';
-  const canMove = isPlayer && (waiting || (state.gameStatus === 'active' && state.currentTurnParticipantId === participantId && hand?.granted));
-  const faces = isPlayer ? waiting ? dicePreviewFaces : hand?.tiles ?? [] : [];
+  const canMove = isPlayer && state.gameStatus === 'active' && state.currentTurnParticipantId === participantId && Boolean(hand?.granted);
+  const faces = isPlayer && !waiting ? hand?.tiles ?? [] : [];
   const key = JSON.stringify([state.roomCode, state.gameId, participantId, waiting, canMove, state.diceTurn, faces.map(face => face.id)]);
   let preview = dicePreviews.get(board);
   if (preview?.key !== key || preview.element.parentElement !== board) {
+    removeDicePreview(board);
     preview = {...createDicePreview(canMove, faces, state.boardTiles ?? [], onChange), key};
     dicePreviews.set(board, preview);
     board.replaceChildren(preview.element);
+    const stage = board.closest('.game-stage');
+    stage.querySelector('.tile-rack').append(preview.rack);
+    stage.querySelector('.game-actions').append(preview.rotate);
   }
   preview.setLanguage(language);
-  preview.setStarterDie(waiting && canMove && state.starterDieParticipantId === participantId);
   preview.setStatus(state);
+}
+
+function removeDicePreview(board) {
+  const preview = dicePreviews.get(board);
+  if (!preview) return;
+  preview.cancelPress();
+  preview.element.remove();
+  preview.rack.remove();
+  preview.rotate.remove();
+  dicePreviews.delete(board);
 }
 
 function createDicePreview(canMove, faces, placed, onChange) {
   const element = document.createElement('div');
   element.className = 'dice-preview';
   element.innerHTML = `
-    <div class="dice-grid" role="group"></div>
-    <div class="dice-preview-tools">
-      <div class="dice-rack" role="group"></div>
-      <button class="dice-rotate" type="button" disabled></button>
-      <span class="dice-preview-label" role="status"></span>
-      <output id="diceMoveMessage" class="dice-move-message" aria-live="polite"></output>
-    </div>`;
+    <span class="dice-preview-label" role="status"></span>
+    <div class="dice-grid" role="group"></div>`;
   const grid = element.querySelector('.dice-grid');
-  const rack = element.querySelector('.dice-rack');
-  const rotate = element.querySelector('.dice-rotate');
+  const rack = document.createElement('div');
+  rack.className = 'dice-rack';
+  rack.setAttribute('role', 'group');
+  const rotate = document.createElement('button');
+  rotate.type = 'button';
+  rotate.className = 'dice-rotate';
+  rotate.disabled = true;
   const status = element.querySelector('.dice-preview-label');
   const gridTargets = [];
   const rackTargets = [];
   let language;
   let selected = null;
-  let starterDie = null;
   let dragTarget = null;
   let press = null;
   let suppressClick = null;
@@ -116,27 +124,6 @@ function createDicePreview(canMove, faces, placed, onChange) {
     });
   }
 
-  function setStarterDie(granted) {
-    if (granted === Boolean(starterDie)) return;
-    if (granted) {
-      starterDie = createRackDie({id:'00', consonant:'ch'});
-      diceLabel(starterDie);
-    } else {
-      if (selected === starterDie) {
-        setDragTarget(null);
-        select(null);
-      }
-      starterDie.parentElement.firstElementChild.hidden = false;
-      starterDie.remove();
-      starterDie = null;
-      const emptyIndex = rackTargets.findLastIndex(target => !target.hidden);
-      const [emptyTarget] = rackTargets.splice(emptyIndex, 1);
-      emptyTarget.parentElement.remove();
-    }
-    labelRackTargets();
-    select(selected);
-  }
-
   function diceLabel(die) {
     const {consonant, vowel} = die.dataset;
     if ('trefoil' in die.dataset) {
@@ -166,20 +153,19 @@ function createDicePreview(canMove, faces, placed, onChange) {
       target.setAttribute('aria-label', en ? `Row ${row}, column ${column}` : `Reihe ${row}, Spalte ${column}`);
     });
     labelRackTargets();
-    element.querySelectorAll('.dice-die').forEach(diceLabel);
+    for (const area of [element, rack]) area.querySelectorAll('.dice-die').forEach(diceLabel);
   }
 
   function setStatus(state) {
     const en = language === 'en';
     const currentPlayer = state.participants.find(player => player.id === state.currentTurnParticipantId);
-    const previewLabel = en ? 'Local preview' : 'Lokale Vorschau';
     let gameLabel = en ? 'Waiting for start' : 'Wartet auf den Start';
     if (state.gameStatus === 'ended') gameLabel = en ? 'Game ended' : 'Partie beendet';
     if (state.gameStatus === 'active') gameLabel = currentPlayer
       ? (en ? `Current turn: ${currentPlayer.displayName}` : `Am Zug: ${currentPlayer.displayName}`)
       : (en ? 'Game started' : 'Partie gestartet');
-    const roundLabel = state.diceRound ? (en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`) : previewLabel;
-    const text = `${gameLabel} · ${roundLabel}`;
+    const roundLabel = en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`;
+    const text = state.diceRound ? `${gameLabel} · ${roundLabel}` : gameLabel;
     if (status.textContent !== text) status.textContent = text;
   }
 
@@ -202,6 +188,7 @@ function createDicePreview(canMove, faces, placed, onChange) {
     selected?.setAttribute('aria-pressed', 'true');
     rotate.disabled = !selected?.dataset.vowel;
     element.classList.toggle('dice-selection', Boolean(selected));
+    rack.classList.toggle('dice-selection', Boolean(selected));
     const center = Math.floor(gridTargets.length / 2);
     const entryTarget = gridTargets[center].hidden ? gridTargets.find(target => !target.hidden) : gridTargets[center];
     gridTargets.forEach(target => { target.tabIndex = selected && target === entryTarget ? 0 : -1; });
@@ -219,7 +206,13 @@ function createDicePreview(canMove, faces, placed, onChange) {
     if (focus) die.focus();
   }
 
-  element.addEventListener('click', event => {
+  function onInteraction(type, handler, options) {
+    element.addEventListener(type, handler, options);
+    rack.addEventListener(type, handler, options);
+  }
+
+  rotate.addEventListener('click', () => { if (selected) rotateDie(selected); });
+  onInteraction('click', event => {
     const die = event.target.closest('.dice-die');
     const target = event.target.closest('.dice-target');
     if (die && !die.disabled) {
@@ -231,8 +224,6 @@ function createDicePreview(canMove, faces, placed, onChange) {
       if (selected && event.detail === 0) grid.querySelector('[tabindex="0"]')?.focus();
     } else if (target) {
       place(target, true);
-    } else if (event.target === rotate && selected) {
-      rotateDie(selected);
     }
   });
 
@@ -243,10 +234,10 @@ function createDicePreview(canMove, faces, placed, onChange) {
 
   function dropTargetAt(event) {
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.dice-target');
-    return target && element.contains(target) && !target.disabled ? target : null;
+    return target && !target.disabled && (element.contains(target) || rack.contains(target)) ? target : null;
   }
 
-  element.addEventListener('pointerdown', event => {
+  onInteraction('pointerdown', event => {
     const die = event.target.closest('.dice-die');
     if (!die || die.disabled || !event.isPrimary || event.button !== 0) return;
     cancelPress();
@@ -259,7 +250,7 @@ function createDicePreview(canMove, faces, placed, onChange) {
       }, 500);
     }
   });
-  element.addEventListener('pointermove', event => {
+  onInteraction('pointermove', event => {
     if (press?.id !== event.pointerId) return;
     if (!press.dragging && Math.hypot(event.clientX - press.x, event.clientY - press.y) < 8) return;
     clearTimeout(press.timer);
@@ -275,7 +266,7 @@ function createDicePreview(canMove, faces, placed, onChange) {
     }
     if (press.dragging) setDragTarget(dropTargetAt(event));
   });
-  element.addEventListener('pointerup', event => {
+  onInteraction('pointerup', event => {
     if (press?.id !== event.pointerId) return;
     const dragging = press.dragging;
     cancelPress();
@@ -286,7 +277,7 @@ function createDicePreview(canMove, faces, placed, onChange) {
     else select(null);
   });
   for (const type of ['pointercancel', 'lostpointercapture']) {
-    element.addEventListener(type, event => {
+    onInteraction(type, event => {
       if (press?.id !== event.pointerId) return;
       if (press.dragging) {
         setDragTarget(null);
@@ -295,17 +286,17 @@ function createDicePreview(canMove, faces, placed, onChange) {
       cancelPress();
     });
   }
-  element.addEventListener('contextmenu', event => {
+  onInteraction('contextmenu', event => {
     const die = event.target.closest('.dice-die');
     if (die && !die.disabled && (event.pointerType === 'touch' || suppressClick === die)) event.preventDefault();
   });
-  element.addEventListener('wheel', event => {
+  onInteraction('wheel', event => {
     const die = event.target.closest('.dice-die');
     if (!die?.dataset.vowel || die.disabled) return;
     event.preventDefault();
     rotateDie(die);
   }, {passive:false});
-  element.addEventListener('keydown', event => {
+  onInteraction('keydown', event => {
     if (event.key === 'Escape') {
       selected?.focus();
       select(null);
@@ -331,7 +322,7 @@ function createDicePreview(canMove, faces, placed, onChange) {
       }
     }
   });
-  element.addEventListener('dragstart', event => {
+  onInteraction('dragstart', event => {
     const die = event.target.closest('.dice-die');
     if (!die || die.disabled) return;
     cancelPress();
@@ -343,24 +334,24 @@ function createDicePreview(canMove, faces, placed, onChange) {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData(diceDragType, die.dataset.dieId);
   });
-  element.addEventListener('dragover', event => {
+  onInteraction('dragover', event => {
     const target = event.target.closest('.dice-target');
     if (!selected || !target || target.hidden) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     setDragTarget(target);
   });
-  element.addEventListener('dragleave', event => {
+  onInteraction('dragleave', event => {
     if (event.target === dragTarget) setDragTarget(null);
   });
-  element.addEventListener('drop', event => {
+  onInteraction('drop', event => {
     const target = event.target.closest('.dice-target');
     if (!target || !selected || event.dataTransfer.getData(diceDragType) !== selected.dataset.dieId) return;
     event.preventDefault();
     setDragTarget(null);
     place(target, false);
   });
-  element.addEventListener('dragend', () => {
+  onInteraction('dragend', () => {
     setDragTarget(null);
     select(null);
   });
@@ -375,5 +366,5 @@ function createDicePreview(canMove, faces, placed, onChange) {
     });
   }
 
-  return {element, setLanguage, setStarterDie, setStatus, placements};
+  return {element, rack, rotate, setLanguage, setStatus, placements, cancelPress};
 }

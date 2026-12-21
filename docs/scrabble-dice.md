@@ -4,16 +4,15 @@
 
 Scrabble Dice ist als eigener Spieltyp auswählbar. Das Regelpanel zeigt
 den Dice-Standardcode `AAAAAAAFc` mit der Spielkennung `1`. Im Warteraum
-stehen Beispielwürfel zur Verfügung. Beim Partiestart teilt der Server
-die Würfel aus und legt ihre sichtbaren Seiten fest.
+bleibt das Brett leer. Erst beim Partiestart teilt der Server die Würfel
+aus und legt ihre sichtbaren Seiten fest.
 
 ### Würfel bedienen
 
-Spieler erhalten im Warteraum zwei Beispielwürfel auf ihrer Ablage. Der
-erste Spieler nach Beitrittsreihenfolge erhält als Beispiel zusätzlich
-den Starterwürfel `00` mit `ch`. Verlässt er den Warteraum, rückt der
-nächste Spieler nach. Zuschauer sehen das öffentliche Brett. Das Raster
-umfasst 13 Spalten und sieben Reihen und
+Unter dem Spielfeld liegt die eigene Würfelablage mit der Zugmeldung.
+**Zug prüfen**, **Zug beenden** und **Würfel drehen** stehen in der
+Schaltflächenleiste darunter. Zuschauer sehen das öffentliche Brett.
+Das Raster umfasst 13 Spalten und sieben Reihen und
 passt sich in voller Breite an die Ansicht an. Jede zweite Raute ist
 leicht dunkler eingefärbt. Die Töne basieren auf dem Scrabble-Brett.
 Benachbarte Rauten berühren
@@ -96,10 +95,11 @@ Die drei Punktbereiche der Druckvorlage geben dafür keine Form vor.
 
 Sobald alle Spieler ihren Zug beendet haben, wird das Brett geleert.
 Der Server verteilt die Würfel für die nächste Runde neu. Der
-Gesamtpunktestand und die bisherigen Züge bleiben erhalten.
-Üblicherweise endet die Partie beim Erreichen eines Punkteziels. Die
-Spieler können auch ohne festes Punkteziel spielen und selbst entscheiden,
-wann sie aufhören.
+Gesamtpunktestand und die bisherigen Züge bleiben erhalten. Die
+Zugfolge richtet sich nach der Beitrittsreihenfolge. Auch wenn alle
+Spieler passen, beginnt eine neue Runde. Der Spielführer beendet die
+Partie derzeit manuell. Ein automatisches Partieende beim Erreichen
+eines Punkteziels ist vorgesehen.
 
 Die Buchstaben haben dieselben Punktwerte wie beim
 [normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Vokale
@@ -134,8 +134,9 @@ Ein neuer Raum kann über das Feld **Regelcode** auch direkt mit
 Der Spielführer prüft das Regelset im Regelpanel und wählt unter
 **Spielführung → Partie starten**. Damit wird die Partie aktiv und ihr
 Regelcode festgeschrieben. Derzeit ist der Dice-Standardcode das verfügbare
-Regelset. Der Server legt den ersten Zug und den Starterwürfel beim Start
-anhand der Beitrittsreihenfolge fest. Das Spielfeld zeigt an, wer am Zug ist.
+Regelset. Der zuerst beigetretene Spieler beginnt und erhält den
+Starterwürfel. Die Spielführung kann bei einem anderen Spieler liegen.
+Das Spielfeld zeigt an, wer am Zug ist.
 
 Während der Partie bleibt der Spieltyp gesperrt. Der Spielführer kann
 die Partie beenden und anschließend den Spieltyp wechseln.
@@ -148,9 +149,9 @@ Felder `gameKey` für den Spieltyp und `gameId` für die jeweilige Partie.
 Das [Regelcode-Format](rule-code-format.md#spielkennung) führt die Kennungen
 und Standardcodes beider Varianten.
 
-Lokal geprüft wurden die privaten Hände, zulässige Würfelseiten,
-Zugberechtigungen, Wortprüfung, Wertung und das Austeilen nach
-Rundenende. In Edge wurden kurzer Klick, langes Drücken, Ziehen per
-Touch und ein gewerteter Wortzug geprüft. Der Build der Azure-API war
-erfolgreich. Der Mehrbrowser-Abnahmetest gegen die bereitgestellte
-Azure-API steht aus.
+Lokal geprüft wurden leere Hände vor dem Start, der Starterwürfel nach
+Übertragung der Spielführung, zulässige Würfelseiten, Zugberechtigungen,
+Wortprüfung, Wertung und das Austeilen nach Rundenende. In Edge wurden
+kurzer Klick, langes Drücken, Ziehen zwischen Brett und Ablage sowie
+die Zugschaltflächen und Zugmeldung beim Spieltypwechsel geprüft.
+Der Mehrbrowser-Abnahmetest gegen die bereitgestellte Azure-API steht aus.
