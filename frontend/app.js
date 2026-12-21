@@ -37,12 +37,16 @@ Object.assign(errorTexts,{multiple_words_not_allowed:'In diesem Regelset müssen
 Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',starter_already_set:'The starter tile has already been set.',starter_word_too_long:'The starter word does not fit the center column.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',word_must_connect:'The move must connect to tiles already on the board.',comment_invalid:'The comment must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
 Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.'});
 Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
+Object.assign(errorTexts,{game_not_ended:'Eine Revanche ist nach Partieende möglich.'});
+Object.assign(errorTextsEn,{game_not_ended:'A rematch is available after the game ends.'});
 Object.assign(errorTexts,{game_not_ready:'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',game_switch_unavailable:'Beende zuerst die laufende Partie.'});
 Object.assign(errorTextsEn,{game_not_ready:'Scrabble Dice gameplay is in development.',game_switch_unavailable:'End the current game before switching.'});
 Object.assign(errorTexts,{dice_too_many_players:'Scrabble Dice hat Würfel für bis zu sechs Spieler.'});
 Object.assign(errorTextsEn,{dice_too_many_players:'Scrabble Dice has dice for up to six players.'});
 Object.assign(errorTexts,{die_cannot_reroll:'Nur Würfel mit Trefoil können neu gewürfelt werden.'});
 Object.assign(errorTextsEn,{die_cannot_reroll:'Only dice showing a Trefoil can be rerolled.'});
+Object.assign(errorTexts,{invalid_w_coda:'Nach o oder u darf w (auch w\') keine klingonische Silbe abschließen. Es kann am Anfang der nächsten Silbe stehen.'});
+Object.assign(errorTextsEn,{invalid_w_coda:'After o or u, w (or w\') cannot end a Klingon syllable. It can start the next syllable.'});
 Object.assign(errorTexts,{dice_must_be_used:'Die Partie endet, sobald alle Würfel aufgebraucht sind.'});
 Object.assign(errorTextsEn,{dice_must_be_used:'The game ends when all dice have been used.'});
 Object.assign(errorTextsEn,{multiple_words_not_allowed:'In this ruleset, all newly placed tiles must belong to one word.',tile_must_form_word:'Each newly placed tile must form a word.'});
@@ -955,6 +959,33 @@ function turnPayload() {
   }));
   return {payload:{tiles},empty:tiles.length === 0};
 }
+function logTurnCheck(boardTiles, tiles) {
+  const board = new Map([...boardTiles, ...tiles].map(tile => [boardPosition(tile),tile.face]));
+  const words = [];
+  const seen = new Set();
+  for (const tile of tiles) {
+    for (const [dr,dc] of [[0,1],[1,0]]) {
+      let {row,column} = tile;
+      while (board.has(boardPosition({row:row-dr,column:column-dc}))) {
+        row -= dr;
+        column -= dc;
+      }
+      const start = `${boardPosition({row,column})}:${dr}`;
+      if (seen.has(start)) continue;
+      seen.add(start);
+      const letters = [];
+      while (board.has(boardPosition({row,column}))) {
+        letters.push(board.get(boardPosition({row,column})));
+        row += dr;
+        column += dc;
+      }
+      if (letters.length > 1) words.push(letters.join(''));
+    }
+  }
+  console.info(`[Zugprüfung] ${words.join(' · ') || 'Keine Wortfolge'}`, {
+    words, tiles:tiles.map(({row,column,face}) => ({row,column,face}))
+  });
+}
 async function checkTurn() {
   if (!session || $('checkTurn')?.disabled) return;
   const current = session;
@@ -962,18 +993,27 @@ async function checkTurn() {
   const prepared = turnPayload();
   if (prepared.empty) { updateTurnButton(); return; }
   const payload = prepared.payload;
+  const {gameId,diceTurn} = current.state;
+  const matchesMove = () => run === sessionRun && session?.state.gameStatus === 'active' &&
+    session.state.gameId === gameId && session.state.diceTurn === diceTurn &&
+    JSON.stringify(turnPayload().payload) === JSON.stringify(payload);
   const request = turnRequest = {run};
   updateTurnButton();
   setMoveMessage(uiText('Zug wird geprüft …', 'Checking move …'));
   try {
+    logTurnCheck(current.state.boardTiles ?? [], payload.tiles);
     const result = await call(`/api/rooms/${current.roomCode}/actions`, {method:'POST',body:JSON.stringify({
-      gameId:current.state.gameId, diceTurn:current.state.diceTurn, type:'validate_turn',payload
+      gameId,diceTurn,type:'validate_turn',payload
     })}, current);
-    if (run === sessionRun && session?.state?.gameId === current.state.gameId &&
-        JSON.stringify(turnPayload().payload) === JSON.stringify(payload))
+    if (matchesMove())
       setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
   } catch (error) {
     if (run !== sessionRun) return;
+    if (error.status === 401 || error.status === 410) {
+      fail(error, run);
+      return;
+    }
+    if (!matchesMove()) return;
     const message = `${uiText('Ungültiger Zug', 'Invalid move')}: ${errorText(error)}`;
     const dice = current.state.gameKey === 'dice';
     if (!dice) setMoveMessage(message);
@@ -1086,6 +1126,151 @@ function markCurrentTurn(players, state) {
     if (line && !line.querySelector('.current-turn-badge')) line.insertAdjacentHTML('beforeend', `<span class="current-turn-badge">${document.documentElement.lang==='en'?'Current turn':'Am Zug'}</span>`);
   });
 }
+function ensureGameResults() {
+  const board = $('result');
+  const frame = document.createElement('div');
+  frame.className = 'game-board-frame';
+  board.before(frame);
+  frame.append(board);
+
+  const panel = document.createElement('section');
+  panel.id = 'gameResults';
+  panel.className = 'game-results';
+  panel.hidden = true;
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-labelledby','gameResultsTitle');
+  panel.innerHTML = `
+    <div class="game-results-header">
+      <h2 id="gameResultsTitle" tabindex="-1"></h2>
+      <button id="closeGameResults" type="button">×</button>
+    </div>
+    <ol class="game-results-standings"></ol>
+    <button id="startRematch" type="button"></button>
+    <p id="rematchError" role="alert"></p>`;
+  frame.append(panel);
+
+  const reopen = document.createElement('button');
+  reopen.type = 'button';
+  reopen.id = 'showGameResults';
+  reopen.setAttribute('aria-controls',panel.id);
+  document.querySelector('.game-actions').append(reopen);
+
+  let drag = null;
+  function move(left,top) {
+    panel.style.setProperty('--result-x',`${left}px`);
+    panel.style.setProperty('--result-y',`${top}px`);
+  }
+  const handle = panel.querySelector('.game-results-header');
+  handle.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+    event.preventDefault();
+    drag = {
+      id:event.pointerId, startX:event.clientX, startY:event.clientY, bounds:panel.getBoundingClientRect(),
+      x:parseFloat(panel.style.getPropertyValue('--result-x')) || 0,
+      y:parseFloat(panel.style.getPropertyValue('--result-y')) || 0
+    };
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = Math.min(innerWidth - drag.bounds.right, Math.max(-drag.bounds.left,event.clientX-drag.startX));
+    const dy = Math.min(innerHeight - drag.bounds.bottom, Math.max(-drag.bounds.top,event.clientY-drag.startY));
+    move(drag.x+dx,drag.y+dy);
+  });
+  handle.addEventListener('lostpointercapture', () => { drag = null; });
+
+  const close = () => {
+    panel.hidden = true;
+    reopen.hidden = false;
+    reopen.focus();
+  };
+  $('closeGameResults').addEventListener('click', close);
+  panel.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+  reopen.addEventListener('click', () => {
+    panel.hidden = false;
+    reopen.hidden = true;
+    move(0,0);
+    $('gameResultsTitle').focus();
+  });
+  $('startRematch').addEventListener('click', startRematch);
+  return panel;
+}
+
+function renderGameResults(state, isLeader) {
+  const ended = state.gameStatus === 'ended';
+  const panel = $('gameResults') ?? (ended ? ensureGameResults() : null);
+  if (!panel) return;
+  const game = JSON.stringify([state.roomCode,state.gameId]);
+  const reopen = $('showGameResults');
+  if (!ended) {
+    panel.hidden = reopen.hidden = true;
+    delete panel.dataset.game;
+    return;
+  }
+  const rematch = $('startRematch');
+  if (panel.dataset.game !== game) {
+    panel.dataset.game = game;
+    panel.hidden = false;
+    panel.style.removeProperty('--result-x');
+    panel.style.removeProperty('--result-y');
+    $('rematchError').textContent = '';
+  }
+  const end = state.history?.findLast(event => event.type === 'game_end');
+  const standings = [...(state.finalStandings ?? end?.data?.standings ?? state.participants.filter(player => player.role === 'player'))]
+    .sort((a,b) => b.totalPoints-a.totalPoints || a.displayName.localeCompare(b.displayName));
+  const winners = standings.filter(player => player.totalPoints === standings[0].totalPoints);
+  const names = new Intl.ListFormat(document.documentElement.lang).format(winners.map(player => player.displayName));
+  const title = $('gameResultsTitle');
+  title.textContent = winners.length === 1 ? uiText(`Sieger ist ${names}`, `Winner: ${names}`)
+    : winners.length ? uiText(`Gleichstand: ${names}`, `Tie: ${names}`) : uiText('Partie beendet', 'Game ended');
+
+  let rank = 0;
+  panel.querySelector('ol').replaceChildren(...standings.map((player,index) => {
+    if (index === 0 || player.totalPoints !== standings[index-1].totalPoints) rank = index+1;
+    const row = document.createElement('li');
+    row.value = rank;
+    const name = document.createElement('span');
+    name.textContent = player.displayName;
+    const points = document.createElement('strong');
+    points.textContent = pointsText(player.totalPoints);
+    const details = document.createElement('div');
+    details.append(name,points);
+    row.append(details);
+    return row;
+  }));
+  $('closeGameResults').setAttribute('aria-label',uiText('Ergebnis schließen', 'Close results'));
+  reopen.textContent = uiText('Ergebnis anzeigen', 'Show results');
+  reopen.hidden = !panel.hidden;
+  rematch.textContent = uiText('Neue Partie starten', 'Start new game');
+  rematch.hidden = !isLeader;
+  rematch.disabled = !isLeader || rematch.dataset.pending === game;
+}
+
+async function startRematch() {
+  const current = session;
+  const run = sessionRun;
+  const button = $('startRematch');
+  if (!current || button.disabled || current.state.gameStatus !== 'ended') return;
+  const game = $('gameResults').dataset.game;
+  button.dataset.pending = game;
+  button.disabled = true;
+  $('rematchError').textContent = '';
+  try {
+    const state = await call(`/api/rooms/${current.roomCode}/rematch`, {method:'POST',
+      body:JSON.stringify({gameId:current.state.gameId})}, current);
+    await applyRoomState(state, run);
+  } catch (error) {
+    if (run !== sessionRun || $('gameResults').dataset.game !== game) return;
+    if (error.status === 401 || error.status === 410) fail(error, run);
+    else $('rematchError').textContent = errorText(error);
+  } finally {
+    if (button.dataset.pending === game) {
+      delete button.dataset.pending;
+      if (run === sessionRun && session?.state.gameStatus === 'ended') renderGameResults(session.state, !button.hidden);
+    }
+  }
+}
+
 function show(state) {
   ensureRoomControls();
   ensureLeaderActions();
@@ -1141,6 +1326,7 @@ function show(state) {
   const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(participantMarkup).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(participantMarkup).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
   markCurrentTurn(players, state);
   renderFeed(state);
+  renderGameResults(state, isLeader);
   applyGeneratedLanguage();
 }
 function stopPolling() { sessionRun++; if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } }

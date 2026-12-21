@@ -114,9 +114,23 @@ Daten im Arbeitsspeicher.
 | `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/rematch` | Der Spielführer startet nach Partieende eine neue aktive Partie. Eingabe ist `{ "gameId": "<beendete Partie>" }`. Antwort ist der neue Raumzustand. |
 | `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |
 | `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug oder würfelt in Scrabble Dice einen Trefoil-Würfel neu. |
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet eine aktive Scrabble-Partie. Für aktives Scrabble Dice antwortet der Server mit `409 dice_must_be_used`. |
+
+Eine Folgepartie erhält eine neue `gameId` und frische Hände.
+Spieltyp, Regelcode, Zugzeitlimit, Teilnehmer, Sitzungen und Chat bleiben
+erhalten. Brett, Punkte, Starterentwurf und sichtbare Partiehistorie
+beginnen leer. Vor dem Partieende antwortet `/rematch` mit
+`409 game_not_ended`. Eine veraltete Partiekennung ergibt
+`409 version_conflict`.
+
+Der Raumzustand enthält nach Partieende `finalStandings` und das
+Ereignis `game_end` dieselbe Rangliste in `data.standings`. Sie enthält
+die bei Partieende im Raum geführten Spieler, absteigend nach Punkten.
+Jeder Eintrag enthält `displayName` und `totalPoints`. Beim automatischen
+Ende zählt der abschließende Wortzug bereits mit.
 
 Beim Erstellen ohne Regelcode gilt `AAAAAEAAQ`. Spielkennung `0` steht
 für Scrabble. Der Regelcode legt die Anfangshandgröße fest. Das Zugzeitprofil
@@ -250,5 +264,10 @@ Fehlerantworten verwenden `{ "error": "<code>" }`. Das Frontend übersetzt
 die Codes für die Anzeige. Beispiele sind `invalid_session`, `forbidden`,
 `room_not_found`, `invalid_rules_code`, `round_already_started`,
 `game_not_active`, `not_your_turn`, `word_must_connect`,
-`invalid_word_form`, `tile_must_form_word`, `tile_not_in_hand`,
+`invalid_word_form`, `invalid_w_coda`, `tile_must_form_word`, `tile_not_in_hand`,
 `history_unavailable` und `multiple_words_not_allowed`.
+
+`invalid_w_coda` kennzeichnet ein sonst zerlegbares Wort, dessen
+Silbenstruktur ein `w` oder `w'` nach `o` oder `u` am Silbenende
+erfordern würde. Der Fehler kann bei der Zugprüfung, beim Zugende und
+beim Setzen des Scrabble-Starterworts auftreten.

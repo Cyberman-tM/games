@@ -5,6 +5,8 @@
 - [Arbeitsanweisungen](../AGENTS.md) gelten für Änderungen und Git.
 - [Scrabble-Regeln](scrabble-rules.md) und [Scrabble Dice](scrabble-dice.md)
   beschreiben den jeweiligen Spieltyp.
+- [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie)
+  beschreibt das gemeinsame Ergebnisfenster und den Neustart.
 - [Regelcode-Format](rule-code-format.md) enthält Bitbelegung und Profilwerte.
 - [Klingonische Wortprüfung](klingon-word-validation-proposal.md) erklärt
   Lautzählung, Silbenprüfung und Wörterbuchabgleich.
@@ -49,11 +51,22 @@ Für normales Scrabble gilt:
   nach Beitrittsreihenfolge den Starterwürfel, auch wenn jemand anderes
   die Partie startet. Die Ausgabe des Starterwürfels erfolgt einmalig.
   Nach jedem Durchlauf bleiben gelegte Würfel auf dem Brett und der
-  Server verteilt nur die übrigen normalen Würfel. Ablage, Zugmeldung und Zugschaltflächen
-  liegen wie bei Scrabble unter dem Brett.
+  Server verteilt nur die übrigen normalen Würfel. Ablage, Zugmeldung
+  und Zugschaltflächen liegen wie bei Scrabble unter dem Brett. Würfel
+  und Zugmeldung verwenden Lexend.
   Ein ausgewählter Trefoil-Würfel kann neu gewürfelt werden. Der
   Starterwürfel hat zwei Konsonanten auf jeder Seite. Die Partie endet
   automatisch, sobald alle Würfel aufgebraucht sind.
+- Die Konsole zeigt bei **Zug prüfen** die vollständigen Wortfolgen und
+  die gesetzten Buchstaben. Nach einer Drehung während der Anfrage
+  verwirft die Oberfläche die Antwort für die vorige Stellung. Die
+  Wortprüfung erlaubt `uw` und `ow` an Silbengrenzen. Ein `w` oder
+  `w'` nach `o` oder `u` am Silbenende ergibt `invalid_w_coda`.
+- Die Rangliste steht bei Partieende in `finalStandings` und in
+  `game_end.data.standings`. Das Frontend zeigt sie im verschiebbaren
+  Ergebnisfenster. `POST /rematch` startet für den Spielführer eine
+  neue Partie mit derselben Variante, demselben Regelcode und
+  demselben individuellen Zugzeitlimit.
 - Einstiegspunkte für Codeänderungen sind
   [Frontend](../frontend/app.js), [Azure-API](../api/GameFunctions.cs),
   [Regelcode](../api/RuleCode.cs) und [lokaler Server](../local-dev/server.mjs).
@@ -69,8 +82,11 @@ Für normales Scrabble gilt:
   Ende deckt Handauffüllung mit und ohne Restvorrat sowie deaktivierte
   Auffüllung ab. Bei Dice wurden außerdem der Start nach Übergabe der
   Spielführung, Rundenwechsel sowie die gemeinsame Anordnung von Ablage,
-  Meldungen und Schaltflächen in Edge geprüft. Der Mehrbrowser-Abnahmetest
-  gegen Azure steht aus.
+  Meldungen und Schaltflächen in Edge geprüft. Tests für die Wortprüfung
+  decken Drehung auf dem Brett und `w` an Silbengrenzen ab. Rangliste
+  und Neustart wurden für beide Spieltypen über die lokale API geprüft,
+  das Verschieben und Wiederöffnen des Ergebnisfensters in Edge.
+  Der Mehrbrowser-Abnahmetest gegen Azure steht aus.
 - Ein Push auf `main` startet das Azure-Deployment. Bei Änderungen am
   Frontend startet auch das Deployment zu GitHub Pages. Den Status der
   laufenden Workflows getrennt vom Git-Stand prüfen.

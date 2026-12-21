@@ -135,15 +135,17 @@ aktuellen Hände verworfen und in Zugreihenfolge aus dem verbliebenen Vorrat
 neu gezogen werden. Verworfene Steine kehren nicht in den Vorrat zurück.
 Der Server erkennt die vollständige Passrunde derzeit noch nicht.
 
-Bei einem Spielende soll die höchste Gesamtpunktzahl gewinnen. Der Server
-speichert den Spielstatus und den Grund für das Ende. Die Auswertung des
-Siegers steht noch aus.
+Bei Partieende gewinnt die höchste Gesamtpunktzahl. Punktgleiche Spieler
+teilen sich den Rang. Der Server speichert den Grund für das Ende und
+die Rangliste der zu diesem Zeitpunkt im Raum geführten Spieler.
+Das verschiebbare Ergebnisfenster und der Neustart mit denselben
+Regeln gelten für beide Spieltypen. [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie)
 
 ## Offene Entscheidungen
 
-- Konkrete Rundenzahl-Vorgaben, Gleichstand und Minuspunkte für Reststeine.
+- Konkrete Rundenzahl-Vorgaben und Minuspunkte für Reststeine.
 - Definition und Wirkung der Multiplikatorsätze.
-- Umgang mit getrennten oder ausgeschiedenen Spielern und Neustart im Raum.
+- Umgang mit getrennten oder ausgeschiedenen Spielern während der Partie.
 - Wörterbuchprofile, Wörterbuchversion je Partie und Zulassung weiterer
   abgeleiteter Wortformen.
 - Joker, Bonus für eine geleerte Hand und zusätzliche Wertungssonderfälle.

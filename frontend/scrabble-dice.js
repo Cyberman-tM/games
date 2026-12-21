@@ -134,6 +134,11 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     });
   }
 
+  function topFace(die) {
+    const {consonant, alternate} = die.dataset;
+    return die.classList.contains('dice-flipped') ? alternate : consonant;
+  }
+
   function diceLabel(die) {
     const {consonant, alternate} = die.dataset;
     if ('trefoil' in die.dataset) {
@@ -144,7 +149,8 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
       die.setAttribute('aria-label', language === 'en' ? `Starter die, top ${consonant}` : `Starterwürfel, oben ${consonant}`);
       return;
     }
-    const [top, bottom] = die.classList.contains('dice-flipped') ? [alternate, consonant] : [consonant, alternate];
+    const top = topFace(die);
+    const bottom = top === consonant ? alternate : consonant;
     const label = 'starter' in die.dataset
       ? (language === 'en' ? 'Starter die' : 'Starterwürfel')
       : (language === 'en' ? 'Die' : 'Würfel');
@@ -392,9 +398,8 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     return gridTargets.flatMap((target, index) => {
       const die = target.parentElement.querySelector('.dice-die:not(.dice-committed)');
       if (!die) return [];
-      const {dieId, consonant, alternate} = die.dataset;
-      const face = die.classList.contains('dice-flipped') ? alternate : consonant;
-      return [{id:dieId, row:Math.floor(index / dicePreviewColumns), column:index % dicePreviewColumns + 1, consonant, face}];
+      const {dieId, consonant} = die.dataset;
+      return [{id:dieId, row:Math.floor(index / dicePreviewColumns), column:index % dicePreviewColumns + 1, consonant, face:topFace(die)}];
     });
   }
 

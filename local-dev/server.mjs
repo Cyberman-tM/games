@@ -54,13 +54,18 @@ const turnTimeSecondsForRules = (rulesCode, customMinutes) => {
 const turnTimeLimitSeconds = room => turnTimeSecondsForRules(room.rulesCode, (room.turnTimeLimitSeconds || 0) / 60);
 const setTurnDeadline = room => { const limit = turnTimeLimitSeconds(room); room.turnDeadline = limit > 0 && room.currentTurnParticipantId ? now() + limit * 1000 : null; };
 const finishGame = (room, player, reason) => {
+  const scores = wordScores(room.history.slice(room.gameHistoryStart));
+  const standings = playersInJoinOrder(room)
+    .map(player => ({displayName:player.profile.name,totalPoints:scores.get(player.id)?.totalPoints ?? 0}))
+    .sort((a,b) => b.totalPoints-a.totalPoints);
+  room.finalStandings = standings;
   room.gameStatus = 'ended';
   room.currentTurnParticipantId = null;
   room.turnDeadline = null;
   room.history.push({
     sequence: room.history.length + 1, type: 'game_end', gameKey: room.gameKey || 'scrabble',
     gameId: room.gameId || 'temporary', actorId: player.id, displayName: player.profile.name,
-    createdAt: new Date().toISOString(), data: {reason}
+    createdAt: new Date().toISOString(), data: {reason,standings}
   });
 };
 const expireTurn = room => {
@@ -147,7 +152,41 @@ function scoresExistingTile(entry, playerId, scope) {
   return entry.actorId === playerId ? [3, 4, 5].includes(scope) : [2, 5].includes(scope);
 }
 const toXifanHol = word => { let converted=word.replaceAll('tlh','x').replaceAll('ch','c').replaceAll('gh','g').replaceAll('ng','f'); const singles={q:'k',Q:'q',D:'d',H:'h',I:'i',S:'s',"'":'z'}; return [...converted].map(character=>singles[character]??character).join(''); };
-const validKlingonWordForm = word => { if(!word)return false;const xifanHol=toXifanHol(word);if(xifanHol.length===2)return dictionaryLookup(word).known;if(['qIrq','pIqarD'].includes(word))return true;if(xifanHol.length<3||/[ou]w/.test(xifanHol))return false;const consonants=['b','c','d','f','g','h','j','k','l','m','n','p','q','r','s','t','v','w','x','y','z'],vowels=['a','e','i','o','u'],memo=new Map(),parse=position=>{if(position===xifanHol.length)return true;if(memo.has(position))return memo.get(position);const consonant=consonants.find(value=>xifanHol.startsWith(value,position));if(!consonant){memo.set(position,false);return false;}let cursor=position+consonant.length;const vowel=vowels.find(value=>xifanHol.startsWith(value,cursor));if(!vowel){memo.set(position,false);return false;}cursor+=vowel.length;const endings=['rgh','wz','yz'].filter(value=>xifanHol.startsWith(value,cursor)).map(value=>cursor+value.length);const next=consonants.find(value=>xifanHol.startsWith(value,cursor));if(next)endings.push(cursor+next.length);endings.push(cursor);const valid=endings.some(parse);memo.set(position,valid);return valid;};return parse(0);};
+function klingonWordFormError(word) {
+  if (!word) return 'invalid_word_form';
+  const xifanHol = toXifanHol(word);
+  if (xifanHol.length === 2) return dictionaryLookup(word).known ? null : 'invalid_word_form';
+  if (['qIrq','pIqarD'].includes(word)) return null;
+  if (xifanHol.length < 3) return 'invalid_word_form';
+  const consonants = 'bcdfghjklmnpqrstvwxyz';
+  const vowels = 'aeiou';
+
+  function matchesSyllables(allowRestrictedCoda) {
+    const memo = new Map();
+    function parse(position) {
+      if (position === xifanHol.length) return true;
+      if (memo.has(position)) return memo.get(position);
+      if (position + 1 >= xifanHol.length ||
+          !consonants.includes(xifanHol[position]) || !vowels.includes(xifanHol[position+1])) {
+        memo.set(position,false);
+        return false;
+      }
+      const vowel = xifanHol[position+1];
+      const cursor = position + 2;
+      const endings = ['rgh','wz','yz'].filter(ending => xifanHol.startsWith(ending,cursor));
+      const next = xifanHol[cursor];
+      if (next && consonants.includes(next)) endings.push(next);
+      const valid = parse(cursor) || endings.some(ending =>
+        (allowRestrictedCoda || ending[0] !== 'w' || !'ou'.includes(vowel)) && parse(cursor+ending.length));
+      memo.set(position,valid);
+      return valid;
+    }
+    return parse(0);
+  }
+
+  if (matchesSyllables(false)) return null;
+  return /[ou]w/.test(xifanHol) && matchesSyllables(true) ? 'invalid_w_coda' : 'invalid_word_form';
+}
 const starterTiles = word => { const consonants=['tlh','ng','gh','ch','b','D','H','j','l','m','n','p','q','Q','r','S','t','v','w','y',"'"], vowels=['a','e','I','o','u']; const faces=[]; for(let position=0;position<word.length;){const consonant=consonants.find(value=>word.startsWith(value,position));if(consonant){faces.push({consonant,face:consonant});position+=consonant.length;continue;}const vowel=vowels.find(value=>word.startsWith(value,position));if(!vowel)return null;faces.push({consonant:'n',face:vowel});position+=vowel.length;} const start=1 + Math.floor((11-faces.length)/2); return faces.map((tile,index)=>({row:start+index,column:11,consonant:tile.consonant,face:tile.face,points:tile.face&&vowels.includes(tile.face)?0:(tilePoints[tile.consonant]??0)})); };
 const createBag = tileSet => tileSet.counts.flatMap(([consonant,count])=>Array.from({length:count},()=>consonant));
 function getInitialHandShortage(tileSet, playerCount) {
@@ -205,6 +244,29 @@ function buildBoard(history) {
   return board;
 }
 
+function resetGame(room) {
+  Object.assign(room, {
+    gameId:crypto.randomUUID(), gameHistoryStart:room.history.length, turnDeadline:null, startedAt:null,
+    currentTurnParticipantId:null, lastRoll:null, lastRoller:null, starter:null, starterDieParticipantId:null,
+    bag:null, initialHandShortage:null, diceRound:null, diceTurn:null, diceOrder:null, diceHands:null, diceUsedIds:null,
+    finalStandings:null
+  });
+  for (const player of playersInJoinOrder(room)) {
+    player.hand = [];
+    player.handGranted = false;
+  }
+}
+
+function wordScores(history) {
+  const scores = new Map();
+  for (const entry of history) {
+    if (entry.type !== 'word' || !entry.actorId) continue;
+    const points = Number.isInteger(entry.data?.points) ? entry.data.points : 0;
+    scores.set(entry.actorId, {totalPoints:(scores.get(entry.actorId)?.totalPoints ?? 0) + points, lastWordPoints:points});
+  }
+  return scores;
+}
+
 function state(room) {
   const history = room.history.slice(room.gameHistoryStart);
   const players = playersInJoinOrder(room);
@@ -214,12 +276,7 @@ function state(room) {
     sequence, isStarter:type === 'starter', vowel:tile.vowel ?? null, dieId:tile.dieId ?? null,
     alternateConsonant:tile.alternateConsonant ?? null
   }));
-  const scores = new Map();
-  for (const entry of history) {
-    if (entry.type !== 'word' || !entry.actorId) continue;
-    const points = Number.isInteger(entry.data?.points) ? entry.data.points : 0;
-    scores.set(entry.actorId, {totalPoints:(scores.get(entry.actorId)?.totalPoints ?? 0) + points, lastWordPoints:points});
-  }
+  const scores = wordScores(history);
   const participants = [...room.participants.values()].map(p => ({
     id:p.id, displayName:p.profile.name, role:p.role, isLeader:p.id === room.leaderParticipantId,
     online:now()-p.lastSeen<15000, profile:p.profile,
@@ -233,7 +290,7 @@ function state(room) {
     turnTimeLimitSeconds:turnTimeLimitSeconds(room), turnDeadline:room.turnDeadline ? new Date(room.turnDeadline).toISOString() : null,
     startedAt:room.startedAt ? new Date(room.startedAt).toISOString() : null,
     remainingTiles:Array.isArray(room.bag) ? room.bag.length : null, starter:room.starter ?? null,
-    boardTiles, comments:room.comments.slice(-100), history:history.slice(-200),
+    boardTiles, comments:room.comments.slice(-100), history:history.slice(-200), finalStandings:room.finalStandings ?? null,
     starterDieParticipantId:room.gameKey === 'dice' && room.participants.has(starterDieParticipantId) ? starterDieParticipantId : null,
     diceRound:room.diceRound ?? null, diceTurn:room.diceTurn ?? null,
     initialHandShortage:room.gameStatus === 'waiting' && room.gameKey === 'scrabble'
@@ -309,18 +366,13 @@ const server = http.createServer(async (req,res) => {
         if (gameKey === room.gameKey) return json(res,200,state(room));
         if (room.gameStatus === 'active' || (room.roundStarted && room.gameStatus === 'waiting'))
           return error(res,409,'game_switch_unavailable');
-        Object.assign(room, {
-          gameKey, gameId:crypto.randomUUID(), gameStatus:'waiting', roundStarted:false,
-          rulesCode:gameKey === 'dice' ? diceRuleCode : ruleCodeDefault,
-          turnTimeLimitSeconds:0, turnDeadline:null, startedAt:null, currentTurnParticipantId:null,
-          lastRoll:null, lastRoller:null, starter:null, starterDieParticipantId:null, bag:null, initialHandShortage:null,
-          diceRound:null, diceTurn:null, diceOrder:null, diceHands:null, diceUsedIds:null,
-          gameHistoryStart:room.history.length, version:room.version+1
-        });
-        for (const player of playersInJoinOrder(room)) {
-          player.hand = [];
-          player.handGranted = false;
-        }
+        resetGame(room);
+        room.gameKey = gameKey;
+        room.gameStatus = 'waiting';
+        room.roundStarted = false;
+        room.rulesCode = gameKey === 'dice' ? diceRuleCode : ruleCodeDefault;
+        room.turnTimeLimitSeconds = 0;
+        room.version++;
         return json(res,200,state(room));
       }
       if (req.method === 'POST' && parts[3] === 'rules') {
@@ -338,14 +390,21 @@ const server = http.createServer(async (req,res) => {
       }
       if(req.method==='POST'&&parts[3]==='comments'){const b=await body(req),text=typeof b.text==='string'?b.text.trim():'';if(!text||text.length>500)return error(res,400,'comment_invalid');const comment={sequence:room.comments.length+1,displayName:p.profile.name,color:p.profile.color||null,text,createdAt:new Date().toISOString()};room.comments.push(comment);room.version++;return json(res,200,comment);}
       if(req.method==='POST'&&parts[3]==='leader'){if(p.id!==room.leaderParticipantId)return error(res,403,'forbidden');const b=await body(req);const target=room.participants.get(b.participantId);if(!target||target.role!=='player')return error(res,400,'leader_must_be_player');room.leaderParticipantId=target.id;room.version++;return json(res,200,state(room));}
-      if (req.method === 'POST' && parts[3] === 'start') {
+      if (req.method === 'POST' && ['start','rematch'].includes(parts[3])) {
+        const rematch = parts[3] === 'rematch';
+        const input = rematch ? await body(req) : null;
+        if (room.participants.get(p.id) !== p) return error(res,401,'invalid_session');
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
-        if (room.roundStarted) return error(res,409,'round_already_started');
+        if (rematch) {
+          if (room.gameStatus !== 'ended') return error(res,409,'game_not_ended');
+          if (input?.gameId !== room.gameId) return error(res,409,'version_conflict');
+        } else if (room.roundStarted) return error(res,409,'round_already_started');
         const dice = room.gameKey === 'dice';
         const tileSet = resolveTileSet(room.rulesCode);
         if (dice ? room.rulesCode !== diceRuleCode : !tileSet) return error(res,400,'invalid_rules_code');
         const players = playersInJoinOrder(room);
         if (dice && players.length * 2 > Object.keys(diceSet.dice).length) return error(res,409,'dice_too_many_players');
+        if (rematch) resetGame(room);
         room.currentTurnParticipantId = players[0]?.id ?? null;
         if (dice) {
           room.diceUsedIds = new Set();
@@ -386,7 +445,8 @@ const server = http.createServer(async (req,res) => {
         if (room.roundStarted) return error(res,409,'starter_already_set');
         const word = typeof input.word === 'string' ? input.word.trim() : '';
         if (!word || word.length > 200) return error(res,400,'invalid_request');
-        if (!validKlingonWordForm(word)) return error(res,400,'invalid_word_form');
+        const wordError = klingonWordFormError(word);
+        if (wordError) return error(res,400,wordError);
         const tiles = starterTiles(word);
         if (!tiles || tiles.length > 11) return error(res,400,'starter_word_too_long');
         room.starter = {word,tiles};
@@ -475,7 +535,10 @@ const server = http.createServer(async (req,res) => {
           return {word:wordTiles.map(tile => tile.face).join(''), tiles:wordTiles};
         });
         if (submittedWords.some(item => item.word.length > 200)) return error(res,400,'payload_too_large');
-        if (submittedWords.some(item => !validKlingonWordForm(item.word))) return error(res,400,'invalid_word_form');
+        for (const {word} of submittedWords) {
+          const wordError = klingonWordFormError(word);
+          if (wordError) return error(res,400,wordError);
+        }
         const points = lines.flat().reduce((total, position) => {
           const entry = board.get(position);
           if (!placedPositions.has(position) && !scoresExistingTile(entry, p.id, options.scoringScope)) return total;

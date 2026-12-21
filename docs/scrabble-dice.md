@@ -10,6 +10,7 @@ aus und legt ihre sichtbaren Seiten fest.
 ### Würfel bedienen
 
 Unter dem Spielfeld liegt die eigene Würfelablage mit der Zugmeldung.
+Würfelbuchstaben und Zugmeldung verwenden Lexend.
 **Zug prüfen**, **Zug beenden**, **Würfel drehen** und **Neu würfeln** stehen in der
 Schaltflächenleiste darunter. Zuschauer sehen das öffentliche Brett.
 Das Raster umfasst 13 Spalten und sieben Reihen und
@@ -127,6 +128,10 @@ bringen null Punkte. Konsonanten bringen je nach Buchstabe ein bis drei
 Punkte.
 
 **Zug prüfen** prüft alle neu gebildeten Wörter und zeigt den Zugwert an.
+Die Browserkonsole zeigt unter `[Zugprüfung]` die vollständigen Wortfolgen
+und die obersten Buchstaben der neu gelegten Würfel. Wird ein Würfel
+während der Prüfung gedreht, verwirft das Textfeld die Antwort für die
+vorherige Stellung. Die gedrehte Stellung lässt sich erneut prüfen.
 **Zug beenden** prüft den Zug erneut, speichert die gelegten Würfel und
 schreibt den Zugwert gut. Ein leerer Zug zählt als Passen. Wie im
 Scrabble-Standard zählen die neu gelegten Buchstaben, und alle von ihnen
@@ -159,7 +164,8 @@ Starterwürfel. Die Spielführung kann bei einem anderen Spieler liegen.
 Das Spielfeld zeigt an, wer am Zug ist.
 
 Während der Partie bleibt der Spieltyp gesperrt. Nach dem automatischen
-Partieende kann der Spielführer den Spieltyp wechseln.
+Partieende kann der Spielführer den Spieltyp wechseln oder aus dem
+Ergebnisfenster eine neue Dice-Partie starten. [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie)
 
 ## Technischer Stand
 

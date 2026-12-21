@@ -45,7 +45,9 @@ Weitere festgehaltene Hinweise:
 - Präfixe, Suffixe und einsilbige Wörter beginnen grundsätzlich mit einem
   einzelnen Konsonanten, gefolgt von einem Vokal.
 - Die Ausnahme `-oy` betrifft das Liebkosungssuffix.
-- `w` folgt nicht auf `o` oder `u`.
+- `w` und `w'` sind nach `o` oder `u` als Silbenende ausgeschlossen.
+  An einer Silbengrenze kann nach `o` oder `u` ein neues `w` folgen,
+  wie in `yu.wey`. [Wortliste des Klingon Language Institute](https://www.kli.org/about-klingon/new-klingon-words/y/)
 - Als bekannte Canon-Ausnahmen sind `qIrq` und `pIqarD` dokumentiert; beide
   sind klingonische Formen nichtklingonischer Namen.
 

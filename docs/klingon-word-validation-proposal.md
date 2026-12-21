@@ -38,8 +38,13 @@ ursprüngliche Schreibweise.
 
 Für normale Silben gelten `KV`, `KVK`, `KVrgh`, `KVw'` und `KVy'`.
 `K` steht für ein Konsonantenlautzeichen und `V` für einen Vokal.
-Die drei Cluster werden am Silbenende erkannt. Die längere Wortform
-scheidet aus, wenn auf `o` oder `u` ein `w` folgt. Für das
+Die drei Cluster werden am Silbenende erkannt. Nach `o` und `u`
+scheiden `w` und `w'` als Silbenende aus. Eine Folge wie `uw` ist
+zulässig, wenn das `w` die nächste Silbe beginnt und die restliche
+Silbenstruktur stimmt. Bei `ruw` schließt das `w` die Silbe ab.
+`ruwanDa` lässt sich als `ru.wan.Da` zerlegen und wird akzeptiert.
+Wenn nur das verbotene Silbenende die Prüfung
+scheitern lässt, meldet der Server `invalid_w_coda`. Für das
 Liebkosungssuffix `-oy` gibt es keine besondere Ausnahme im Parser.
 
 Der lokale Server probiert mögliche Silbenenden rekursiv.

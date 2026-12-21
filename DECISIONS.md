@@ -24,10 +24,12 @@ ihre Ausnahmen existiert.
 Azure Functions verwaltet Räume und Teilnehmer in Table Storage. Azure
 speichert Ereignisse und Kommentare getrennt in Blob Storage. Der
 lokale Testserver nutzt für den Spielzustand den Arbeitsspeicher.
-Azure nutzt ETags für konkurrierende Aktualisierungen. Bei Scrabble liegen
-die Hände in den Teilnehmerzeilen. Bei Scrabble Dice liegen Hände,
-Zugreihenfolge, Rundennummer, Zugkennung und verbrauchte Würfel gemeinsam
-in der Raumzeile.
+Azure nutzt ETags für konkurrierende Aktualisierungen. Bei neuen Partien
+liegen die privaten Hände gemeinsam mit dem Spielzustand in der
+Raumzeile. Dadurch wird der Beginn einer Folgepartie in einem Schritt
+gespeichert. Bei Scrabble Dice liegen dort außerdem Zugreihenfolge,
+Rundennummer, Zugkennung und verbrauchte Würfel. Ältere Scrabble-Partien
+können ihre Hände weiterhin aus Teilnehmerzeilen lesen und dort speichern.
 
 Der Client fragt den kleinen Signal-Blob mit der Raumversion regelmäßig ab.
 Er lädt bei höherer Version den Raumzustand über die API. Der Heartbeat
@@ -40,6 +42,10 @@ bleibt das Brett über Runden hinweg belegt. Der Server leitet Brett
 und Punktestände aus der vollständigen Partiehistorie ab,
 die er auch für Zugprüfung und Wertung verwendet. Die Wiederherstellung
 nach Azure-Teilausfällen ist zurückgestellt.
+
+Das Spielende speichert die Rangliste der zu diesem Zeitpunkt im Raum
+geführten Spieler im Raumzustand und in der Historie der Partie.
+Spätere Beitritte ändern die gespeicherte Rangliste nicht.
 
 ## Identität und Profile
 

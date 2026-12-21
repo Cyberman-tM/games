@@ -19,6 +19,9 @@
   Trefoil-Würfels.
 - Regelbildschirm und kopierbarer neunstelliger Regelcode
 - Raumchat und gemeinsame Zug-Historie
+- Verschiebbares Ergebnisfenster nach Partieende mit Sieger und
+  Rangliste. Der Spielführer kann daraus mit denselben Regeln direkt
+  eine neue Partie starten.
 - Versionsabgleich über Signal und Heartbeat
 
 ## Teststatus

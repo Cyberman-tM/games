@@ -158,7 +158,6 @@ Wortpool hinzu.
 ## Optionale soziale Funktionen
 
 - Discord-Verknüpfung für Einladungen, Status oder Avatar-Übernahme.
-- Rematch mit denselben Regeln.
 - Private Räume mit Eintrittscode oder öffentliche Räume mit Link.
 - Private Räume aus der Lobby ausblenden.
 - Optionaler PIN-Code zum Beitreten.
@@ -169,7 +168,6 @@ Wortpool hinzu.
 - Räume für ein bestimmtes Treffen vorab anlegen.
 - Gemeinsamer Lobbychat unabhängig von einzelnen Spielräumen.
 - Automatisch erzeugte klingonische Raumnamen, optional mit Übersetzung.
-- Bei Rematches Teilnehmer und Einstellungen übernehmen.
 
 ## Begleitprogramm für physische Spiele
 
