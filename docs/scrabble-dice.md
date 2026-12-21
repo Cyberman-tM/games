@@ -13,11 +13,10 @@ Unter dem Spielfeld liegt die eigene Würfelablage mit der Zugmeldung.
 Würfelbuchstaben und Zugmeldung verwenden Lexend.
 **Zug prüfen**, **Zug beenden**, **Würfel drehen** und **Neu würfeln** stehen in der
 Schaltflächenleiste darunter. Zuschauer sehen das öffentliche Brett.
-Das Raster umfasst 13 Spalten und sieben Reihen und
-passt sich in voller Breite an die Ansicht an. Jede zweite Raute ist
-leicht dunkler eingefärbt. Beide Farbtöne sind belegbar. Die dunkleren
-Zwischenräume gehören zum Bretthintergrund und nehmen keine Würfel an.
-Benachbarte Felder liegen Spitze an Spitze mit einem schmalen Abstand.
+Das Raster passt sich in der Breite an die Ansicht an. Die 91
+belegbaren Rauten in 13 Spalten und sieben Reihen sind dezent umrandet.
+Jede zweite Raute ist leicht dunkler getönt. Zwischen den Spitzen
+läuft der Bretthintergrund durch.
 Ein kurzer Klick oder Tipp markiert den Würfel.
 Ein weiterer Klick oder Tipp auf ein freies Feld setzt ihn. Würfel können
 auch gezogen, auf dem Brett umgesetzt oder auf einen freien Ablageplatz

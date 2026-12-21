@@ -57,7 +57,7 @@ Für normales Scrabble gilt:
   Spieltypen die Hand und bekommt keinen Nachschub. Bei Dice gilt das
   auch beim Rundenwechsel. Der Vorratszähler oberhalb des Bretts zeigt
   die freien normalen Würfel. Beide Farben der 91 Rauten sind
-  belegbar. Die dunkleren Zwischenräume gehören zum Bretthintergrund.
+  belegbar. Der Bretthintergrund läuft zwischen den Rauten durch.
   Ein ausgewählter Trefoil-Würfel kann neu gewürfelt werden. Der
   Starterwürfel hat zwei Konsonanten auf jeder Seite. Die Partie endet
   automatisch, sobald alle Würfel aufgebraucht sind.
