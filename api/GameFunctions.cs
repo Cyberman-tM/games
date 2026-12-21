@@ -27,7 +27,7 @@ public sealed class GameFunctions
     private const string ApiVersion = "1.0";
     private const string BackendVersion = "2026.12.15-dev";
     private static readonly IReadOnlyDictionary<string, int> TilePoints = new Dictionary<string, int>(StringComparer.Ordinal) { ["n"] = 1, ["H"] = 1, ["'"] = 1, ["r"] = 2, ["q"] = 2, ["m"] = 2, ["p"] = 2, ["j"] = 2, ["S"] = 2, ["D"] = 2, ["l"] = 2, ["gh"] = 2, ["b"] = 3, ["tlh"] = 3, ["ch"] = 3, ["Q"] = 3, ["v"] = 3, ["ng"] = 3, ["y"] = 3, ["w"] = 3, ["t"] = 3 };
-    private sealed record DiceSet(string?[] Vowels, Dictionary<string, string[]> Dice, string[] Starter);
+    private sealed record DiceSet(string?[] Vowels, Dictionary<string, string[]> Dice, string[][] Starter);
     private static readonly Lazy<DiceSet> Dice = new(() =>
         JsonSerializer.Deserialize<DiceSet>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "scrabble-dice.json")), JsonOptions)
         ?? throw new InvalidDataException("Scrabble Dice set is missing."));
@@ -216,6 +216,7 @@ public sealed class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
+        if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "dice_must_be_used");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         room["GameStatus"] = "ended";
         room.Remove("CurrentTurnParticipantId");
@@ -297,7 +298,7 @@ public sealed class GameFunctions
         room["TurnTimeLimitSeconds"] = 0;
         foreach (var field in new[] { "StarterJson", "BagJson", "CurrentTurnParticipantId", "TurnDeadline", "StartedAt",
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "LastRoll", "LastRoller", "StarterDieParticipantId",
-                     "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn" })
+                     "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson" })
             room.Remove(field);
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
@@ -341,6 +342,8 @@ public sealed class GameFunctions
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         if (!string.IsNullOrEmpty(input.GameId) && input.GameId != Text(room, "GameId")) return Error(req, HttpStatusCode.Conflict, "version_conflict");
         if (dice && input.DiceTurn != room.GetInt64("DiceTurn")) return Error(req, HttpStatusCode.Conflict, "version_conflict");
+        if (dice && input.Type == "reroll_die")
+            return await RerollDie(req, code, room, participant.RowKey, input.Payload);
         if (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         var turnPlayers = new List<TableEntity>();
@@ -364,7 +367,7 @@ public sealed class GameFunctions
         if (!RuleCode.TryDecode(StoredRulesCode(room), out var activeRules)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         if (!input.Payload.TryGetProperty("tiles", out var submittedTileList) || submittedTileList.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var tiles = submittedTileList.Clone();
-        var board = BuildBoard(await ReadHistory(code, room), diceRound);
+        var board = BuildBoard(await ReadHistory(code, room));
         var placedPositions = new HashSet<(int Row, int Column)>();
         var gameId = Text(room, "GameId");
         var diceHands = dice ? ReadDiceHands(room) : null;
@@ -380,7 +383,8 @@ public sealed class GameFunctions
                 !tile.TryGetProperty("consonant", out var consonant) || consonant.ValueKind != JsonValueKind.String ||
                 consonant.GetString() is not string letter || !TilePoints.ContainsKey(letter) ||
                 !tile.TryGetProperty("face", out var face) || face.ValueKind != JsonValueKind.String ||
-                (face.GetString() != letter && !BoardVowels.Contains(face.GetString())) || !placedPositions.Add(position))
+                (!dice && face.GetString() != letter && !BoardVowels.Contains(face.GetString())) ||
+                !placedPositions.Add(position))
                 return Error(req, HttpStatusCode.BadRequest, "invalid_request");
             if (!tile.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String ||
                 id.GetString() is not string tileId || !tilesById.TryGetValue(tileId, out var handTile) ||
@@ -388,11 +392,11 @@ public sealed class GameFunctions
                 return Error(req, HttpStatusCode.BadRequest, "tile_not_in_hand");
             if (dice)
             {
-                var chosenFace = face.GetString();
-                if (chosenFace != letter && chosenFace != handTile.Vowel)
+                if (face.GetString() is not string chosenFace ||
+                    (chosenFace != letter && chosenFace != handTile.Vowel && chosenFace != handTile.AlternateConsonant))
                     return Error(req, HttpStatusCode.BadRequest, "invalid_request");
                 diceTiles.Add(new { id = tileId, row = position.Row, column = position.Column, consonant = letter,
-                    face = chosenFace, vowel = handTile.Vowel, dieId = handTile.DieId });
+                    face = chosenFace, vowel = handTile.Vowel, dieId = handTile.DieId, alternateConsonant = handTile.AlternateConsonant });
             }
         }
         if (dice) tiles = JsonSerializer.SerializeToElement(diceTiles, JsonOptions);
@@ -422,16 +426,22 @@ public sealed class GameFunctions
         if (input.Type == "validate_turn")
             return await Json(req, HttpStatusCode.OK, new { valid = true, word = data.GetProperty("word"), words, points, dictionaries });
 
-        handTiles.RemoveAll(tile => playedIds.Contains(tile.Id));
         if (dice)
         {
+            var usedDice = ReadUsedDice(room);
+            foreach (var tile in handTiles.Where(tile => playedIds.Contains(tile.Id)))
+                usedDice.Add(tile.DieId!);
+            handTiles.RemoveAll(tile => playedIds.Contains(tile.Id));
             room["DiceHandsJson"] = JsonSerializer.Serialize(diceHands, JsonOptions);
-            AdvanceDiceTurn(room, participant.RowKey, ordered);
-            if (await AppendHistory(code, room, "word", "dice", gameId, participant.RowKey, Text(participant, "DisplayName"), data) is null)
+            room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
+            var gameEndEvent = DiceExhausted(usedDice) ? EndDiceGame(room) : ((string Type, JsonElement Data)?)null;
+            if (gameEndEvent is null) AdvanceDiceTurn(room, participant.RowKey, ordered);
+            if (await AppendHistory(code, room, "word", "dice", gameId, participant.RowKey, Text(participant, "DisplayName"), data, followUp: gameEndEvent) is null)
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
             return await Json(req, HttpStatusCode.OK, await State(code, room));
         }
 
+        handTiles.RemoveAll(tile => playedIds.Contains(tile.Id));
         var tileSetForTurn = GameRuleCatalog.Resolve(activeRules);
         if (tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var bagTiles = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
@@ -502,13 +512,47 @@ public sealed class GameFunctions
             // A concurrent heartbeat or leave may have changed/deleted the entity already.
         }
         var room = wasLeader ? await SetLeader(code, await NextLeader(code)) : await BumpRoom(code);
-        if (wasTurn && GameStatus(room) == "active" && Text(room, "GameId") == Text(existingRoom, "GameId"))
+        if (Text(room, "GameId") == Text(existingRoom, "GameId") && GameStatus(room) == "active" && RoomGameKey(room) == "dice")
+        {
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                if (Text(room, "GameId") != Text(existingRoom, "GameId") || GameStatus(room) != "active") break;
+                var usedDice = ReadUsedDice(room);
+                var starterRetired = Text(room, "StarterDieParticipantId") == participant.RowKey && usedDice.Add("00");
+                if (starterRetired) room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
+                if (starterRetired && DiceExhausted(usedDice))
+                {
+                    var end = EndDiceGame(room);
+                    if (await AppendHistory(code, room, end.Type, "dice", Text(room, "GameId"), participant.RowKey, Text(participant, "DisplayName"), end.Data) is not null)
+                        return await Json(req, HttpStatusCode.OK, new { ok = true });
+                }
+                else
+                {
+                    var currentLeaving = Text(room, "CurrentTurnParticipantId") == participant.RowKey;
+                    if (!starterRetired && !currentLeaving) break;
+                    if (currentLeaving)
+                    {
+                        var nextPlayers = new List<TableEntity>();
+                        await foreach (var candidate in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player"))
+                            nextPlayers.Add(candidate);
+                        AdvanceDiceTurn(room, participant.RowKey, nextPlayers);
+                    }
+                    room["Version"] = Version(room) + 1;
+                    try
+                    {
+                        await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
+                        break;
+                    }
+                    catch (RequestFailedException ex) when (ex.Status == 412) { }
+                }
+                room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+            }
+        }
+        else if (wasTurn && GameStatus(room) == "active" && Text(room, "GameId") == Text(existingRoom, "GameId"))
         {
             var nextPlayers = new List<TableEntity>();
             await foreach (var candidate in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) nextPlayers.Add(candidate);
-            if (RoomGameKey(room) == "dice" && room.GetInt64("DiceTurn") is not null)
-                AdvanceDiceTurn(room, participant.RowKey, nextPlayers);
-            else room["CurrentTurnParticipantId"] = nextPlayers.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).FirstOrDefault()?.RowKey ?? "";
+            room["CurrentTurnParticipantId"] = nextPlayers.OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue).FirstOrDefault()?.RowKey ?? "";
             SetTurnDeadline(room, DateTimeOffset.UtcNow);
             room["Version"] = Version(room) + 1;
             await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
@@ -633,32 +677,80 @@ public sealed class GameFunctions
     private static Dictionary<string, List<TileDto>> ReadDiceHands(TableEntity room) =>
         JsonSerializer.Deserialize<Dictionary<string, List<TileDto>>>(Text(room, "DiceHandsJson") ?? "{}", JsonOptions) ?? new();
 
+    private static HashSet<string> ReadUsedDice(TableEntity room) =>
+        JsonSerializer.Deserialize<HashSet<string>>(Text(room, "DiceUsedIdsJson") ?? "[]", JsonOptions) ?? new();
+
+    private static bool DiceExhausted(HashSet<string> usedDice) =>
+        usedDice.Contains("00") && Dice.Value.Dice.Keys.All(usedDice.Contains);
+
+    private static (string Type, JsonElement Data) EndDiceGame(TableEntity room)
+    {
+        room["GameStatus"] = "ended";
+        room.Remove("CurrentTurnParticipantId");
+        room.Remove("TurnDeadline");
+        room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
+        return ("game_end", JsonSerializer.SerializeToElement(new { reason = "dice_exhausted" }, JsonOptions));
+    }
+
+    private async Task<HttpResponseData> RerollDie(HttpRequestData req, string code, TableEntity room, string playerId, JsonElement payload)
+    {
+        if (Text(room, "CurrentTurnParticipantId") != playerId)
+            return Error(req, HttpStatusCode.Conflict, "not_your_turn");
+        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("id", out var id) ||
+            id.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(id.GetString()))
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        var hands = ReadDiceHands(room);
+        var hand = hands.GetValueOrDefault(playerId);
+        var index = hand?.FindIndex(tile => tile.Id == id.GetString()) ?? -1;
+        if (hand is null || index < 0) return Error(req, HttpStatusCode.BadRequest, "tile_not_in_hand");
+        var die = hand[index];
+        if (die.Vowel is not null || die.DieId is null || !Dice.Value.Dice.ContainsKey(die.DieId))
+            return Error(req, HttpStatusCode.BadRequest, "die_cannot_reroll");
+
+        hand[index] = RollNormalDie(die.DieId);
+        room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412) { return Error(req, HttpStatusCode.Conflict, "version_conflict"); }
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, new PrivateHandDto(hand, true));
+    }
+
+    private static TileDto RollNormalDie(string dieId)
+    {
+        var set = Dice.Value;
+        var side = Random.Shared.Next(set.Vowels.Length);
+        var consonant = set.Dice[dieId][side];
+        return new(Guid.NewGuid().ToString("N"), consonant, TilePoints[consonant], set.Vowels[side], dieId);
+    }
+
     private static void DealDiceRound(TableEntity room, IReadOnlyList<string> playerIds)
     {
         var set = Dice.Value;
-        var diceIds = set.Dice.Keys.ToArray();
+        var usedDice = ReadUsedDice(room);
+        var diceIds = set.Dice.Keys.Where(id => !usedDice.Contains(id)).ToArray();
         Random.Shared.Shuffle(diceIds);
-        var hands = new Dictionary<string, List<TileDto>>();
-        for (var playerIndex = 0; playerIndex < playerIds.Count; playerIndex++)
+        var hands = playerIds.ToDictionary(id => id, _ => new List<TileDto>());
+        for (var i = 0; i < Math.Min(diceIds.Length, playerIds.Count * 2); i++)
+            hands[playerIds[i % playerIds.Count]].Add(RollNormalDie(diceIds[i]));
+
+        var round = room.GetInt32("DiceRound") ?? 0;
+        if (round == 0 && playerIds.FirstOrDefault() is { } opener)
         {
-            var hand = new List<TileDto>();
-            foreach (var dieId in diceIds.Skip(playerIndex * 2).Take(2))
-            {
-                var side = Random.Shared.Next(set.Vowels.Length);
-                var consonant = set.Dice[dieId][side];
-                hand.Add(new(Guid.NewGuid().ToString("N"), consonant, TilePoints[consonant], set.Vowels[side], dieId));
-            }
-            if (playerIndex == 0)
-            {
-                var consonant = set.Starter[Random.Shared.Next(set.Starter.Length)];
-                hand.Add(new(Guid.NewGuid().ToString("N"), consonant, TilePoints[consonant], DieId: "00"));
-            }
-            hands.Add(playerIds[playerIndex], hand);
+            var side = set.Starter[Random.Shared.Next(set.Starter.Length)];
+            hands[opener].Add(new(Guid.NewGuid().ToString("N"), side[0], TilePoints[side[0]], DieId: "00", AlternateConsonant: side[1]));
+            room["StarterDieParticipantId"] = opener;
+        }
+        else if (!usedDice.Contains("00") && Text(room, "StarterDieParticipantId") is { } starterId &&
+                 hands.TryGetValue(starterId, out var starterHand) &&
+                 ReadDiceHands(room).GetValueOrDefault(starterId)?.Find(tile => tile.DieId == "00") is { } starter)
+        {
+            starterHand.Add(starter);
         }
         room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
         room["DiceOrderJson"] = JsonSerializer.Serialize(playerIds, JsonOptions);
-        room["DiceRound"] = (room.GetInt32("DiceRound") ?? 0) + 1;
-        room["StarterDieParticipantId"] = playerIds.FirstOrDefault() ?? "";
+        room["DiceRound"] = round + 1;
         room["CurrentTurnParticipantId"] = playerIds.FirstOrDefault() ?? "";
     }
 
@@ -841,13 +933,14 @@ public sealed class GameFunctions
     {
         var fullHistory = await ReadHistory(code, room);
         var diceRound = room.GetInt32("DiceRound");
-        var boardTiles = BuildBoard(fullHistory, diceRound).Select(entry => new BoardTileDto(
+        var boardTiles = BuildBoard(fullHistory).Select(entry => new BoardTileDto(
             entry.Key.Row, entry.Key.Column,
             entry.Value.Tile.GetProperty("consonant").GetString() ?? "",
             entry.Value.Tile.GetProperty("face").GetString() ?? "",
             entry.Value.Sequence, entry.Value.IsStarter,
             entry.Value.Tile.TryGetProperty("vowel", out var vowel) && vowel.ValueKind == JsonValueKind.String ? vowel.GetString() : null,
-            entry.Value.Tile.TryGetProperty("dieId", out var dieId) && dieId.ValueKind == JsonValueKind.String ? dieId.GetString() : null)).ToArray();
+            entry.Value.Tile.TryGetProperty("dieId", out var dieId) && dieId.ValueKind == JsonValueKind.String ? dieId.GetString() : null,
+            entry.Value.Tile.TryGetProperty("alternateConsonant", out var alternate) && alternate.ValueKind == JsonValueKind.String ? alternate.GetString() : null)).ToArray();
         var scores = new Dictionary<string, (long Total, int LastWord)>(StringComparer.Ordinal);
         foreach (var entry in fullHistory)
         {
@@ -996,15 +1089,13 @@ public sealed class GameFunctions
 
     private sealed record BoardLetter(JsonElement Tile, string? OwnerId, bool IsStarter, long Sequence = 0);
 
-    private static Dictionary<(int Row, int Column), BoardLetter> BuildBoard(IEnumerable<HistoryEventDto> entries, int? diceRound)
+    private static Dictionary<(int Row, int Column), BoardLetter> BuildBoard(IEnumerable<HistoryEventDto> entries)
     {
         var board = new Dictionary<(int Row, int Column), BoardLetter>();
         foreach (var entry in entries)
         {
             if (entry.Type is not ("word" or "starter") ||
                 !entry.Data.TryGetProperty("tiles", out var tiles) || tiles.ValueKind != JsonValueKind.Array) continue;
-            if (diceRound is int round && (!entry.Data.TryGetProperty("round", out var roundValue) ||
-                roundValue.ValueKind != JsonValueKind.Number || !roundValue.TryGetInt32(out var recordedRound) || recordedRound != round)) continue;
             foreach (var tile in tiles.EnumerateArray())
                 if (TryGetBoardPosition(tile, out var position) &&
                     tile.TryGetProperty("consonant", out var consonant) && consonant.ValueKind == JsonValueKind.String &&

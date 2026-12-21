@@ -6,8 +6,6 @@ offene Entscheidungen stehen in den Spielbeschreibungen für
 
 ## Spiele und Regeln
 
-- Bei Scrabble Dice einen Würfel mit Trefoil-Seite erneut würfeln können.
-- Automatisches Partieende bei Scrabble Dice über ein einstellbares Punkteziel.
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
 - [Automatische Spielenden und offene Wertungsfragen](scrabble-rules.md#beschlossene-oder-vorbereitete-spielenden).
 - Zug zurücknehmen mit Zustimmung der Mitspieler.

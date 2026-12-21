@@ -8,12 +8,15 @@
   nach Partieende
 - Private Würfel bei [Scrabble Dice](docs/scrabble-dice.md) ab dem Start
   durch den Spielführer. Der zuerst beigetretene Spieler eröffnet die
-  Runde mit dem Starterwürfel. Nach einem Zug pro Spieler leert der Server
-  das Brett und teilt für die nächste Runde neu aus.
+  Partie mit dem einmalig ausgeteilten Starterwürfel. Nach einem Zug pro
+  Spieler bleiben die gelegten Würfel liegen und der Server verteilt nur
+  die übrigen normalen Würfel. Die Partie endet, sobald der Würfelvorrat
+  einschließlich Starterwürfel aufgebraucht ist.
 - Beide Spieltypen haben eine separate Ablage, eine Zugmeldung und
   Schaltflächen für Zugprüfung und Zugende unter dem Brett. Nur Scrabble
   bietet eine Sortierung. Scrabble Dice bietet stattdessen eine
-  Schaltfläche zum Drehen.
+  Schaltfläche zum Drehen und eine zum Neuwürfeln eines ausgewählten
+  Trefoil-Würfels.
 - Regelbildschirm und kopierbarer neunstelliger Regelcode
 - Raumchat und gemeinsame Zug-Historie
 - Versionsabgleich über Signal und Heartbeat

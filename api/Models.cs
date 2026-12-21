@@ -8,9 +8,9 @@ public record CreateRoomRequest(string DisplayName = "", string Role = "player",
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
-public record TileDto(string Id, string Consonant, int Points, string? Vowel = null, string? DieId = null);
+public record TileDto(string Id, string Consonant, int Points, string? Vowel = null, string? DieId = null, string? AlternateConsonant = null);
 public record PrivateHandDto(IReadOnlyList<TileDto> Tiles, bool Granted);
-public record BoardTileDto(int Row, int Column, string Consonant, string Face, long Sequence, bool IsStarter, string? Vowel = null, string? DieId = null);
+public record BoardTileDto(int Row, int Column, string Consonant, string Face, long Sequence, bool IsStarter, string? Vowel = null, string? DieId = null, string? AlternateConsonant = null);
 public record InitialHandShortageDto(int RequiredTiles, int AvailableTiles);
 public record GameActionRequest(string GameId = "", string Type = "", JsonElement Payload = default, long? ExpectedVersion = null, string RequestId = "", long? DiceTurn = null);
 public record ParticipantDto(string Id, string DisplayName, string Role, bool Online, bool IsLeader, ParticipantProfile? Profile = null, long TotalPoints = 0, int LastWordPoints = 0);

@@ -10,7 +10,7 @@ aus und legt ihre sichtbaren Seiten fest.
 ### Würfel bedienen
 
 Unter dem Spielfeld liegt die eigene Würfelablage mit der Zugmeldung.
-**Zug prüfen**, **Zug beenden** und **Würfel drehen** stehen in der
+**Zug prüfen**, **Zug beenden**, **Würfel drehen** und **Neu würfeln** stehen in der
 Schaltflächenleiste darunter. Zuschauer sehen das öffentliche Brett.
 Das Raster umfasst 13 Spalten und sieben Reihen und
 passt sich in voller Breite an die Ansicht an. Jede zweite Raute ist
@@ -24,8 +24,12 @@ zurückgelegt werden.
 Ein Druck von etwa einer halben Sekunde tauscht Konsonant und Vokal,
 solange der Zeiger auf dem Würfel ruhig bleibt. **Würfel drehen**, das
 Mausrad oder die Taste `R` sind weitere Möglichkeiten. Oben steht der
-gewählte Buchstabe. Bei Starter- und Trefoil-Seiten steht der Konsonant
-oben. Die Trefoil-Option zum erneuten Würfeln ist noch in Vorbereitung.
+gewählte Buchstabe. Beim Starterwürfel wechselt das Drehen zwischen
+den beiden Konsonanten. Auf einer Trefoil-Seite steht der Konsonant oben.
+Wer am Zug ist und einen eigenen Trefoil-Würfel auswählt, kann ihn mit
+**Neu würfeln** erneut werfen. Der Server wählt eine der sechs Seiten.
+Der Würfel bleibt auf seinem Platz und der Zug läuft weiter. Erscheint
+erneut ein Trefoil, kann der Spieler noch einmal würfeln.
 
 Während der Partie kann nur der Spieler am Zug seine Würfel bewegen.
 Die eigenen Platzierungen bleiben bis zum Zugende lokal. Bestätigte
@@ -73,12 +77,26 @@ normalen Würfel.
 
 ### Starterwürfel
 
-Wer beginnt, erhält den Starterwürfel `00` zusätzlich zu den normalen
-Würfeln. Damit stehen bei der Standardverteilung drei Würfel zur Verfügung,
+Wer beginnt, erhält den Starterwürfel `00` einmalig beim Partiestart
+zusätzlich zu den normalen Würfeln. Damit stehen beim ersten Zug drei Würfel zur Verfügung,
 weil ein klingonisches Wort üblicherweise drei Lautzeichen braucht.
-Der Starterwürfel trägt ausschließlich Konsonanten.
+Jede Seite des Starterwürfels trägt zwei Konsonanten. Die Buchstaben der
+ursprünglichen Liste werden der Reihe nach gepaart. Am Ende beginnt die
+Liste wieder mit `ch`.
 
-`ch`, `r`, `y`, `ng`, `m`, `b`, `v`, `tlh`, `n`, `Q`, `S`
+Solange der Starterwürfel ungespielt ist, behält ihn der erste Spieler
+auch beim Rundenwechsel. Wird er gelegt, bleibt er bis zum Partieende
+auf dem Brett. Verlässt der erste Spieler den Raum mit dem Starterwürfel
+in der Hand, scheidet der Würfel aus der Partie aus.
+
+| Seite | Konsonanten |
+| ---: | --- |
+| 1 | `ch`, `r` |
+| 2 | `y`, `ng` |
+| 3 | `m`, `b` |
+| 4 | `v`, `tlh` |
+| 5 | `n`, `Q` |
+| 6 | `S`, `ch` |
 
 ### Ausrichtung und Darstellung
 
@@ -93,13 +111,15 @@ Die drei Punktbereiche der Druckvorlage geben dafür keine Form vor.
 
 ### Runden und Wertung
 
-Sobald alle Spieler ihren Zug beendet haben, wird das Brett geleert.
-Der Server verteilt die Würfel für die nächste Runde neu. Der
-Gesamtpunktestand und die bisherigen Züge bleiben erhalten. Die
-Zugfolge richtet sich nach der Beitrittsreihenfolge. Auch wenn alle
-Spieler passen, beginnt eine neue Runde. Der Spielführer beendet die
-Partie derzeit manuell. Ein automatisches Partieende beim Erreichen
-eines Punkteziels ist vorgesehen.
+Eine Runde umfasst einen Zug pro Spieler in Beitrittsreihenfolge.
+Danach bleiben alle bestätigten Würfel auf dem Brett. Der Server mischt
+die noch ungespielten normalen Würfel und würfelt die neu zugeteilten
+Würfel. Die Austeilung erfolgt reihum in Beitrittsreihenfolge bis zu
+zwei Würfeln pro Spieler. Auch Spieler mit leerer Hand kommen dran
+und können passen. Gesamtpunktestand und Zugverlauf bleiben über alle
+Runden erhalten.
+
+Sobald alle Würfel aufgebraucht sind, endet die Partie automatisch.
 
 Die Buchstaben haben dieselben Punktwerte wie beim
 [normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Vokale
@@ -138,8 +158,8 @@ Regelset. Der zuerst beigetretene Spieler beginnt und erhält den
 Starterwürfel. Die Spielführung kann bei einem anderen Spieler liegen.
 Das Spielfeld zeigt an, wer am Zug ist.
 
-Während der Partie bleibt der Spieltyp gesperrt. Der Spielführer kann
-die Partie beenden und anschließend den Spieltyp wechseln.
+Während der Partie bleibt der Spieltyp gesperrt. Nach dem automatischen
+Partieende kann der Spielführer den Spieltyp wechseln.
 
 ## Technischer Stand
 

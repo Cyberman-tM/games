@@ -18,5 +18,6 @@ forms are checked for syntax and may pass without a dictionary match.
 
 Both backends read [`scrabble-dice.json`](scrabble-dice.json). The six
 entries in `vowels` match the six consonant positions for each normal die.
-A `null` vowel represents the Trefoil. The `starter` list supplies the
-eleven consonant-only faces for die `00`. See the [Scrabble Dice rules](../../docs/scrabble-dice.md#seiten-der-normalen-würfel).
+A `null` vowel represents the Trefoil. Each entry in `starter` is a
+pair of consonants on one of the six faces of die `00`. See the
+[Scrabble Dice rules](../../docs/scrabble-dice.md#starterwürfel).

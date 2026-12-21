@@ -47,10 +47,13 @@ Für normales Scrabble gilt:
   den Würfelsatz, drehbare Würfel, Zugprüfung und Rundenwechsel. Im
   Warteraum gibt es keine Würfel. Beim Start erhält der erste Spieler
   nach Beitrittsreihenfolge den Starterwürfel, auch wenn jemand anderes
-  die Partie startet. Nach jedem Durchlauf leert der Server das Brett
-  und verteilt die Würfel neu. Ablage, Zugmeldung und Zugschaltflächen
+  die Partie startet. Die Ausgabe des Starterwürfels erfolgt einmalig.
+  Nach jedem Durchlauf bleiben gelegte Würfel auf dem Brett und der
+  Server verteilt nur die übrigen normalen Würfel. Ablage, Zugmeldung und Zugschaltflächen
   liegen wie bei Scrabble unter dem Brett.
-  Trefoil-Neuwürfe und ein automatisches Spielende per Punkteziel stehen aus.
+  Ein ausgewählter Trefoil-Würfel kann neu gewürfelt werden. Der
+  Starterwürfel hat zwei Konsonanten auf jeder Seite. Die Partie endet
+  automatisch, sobald alle Würfel aufgebraucht sind.
 - Einstiegspunkte für Codeänderungen sind
   [Frontend](../frontend/app.js), [Azure-API](../api/GameFunctions.cs),
   [Regelcode](../api/RuleCode.cs) und [lokaler Server](../local-dev/server.mjs).

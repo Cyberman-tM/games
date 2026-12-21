@@ -65,9 +65,9 @@ gibt den aktuellen Raumzustand zurück.
 `startedAt`, `remainingTiles` und den Starterentwurf `starter`. Das
 vollständige belegte Brett steht in `boardTiles`. Jeder Eintrag enthält
 `row`, `column`, `consonant`, `face`, die Ereignisnummer `sequence`,
-`isStarter`, `vowel` und `dieId`. `isStarter` markiert Steine des
-Scrabble-Starterworts. In Scrabble Dice enthält das Brett nur die
-bestätigten Züge der aktuellen Runde. Dort bezeichnet `dieId: "00"`
+`isStarter`, `vowel`, `dieId` und `alternateConsonant`. `isStarter` markiert Steine des
+Scrabble-Starterworts. In Scrabble Dice enthält das Brett die bestätigten
+Würfel aller Runden der Partie. Dort bezeichnet `dieId: "00"`
 den Starterwürfel. Der Starterentwurf vor dem Start bleibt separat.
 `participants` enthält je Teilnehmer `totalPoints` und `lastWordPoints`
 aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
@@ -115,8 +115,8 @@ Daten im Arbeitsspeicher.
 | `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
 | `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |
-| `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug. |
-| `POST /rooms/{roomCode}/end` | Der Spielführer beendet die aktive Partie. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/actions` | Prüft oder beendet den aktuellen Zug oder würfelt in Scrabble Dice einen Trefoil-Würfel neu. |
+| `POST /rooms/{roomCode}/end` | Der Spielführer beendet eine aktive Scrabble-Partie. Für aktives Scrabble Dice antwortet der Server mit `409 dice_must_be_used`. |
 
 Beim Erstellen ohne Regelcode gilt `AAAAAEAAQ`. Spielkennung `0` steht
 für Scrabble. Der Regelcode legt die Anfangshandgröße fest. Das Zugzeitprofil
@@ -144,26 +144,42 @@ antworten mit `409 game_not_ready`. Für Dice gilt
 `granted: false`. Bei mehr als sechs Spielern in der Teilnehmerliste
 antwortet `/start` mit `409 dice_too_many_players`.
 
-Der Server teilt zwei normale Würfel pro Spieler aus und legt für
-jeden Würfel den Konsonanten und gegebenenfalls den Vokal fest. Die
+Der Server teilt reihum bis zu zwei ungespielte normale Würfel pro
+Spieler aus und legt für jeden Würfel den Konsonanten und gegebenenfalls
+den Vokal fest. Die
 Würfel in `/hand` haben zusätzlich `dieId` und `vowel`. Bei der
 Trefoil-Seite und dem Starterwürfel `00` ist `vowel` gleich `null`.
+Der Starterwürfel hat einen zweiten Konsonanten in `alternateConsonant`.
 Der Server prüft beim Legen, ob `face` zur ausgeteilten Seite gehört.
 Das Raster belegt die Reihen 0–6 und die Spalten 1–13.
 
 Bei Dice sendet der Client mit `/actions` zusätzlich die aktuelle
 `diceTurn` aus dem Raumzustand. Eine fehlende oder veraltete Zugkennung
 ergibt `409 version_conflict`. `diceTurn` steigt beim Weitergeben des
-Zugs auch über Rundengrenzen hinweg. `diceRound` bezeichnet die Nummer
-der laufenden Runde, beginnend bei 1. Nach dem letzten Zug oder Passzug
-leert der Server das Brett und teilt die Würfel neu aus. Zugverlauf
-und Gesamtpunkte bleiben erhalten. Die Ereignisse `word` und
-`empty_turn` speichern die Rundennummer in `data.round`.
+Zugs auch über Rundengrenzen hinweg und beim Partieende. `diceRound`
+beginnt bei 1. Nachdem alle Spieler einmal an der Reihe waren, teilt
+der Server nur die ungespielten normalen Würfel für die nächste Runde
+neu aus. Das Brett bleibt belegt und die Würfel darauf stehen für die
+Zugprüfung der Folgerunden zur Verfügung. Beim Verbrauch des letzten
+Würfels speichert der Server `game_end` mit `reason: "dice_exhausted"`.
+Die Ereignisse `word` und `empty_turn` speichern die Rundennummer in
+`data.round`.
 
-`state.starterDieParticipantId` hält fest, wer für die jeweilige
-Runde den Starterwürfel erhält. Das ist der erste Spieler in
-Beitrittsreihenfolge. Das Feld ist vor dem ersten Austeilen, nach dem
-Austritt des Empfängers bis zum nächsten Austeilen und bei normalem
+`type: "reroll_die"` mit `payload: { "id": "<Hand-ID>" }`
+würfelt den angegebenen eigenen Trefoil-Würfel des aktuellen Spielers
+neu. Der Server antwortet mit der aktualisierten privaten Hand
+`{ tiles, granted }`. Der Würfel behält seine `dieId` und erhält eine
+neue Hand-ID. Der Zug und die Runde laufen weiter. Der Neuwurf erscheint
+erst als Teil eines bestätigten Wortzugs auf dem öffentlichen Brett.
+`400 die_cannot_reroll` gilt für Würfel ohne Trefoil, einschließlich
+Starterwürfel.
+
+`state.starterDieParticipantId` benennt den ursprünglichen Empfänger
+des einmalig ausgeteilten Starterwürfels. Das ist der erste Spieler
+in Beitrittsreihenfolge. Ein ungespielter Starterwürfel bleibt über
+Rundengrenzen hinweg in dessen Hand. Verlässt der Spieler den Raum,
+scheidet ein ungespielter Starterwürfel aus der Partie aus. Das Feld
+ist vor dem Start, nach dem Austritt des Empfängers und bei normalem
 Scrabble `null`.
 
 ### Wortzüge und Wertung
@@ -212,7 +228,7 @@ sind dann `null`.
 
 Ein Passzug sendet
 `{ "type": "end_turn", "payload": { "emptyTurn": true } }` und speichert
-`empty_turn`. Manuelles Spielende speichert `game_end` mit
+`empty_turn`. Manuelles Spielende bei Scrabble speichert `game_end` mit
 `reason: "manual"`.
 
 Die [Wortprüfung](docs/klingon-word-validation-proposal.md) verlangt für

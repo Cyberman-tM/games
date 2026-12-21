@@ -41,6 +41,10 @@ Object.assign(errorTexts,{game_not_ready:'Für Scrabble Dice ist der Spielablauf
 Object.assign(errorTextsEn,{game_not_ready:'Scrabble Dice gameplay is in development.',game_switch_unavailable:'End the current game before switching.'});
 Object.assign(errorTexts,{dice_too_many_players:'Scrabble Dice hat Würfel für bis zu sechs Spieler.'});
 Object.assign(errorTextsEn,{dice_too_many_players:'Scrabble Dice has dice for up to six players.'});
+Object.assign(errorTexts,{die_cannot_reroll:'Nur Würfel mit Trefoil können neu gewürfelt werden.'});
+Object.assign(errorTextsEn,{die_cannot_reroll:'Only dice showing a Trefoil can be rerolled.'});
+Object.assign(errorTexts,{dice_must_be_used:'Die Partie endet, sobald alle Würfel aufgebraucht sind.'});
+Object.assign(errorTextsEn,{dice_must_be_used:'The game ends when all dice have been used.'});
 Object.assign(errorTextsEn,{multiple_words_not_allowed:'In this ruleset, all newly placed tiles must belong to one word.',tile_must_form_word:'Each newly placed tile must form a word.'});
 Object.assign(errorTexts,{tile_not_in_hand:'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',history_unavailable:'Der Spielverlauf ist nicht verfügbar.',version_conflict:'Der Raumzustand hat sich geändert. Bitte versuche es erneut.'});
 Object.assign(errorTextsEn,{tile_not_in_hand:'At least one placed tile is not in your current hand.',history_unavailable:'The game history is unavailable.',version_conflict:'The room state changed. Please try again.'});
@@ -408,6 +412,7 @@ function historyLabel(item) {
   if (item.type === 'empty_turn') return en?'Empty turn':'Leerer Zug';
   if (item.type === 'game_end') {
     if (data.reason === 'hand_emptied') return en?'Game ended: hand emptied':'Partie beendet: Hand leer';
+    if (data.reason === 'dice_exhausted') return en?'Game ended: all dice used':'Partie beendet: Alle Würfel aufgebraucht';
     if (data.reason === 'manual') return en?'Game ended manually':'Partie manuell beendet';
     return en?'Game ended':'Partie beendet';
   }
@@ -927,8 +932,10 @@ function updateTurnButton() {
   const players = session?.state?.participants?.filter(player => player.role === 'player') ?? [];
   const storedTurn = state?.currentTurnParticipantId;
   const currentTurn = players.some(player => player.id === storedTurn) ? storedTurn : (!dice && players.length === 1 ? players[0].id : null);
+  const pending = turnRequest?.run === sessionRun;
   const ready = state?.gameStatus === 'active' && currentTurn === session?.participantId &&
-    (!dice || (state.diceTurn != null && session.hand?.granted)) && turnRequest?.run !== sessionRun;
+    (!dice || (state.diceTurn != null && session.hand?.granted)) && !pending;
+  dicePreviews.get($('result'))?.setBusy(!ready);
   if (button) button.disabled = !ready;
   const checkButton = $('checkTurn');
   if (checkButton) checkButton.disabled = !ready || turnPayload().empty;
@@ -967,8 +974,10 @@ async function checkTurn() {
       setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
   } catch (error) {
     if (run !== sessionRun) return;
-    setMoveMessage(`${uiText('Ungültiger Zug', 'Invalid move')}: ${errorText(error)}`);
-    fail(error);
+    const message = `${uiText('Ungültiger Zug', 'Invalid move')}: ${errorText(error)}`;
+    const dice = current.state.gameKey === 'dice';
+    if (!dice) setMoveMessage(message);
+    fail(error, run, {moveMessage:dice ? message : null});
   } finally {
     if (turnRequest === request) turnRequest = null;
     updateTurnButton();
@@ -1010,7 +1019,40 @@ async function submitTurn() {
     show(state);
   } catch (error) {
     if (run !== sessionRun) return;
-    fail(error);
+    fail(error, run, {moveMessage:current.state.gameKey === 'dice' ? errorText(error) : null});
+  } finally {
+    if (turnRequest === request) turnRequest = null;
+    updateTurnButton();
+  }
+}
+async function rerollDice(id) {
+  const current = session;
+  const run = sessionRun;
+  if (!current || turnRequest?.run === run) return;
+  const {gameId,diceTurn} = current.state;
+  const matchesTurn = () => run === sessionRun && session?.state.gameId === gameId &&
+    session.state.gameStatus === 'active' && session.state.diceTurn === diceTurn;
+  const request = turnRequest = {run};
+  updateTurnButton();
+  try {
+    const hand = await call(`/api/rooms/${current.roomCode}/actions`, {method:'POST',body:JSON.stringify({
+      gameId,diceTurn,type:'reroll_die',payload:{id}
+    })}, current);
+    if (!matchesTurn()) return;
+    session = {...session,hand};
+    show(session.state);
+    setMoveMessage(uiText('Würfel neu gewürfelt', 'Die rerolled'));
+  } catch (error) {
+    if (!matchesTurn()) return;
+    fail(error, run, {moveMessage:errorText(error)});
+    if (matchesTurn()) {
+      // The server may have applied the roll before the response was lost.
+      const hand = await call(`/api/rooms/${current.roomCode}/hand`, {}, current).catch(() => null);
+      if (hand?.granted && matchesTurn()) {
+        session = {...session,hand};
+        show(session.state);
+      }
+    }
   } finally {
     if (turnRequest === request) turnRequest = null;
     updateTurnButton();
@@ -1070,7 +1112,7 @@ function show(state) {
     renderDicePreview($('result'), state, session?.participantId, document.documentElement.lang, session?.hand, () => {
       setMoveMessage('');
       updateTurnButton();
-    });
+    }, rerollDice);
   } else {
     removeDicePreview($('result'));
     $('result').classList.add('scrabble-board');
@@ -1091,7 +1133,8 @@ function show(state) {
   $('setStarter').hidden = dice;
   $('setStarter').textContent = $('uiLanguage').value==='en' ? (state.starter ? 'Change starter tile' : 'Set starter tile') : (state.starter ? 'Starterstein ändern' : 'Starterstein setzen');
   $('setStarter').disabled = state.gameStatus !== 'waiting' || starterSet;
-  $('endGame').disabled = state.gameStatus !== 'active';
+  $('endGame').hidden = dice;
+  $('endGame').disabled = dice || state.gameStatus !== 'active';
   updateTurnButton();
   requestAnimationFrame(syncFeedHeight);
   const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
@@ -1102,9 +1145,13 @@ function show(state) {
 }
 function stopPolling() { sessionRun++; if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } }
 function showLanding() { clearTileSelection(); placedTiles=[]; rackTiles=[]; setMoveMessage(''); document.querySelectorAll('#result .board-cell .rack-tile').forEach(tile => tile.remove()); const rulesPanel=$('rulesPanel'); if(rulesPanel)rulesPanel.hidden=true; hideRulesInfo(); $('setup').hidden=false; $('room').hidden=true; $('roomName').value=''; document.querySelector('main').classList.remove('game-room-active'); updatePageTitle(); setError('', false); setError('', true); loadRooms(); }
-function fail(error, run = sessionRun) {
+function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (run !== sessionRun) return;
   if (error.status === 401 || error.status === 410) { stopPolling(); session=null; showLanding(); }
+  if (moveMessage !== null && !$('room').hidden) {
+    setMoveMessage(moveMessage);
+    return;
+  }
   setError(errorText(error), !$('room').hidden);
   if (!$('room').hidden) $('connection').textContent = $('uiLanguage').value==='en'?'Error':'Fehler';
 }

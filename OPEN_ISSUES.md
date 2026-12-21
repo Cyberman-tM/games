@@ -6,8 +6,6 @@
   Aktuell zählt die Platzprüfung nur Online-Spieler. Austeilung und
   Zugfolge berücksichtigen auch Offline-Spieler, die den Raum noch nicht
   verlassen haben.
-- Bei [Scrabble Dice](docs/scrabble-dice.md) stehen der Trefoil-Neuwurf und
-  das automatische Partieende per Punkteziel noch aus.
 - Die Wiederherstellung nach Teilausfällen in Azure ist zurückgestellt.
   Raumzustand und Historie werden getrennt gespeichert. Bei normalem
   Scrabble liegen die Hände zusätzlich in den Teilnehmerzeilen.

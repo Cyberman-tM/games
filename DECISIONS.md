@@ -26,7 +26,8 @@ speichert Ereignisse und Kommentare getrennt in Blob Storage. Der
 lokale Testserver nutzt für den Spielzustand den Arbeitsspeicher.
 Azure nutzt ETags für konkurrierende Aktualisierungen. Bei Scrabble liegen
 die Hände in den Teilnehmerzeilen. Bei Scrabble Dice liegen Hände,
-Zugreihenfolge, Rundennummer und Zugkennung gemeinsam in der Raumzeile.
+Zugreihenfolge, Rundennummer, Zugkennung und verbrauchte Würfel gemeinsam
+in der Raumzeile.
 
 Der Client fragt den kleinen Signal-Blob mit der Raumversion regelmäßig ab.
 Er lädt bei höherer Version den Raumzustand über die API. Der Heartbeat
@@ -34,9 +35,9 @@ meldet Anwesenheit sowie Versionen und Sequenzen. Die Historie des Servers
 bleibt für alle Clients maßgeblich.
 
 Die Verlaufsliste zeigt höchstens 200 Historienereignisse. Brett und
-Punktestände stehen separat im Raumzustand. Für das Dice-Brett zählen
-die Züge der aktuellen Runde, für den Punktestand die Züge der ganzen
-Partie. Der Server leitet beides aus der vollständigen Partiehistorie ab,
+Punktestände stehen separat im Raumzustand. In beiden Spieltypen
+bleibt das Brett über Runden hinweg belegt. Der Server leitet Brett
+und Punktestände aus der vollständigen Partiehistorie ab,
 die er auch für Zugprüfung und Wertung verwendet. Die Wiederherstellung
 nach Azure-Teilausfällen ist zurückgestellt.
 
