@@ -153,9 +153,12 @@ Entwurf als Ereignis `starter` mit null Punkten gespeichert.
 Spielkennung `1` und der einzige derzeit verfügbare Regelcode `AAAAAAAFc`
 gehören zu Scrabble Dice. Die Endpunkte für Starterwort und `/roll`
 antworten mit `409 game_not_ready`. Für Dice gilt
-`turnTimeLimitSeconds: 0`. `turnDeadline` und `remainingTiles` sind
-`null`. Im Warteraum liefert `/hand` eine leere Liste mit
-`granted: false`. Bei mehr als sechs Spielern in der Teilnehmerliste
+`turnTimeLimitSeconds: 0`. `turnDeadline` ist `null`.
+`remainingTiles` ist vor dem ersten Austeilen `null` und gibt danach
+die Anzahl freier normaler Würfel im Vorrat an. Belegte Würfel und
+Würfel in Händen der Spieler zählen nicht mit. `0` bedeutet, dass
+gerade kein normaler Würfel frei im Vorrat liegt. Im Warteraum liefert
+`/hand` eine leere Liste mit `granted: false`. Bei mehr als sechs Spielern in der Teilnehmerliste
 antwortet `/start` mit `409 dice_too_many_players`.
 
 Der Server teilt reihum bis zu zwei ungespielte normale Würfel pro
@@ -171,9 +174,10 @@ Bei Dice sendet der Client mit `/actions` zusätzlich die aktuelle
 `diceTurn` aus dem Raumzustand. Eine fehlende oder veraltete Zugkennung
 ergibt `409 version_conflict`. `diceTurn` steigt beim Weitergeben des
 Zugs auch über Rundengrenzen hinweg und beim Partieende. `diceRound`
-beginnt bei 1. Nachdem alle Spieler einmal an der Reihe waren, teilt
-der Server nur die ungespielten normalen Würfel für die nächste Runde
-neu aus. Das Brett bleibt belegt und die Würfel darauf stehen für die
+beginnt bei 1. Nachdem alle Spieler einmal an der Reihe waren, behalten
+Passende ihre Hand samt Hand-IDs und ausgeteilten Seiten. Der Server teilt
+die übrigen ungespielten normalen Würfel nur an Spieler aus, die gelegt
+haben. Das Brett bleibt belegt und die Würfel darauf stehen für die
 Zugprüfung der Folgerunden zur Verfügung. Beim Verbrauch des letzten
 Würfels speichert der Server `game_end` mit `reason: "dice_exhausted"`.
 Die Ereignisse `word` und `empty_turn` speichern die Rundennummer in
@@ -242,7 +246,8 @@ sind dann `null`.
 
 Ein Passzug sendet
 `{ "type": "end_turn", "payload": { "emptyTurn": true } }` und speichert
-`empty_turn`. Manuelles Spielende bei Scrabble speichert `game_end` mit
+`empty_turn`. Wer passt, behält in beiden Spieltypen dieselbe Hand und
+erhält keine neuen Steine oder Würfel. Manuelles Spielende bei Scrabble speichert `game_end` mit
 `reason: "manual"`.
 
 Die [Wortprüfung](docs/klingon-word-validation-proposal.md) verlangt für

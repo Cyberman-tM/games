@@ -16,8 +16,8 @@ frühesten beigetretenen Spieler. Die Züge rotieren in Beitrittsreihenfolge.
 Eine vollständige Runde umfasst einen Zug jedes teilnehmenden Spielers.
 Der aktuelle Spielablauf führt keinen Rundenzähler.
 
-Ein Spieler kann Steine legen oder passen. Beim Passen bleibt die Hand
-zunächst erhalten und der nächste Spieler ist an der Reihe. Ein optionales
+Ein Spieler kann Steine legen oder passen. Beim Passen behält er alle
+Handsteine, zieht keine neuen und der nächste Spieler ist an der Reihe. Ein optionales
 Zugzeitlimit überspringt den aktuellen Spieler bei Ablauf. Der Spielführer
 kann eine aktive Partie manuell beenden.
 
@@ -130,10 +130,9 @@ Weitere automatische Endbedingungen sind vorbereitet:
 - Das Gesamtzeitlimit, das Punkteziel oder die maximale Rundenzahl ist erreicht.
 - Alle Spieler passen in derselben Runde und Bit `28` ist gesetzt.
 
-Bei vollständiger Passrunde und ausgeschaltetem Bit `28` sollen alle
-aktuellen Hände verworfen und in Zugreihenfolge aus dem verbliebenen Vorrat
-neu gezogen werden. Verworfene Steine kehren nicht in den Vorrat zurück.
-Der Server erkennt die vollständige Passrunde derzeit noch nicht.
+Wenn alle passen, behalten alle ihre Hände. Das mögliche Partieende über
+Bit `28` ist vorbereitet. Der Server wertet die Passrunde dafür derzeit
+noch nicht aus.
 
 Bei Partieende gewinnt die höchste Gesamtpunktzahl. Punktgleiche Spieler
 teilen sich den Rang. Der Server speichert den Grund für das Ende und

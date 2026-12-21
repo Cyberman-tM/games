@@ -53,7 +53,11 @@ Für normales Scrabble gilt:
   Nach jedem Durchlauf bleiben gelegte Würfel auf dem Brett und der
   Server verteilt nur die übrigen normalen Würfel. Ablage, Zugmeldung
   und Zugschaltflächen liegen wie bei Scrabble unter dem Brett. Würfel
-  und Zugmeldung verwenden Lexend.
+  und Zugmeldung verwenden Lexend. Wer passt, behält in beiden
+  Spieltypen die Hand und bekommt keinen Nachschub. Bei Dice gilt das
+  auch beim Rundenwechsel. Der Vorratszähler oberhalb des Bretts zeigt
+  die freien normalen Würfel. Beide Farben der 91 Rauten sind
+  belegbar. Die dunkleren Zwischenräume gehören zum Bretthintergrund.
   Ein ausgewählter Trefoil-Würfel kann neu gewürfelt werden. Der
   Starterwürfel hat zwei Konsonanten auf jeder Seite. Die Partie endet
   automatisch, sobald alle Würfel aufgebraucht sind.
@@ -86,6 +90,9 @@ Für normales Scrabble gilt:
   decken Drehung auf dem Brett und `w` an Silbengrenzen ab. Rangliste
   und Neustart wurden für beide Spieltypen über die lokale API geprüft,
   das Verschieben und Wiederöffnen des Ergebnisfensters in Edge.
+  Lokale Tests decken das Passen in beiden Spieltypen, die Dice-Austeilung
+  danach und den Vorratszähler ab. In Edge wurden die breiten und
+  schmalen Raster sowie die Namensausrichtung mit und ohne Avatar geprüft.
   Der Mehrbrowser-Abnahmetest gegen Azure steht aus.
 - Ein Push auf `main` startet das Azure-Deployment. Bei Änderungen am
   Frontend startet auch das Deployment zu GitHub Pages. Den Status der

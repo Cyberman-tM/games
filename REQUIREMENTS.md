@@ -9,9 +9,13 @@
 - Private Würfel bei [Scrabble Dice](docs/scrabble-dice.md) ab dem Start
   durch den Spielführer. Der zuerst beigetretene Spieler eröffnet die
   Partie mit dem einmalig ausgeteilten Starterwürfel. Nach einem Zug pro
-  Spieler bleiben die gelegten Würfel liegen und der Server verteilt nur
-  die übrigen normalen Würfel. Die Partie endet, sobald der Würfelvorrat
+  Spieler bleiben die gelegten Würfel liegen. Der Server verteilt die
+  verfügbaren normalen Würfel an die Spieler, die in der Runde gelegt
+  haben. Die Anzeige am Brett zeigt die freien normalen Würfel im
+  Vorrat. Die Partie endet, sobald der Würfelvorrat
   einschließlich Starterwürfel aufgebraucht ist.
+- Wer passt, behält in beiden Spieltypen seine Hand und erhält keine neuen
+  Steine oder Würfel. Bei Dice gilt das auch beim Rundenwechsel.
 - Beide Spieltypen haben eine separate Ablage, eine Zugmeldung und
   Schaltflächen für Zugprüfung und Zugende unter dem Brett. Nur Scrabble
   bietet eine Sortierung. Scrabble Dice bietet stattdessen eine
@@ -60,6 +64,9 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
 - Ein leeres Raumfeld erzeugt automatisch einen Raum; der Platzhalter erklärt diesen Fall.
 - „Profildaten in diesem Browser merken“ speichert das Profil im Browser. Beim erfolgreichen Import eines Managed Avatars wird die Option automatisch aktiviert und das übernommene Profil direkt gespeichert. Der Raumzugang wird nur für die laufende Sitzung gehalten.
 - Avatar-Typen sind: kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.
+- In der Teilnehmerliste belegt jede Zeile einen Avatarplatz. Bei einem
+  Teilnehmer ohne Avatar bleibt er leer, damit die Namen innerhalb
+  einer Gruppe bündig untereinander stehen.
 - Für Initialen stehen die Systemschrift, Lexend und pIqaD zur Auswahl. Das Eingabefeld erlaubt bis zu zwölf Zeichen. Bei pIqaD prüft das Frontend vor dem Raumbeitritt, dass die Eingabe aus einem bis drei gültigen klingonischen Zeichen besteht. `ch`, `gh`, `ng` und `tlh` zählen jeweils als ein Zeichen.
 - Die sechs Motive stammen aus dem Projekt. Trefoil, Bird of Prey und Bat’leth übernehmen als SVG-Masken die Vordergrundfarbe. Faust, Buch und Würfel sind PNGs mit festen Motivfarben.
 - Initialen und Motive haben eine gemeinsame Farbauswahl für Hintergrund und Vordergrund. Die beiden Farbvorschauen sind anklickbar. Die Oberfläche bietet Militärgrün als Vorgabe an. Beide Backends lehnen den Vorgabewert `military` als Hintergrund ab und akzeptieren denselben Farbwert `#30452f` als freie Farbe.

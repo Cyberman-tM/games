@@ -15,9 +15,10 @@ Würfelbuchstaben und Zugmeldung verwenden Lexend.
 Schaltflächenleiste darunter. Zuschauer sehen das öffentliche Brett.
 Das Raster umfasst 13 Spalten und sieben Reihen und
 passt sich in voller Breite an die Ansicht an. Jede zweite Raute ist
-leicht dunkler eingefärbt. Die Töne basieren auf dem Scrabble-Brett.
-Benachbarte Rauten berühren
-sich an ihren Spitzen. Ein kurzer Klick oder Tipp markiert den Würfel.
+leicht dunkler eingefärbt. Beide Farbtöne sind belegbar. Die dunkleren
+Zwischenräume gehören zum Bretthintergrund und nehmen keine Würfel an.
+Benachbarte Felder liegen Spitze an Spitze mit einem schmalen Abstand.
+Ein kurzer Klick oder Tipp markiert den Würfel.
 Ein weiterer Klick oder Tipp auf ein freies Feld setzt ihn. Würfel können
 auch gezogen, auf dem Brett umgesetzt oder auf einen freien Ablageplatz
 zurückgelegt werden.
@@ -113,12 +114,13 @@ Die drei Punktbereiche der Druckvorlage geben dafür keine Form vor.
 ### Runden und Wertung
 
 Eine Runde umfasst einen Zug pro Spieler in Beitrittsreihenfolge.
-Danach bleiben alle bestätigten Würfel auf dem Brett. Der Server mischt
-die noch ungespielten normalen Würfel und würfelt die neu zugeteilten
-Würfel. Die Austeilung erfolgt reihum in Beitrittsreihenfolge bis zu
-zwei Würfeln pro Spieler. Auch Spieler mit leerer Hand kommen dran
-und können passen. Gesamtpunktestand und Zugverlauf bleiben über alle
-Runden erhalten.
+Danach bleiben alle bestätigten Würfel auf dem Brett. Wer gepasst hat,
+behält seine Würfel mit den bisherigen Seiten und bekommt keine neuen.
+Für die Spieler, die Würfel gelegt haben, verteilt und würfelt der Server
+die übrigen normalen Würfel neu. Sie erhalten reihum in Beitrittsreihenfolge
+bis zu zwei Würfel. Wenn alle passen, behalten alle ihre Hände. Auch
+Spieler mit leerer Hand kommen dran und können passen. Gesamtpunktestand
+und Zugverlauf bleiben über alle Runden erhalten.
 
 Sobald alle Würfel aufgebraucht sind, endet die Partie automatisch.
 
@@ -162,6 +164,10 @@ Regelcode festgeschrieben. Derzeit ist der Dice-Standardcode das verfügbare
 Regelset. Der zuerst beigetretene Spieler beginnt und erhält den
 Starterwürfel. Die Spielführung kann bei einem anderen Spieler liegen.
 Das Spielfeld zeigt an, wer am Zug ist.
+Neben der Rundennummer steht die Anzahl normaler Würfel im Vorrat.
+Würfel auf dem Brett und Würfel in Spielerhänden zählen dabei nicht mit.
+Bei sechs Spielern ist der Vorrat nach dem ersten Austeilen leer, weil
+alle zwölf normalen Würfel in Spielerhänden liegen.
 
 Während der Partie bleibt der Spieltyp gesperrt. Nach dem automatischen
 Partieende kann der Spielführer den Spieltyp wechseln oder aus dem

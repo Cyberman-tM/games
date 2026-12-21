@@ -182,8 +182,10 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     if (state.gameStatus === 'active') gameLabel = currentPlayer
       ? (en ? `Current turn: ${currentPlayer.displayName}` : `Am Zug: ${currentPlayer.displayName}`)
       : (en ? 'Game started' : 'Partie gestartet');
-    const roundLabel = en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`;
-    const text = state.diceRound ? `${gameLabel} · ${roundLabel}` : gameLabel;
+    const labels = [gameLabel];
+    if (state.diceRound != null) labels.push(en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`);
+    if (state.remainingTiles != null) labels.push(en ? `Dice in reserve: ${state.remainingTiles}` : `Würfel im Vorrat: ${state.remainingTiles}`);
+    const text = labels.join(' · ');
     if (status.textContent !== text) status.textContent = text;
   }
 

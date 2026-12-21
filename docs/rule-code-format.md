@@ -155,15 +155,10 @@ Für Profil `6` ist eine Rundenzahl des Spielleiters pro Raum vorgesehen.
 
 ### Passrunde
 
-In der vorgesehenen Regel liegt eine Passrunde vor, wenn alle Spieler einer vollständigen Runde passen.
-Bei gesetztem Bit endet die Partie nach dieser Passrunde. Ist das Bit nicht
-gesetzt, werden die aktuellen Hände aller Spieler verworfen und alle Spieler
-ziehen anschließend jeweils eine neue Hand bis zur festgelegten Handgröße.
-
-Verworfene Steine werden nicht in den aktiven Vorrat zurückgelegt. Dieser
-Handwechsel ist unabhängig davon, ob die normale Handauffüllung nach gültigen
-Zügen aktiviert ist. Reicht der Vorrat für eine vollständige neue Hand nicht
-aus, zieht jeder Spieler nur die noch verfügbaren Steine in Zugreihenfolge.
+Eine Passrunde liegt vor, wenn alle Spieler einer vollständigen Runde
+passen. Bei gesetztem Bit soll die Partie nach dieser Passrunde enden.
+Die Spielwirkung des Bits steht noch aus. Auch bei einer vollständigen
+Passrunde behalten alle Spieler ihre Hände und ziehen keine neuen Steine.
 
 ### Multiplikatorbereich
 

@@ -203,23 +203,31 @@ function rollNormalDie(dieId) {
   return diceTile(diceSet.dice[dieId][side], dieId, diceSet.vowels[side]);
 }
 const diceExhausted = room => room.diceUsedIds.has('00') && Object.keys(diceSet.dice).every(id => room.diceUsedIds.has(id));
+function unavailableDice(room, hands) {
+  const unavailable = new Set(room.diceUsedIds);
+  for (const hand of hands) for (const die of hand) unavailable.add(die.dieId);
+  return unavailable;
+}
 function dealDiceRound(room, playerIds) {
-  const diceIds = Object.keys(diceSet.dice).filter(id => !room.diceUsedIds.has(id));
-  const hands = new Map(playerIds.map(id => [id,[]]));
-  for (let count = 0; count < playerIds.length * 2 && diceIds.length; count++) {
+  const hands = new Map(playerIds.map(id => [id,room.dicePassedIds.has(id) ? room.diceHands.get(id) ?? [] : []]));
+  const unavailable = unavailableDice(room, hands.values());
+  const recipients = playerIds.filter(id => !room.dicePassedIds.has(id));
+  const diceIds = Object.keys(diceSet.dice).filter(id => !unavailable.has(id));
+  for (let count = 0; count < recipients.length * 2 && diceIds.length; count++) {
     const [dieId] = diceIds.splice(Math.floor(Math.random() * diceIds.length), 1);
-    hands.get(playerIds[count % playerIds.length]).push(rollNormalDie(dieId));
+    hands.get(recipients[count % recipients.length]).push(rollNormalDie(dieId));
   }
   const starterId = room.starterDieParticipantId;
   if (room.diceRound == null && playerIds.length) {
     const [primary, alternate] = diceSet.starter[Math.floor(Math.random() * diceSet.starter.length)];
     room.starterDieParticipantId = playerIds[0];
     hands.get(playerIds[0]).push(diceTile(primary, '00', null, alternate));
-  } else if (!room.diceUsedIds.has('00') && hands.has(starterId)) {
+  } else if (!unavailable.has('00') && hands.has(starterId)) {
     const starter = room.diceHands?.get(starterId)?.find(die => die.dieId === '00');
     if (starter) hands.get(starterId).push(starter);
   }
   room.diceHands = hands;
+  room.dicePassedIds.clear();
   room.diceOrder = playerIds;
   room.diceRound = (room.diceRound ?? 0) + 1;
   room.currentTurnParticipantId = playerIds[0] ?? null;
@@ -249,7 +257,7 @@ function resetGame(room) {
     gameId:crypto.randomUUID(), gameHistoryStart:room.history.length, turnDeadline:null, startedAt:null,
     currentTurnParticipantId:null, lastRoll:null, lastRoller:null, starter:null, starterDieParticipantId:null,
     bag:null, initialHandShortage:null, diceRound:null, diceTurn:null, diceOrder:null, diceHands:null, diceUsedIds:null,
-    finalStandings:null
+    finalStandings:null, dicePassedIds:null
   });
   for (const player of playersInJoinOrder(room)) {
     player.hand = [];
@@ -270,6 +278,11 @@ function wordScores(history) {
 function state(room) {
   const history = room.history.slice(room.gameHistoryStart);
   const players = playersInJoinOrder(room);
+  let remainingTiles = Array.isArray(room.bag) ? room.bag.length : null;
+  if (room.gameKey === 'dice' && room.diceRound != null) {
+    const unavailable = unavailableDice(room, players.map(player => room.diceHands.get(player.id) ?? []));
+    remainingTiles = Object.keys(diceSet.dice).filter(id => !unavailable.has(id)).length;
+  }
   const starterDieParticipantId = room.gameStatus === 'waiting' ? null : room.starterDieParticipantId;
   const boardTiles = [...buildBoard(history).values()].map(({tile, type, sequence}) => ({
     row:tile.row, column:tile.column, consonant:tile.consonant, face:tile.face,
@@ -289,7 +302,7 @@ function state(room) {
     rulesCode:room.rulesCode ?? ruleCodeDefault, currentTurnParticipantId:room.currentTurnParticipantId ?? null,
     turnTimeLimitSeconds:turnTimeLimitSeconds(room), turnDeadline:room.turnDeadline ? new Date(room.turnDeadline).toISOString() : null,
     startedAt:room.startedAt ? new Date(room.startedAt).toISOString() : null,
-    remainingTiles:Array.isArray(room.bag) ? room.bag.length : null, starter:room.starter ?? null,
+    remainingTiles, starter:room.starter ?? null,
     boardTiles, comments:room.comments.slice(-100), history:history.slice(-200), finalStandings:room.finalStandings ?? null,
     starterDieParticipantId:room.gameKey === 'dice' && room.participants.has(starterDieParticipantId) ? starterDieParticipantId : null,
     diceRound:room.diceRound ?? null, diceTurn:room.diceTurn ?? null,
@@ -408,6 +421,7 @@ const server = http.createServer(async (req,res) => {
         room.currentTurnParticipantId = players[0]?.id ?? null;
         if (dice) {
           room.diceUsedIds = new Set();
+          room.dicePassedIds = new Set();
           dealDiceRound(room, players.map(player => player.id));
           room.diceTurn = 1;
         } else {
@@ -491,7 +505,10 @@ const server = http.createServer(async (req,res) => {
         const round = room.diceRound ?? null;
         const emptyTurn=b.type==='end_turn'&&payload.emptyTurn===true;
         if(emptyTurn){
-          if (dice) advanceDiceTurn(room, p.id, players);
+          if (dice) {
+            room.dicePassedIds.add(p.id);
+            advanceDiceTurn(room, p.id, players);
+          }
           else room.currentTurnParticipantId = nextPlayerId;
           setTurnDeadline(room);
           room.version++;

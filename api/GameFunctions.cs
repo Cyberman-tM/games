@@ -314,7 +314,7 @@ public sealed class GameFunctions
         foreach (var field in new[] { "StarterJson", "BagJson", "CurrentTurnParticipantId", "TurnDeadline", "StartedAt",
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "LastRoll", "LastRoller", "StarterDieParticipantId",
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
-                     "FinalStandingsJson" })
+                     "FinalStandingsJson", "DicePassedIdsJson" })
             room.Remove(field);
     }
 
@@ -366,7 +366,13 @@ public sealed class GameFunctions
         if (input.Type == "end_turn" && input.Payload.TryGetProperty("emptyTurn", out var emptyTurn) && emptyTurn.ValueKind == JsonValueKind.True)
         {
             var emptyTurnData = JsonSerializer.SerializeToElement(new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>(), round = diceRound }, JsonOptions);
-            if (dice) AdvanceDiceTurn(room, participant.RowKey, ordered);
+            if (dice)
+            {
+                var passed = ReadPassedDicePlayers(room);
+                passed.Add(participant.RowKey);
+                room["DicePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
+                AdvanceDiceTurn(room, participant.RowKey, ordered);
+            }
             else room["CurrentTurnParticipantId"] = nextPlayerId;
             SetTurnDeadline(room, DateTimeOffset.UtcNow);
             if (await AppendHistory(code, room, "empty_turn", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), emptyTurnData) is null)
@@ -696,6 +702,18 @@ public sealed class GameFunctions
     private static HashSet<string> ReadUsedDice(TableEntity room) =>
         JsonSerializer.Deserialize<HashSet<string>>(Text(room, "DiceUsedIdsJson") ?? "[]", JsonOptions) ?? new();
 
+    private static HashSet<string> UnavailableDice(TableEntity room, IEnumerable<List<TileDto>> hands)
+    {
+        var unavailable = ReadUsedDice(room);
+        foreach (var hand in hands)
+            foreach (var tile in hand)
+                if (tile.DieId is { } dieId) unavailable.Add(dieId);
+        return unavailable;
+    }
+
+    private static HashSet<string> ReadPassedDicePlayers(TableEntity room) =>
+        JsonSerializer.Deserialize<HashSet<string>>(Text(room, "DicePassedIdsJson") ?? "[]", JsonOptions) ?? new();
+
     private static bool DiceExhausted(HashSet<string> usedDice) =>
         usedDice.Contains("00") && Dice.Value.Dice.Keys.All(usedDice.Contains);
 
@@ -744,12 +762,16 @@ public sealed class GameFunctions
     private static void DealDiceRound(TableEntity room, IReadOnlyList<string> playerIds)
     {
         var set = Dice.Value;
-        var usedDice = ReadUsedDice(room);
-        var diceIds = set.Dice.Keys.Where(id => !usedDice.Contains(id)).ToArray();
+        var previousHands = ReadDiceHands(room);
+        var passed = ReadPassedDicePlayers(room);
+        var hands = playerIds.ToDictionary(id => id, id => passed.Contains(id) ? previousHands.GetValueOrDefault(id) ?? [] : new List<TileDto>());
+        var unavailable = UnavailableDice(room, hands.Values);
+
+        var recipients = playerIds.Where(id => !passed.Contains(id)).ToArray();
+        var diceIds = set.Dice.Keys.Where(id => !unavailable.Contains(id)).ToArray();
         Random.Shared.Shuffle(diceIds);
-        var hands = playerIds.ToDictionary(id => id, _ => new List<TileDto>());
-        for (var i = 0; i < Math.Min(diceIds.Length, playerIds.Count * 2); i++)
-            hands[playerIds[i % playerIds.Count]].Add(RollNormalDie(diceIds[i]));
+        for (var i = 0; i < Math.Min(diceIds.Length, recipients.Length * 2); i++)
+            hands[recipients[i % recipients.Length]].Add(RollNormalDie(diceIds[i]));
 
         var round = room.GetInt32("DiceRound") ?? 0;
         if (round == 0 && playerIds.FirstOrDefault() is { } opener)
@@ -758,13 +780,14 @@ public sealed class GameFunctions
             hands[opener].Add(new(Guid.NewGuid().ToString("N"), side[0], TilePoints[side[0]], DieId: "00", AlternateConsonant: side[1]));
             room["StarterDieParticipantId"] = opener;
         }
-        else if (!usedDice.Contains("00") && Text(room, "StarterDieParticipantId") is { } starterId &&
+        else if (!unavailable.Contains("00") && Text(room, "StarterDieParticipantId") is { } starterId &&
                  hands.TryGetValue(starterId, out var starterHand) &&
-                 ReadDiceHands(room).GetValueOrDefault(starterId)?.Find(tile => tile.DieId == "00") is { } starter)
+                 previousHands.GetValueOrDefault(starterId)?.Find(tile => tile.DieId == "00") is { } starter)
         {
             starterHand.Add(starter);
         }
         room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room.Remove("DicePassedIdsJson");
         room["DiceOrderJson"] = JsonSerializer.Serialize(playerIds, JsonOptions);
         room["DiceRound"] = round + 1;
         room["CurrentTurnParticipantId"] = playerIds.FirstOrDefault() ?? "";
@@ -994,7 +1017,7 @@ public sealed class GameFunctions
             shortage = new(required, available);
         var finalStandings = Text(room, "FinalStandingsJson") is { } finalJson
             ? JsonSerializer.Deserialize<GameStandingDto[]>(finalJson, JsonOptions) : null;
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), gameKey, await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room), boardTiles, shortage, starterDieParticipantId, diceRound, room.GetInt64("DiceTurn"), finalStandings);
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), gameKey, await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room, list), boardTiles, shortage, starterDieParticipantId, diceRound, room.GetInt64("DiceTurn"), finalStandings);
     }
 
     private static InitialHandShortageDto? GetInitialHandShortage(TileSetDefinition tileSet, int playerCount)
@@ -1004,8 +1027,16 @@ public sealed class GameFunctions
         return required > available ? new(required, available) : null;
     }
 
-    private static int? RemainingTiles(TableEntity room)
+    private static int? RemainingTiles(TableEntity room, IReadOnlyList<ParticipantDto> participants)
     {
+        if (RoomGameKey(room) == "dice")
+        {
+            if (room.GetInt32("DiceRound") is null) return null;
+            var hands = ReadDiceHands(room);
+            var unavailable = UnavailableDice(room, participants.Where(player => player.Role == "player")
+                .Select(player => hands.GetValueOrDefault(player.Id) ?? []));
+            return Dice.Value.Dice.Keys.Count(id => !unavailable.Contains(id));
+        }
         var bagJson = Text(room, "BagJson");
         if (string.IsNullOrWhiteSpace(bagJson)) return null;
         return JsonSerializer.Deserialize<List<string>>(bagJson, JsonOptions)?.Count ?? 0;

@@ -28,7 +28,8 @@ Azure nutzt ETags für konkurrierende Aktualisierungen. Bei neuen Partien
 liegen die privaten Hände gemeinsam mit dem Spielzustand in der
 Raumzeile. Dadurch wird der Beginn einer Folgepartie in einem Schritt
 gespeichert. Bei Scrabble Dice liegen dort außerdem Zugreihenfolge,
-Rundennummer, Zugkennung und verbrauchte Würfel. Ältere Scrabble-Partien
+Rundennummer, Zugkennung, verbrauchte Würfel und Passzüge der laufenden
+Runde. Ältere Scrabble-Partien
 können ihre Hände weiterhin aus Teilnehmerzeilen lesen und dort speichern.
 
 Der Client fragt den kleinen Signal-Blob mit der Raumversion regelmäßig ab.
