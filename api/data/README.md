@@ -14,6 +14,11 @@ Both backends use the database read-only. Exactly two Klingon letters after
 normalization require a dictionary match on the original spelling. Longer
 forms are checked for syntax and may pass without a dictionary match.
 
+[`word-exceptions.json`](word-exceptions.json) is the shared list of
+case-sensitive spelling exceptions for both backends. Listed words
+are accepted even if their syllable structure fails validation or the
+dictionary has no exact match. Each entry is one playable word.
+
 ## Scrabble Dice
 
 Both backends read [`scrabble-dice.json`](scrabble-dice.json). The six

@@ -48,8 +48,9 @@ Weitere festgehaltene Hinweise:
 - `w` und `w'` sind nach `o` oder `u` als Silbenende ausgeschlossen.
   An einer Silbengrenze kann nach `o` oder `u` ein neues `w` folgen,
   wie in `yu.wey`. [Wortliste des Klingon Language Institute](https://www.kli.org/about-klingon/new-klingon-words/y/)
-- Als bekannte Canon-Ausnahmen sind `qIrq` und `pIqarD` dokumentiert; beide
-  sind klingonische Formen nichtklingonischer Namen.
+- `qIrq`, `pIqarD` und `'oqranD` sind klingonische Schreibweisen
+  nichtklingonischer Namen und werden im Spiel als Ausnahmen behandelt.
+  [Ausnahmeliste](../api/data/word-exceptions.json)
 
 Die [klingonische Wortprüfung](klingon-word-validation-proposal.md)
 beschreibt, welche Regeln das Spiel aus dieser sprachlichen Grundlage

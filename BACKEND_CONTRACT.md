@@ -17,13 +17,17 @@ Alle folgenden REST-Pfade beginnen mit `/api`.
 | `POST /rooms/{roomCode}/heartbeat` | Aktualisiert die Anwesenheit und liefert Versions- und Sequenzstände. |
 | `POST /rooms/{roomCode}/leader` | Der Spielführer übergibt die Rolle mit `{ "participantId": "…" }` an einen Spieler. |
 | `POST /rooms/{roomCode}/game` | Der Spielführer wählt mit `{ "gameKey": "scrabble" }` oder `{ "gameKey": "dice" }` den Spieltyp. Antwort ist der Raumzustand. |
-| `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. |
+| `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme und entfernt Spieler aus der Zugfolge. Die öffentliche Ergebnisliste führt ausgeschiedene Spieler der Partie samt Punkten weiter. |
 
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 `state`, `apiVersion` und `backendVersion`. Geschützte Raumaktionen erwarten
 `Authorization: Bearer <sessionToken>`. Azure speichert einen Token-Hash.
 Der lokale Testserver hält die Session-Daten im Arbeitsspeicher. Das Frontend
-hält das Token für die laufende Session.
+hält das Token im Arbeitsspeicher des Tabs. Ein Verbindungsabbruch
+entfernt die serverseitige Sitzung nicht. Der nächste erfolgreiche
+Heartbeat mit demselben Token aktualisiert die Anwesenheit. Bei einem
+erneuten Beitritt ohne Token vergibt der Server eine neue Teilnehmerkennung.
+Ein bestätigter Austritt macht das alte Token ungültig.
 
 Raum- und Teilnehmernamen sind unter aktiven Räumen bzw. Teilnehmern eindeutig.
 Der Raumname wird bei Bedarf aus dem sechsstelligen Raumcode erzeugt.
@@ -73,13 +77,19 @@ den Starterwürfel. Der Starterentwurf vor dem Start bleibt separat.
 aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
 zuletzt gespeicherten Wortzug dieses Spielers. Passen und Zeitablauf ändern
 diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
+Ausgeschiedene Spieler der aktuellen Partie stehen separat in
+`departedPlayers` mit `id`, `displayName`, `totalPoints` und
+`lastWordPoints`. Sie belegen keinen Spielerplatz. Eine neue Partie
+beginnt mit einer leeren Liste.
+`409 leave_pending` erlaubt es, einen noch nicht abgeschlossenen
+Austritt mit derselben Sitzung zu wiederholen.
 
 Bei Scrabble ist `initialHandShortage` bei einem Engpass ein Objekt mit `requiredTiles`
 und `availableTiles`, sonst `null`. Die Vorschau im Warteraum berücksichtigt
 alle noch im Raum geführten Spieler, auch wenn sie offline sind. Beim Start
 wird der Bedarf erneut berechnet und ein Engpass für die Partie gespeichert.
 Der Raum zeigt beim Warten und nach dem Start die benötigte und verfügbare
-Steinzahl an. Anfangshände werden in Beitrittsreihenfolge bis zur eingestellten
+Steinzahl an. Anfangshände werden in Zugreihenfolge bis zur eingestellten
 Handgröße ausgeteilt, solange Steine verfügbar sind.
 
 Der Client fragt etwa sekündlich den Signal-Blob ab. Der Heartbeat läuft
@@ -112,6 +122,7 @@ Daten im Arbeitsspeicher.
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
 | `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/player-order` | Der Spielführer speichert vor dem Start oder nach Partieende die Zugreihenfolge mit `{ gameId, playerIds }`. `playerIds` enthält jede aktuelle Spielerkennung genau einmal. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/rematch` | Der Spielführer startet nach Partieende eine neue aktive Partie. Eingabe ist `{ "gameId": "<beendete Partie>" }`. Antwort ist der neue Raumzustand. |
@@ -120,7 +131,7 @@ Daten im Arbeitsspeicher.
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet eine aktive Scrabble-Partie. Für aktives Scrabble Dice antwortet der Server mit `409 dice_must_be_used`. |
 
 Eine Folgepartie erhält eine neue `gameId` und frische Hände.
-Spieltyp, Regelcode, Zugzeitlimit, Teilnehmer, Sitzungen und Chat bleiben
+Spieltyp, Regelcode, Zugzeitlimit, Spielerreihenfolge, Teilnehmer, Sitzungen und Chat bleiben
 erhalten. Brett, Punkte, Starterentwurf und sichtbare Partiehistorie
 beginnen leer. Vor dem Partieende antwortet `/rematch` mit
 `409 game_not_ended`. Eine veraltete Partiekennung ergibt
@@ -128,9 +139,19 @@ beginnen leer. Vor dem Partieende antwortet `/rematch` mit
 
 Der Raumzustand enthält nach Partieende `finalStandings` und das
 Ereignis `game_end` dieselbe Rangliste in `data.standings`. Sie enthält
-die bei Partieende im Raum geführten Spieler, absteigend nach Punkten.
-Jeder Eintrag enthält `displayName` und `totalPoints`. Beim automatischen
-Ende zählt der abschließende Wortzug bereits mit.
+die Spieler der Partie, einschließlich der zuvor ausgeschiedenen,
+absteigend nach Punkten. Jeder Eintrag enthält `displayName`, `totalPoints`,
+`participantId` und `departed`. Beim automatischen Ende zählt der
+abschließende Wortzug bereits mit. Spieler, die nach Partieende gehen,
+werden anhand von `departedPlayers` als offline angezeigt.
+
+`state.playerOrder` liefert die Zugreihenfolge aller aktuellen
+Spieler, einschließlich vorübergehend offline geführter Spieler.
+Standard ist die Beitrittsreihenfolge. Neu beitretende Spieler
+werden am Ende ergänzt. `/player-order` liefert in einer laufenden
+Partie `409 player_order_locked`. Eine geänderte Besetzung ergibt
+`409 player_order_changed`, eine veraltete Partiekennung
+`409 version_conflict`.
 
 Beim Erstellen ohne Regelcode gilt `AAAAAEAAQ`. Spielkennung `0` steht
 für Scrabble. Der Regelcode legt die Anfangshandgröße fest. Das Zugzeitprofil
@@ -194,7 +215,7 @@ Starterwürfel.
 
 `state.starterDieParticipantId` benennt den ursprünglichen Empfänger
 des einmalig ausgeteilten Starterwürfels. Das ist der erste Spieler
-in Beitrittsreihenfolge. Ein ungespielter Starterwürfel bleibt über
+in der festgelegten Reihenfolge. Ein ungespielter Starterwürfel bleibt über
 Rundengrenzen hinweg in dessen Hand. Verlässt der Spieler den Raum,
 scheidet ein ungespielter Starterwürfel aus der Partie aus. Das Feld
 ist vor dem Start, nach dem Austritt des Empfängers und bei normalem

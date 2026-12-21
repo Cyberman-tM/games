@@ -32,6 +32,11 @@ Rundennummer, Zugkennung, verbrauchte Würfel und Passzüge der laufenden
 Runde. Ältere Scrabble-Partien
 können ihre Hände weiterhin aus Teilnehmerzeilen lesen und dort speichern.
 
+Die vom Spielführer konfigurierte Zugreihenfolge gehört zum Raum.
+Sie bleibt bei einer Revanche oder beim Spieltypwechsel erhalten.
+Der Raumzustand liefert die wirksame Reihenfolge mit aktuellen
+Spielerkennungen. Neu beitretende Spieler folgen den gesetzten Plätzen.
+
 Der Client fragt den kleinen Signal-Blob mit der Raumversion regelmäßig ab.
 Er lädt bei höherer Version den Raumzustand über die API. Der Heartbeat
 meldet Anwesenheit sowie Versionen und Sequenzen. Die Historie des Servers
@@ -44,8 +49,10 @@ und Punktestände aus der vollständigen Partiehistorie ab,
 die er auch für Zugprüfung und Wertung verwendet. Die Wiederherstellung
 nach Azure-Teilausfällen ist zurückgestellt.
 
-Das Spielende speichert die Rangliste der zu diesem Zeitpunkt im Raum
-geführten Spieler im Raumzustand und in der Historie der Partie.
+Das Spielende speichert die Rangliste einschließlich bereits ausgeschiedener
+Spieler im Raumzustand und in der Historie der Partie. Bei einem
+ausdrücklichen Austritt bleiben für die Partie die Teilnehmerkennung,
+der Anzeigename und die aus der Historie ermittelbaren Punkte erhalten.
 Spätere Beitritte ändern die gespeicherte Rangliste nicht.
 
 ## Identität und Profile

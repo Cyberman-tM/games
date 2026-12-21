@@ -7,6 +7,23 @@ klingonische Wortprüfung und dieselben Buchstabenwerte. Die Ideen zu
 [Boggle](possible-developments-remaining.md#boggle) stehen in den
 Entwicklungsnotizen.
 
+Im Regelpanel können alle Teilnehmer die Dropdowns öffnen und die
+eingestellten Regeln nachlesen. Der Spielführer kann die Regeln vor
+dem Start ändern. Den Spieltyp kann er auch nach Partieende wechseln.
+
+## Spieler-Reihenfolge
+
+Vor dem Start und nach Partieende kann der Spielführer unter
+**Spieler-Reihenfolge** die nummerierte Liste ziehen oder die
+Pfeilschaltflächen verwenden. **Zufällig** mischt die Liste.
+**Nach Name** sortiert sie alphabetisch. Nach dem Speichern
+beginnt der erste Spieler die nächste Partie. Die Übersicht links
+zeigt dieselbe Reihenfolge und behält sie während der Partie bei.
+
+Ohne Einstellung gilt die Beitrittsreihenfolge. Neu beitretende
+Spieler werden am Ende ergänzt. Eine Revanche übernimmt die zuletzt
+gespeicherte Reihenfolge.
+
 ## Ergebnis und neue Partie
 
 Nach Partieende erscheint bei beiden Spieltypen ein Ergebnisfenster
@@ -15,11 +32,32 @@ die Spieler nach Punkten. Punktgleiche Spieler teilen sich den Rang.
 Die Kopfzeile lässt sich ziehen, etwa für einen Screenshot des Bretts.
 Über **Ergebnis anzeigen** lässt sich ein geschlossenes Fenster wieder öffnen.
 
-Der Spielführer kann im Ergebnisfenster mit **Neue Partie starten**
-direkt wieder spielen. Spieltyp, Regelcode und ein individuell
+Der Spielführer kann mit **Neue Partie starten** direkt wieder spielen.
+Der Button steht im Ergebnisfenster und in der Spielführung.
+Spieltyp, Regelcode und ein individuell
 eingestelltes Zugzeitlimit bleiben erhalten. Das Brett startet leer,
 die Punkte beginnen bei null und der Server teilt neue Hände aus.
 Das optionale Scrabble-Starterwort gilt jeweils für eine Partie.
+
+## Raum verlassen
+
+**Raum verlassen** fragt vor dem Austritt nach. Wer eine laufende Partie
+verlässt, scheidet aus der Zugfolge aus. Die bereits erzielten Punkte
+und gelegten Steine oder Würfel bleiben erhalten. Die Spielerliste und
+das Ergebnis zeigen ausgestiegene Spieler als **Offline**. Die Rangfolge
+richtet sich weiterhin nach der Gesamtpunktzahl.
+
+## Verbindungsabbruch
+
+Nach etwa 15 Sekunden ohne Kontakt gilt ein Spieler als offline. Sein
+Platz bleibt erhalten. Der offene Tab verbindet sich automatisch wieder
+mit derselben Sitzung, sobald das Netz zurück ist. Ein laufendes
+Zugzeitlimit läuft während der Unterbrechung weiter.
+
+Beim Neuladen oder Schließen des Tabs geht die Sitzung verloren. Der
+gespeicherte Anzeigename reicht für einen neuen Beitritt, sobald der alte
+Eintrag offline ist. In einer laufenden Partie entsteht dabei ein neuer
+Zuschauerplatz. Der bisherige Spielerplatz bleibt bestehen.
 
 ## Weitere Dokumentation
 

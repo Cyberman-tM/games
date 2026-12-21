@@ -21,6 +21,8 @@ Ein kurzer Klick oder Tipp markiert den Würfel.
 Ein weiterer Klick oder Tipp auf ein freies Feld setzt ihn. Würfel können
 auch gezogen, auf dem Brett umgesetzt oder auf einen freien Ablageplatz
 zurückgelegt werden.
+Ein Doppelklick auf einen unbestätigten Würfel auf dem Brett legt ihn
+zurück in die eigene Ablage.
 
 Ein Druck von etwa einer halben Sekunde tauscht Konsonant und Vokal,
 solange der Zeiger auf dem Würfel ruhig bleibt. **Würfel drehen**, das
@@ -112,11 +114,12 @@ Die drei Punktbereiche der Druckvorlage geben dafür keine Form vor.
 
 ### Runden und Wertung
 
-Eine Runde umfasst einen Zug pro Spieler in Beitrittsreihenfolge.
+Eine Runde umfasst einen Zug pro Spieler in der festgelegten
+Reihenfolge. Standard ist die Beitrittsreihenfolge.
 Danach bleiben alle bestätigten Würfel auf dem Brett. Wer gepasst hat,
 behält seine Würfel mit den bisherigen Seiten und bekommt keine neuen.
 Für die Spieler, die Würfel gelegt haben, verteilt und würfelt der Server
-die übrigen normalen Würfel neu. Sie erhalten reihum in Beitrittsreihenfolge
+die übrigen normalen Würfel neu. Sie erhalten reihum in Zugreihenfolge
 bis zu zwei Würfel. Wenn alle passen, behalten alle ihre Hände. Auch
 Spieler mit leerer Hand kommen dran und können passen. Gesamtpunktestand
 und Zugverlauf bleiben über alle Runden erhalten.
@@ -126,7 +129,8 @@ Sobald alle Würfel aufgebraucht sind, endet die Partie automatisch.
 Die Buchstaben haben dieselben Punktwerte wie beim
 [normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Vokale
 bringen null Punkte. Konsonanten bringen je nach Buchstabe ein bis drei
-Punkte.
+Punkte. Beim Zeigen auf einen Würfel am Brett oder in der Ablage
+erscheint der Punktwert des oberen Buchstabens.
 
 **Zug prüfen** prüft alle neu gebildeten Wörter und zeigt den Zugwert an.
 Die Browserkonsole zeigt unter `[Zugprüfung]` die vollständigen Wortfolgen
@@ -160,8 +164,9 @@ Ein neuer Raum kann über das Feld **Regelcode** auch direkt mit
 Der Spielführer prüft das Regelset im Regelpanel und wählt unter
 **Spielführung → Partie starten**. Damit wird die Partie aktiv und ihr
 Regelcode festgeschrieben. Derzeit ist der Dice-Standardcode das verfügbare
-Regelset. Der zuerst beigetretene Spieler beginnt und erhält den
-Starterwürfel. Die Spielführung kann bei einem anderen Spieler liegen.
+Regelset. Der erste Spieler der festgelegten Reihenfolge beginnt und
+erhält den Starterwürfel. Die Spielführung kann bei einem anderen
+Spieler liegen. [Spieler-Reihenfolge](game-rules.md#spieler-reihenfolge)
 Das Spielfeld zeigt an, wer am Zug ist.
 Neben der Rundennummer steht die Anzahl normaler Würfel im Vorrat.
 Würfel auf dem Brett und Würfel in Spielerhänden zählen dabei nicht mit.

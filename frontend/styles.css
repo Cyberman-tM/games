@@ -107,6 +107,22 @@
 .dice-slot > .dice-die { container-type: inline-size; cursor: grab; touch-action: none; user-select: none; }
 .dice-slot > .dice-die:disabled { opacity: 1; cursor: default; }
 .dice-slot > .dice-die:active { cursor: grabbing; }
+.dice-slot[data-dice-points]:has(> .dice-die:is(:hover, :focus-visible))::after {
+  content: attr(data-dice-points);
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(100% + .2rem);
+  transform: translateX(-50%);
+  padding: .2rem .4rem;
+  border: 1px solid var(--gold);
+  border-radius: .25rem;
+  background: #101820;
+  color: var(--gold);
+  font: 700 .9rem/1 "Lexend", system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .dice-die::before,
 .dice-die::after {
   content: "";
@@ -183,8 +199,47 @@
 .game-results-standings li { padding-left: .25rem; overflow-wrap: anywhere; }
 .game-results-standings li > div { display: flex; justify-content: space-between; gap: .5rem; }
 .game-results-standings strong { white-space: nowrap; }
+.participant-offline { flex: none; margin-inline-start: .25rem; color: var(--muted); font-size: .75rem; font-weight: 400; }
 .game-results #rematchError { color: #ff9d9d; margin: .5rem 0 0; }
 .game-results #rematchError:empty { display: none; }
+
+.landing-changelog {
+  margin: .6rem 0 0;
+  padding: .65rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: #15232c;
+}
+.landing-changelog summary { cursor: pointer; color: var(--gold); font-weight: 600; }
+.landing-changelog ol { max-height: 18rem; margin: .7rem 0 0; padding: 0 .4rem 0 0; overflow-y: auto; list-style: none; }
+.landing-changelog ol > li { padding: .45rem 0; border-top: 1px solid var(--line); }
+.landing-changelog ol > li > a { color: var(--muted); font-size: .85rem; }
+.landing-changelog ul { margin: .35rem 0 0; padding-left: 1.15rem; overflow-wrap: anywhere; }
+
+.player-order-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: 85vh;
+  padding: 1rem;
+  border: 1px solid var(--gold);
+  border-radius: .5rem;
+  background: var(--panel);
+  color: #f5ead0;
+  box-shadow: 0 .45rem 1.4rem #0009;
+}
+.player-order-dialog::backdrop { background: #101820aa; }
+.player-order-dialog h2 { margin: 0 0 .65rem; }
+.player-order-tools, .player-order-dialog footer { display: flex; gap: .45rem; flex-wrap: wrap; }
+.player-order-dialog footer { margin: .75rem 0 0; justify-content: flex-end; }
+.player-order-dialog button { margin: 0; }
+.player-order-dialog ol { margin: .7rem 0; padding: 0 0 0 1.75rem; }
+.player-order-dialog li { padding: .3rem .4rem; border-radius: .25rem; background: #101820; }
+.player-order-dialog li[draggable="true"] { cursor: grab; }
+.player-order-dialog li.player-order-drop-target { outline: 1px solid var(--gold); }
+.player-order-dialog li > div { display: flex; align-items: center; gap: .35rem; }
+.player-order-dialog li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.player-order-dialog li button { padding: .2rem .45rem; background: transparent; }
+.player-order-dialog #playerOrderError { margin: .4rem 0 0; color: #ff9d9d; }
+.player-order-dialog #playerOrderError:empty { display: none; }
 .board-grid{width:95%;height:82.5%;margin:auto;display:grid;grid-template-rows:repeat(12,minmax(0,1fr));gap:.12rem;transform:translateY(15%)}
 .board-row{width:100%;margin:0;display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:.12rem;min-height:0}
 .board-cell{min-width:0;min-height:0;border:1px solid #536572;background:var(--board-field-background);box-shadow:inset 0 .18rem .2rem #53657255;border-radius:.06rem}
@@ -194,13 +249,35 @@
 .rack-tile{position:relative;width:88%;height:88%;margin:auto;padding:0;border:1px solid #536572;border-radius:.18rem;background:#e8c875;color:#101820;font:700 var(--rack-tile-size,clamp(1rem,3vw,2rem))/1 "Lexend",sans-serif;box-shadow:inset 0 .15rem .2rem #fff8,0 .1rem .15rem #0006;touch-action:none}
 .rack-tile .tile-face{display:block}
 .rack-tile .tile-points{position:absolute;right:.18em;bottom:.12em;font-size:.35em;font-weight:800;line-height:1}
+.rack-slot .rack-tile .tile-points{font-size:.4em}
 .rack-tile:hover{background:#f2d996}
 .rack-tile.selected{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 .55rem #e5b84bcc}
 .board-cell .rack-tile{width:88%;height:88%;font-size:clamp(.65rem,1.8vw,1.25rem)}
 .board-cell .rack-tile.starter-tile{background:#d9c99a;border-color:#927b42;box-shadow:inset 0 0 .25rem #fff8,0 0 .18rem #927b4288}
 .board-cell .rack-tile .tile-points{display:none}
 .board-cell .rack-tile:hover .tile-points{display:block;right:auto;left:calc(100% + .35rem);bottom:50%;transform:translateY(50%);z-index:5;padding:.2rem .4rem;border:1px solid var(--gold);border-radius:.25rem;background:#101820;color:var(--gold);font-size:clamp(.85rem,2vw,1.15rem);white-space:nowrap;box-shadow:0 .15rem .35rem #0008}
-.history-letter-existing{opacity:.48}.history-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:baseline;min-width:0}.history-entry-main{min-width:0;overflow:visible;white-space:normal;padding-bottom:.1rem}.history-entry-points{min-width:5rem;text-align:right;white-space:nowrap;color:var(--gold)}.history-word-link{position:relative;display:inline-block;text-decoration:underline;text-underline-offset:.15em}.history-word-popup{position:absolute;z-index:10;left:50%;top:calc(100% + .4rem);display:none;min-width:10rem;max-width:18rem;padding:.35rem .5rem;border:1px solid var(--gold);border-radius:.25rem;background:#101820;color:#f5ead0;font-size:.85rem;font-weight:400;line-height:1.25;white-space:normal;box-shadow:0 .2rem .5rem #0008;transform:translateX(-50%);pointer-events:none}.history-word-link:hover .history-word-popup,.history-word-link:focus-visible .history-word-popup{display:block}
+.history-letter-existing{opacity:.48}.history-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:baseline;min-width:0}.history-entry-main{min-width:0;overflow:visible;white-space:normal;padding-bottom:.1rem}.history-entry-points{min-width:5rem;text-align:right;white-space:nowrap;color:var(--gold)}.history-word-link{position:relative;display:inline-block;text-decoration:underline;text-underline-offset:.15em}
+.history-word-popup {
+  position: fixed;
+  z-index: 20;
+  display: none;
+  visibility: hidden;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 1rem));
+  padding: .35rem .5rem;
+  border: 1px solid var(--gold);
+  border-radius: .25rem;
+  background: #101820;
+  color: #f5ead0;
+  font-size: .85rem;
+  font-weight: 400;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: 0 .2rem .5rem #0008;
+  pointer-events: none;
+}
+.history-word-link:is(:hover, :focus-visible) .history-word-popup { display: block; }
 .rack-tools{display:flex;align-items:center;gap:.5rem;margin-bottom:.55rem;color:var(--muted);font-size:.85rem}
 .rack-tools label{margin:0;color:var(--muted);font-size:.85rem}
 .rack-tools select{display:inline-block;width:auto;margin:0;padding:.3rem .45rem;font-size:.85rem}
@@ -220,7 +297,8 @@
 .room-exit-actions button{margin:0;width:100%}
 @media(max-width:1050px){.game-room #roomFeed{height:auto}.game-room .feed-panel:not([hidden]){display:block}.game-room .feed-scroll{height:12rem;min-height:0}}
 #roll{display:none!important}
-.game-room-meta #leave{margin:0;white-space:nowrap}
+.game-room-meta #leave{margin:0;white-space:nowrap;background:transparent;border-color:#bb686e;color:#ffbbb7}
+.game-room-meta #leave:hover:not(:disabled){background:#492b32}
  .icon-button{width:1.85rem;min-width:1.85rem;padding:.25rem .25rem;margin-right:.15rem;font-size:1.15rem;line-height:1}
 @media(max-width:700px){.rack-slots{grid-template-columns:repeat(8,minmax(1.5rem,1fr));max-width:34rem!important;margin-inline:auto}}
 .game-room>header{border-bottom:1px solid var(--line)}body>main>header{border-bottom:0}
@@ -235,7 +313,7 @@
 .rules-code-editor>div button{flex:0 0 auto;margin:0}
 .rule-inline-control{display:flex;align-items:center;gap:.35rem;white-space:nowrap;margin:.25rem 0}
 .rule-inline-control select{display:inline-block;width:auto;min-width:7rem;margin:0}
-.game-stage>#turnInfo{left:2rem;top:1rem;right:auto;width:18rem;text-align:center}
+.game-stage>#turnInfo{left:2rem;top:1.4rem;right:auto;width:18rem;text-align:center}
 
 .rules-panel .planned-rules { order: 4; }
 .rules-panel ul:has(> .rule-field) {

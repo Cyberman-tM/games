@@ -6,9 +6,11 @@
 - Scrabble-Brett, private Hände, Starterwort, Zugprüfung und Punktewertung
 - Spieltypwechsel im Regelpanel durch den Spielführer vor dem Start und
   nach Partieende
+- Einstellbare Spielerreihenfolge durch den Spielführer. Die erste
+  Position eröffnet die Partie. Die Übersicht zeigt dieselbe Reihenfolge.
 - Private Würfel bei [Scrabble Dice](docs/scrabble-dice.md) ab dem Start
-  durch den Spielführer. Der zuerst beigetretene Spieler eröffnet die
-  Partie mit dem einmalig ausgeteilten Starterwürfel. Nach einem Zug pro
+  durch den Spielführer. Der erste Spieler der Zugreihenfolge eröffnet
+  die Partie mit dem einmalig ausgeteilten Starterwürfel. Nach einem Zug pro
   Spieler bleiben die gelegten Würfel liegen. Der Server verteilt die
   verfügbaren normalen Würfel an die Spieler, die in der Runde gelegt
   haben. Die Anzeige am Brett zeigt die freien normalen Würfel im
@@ -41,6 +43,8 @@ Die Seite vor dem Beitritt heißt `LandingPage`. Eine Ansicht innerhalb eines be
 
 Die LandingPage soll bieten:
 
+- Änderungshistorie mit Push-Zeitpunkt und kurzer Zusammenfassung für
+  das veröffentlichte Spiel
 - lokales Speichern des öffentlichen Profils auf ausdrückliche Zustimmung des Nutzers
 - ausdrücklichen Hinweis, Session-Tokens nicht dauerhaft zu speichern
 - Erstellen eines Raums mit frei wählbarem, serverweit eindeutigem Namen
@@ -68,6 +72,9 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
   Teilnehmer ohne Avatar bleibt er leer, damit die Namen innerhalb
   einer Gruppe bündig untereinander stehen.
 - Für Initialen stehen die Systemschrift, Lexend und pIqaD zur Auswahl. Das Eingabefeld erlaubt bis zu zwölf Zeichen. Bei pIqaD prüft das Frontend vor dem Raumbeitritt, dass die Eingabe aus einem bis drei gültigen klingonischen Zeichen besteht. `ch`, `gh`, `ng` und `tlh` zählen jeweils als ein Zeichen.
+- Beim Initialen-Avatar schlägt die LandingPage die Anfangszeichen des
+  Spielernamens vor, zum Beispiel `M` für „Mara“ und `ML` für „Mara Lehmann“.
+  Eigene und gespeicherte Initialen bleiben erhalten.
 - Die sechs Motive stammen aus dem Projekt. Trefoil, Bird of Prey und Bat’leth übernehmen als SVG-Masken die Vordergrundfarbe. Faust, Buch und Würfel sind PNGs mit festen Motivfarben.
 - Initialen und Motive haben eine gemeinsame Farbauswahl für Hintergrund und Vordergrund. Die beiden Farbvorschauen sind anklickbar. Die Oberfläche bietet Militärgrün als Vorgabe an. Beide Backends lehnen den Vorgabewert `military` als Hintergrund ab und akzeptieren denselben Farbwert `#30452f` als freie Farbe.
 - Die Vorschau wird im Browser aufgebaut. Gravatar und Managed Avatars erscheinen darin als Bilder, die der Browser von der jeweiligen Bildadresse lädt. Bei Gravatar wandelt der Browser die E-Mail in eine Bild-ID um. Ein gespeichertes Profil kann diese ID wiederverwenden.

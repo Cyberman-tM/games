@@ -1,6 +1,7 @@
 bin/
 obj/
 api/output/
+frontend/changelog.json
 node_modules/
 local.settings.json
 .azure/

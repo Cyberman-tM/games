@@ -11,8 +11,10 @@ sechs aktive Spielerplätze. Zuschauer treten bestehenden Räumen bei und belege
 keinen Spielerplatz. Wer beim Start oder während einer aktiven Partie als
 Spieler beitritt, wird automatisch Zuschauer.
 
-Der Spielführer startet das aktuell gewählte Scrabble-Spiel. Der erste Zug gehört dem
-frühesten beigetretenen Spieler. Die Züge rotieren in Beitrittsreihenfolge.
+Der Spielführer startet das aktuell gewählte Scrabble-Spiel. Der erste
+Zug gehört dem ersten Spieler der festgelegten Reihenfolge. Die Züge
+rotieren in dieser Reihenfolge. Standard ist die Beitrittsreihenfolge.
+[Spieler-Reihenfolge](game-rules.md#spieler-reihenfolge)
 Eine vollständige Runde umfasst einen Zug jedes teilnehmenden Spielers.
 Der aktuelle Spielablauf führt keinen Rundenzähler.
 
@@ -38,7 +40,7 @@ Spieler erhalten zufällige Steine aus dem gemeinsamen Vorrat von 85 Steinen. Di
 beträgt standardmäßig sieben, per Regelcode sind zwei bis sechzehn möglich.
 Vor dem Start zeigt der Raum einen Hinweis, wenn der Vorrat für die
 eingestellten Anfangshände nicht reicht. Der Server prüft den Bedarf
-beim Start erneut und teilt in Beitrittsreihenfolge aus. Die Hand jedes
+beim Start erneut und teilt in Zugreihenfolge aus. Die Hand jedes
 Spielers wird bis zur eingestellten Größe aufgefüllt, solange Steine
 vorhanden sind. Später an der Reihe stehende Spieler können dadurch eine
 kleinere oder leere Anfangshand erhalten. Bei sechs Spielern mit Handgröße
@@ -53,6 +55,8 @@ und **Zug beenden** liegen unter dem Brett. Ein Mausradschritt über
 einem unbestätigten Stein wechselt zwischen seinem Konsonanten und den
 fünf Vokalen. In der Ablage lassen sich Steine per Ziehen umsortieren,
 nach Punktewert ordnen oder alphabetisch sortieren.
+Ein Doppelklick auf einen unbestätigten Stein auf dem Brett legt ihn
+zurück in die eigene Ablage.
 
 ## Spielfeld und Starterwort
 

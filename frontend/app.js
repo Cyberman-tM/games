@@ -11,9 +11,13 @@ localStorage.removeItem('klingon-session');
 let session = null;
 let sessionRun = 0;
 let roomListTimer = null;
+let landingChangelog = [];
 let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
 let turnRequest = null;
+let rematchRequest = null;
+let playerOrderDraft = null;
+let initialsCustomized = false;
 let savedGravatarHash = null;
 let managedAvatar = null;
 let managedName = null;
@@ -39,6 +43,10 @@ Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.'});
 Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
 Object.assign(errorTexts,{game_not_ended:'Eine Revanche ist nach Partieende möglich.'});
 Object.assign(errorTextsEn,{game_not_ended:'A rematch is available after the game ends.'});
+Object.assign(errorTexts,{leave_pending:'Der Austritt wird noch verarbeitet. Bitte klicke erneut auf „Raum verlassen“.'});
+Object.assign(errorTextsEn,{leave_pending:'Your departure is still being processed. Please select “Leave room” again.'});
+Object.assign(errorTexts,{player_order_locked:'Die Spielerreihenfolge kann vor dem Start oder nach Partieende geändert werden.',player_order_changed:'Die Spielerliste hat sich geändert. Prüfe die Reihenfolge und speichere erneut.'});
+Object.assign(errorTextsEn,{player_order_locked:'Player order can be changed before or after a game.',player_order_changed:'The player list changed. Check the order and save again.'});
 Object.assign(errorTexts,{game_not_ready:'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',game_switch_unavailable:'Beende zuerst die laufende Partie.'});
 Object.assign(errorTextsEn,{game_not_ready:'Scrabble Dice gameplay is in development.',game_switch_unavailable:'End the current game before switching.'});
 Object.assign(errorTexts,{dice_too_many_players:'Scrabble Dice hat Würfel für bis zu sechs Spieler.'});
@@ -92,7 +100,7 @@ function ruleFields(en) {
     ['ruleTotalTimeLimit', 19, 7, en?'Total time limit':'Gesamtzeitlimit', [unlimited, ...[15,30,60,90,120,180].map(minutes), custom]],
     ['ruleScoreTarget', 22, 7, en?'Score target':'Punkteziel', [unlimited, ...[50,100,150,250,500].map(value => `${value} ${en?'points':'Punkte'}`), custom]],
     ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...numbered(en?'Profile':'Profil', 5).map(label => `${label} (${en?'TBD':'noch offen'})`), custom]],
-    ['ruleAllPass', 28, 1, en?'When everyone passes':'Wenn alle Spieler passen', [en?'Discard and draw new hands':'Hände verwerfen und neu ziehen', en?'End the game':'Partie beenden']]
+    ['ruleAllPass', 28, 1, en?'When everyone passes':'Wenn alle Spieler passen', [en?'Keep current hands':'Hände behalten', en?'End the game':'Partie beenden']]
   ].map(([id, shift, mask, label, options, info]) => ({id, shift, mask, label, options, info}));
 }
 function renderRuleField({id, label, options, info}, en) {
@@ -106,11 +114,17 @@ function renderRuleField({id, label, options, info}, en) {
   const choices = options.map((name, value) => `<option value="${value}">${value} – ${escapeHtml(name)}</option>`).join('');
   return `<li class="rule-field">${labelMarkup}<span class="rule-profile-select"><select id="${id}">${choices}</select><span class="rule-profile-key" aria-hidden="true">0</span></span></li>`;
 }
-function updateRuleProfileKey(control) {
+function setRuleSelectEditable(select, editable) {
+  for (const option of select.options) option.toggleAttribute('disabled', !editable && !option.selected);
+  if (editable) select.removeAttribute('aria-readonly');
+  else select.setAttribute('aria-readonly','true');
+}
+function updateRuleProfileKey(control, reservedValue) {
   const key = control.nextElementSibling;
   if (!key?.classList.contains('rule-profile-key')) return;
-  key.textContent = control.value || '–';
-  control.title = control.selectedOptions[0]?.textContent ?? '';
+  key.textContent = control.value || (reservedValue ?? '–');
+  control.title = control.selectedOptions[0]?.textContent ??
+    (reservedValue == null ? '' : uiText(`Reservierter Wert ${reservedValue}`, `Reserved value ${reservedValue}`));
 }
 function updateCustomTurnTime() {
   const custom = $('ruleCustomTurnTime');
@@ -128,11 +142,12 @@ function previewRulesCode() {
     const value = (decoded.payload >> shift) & mask;
     if (options) {
       control.value = String(value);
-      updateRuleProfileKey(control);
+      setRuleSelectEditable(control, !input.readOnly);
+      updateRuleProfileKey(control, value);
     } else {
       control.checked = Boolean(value);
+      control.disabled = input.readOnly;
     }
-    control.disabled = input.readOnly;
   }
   updateCustomTurnTime();
 }
@@ -159,15 +174,57 @@ function toXifanHol(text) {
   return [...converted].map(character => singles[character] ?? character).join('');
 }
 function klingonToPiqad(text) { return toXifanHol(text); }
-function validKlingonInitials(value) { const singles=new Set(['q','u','j','a',"'",'Q','m','I','o','e','H','D','v','l','t','b','S','p','y','r','w','n']); const digraphs=['tlh','ch','gh','ng']; let rest=value;let count=0;while(rest){const digraph=digraphs.find(item=>rest.startsWith(item));if(digraph){rest=rest.slice(digraph.length);}else if(singles.has(rest[0])){rest=rest.slice(1);}else{return false;}if(++count>3)return false;}return count>0; }
+const klingonInitialLetters = new Set("quja'QmIoeHDvltbSpyrwn");
+const klingonInitialDigraphs = ['tlh','ch','gh','ng'];
+function validKlingonInitials(value) {
+  let rest = value;
+  let count = 0;
+  while (rest) {
+    const letter = klingonInitialDigraphs.find(item => rest.startsWith(item)) ??
+      (klingonInitialLetters.has(rest[0]) ? rest[0] : null);
+    if (!letter || ++count > 3) return false;
+    rest = rest.slice(letter.length);
+  }
+  return count > 0;
+}
+function suggestAvatarInitials(name, font) {
+  const words = name.normalize('NFC').trim().split(/\s+/);
+  if (font === 'piqad') {
+    return words.flatMap(word => {
+      const start = /[\p{L}']/u.exec(word);
+      if (!start) return [];
+      const first = start[0];
+      const tail = word.slice(start.index).toLowerCase();
+      const letter = klingonInitialDigraphs.find(item => tail.startsWith(item)) ??
+        [first,first.toLowerCase(),first.toUpperCase()].find(item => klingonInitialLetters.has(item));
+      return letter ? [letter] : [];
+    }).slice(0,3).join('');
+  }
+  let initials = '';
+  for (const word of words) {
+    const letter = /\p{L}\p{M}*/u.exec(word)?.[0];
+    if (!letter) continue;
+    const initial = letter === 'ß' ? 'ẞ' : letter.toUpperCase();
+    if (initials.length + initial.length > 12) break;
+    initials += initial;
+  }
+  return initials;
+}
+function updateAvatarInitials() {
+  if (initialsCustomized || $('avatarType').value !== 'initials') return;
+  $('initials').value = suggestAvatarInitials($('name').value,$('initialsFont').value);
+}
 function renderPiqadDecoration() { const enabled=$('piqadDecoration').checked; const title=$('pageTitle'); const motto=$('klingonMotto'); title.textContent=enabled?klingonToPiqad('tlhIngan Quj'):'tlhIngan Quj'; motto.textContent=enabled?klingonToPiqad("Qapla'"):"Qapla'"; title.classList.toggle('piqad',enabled); motto.classList.toggle('piqad',enabled); }
 function readStoredProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { localStorage.removeItem(PROFILE_KEY); return null; } }
 function authHeaders(authSession) { return authSession?.sessionToken ? {authorization:`Bearer ${authSession.sessionToken}`} : {}; }
 async function call(path, options = {}, authSession = session) {
   const request = {method:options.method || 'GET', url:base + path};
+  const headers = new Headers(authHeaders(authSession));
+  if (options.body != null) headers.set('content-type','application/json');
+  for (const [name,value] of new Headers(options.headers)) headers.set(name,value);
   let response;
   try {
-    response = await fetch(request.url, {headers:{'content-type':'application/json', ...authHeaders(authSession), ...(options.headers||{})}, ...options});
+    response = await fetch(request.url, {...options,headers});
   } catch (cause) {
     console.error('[API-Fehler] Netzwerkfehler', {...request, error:cause?.message || String(cause), cause});
     throw cause;
@@ -196,6 +253,7 @@ function fillProfile(profile) { ensureCommentColorPicker();
   $('avatarType').value = avatar.type || 'none';
   $('avatarMotif').value = avatar.motif || 'trefoil';
   $('initials').value = avatar.initials || '';
+  initialsCustomized = Boolean(avatar.initials);
   $('initialsFont').value = avatar.font || 'normal';
   if ($('initialsColor')) $('initialsColor').value = avatar.initialsColor || '#ffffff';
   $('avatarBackground').value = avatar.background || 'steel';
@@ -207,10 +265,10 @@ function fillProfile(profile) { ensureCommentColorPicker();
   $('country').value = profile.country || '';
   $('name').disabled = avatar.type === 'managed';
   updateAvatarConfigurationVisibility();
-  updateLandingAvatarPreview();
+  updateAvatarPreview();
 }
 async function gravatarHash(email) { const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase())); return [...new Uint8Array(data)].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
-async function profile() { const type=$('avatarType').value; const email=$('gravatarEmail').value.trim(); const hash=type==='gravatar'?(email?await gravatarHash(email):savedGravatarHash):null; const avatar=type==='managed'&&managedAvatar?managedAvatar:{type,gravatarHash:hash||null,initials:type==='initials'?$('initials').value.trim().slice(0,12):null,motif:type==='motif'?$('avatarMotif').value:null,font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground').value}; return {name:type==='managed'&&managedName?managedName:$('name').value.trim(),avatar,discord:$('discord').value.trim()||null,color:$('colorEnabled')?.checked?$('color').value:null,language:$('playerLanguage').value,country:$('country').value.trim()||null}; }
+async function profile() { updateAvatarInitials(); const type=$('avatarType').value; const email=$('gravatarEmail').value.trim(); const hash=type==='gravatar'?(email?await gravatarHash(email):savedGravatarHash):null; const avatar=type==='managed'&&managedAvatar?managedAvatar:{type,gravatarHash:hash||null,initials:type==='initials'?$('initials').value.trim().slice(0,12):null,motif:type==='motif'?$('avatarMotif').value:null,font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground').value}; return {name:type==='managed'&&managedName?managedName:$('name').value.trim(),avatar,discord:$('discord').value.trim()||null,color:$('colorEnabled')?.checked?$('color').value:null,language:$('playerLanguage').value,country:$('country').value.trim()||null}; }
 function selectedRole() { return document.querySelector('input[name="role"]:checked')?.value || 'player'; }
 function updateRoleAvailability() { const spectator=document.querySelector('input[name="role"][value="spectator"]'); if(!spectator)return; const available=Boolean($('roomName').value.trim()); spectator.disabled=!available; if(!available&&spectator.checked)document.querySelector('input[name="role"][value="player"]').checked=true; }
 function prepareRoomLink() { const linkedRoom=new URLSearchParams(location.search).get('room')?.trim(); if(linkedRoom){$('roomName').value=linkedRoom;updateRoleAvailability();} }
@@ -266,6 +324,10 @@ function ensureRulesPanel() {
   $('applyRulesCode').addEventListener('click', applyRulesCode);
   $('rulesContent').addEventListener('change', event => {
     if (!event.target.matches('select, input[type=checkbox]')) return;
+    if ($('rulesCodeEditor').readOnly) {
+      previewRulesCode();
+      return;
+    }
     if (event.target.matches('select')) updateRuleProfileKey(event.target);
     updateCustomTurnTime();
     $('rulesCodeEditor').value = ruleCodeFromControls();
@@ -281,16 +343,197 @@ function ensureRulesPanel() {
   $('closeRulesInfo').addEventListener('click', hideRulesInfo);
   $('rulesCodeEditor').addEventListener('input', previewRulesCode);
 }
-function canSelectGame(state) {
+function canConfigureGame(state) {
   return ['waiting', 'ended'].includes(state.gameStatus) &&
     state.participants.some(participant => participant.id === session?.participantId && participant.isLeader);
+}
+function roomPlayersInTurnOrder(state) {
+  const positions = new Map((state.playerOrder ?? []).map((id,index) => [id,index]));
+  const last = Number.MAX_SAFE_INTEGER;
+  return state.participants.filter(player => player.role === 'player')
+    .sort((a,b) => (positions.get(a.id) ?? last)-(positions.get(b.id) ?? last));
+}
+function openPlayerOrder() {
+  const state = session?.state;
+  if (!state || !canConfigureGame(state)) return;
+  const dialog = $('playerOrderDialog') ?? createPlayerOrderDialog();
+  playerOrderDraft = {gameId:state.gameId,run:sessionRun,ids:roomPlayersInTurnOrder(state).map(player => player.id)};
+  $('playerOrderTitle').textContent = uiText('Spieler-Reihenfolge', 'Player order');
+  $('playerOrderError').textContent = '';
+  dialog.showModal();
+  renderPlayerOrderDialog(state);
+}
+function createPlayerOrderDialog() {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'playerOrderDialog';
+  dialog.className = 'player-order-dialog';
+  dialog.setAttribute('aria-labelledby','playerOrderTitle');
+  dialog.innerHTML = `
+    <h2 id="playerOrderTitle"></h2>
+    <div class="player-order-tools">
+      <button id="shufflePlayerOrder" type="button"></button>
+      <button id="sortPlayerOrder" type="button"></button>
+    </div>
+    <ol id="playerOrderList"></ol>
+    <p id="playerOrderError" role="alert"></p>
+    <footer>
+      <button id="savePlayerOrder" type="button"></button>
+      <button id="closePlayerOrder" type="button"></button>
+    </footer>`;
+  document.body.append(dialog);
+  const list = $('playerOrderList');
+  let dragged = null;
+  let dropTarget = null;
+  function clearDropTarget() {
+    dropTarget?.classList.remove('player-order-drop-target');
+    dropTarget = null;
+  }
+  function movePlayer(id, target) {
+    const ids = playerOrderDraft.ids;
+    const index = ids.indexOf(id);
+    if (index < 0 || target < 0 || target >= ids.length || index === target) return;
+    const [player] = ids.splice(index,1);
+    ids.splice(target,0,player);
+    renderPlayerOrderDialog(session.state);
+  }
+  list.addEventListener('dragstart', event => {
+    const row = event.target.closest('li[data-player-id]');
+    if (!row?.draggable) return;
+    dragged = row.dataset.playerId;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain',dragged);
+  });
+  list.addEventListener('dragover', event => {
+    const row = event.target.closest('li[data-player-id]');
+    if (!dragged || !row || playerOrderDraft?.pending) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (dropTarget !== row) {
+      clearDropTarget();
+      dropTarget = row;
+      row.classList.add('player-order-drop-target');
+    }
+  });
+  list.addEventListener('drop', event => {
+    const row = event.target.closest('li[data-player-id]');
+    if (!dragged || !row || playerOrderDraft?.pending) return;
+    event.preventDefault();
+    movePlayer(dragged,playerOrderDraft.ids.indexOf(row.dataset.playerId));
+    clearDropTarget();
+    dragged = null;
+  });
+  list.addEventListener('dragend', () => { clearDropTarget(); dragged = null; });
+  list.addEventListener('click', event => {
+    const button = event.target.closest('[data-step]');
+    if (!button || !playerOrderDraft || playerOrderDraft.pending) return;
+    const id = button.closest('li').dataset.playerId;
+    const step = Number(button.dataset.step);
+    movePlayer(id,playerOrderDraft.ids.indexOf(id)+step);
+    const row = [...list.children].find(entry => entry.dataset.playerId === id);
+    (row?.querySelector(`[data-step="${step}"]:enabled`) ?? row?.querySelector('button:enabled'))?.focus();
+  });
+  $('shufflePlayerOrder').addEventListener('click', () => {
+    const {ids} = playerOrderDraft;
+    for (let index = ids.length-1; index > 0; index--) {
+      const peer = Math.floor(Math.random()*(index+1));
+      [ids[index],ids[peer]] = [ids[peer],ids[index]];
+    }
+    renderPlayerOrderDialog(session.state);
+  });
+  $('sortPlayerOrder').addEventListener('click', () => {
+    const names = new Map(roomPlayersInTurnOrder(session.state).map(player => [player.id,player.displayName]));
+    const collator = new Intl.Collator(document.documentElement.lang,{sensitivity:'base',numeric:true});
+    playerOrderDraft.ids.sort((a,b) => collator.compare(names.get(a),names.get(b)));
+    renderPlayerOrderDialog(session.state);
+  });
+  $('savePlayerOrder').addEventListener('click', savePlayerOrder);
+  $('closePlayerOrder').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => { if (playerOrderDraft?.pending) event.preventDefault(); });
+  dialog.addEventListener('close', () => { if (!dialog.open) playerOrderDraft = null; });
+  return dialog;
+}
+function renderPlayerOrderDialog(state) {
+  const dialog = $('playerOrderDialog');
+  if (!dialog?.open) return;
+  const draft = playerOrderDraft;
+  if (!draft || draft.run !== sessionRun || draft.gameId !== state.gameId || !canConfigureGame(state)) {
+    dialog.close();
+    return;
+  }
+  const players = new Map(roomPlayersInTurnOrder(state).map(player => [player.id,player]));
+  draft.ids = [...new Set([...draft.ids.filter(id => players.has(id)),...players.keys()])];
+  const list = $('playerOrderList');
+  const pending = draft.pending === true;
+  $('playerOrderTitle').textContent = uiText('Spieler-Reihenfolge', 'Player order');
+  $('shufflePlayerOrder').textContent = uiText('Zufällig', 'Shuffle');
+  $('sortPlayerOrder').textContent = uiText('Nach Name', 'By name');
+  $('savePlayerOrder').textContent = uiText('Speichern', 'Save');
+  $('closePlayerOrder').textContent = uiText('Schließen', 'Close');
+  $('shufflePlayerOrder').disabled = $('sortPlayerOrder').disabled = pending || draft.ids.length < 2;
+  $('savePlayerOrder').disabled = pending;
+  $('closePlayerOrder').disabled = pending;
+  const renderKey = JSON.stringify([pending,document.documentElement.lang,draft.ids.map(id => [id,players.get(id).displayName])]);
+  if (list.dataset.renderKey === renderKey) return;
+  list.dataset.renderKey = renderKey;
+  list.replaceChildren(...draft.ids.map((id,index) => {
+    const name = players.get(id).displayName;
+    const row = document.createElement('li');
+    row.dataset.playerId = id;
+    row.draggable = !pending && draft.ids.length > 1;
+    const content = document.createElement('div');
+    const label = document.createElement('span');
+    label.textContent = name;
+    content.append(label);
+    for (const step of [-1,1]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.step = step;
+      button.textContent = step < 0 ? '↑' : '↓';
+      button.setAttribute('aria-label',step < 0 ? uiText(`${name} nach oben`, `Move ${name} up`) :
+        uiText(`${name} nach unten`, `Move ${name} down`));
+      button.disabled = pending || index+step < 0 || index+step >= draft.ids.length;
+      content.append(button);
+    }
+    row.append(content);
+    return row;
+  }));
+}
+async function savePlayerOrder() {
+  const draft = playerOrderDraft;
+  const current = session;
+  if (!current || !draft || draft.pending || !canConfigureGame(current.state)) return;
+  draft.pending = true;
+  $('playerOrderError').textContent = '';
+  renderPlayerOrderDialog(current.state);
+  try {
+    const state = await call(`/api/rooms/${current.roomCode}/player-order`, {method:'POST',
+      body:JSON.stringify({gameId:draft.gameId,playerIds:draft.ids})},current);
+    await applyRoomState(state,draft.run);
+    if (draft === playerOrderDraft) $('playerOrderDialog').close();
+  } catch (error) {
+    if (draft.run !== sessionRun || draft !== playerOrderDraft) return;
+    if (error.status === 401 || error.status === 410) {
+      $('playerOrderDialog').close();
+      fail(error,draft.run);
+      return;
+    }
+    $('playerOrderError').textContent = errorText(error);
+    if (error.status === 409) {
+      await call(`/api/rooms/${current.roomCode}/state`,{},current)
+        .then(state => applyRoomState(state,draft.run)).catch(() => {});
+    }
+  } finally {
+    draft.pending = false;
+    if (draft === playerOrderDraft && session) renderPlayerOrderDialog(session.state);
+  }
 }
 function updateGameSelection(state) {
   const select = $('gameSelection');
   $('gameSelectionLabel').textContent = uiText('Spieltyp', 'Game type');
   const pending = select.dataset.pendingRun === String(sessionRun);
   if (!pending) select.value = state.gameKey || 'scrabble';
-  select.disabled = pending || !canSelectGame(state);
+  select.disabled = pending;
+  setRuleSelectEditable(select, !pending && canConfigureGame(state));
 }
 function updateRulesPanel(state) {
   ensureRulesPanel();
@@ -311,7 +554,7 @@ function updateRulesPanel(state) {
   $('applyRulesCode').disabled = !editable;
   $('applyRulesCode').textContent = en ? 'Apply' : 'Übernehmen';
   if (dice) {
-    content.innerHTML = `<p class="hint">${en?'Two dice per player and a starter die for the first player. The board resets after each round.':'Zwei Würfel pro Spieler und ein Starterwürfel für den ersten Spieler. Nach jeder Runde wird das Brett geleert.'}</p>`;
+    content.innerHTML = `<p class="hint">${en?'Up to two dice per player. The first player receives the starter die once. Placed dice stay on the board between rounds. Players who pass keep their dice.':'Bis zu zwei Würfel pro Spieler. Der erste Spieler erhält den Starterwürfel einmalig. Gelegte Würfel bleiben beim Rundenwechsel liegen. Wer passt, behält seine Würfel.'}</p>`;
     clearRulesCodeError();
     return;
   }
@@ -341,6 +584,7 @@ async function applyRulesCode() {
   if (!session) return;
   const input = $('rulesCodeEditor');
   const button = $('applyRulesCode');
+  if (input.readOnly || button.disabled) return;
   const rulesCode = input.value.trim();
   const decoded = decodeRulesCode(rulesCode);
   if (!decoded || decoded.gameId !== 0) {
@@ -382,6 +626,34 @@ function renderFeed(state) {
     if (newEntries.length) feedSequences[kind] = Math.max(...newEntries.map(entry => entry.sequence));
   }
   const chatBox=$('chatMessages');const historyBox=$('historyEntries');chatBox.innerHTML=comments.length?comments.slice().reverse().map(item=>{const color=/^#[0-9a-f]{6}$/i.test(item.color||'')?item.color:'';return `<p${color?` style="color:${color}"`:''}><strong>${escapeHtml(item.displayName||'')}</strong>: ${escapeHtml(item.text||'')}</p>`;}).join(''):`<p class="empty">${uiText('Noch keine Chatnachrichten.', 'No chat messages yet.')}</p>`;historyBox.innerHTML=history.length?history.slice().reverse().map(item=>{const name=escapeHtml(item.displayName||'');const parts=[historyHeading(item),name].filter(Boolean);const label=historyLabelMarkup(item);const points=historyPointsMarkup(item);return `<p class="history-entry"><span class="history-entry-main">${parts.length?`${parts.join(' · ')}${name?' -> ':' · '}`:''}${label}</span>${points?`<span class="history-entry-points">${points}</span>`:''}</p>`;}).join(''):`<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;$('downloadHistory').disabled=!history.length;updateFeedTabs();
+  positionHistoryPopups();
+}
+function positionHistoryPopups() {
+  const history = $('historyEntries');
+  const links = history.querySelectorAll('.history-word-link:is(:hover, :focus-visible)');
+  if (!links.length) return;
+  const {clientWidth,clientHeight} = document.documentElement;
+  const feed = history.getBoundingClientRect();
+  const margin = 8;
+  const gap = 6;
+
+  for (const link of links) {
+    const popup = link.querySelector('.history-word-popup');
+    if (!popup) continue;
+    const anchor = link.getBoundingClientRect();
+    const visible = anchor.bottom > Math.max(feed.top,0) &&
+      anchor.top < Math.min(feed.bottom,clientHeight);
+    popup.style.visibility = visible ? 'visible' : 'hidden';
+    if (!visible) continue;
+
+    const {width,height} = popup.getBoundingClientRect();
+    const left = (anchor.left + anchor.right - width) / 2;
+    const below = anchor.bottom + gap;
+    const above = anchor.top - gap - height;
+    const top = below + height > clientHeight - margin && above >= margin ? above : below;
+    popup.style.left = `${Math.max(margin,Math.min(left,clientWidth-width-margin))}px`;
+    popup.style.top = `${Math.max(margin,Math.min(top,clientHeight-height-margin))}px`;
+  }
 }
 function historyHeading(item) {
   const move = item.data?.move ?? item.move;
@@ -436,7 +708,7 @@ function updateAvatarConfigurationVisibility() { const type=$('avatarType')?.val
 function ensureAvatarControls() { const initials=$('initials');if(initials){initials.maxLength=12;initials.placeholder='z.B. tlhngch';} const font=$('initialsFont'); if(font&&!$('initialsColor')){const label=document.createElement('label');label.append(document.createTextNode('Schriftfarbe '));const input=document.createElement('input');input.id='initialsColor';input.type='color';input.value='#ffffff';input.title='Farbe der Initialen';label.append(input);font.closest('label')?.after(label);} const grid=$('avatarBackground')?.closest('.grid');const motif=$('avatarMotif')?.closest('label');const background=$('avatarBackground')?.closest('label');if(grid&&motif&&background){grid.classList.add('avatar-settings-grid');grid.insertBefore(background,motif);} ensureAvatarColorControls();updateAvatarConfigurationVisibility(); }
 function updatePageTitle() { document.title=!$('room')?.hidden?'tlhIngan Quj wIQuj':'tlhIngan Quj'; }
 function applyStaticLanguage() { const en=$('uiLanguage').value==='en'; const subtitle=document.querySelector('.subtitle'); if(subtitle)subtitle.firstChild.textContent=en?'Play together. ':'Gemeinsam spielen. '; const revision=document.querySelector('.revision'); if(revision)revision.firstChild.textContent=en?'Revision: ':'Revision: '; const local=document.querySelector('main>details'); if(local){local.querySelector('summary').textContent=en?'Local data':'Lokale Daten';local.querySelector('p').textContent=en?'Only this application’s local data is deleted. Rooms on the server remain.':'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.';local.querySelector('button').textContent=en?'Delete local data':'Lokale Daten löschen';} const privacy=document.querySelector('footer a');if(privacy)privacy.textContent=en?'Privacy and stored data':'Datenschutz und gespeicherte Daten';$('roomName').placeholder=en?'Leave empty to generate a room code automatically':'Leer lassen, um automatisch einen Raumcode zu erzeugen'; updatePageTitle();}
-function applyUiLanguage() { const en=$('uiLanguage').value==='en'; document.documentElement.lang=en?'en':'de'; applyStaticLanguage(); const headings=[...document.querySelectorAll('#setup h2')]; ['Raum betreten oder erstellen', 'Offene Räume'].forEach((text,index)=>{if(headings[index])headings[index].textContent=en?['Enter or create room','Open rooms'][index]:text;}); setLabelText('name',en?'Player name':'Spielername'); setLabelText('uiLanguage',en?'UI language':'UI-Sprache'); setLabelText('playerLanguage',en?'Communication language':'Kommunikationssprache'); setLabelText('roomName',en?'Room name or code':'Raumname oder Code'); setLabelText('rulesCode',en?'Rules code':'Regelcode'); $('enterRoom').textContent=en?'Enter or create room':'Raum betreten oder erstellen'; $('refreshRooms').textContent=en?'Refresh':'Aktualisieren'; $('roll').textContent=en?'Roll':'Würfeln'; $('leave').textContent=en?'Leave room':'Raum verlassen'; $('copyRoomLink').textContent=en?'Copy room code':'Raumcode kopieren'; feedTabLabel('chatTab',en?'Chat':'Chat'); feedTabLabel('historyTab',en?'History':'Historie'); $('downloadHistory').textContent=en?'Download history':'Historie herunterladen'; $('chatInput').placeholder=en?'Enter message':'Nachricht eingeben'; const extraSummary=$('extraProfile')?.querySelector('summary'); if(extraSummary)extraSummary.textContent=en?'Additional profile data':'Weitere Profildaten'; const legend=document.querySelector('.role-options legend'); if(legend)legend.textContent=en?'Role':'Rolle'; const roles=document.querySelectorAll('.role-options label'); if(roles[0])roles[0].lastChild.textContent=en?' Player':' Spieler'; if(roles[1])roles[1].lastChild.textContent=en?' Spectator':' Zuschauer'; applyGeneratedLanguage(); }
+function applyUiLanguage() { const en=$('uiLanguage').value==='en'; document.documentElement.lang=en?'en':'de'; applyStaticLanguage(); const headings=[...document.querySelectorAll('#setup h2')]; ['Raum betreten oder erstellen', 'Offene Räume'].forEach((text,index)=>{if(headings[index])headings[index].textContent=en?['Enter or create room','Open rooms'][index]:text;}); setLabelText('name',en?'Player name':'Spielername'); setLabelText('uiLanguage',en?'UI language':'UI-Sprache'); setLabelText('playerLanguage',en?'Communication language':'Kommunikationssprache'); setLabelText('roomName',en?'Room name or code':'Raumname oder Code'); setLabelText('rulesCode',en?'Rules code':'Regelcode'); $('enterRoom').textContent=en?'Enter or create room':'Raum betreten oder erstellen'; $('refreshRooms').textContent=en?'Refresh':'Aktualisieren'; $('roll').textContent=en?'Roll':'Würfeln'; $('leave').textContent=en?'Leave room':'Raum verlassen'; $('copyRoomLink').textContent=en?'Copy room code':'Raumcode kopieren'; feedTabLabel('chatTab',en?'Chat':'Chat'); feedTabLabel('historyTab',en?'History':'Historie'); $('downloadHistory').textContent=en?'Download history':'Historie herunterladen'; $('chatInput').placeholder=en?'Enter message':'Nachricht eingeben'; const extraSummary=$('extraProfile')?.querySelector('summary'); if(extraSummary)extraSummary.textContent=en?'Additional profile data':'Weitere Profildaten'; const legend=document.querySelector('.role-options legend'); if(legend)legend.textContent=en?'Role':'Rolle'; const roles=document.querySelectorAll('.role-options label'); if(roles[0])roles[0].lastChild.textContent=en?' Player':' Spieler'; if(roles[1])roles[1].lastChild.textContent=en?' Spectator':' Zuschauer'; applyGeneratedLanguage(); renderLandingChangelog(); }
 function applyGeneratedLanguage() {
   const en = document.documentElement.lang === 'en';
   const text = (element, de, english) => { if (element) element.textContent = uiText(de, english); };
@@ -484,16 +756,19 @@ function applyAvatarOptions() { const en=$('uiLanguage').value==='en'; const opt
 function applyProfileHints() { const en=$('uiLanguage').value==='en'; const hint=$('rememberProfile')?.closest('label')?.querySelector('.hint'); if(hint)hint.textContent=en?'(Room access is not saved permanently)':'(Der Raumzugang wird nicht dauerhaft gespeichert)'; }
 function applyCommentColorLanguage() { setCheckText('colorEnabled',$('uiLanguage').value==='en'?'Use comment color':'Kommentarfarbe verwenden'); }
 function applyAvatarColorLanguage() { const en=$('uiLanguage').value==='en';const panel=$('avatarColorPicker')?.closest('.avatar-colors');if(!panel)return;panel.querySelector('.avatar-color-label').textContent=en?'Avatar colors':'Avatar-Farben';panel.querySelector('[data-avatar-preset="steel"]').textContent=en?'Steel':'Stahl';panel.querySelector('[data-avatar-preset="crimson"]').textContent=en?'Crimson':'Karmesin';panel.querySelector('[data-avatar-preset="gold"]').textContent=en?'Gold':'Gold';panel.querySelector('[data-avatar-preset="void"]').textContent=en?'Dark':'Dunkel';panel.querySelector('[data-avatar-color-target="background"]').textContent=en?'Change background':'Hintergrund ändern';panel.querySelector('[data-avatar-color-target="foreground"]').textContent=en?'Change foreground':'Vordergrund ändern';$('avatarColorBackgroundPreview')?.setAttribute('aria-label', uiText('Hintergrundfarbe', 'Background color')); $('avatarColorTextPreview')?.setAttribute('aria-label', uiText('Vordergrundfarbe', 'Foreground color')); $('avatarColorPicker').setAttribute('aria-label', uiText('Avatarfarbe wählen', 'Choose avatar color')); updateAvatarColorControls(); }
-function avatarMarkup(profile) { const avatar=profile?.avatar||{}; if((avatar.type==='gravatar'&&/^[a-f0-9]{64}$/.test(avatar.gravatarHash||''))||(avatar.type==='managed'&&/^https:\/\//.test(avatar.url||'')))return `<img class="avatar" src="${escapeHtml(avatar.type==='managed'?avatar.url:`https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`; if(!['initials','motif'].includes(avatar.type))return ''; const backgrounds=['steel','crimson','gold','void'];const fonts=['normal','lexend','piqad'];const preset=avatarColorPresets[avatar.background];const background=backgrounds.includes(avatar.background)?avatar.background:'custom';const backgroundColor=/^#[0-9a-f]{6}$/i.test(avatar.background||'')?avatar.background:(preset?.background||avatarColorPresets.steel.background);const font=fonts.includes(avatar.font)?avatar.font:'normal';const color=/^#[0-9a-f]{6}$/i.test(avatar.initialsColor||'')?avatar.initialsColor:(preset?.text||avatarColorPresets.steel.text);const motifFiles={fist:'avatar-fist.png',book:'avatar-book.png',dice:'avatar-dice.png'};const svgMotif=['trefoil','bop','batleth'].includes(avatar.motif)?`<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`:'';const motifFile=motifFiles[avatar.motif]||motifFiles.fist;const content=avatar.type==='motif'?(svgMotif||`<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`):(font==='piqad'?klingonToPiqad(avatar.initials||''):avatar.initials||'');return `<span class="avatar-badge ${backgrounds.includes(background)?`avatar-bg-${background}`:''} ${avatar.type==='motif'?'avatar-motif':''} avatar-font-${font}" style="color:${color};background:${backgroundColor}">${content}</span>`; }
+function avatarMarkup(profile) { const avatar=profile?.avatar||{}; if((avatar.type==='gravatar'&&/^[a-f0-9]{64}$/.test(avatar.gravatarHash||''))||(avatar.type==='managed'&&/^https:\/\//.test(avatar.url||'')))return `<img class="avatar" src="${escapeHtml(avatar.type==='managed'?avatar.url:`https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`; if(!['initials','motif'].includes(avatar.type))return ''; const backgrounds=['steel','crimson','gold','void'];const fonts=['normal','lexend','piqad'];const preset=avatarColorPresets[avatar.background];const background=backgrounds.includes(avatar.background)?avatar.background:'custom';const backgroundColor=/^#[0-9a-f]{6}$/i.test(avatar.background||'')?avatar.background:(preset?.background||avatarColorPresets.steel.background);const font=fonts.includes(avatar.font)?avatar.font:'normal';const color=/^#[0-9a-f]{6}$/i.test(avatar.initialsColor||'')?avatar.initialsColor:(preset?.text||avatarColorPresets.steel.text);const motifFiles={fist:'avatar-fist.png',book:'avatar-book.png',dice:'avatar-dice.png'};const svgMotif=['trefoil','bop','batleth'].includes(avatar.motif)?`<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`:'';const motifFile=motifFiles[avatar.motif]||motifFiles.fist;const content=avatar.type==='motif'?(svgMotif||`<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`):escapeHtml(font==='piqad'?klingonToPiqad(avatar.initials||''):avatar.initials||'');return `<span class="avatar-badge ${backgrounds.includes(background)?`avatar-bg-${background}`:''} ${avatar.type==='motif'?'avatar-motif':''} avatar-font-${font}" style="color:${color};background:${backgroundColor}">${content}</span>`; }
 function ensureMilitaryPreset() { const panel=$('avatarColorPicker')?.closest('.avatar-colors'); if(!panel)return; let button=panel.querySelector('[data-avatar-preset="military"]'); if(button){button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';return;} button=document.createElement('button');button.type='button';button.dataset.avatarPreset='military';button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset('military');});panel.querySelector('.avatar-color-presets')?.append(button); }
 function currentAvatarPreview() { const type=$('avatarType')?.value||'none'; return type==='managed'&&managedAvatar?managedAvatar:{type,initials:$('initials')?.value.trim().slice(0,12),motif:type==='motif'?$('avatarMotif')?.value:'trefoil',font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground')?.value||'steel',gravatarHash:savedGravatarHash}; }
 function ensureLandingAvatarPreview() { const nameLabel=$('name')?.closest('label'); if(!nameLabel||$('landingAvatarPreview'))return; const preview=document.createElement('div'); preview.id='landingAvatarPreview'; preview.className='landing-avatar-preview'; preview.setAttribute('aria-label','Avatar-Vorschau'); nameLabel.after(preview); }
 function updateLandingAvatarPreview() { ensureLandingAvatarPreview(); const target=$('landingAvatarPreview'); if(!target)return; const markup=avatarMarkup({avatar:currentAvatarPreview()}); target.hidden=!markup; target.innerHTML=markup; }
-function updateAvatarPreview() { const target=$('avatarPreview'); if(!target)return; target.innerHTML=avatarMarkup({avatar:currentAvatarPreview()})||'<span class="avatar-preview-placeholder" aria-hidden="true"></span>'; updateLandingAvatarPreview(); }
+function updateAvatarPreview() { updateAvatarInitials(); const target=$('avatarPreview'); if(!target)return; target.innerHTML=avatarMarkup({avatar:currentAvatarPreview()})||'<span class="avatar-preview-placeholder" aria-hidden="true"></span>'; updateLandingAvatarPreview(); }
 const languageFlagCodes = {de:'de',en:'gb'};
 const klingonFlag = 'https://commons.wikimedia.org/wiki/Special:FilePath/Klingon%20Empire%20Flag.svg';
 function flag(code, language = false) { const raw=String(code||'').trim().toLowerCase(); const value=raw.toUpperCase(); const flagCode=language?(raw==='tlh'?null:languageFlagCodes[raw]):(/^[a-z]{2}$/.test(raw)?raw:null); const url=raw==='tlh'&&language?klingonFlag:(flagCode?`https://flagcdn.com/w40/${flagCode}.png`:null); if(!url)return ''; const label=escapeHtml(language ? uiText(`Sprache ${code}`, `Language ${code}`) : uiText(`Land ${value}`, `Country ${value}`)); return `<span class="participant-flag" role="img" aria-label="${label}" title="${label}"><img class="language-flag" src="${url}" alt="${label}"></span>`; }
-function participantMarkup(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile); const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="'+uiText('Kommunikationssprache', 'Communication language')+': '+escapeHtml(languageCode)+'">'+escapeHtml(languageCode)+'</span>':''; const currentPoints=p.totalPoints ?? 0; const lastWordPoints=p.lastWordPoints ?? 0; const en=document.documentElement.lang==='en'; const points=p.role==='player'?'<span class="participant-points" data-points-label="'+uiText('Punkte:', 'Points:')+'"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+'</span><span aria-hidden="true">·</span><span title="'+(en?'Points last word turn':'Punkte im letzten Wortzug')+'">'+escapeHtml(lastWordPoints)+'</span></span>':''; const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last word turn':'Letzter Wortzug')+': '+escapeHtml(lastWordPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&!p.isLeader?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot='<span class="participant-summary-avatar'+(avatar&&p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>'; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
+function offlinePlayerMarkup() {
+  return '<span class="participant-offline">Offline</span>';
+}
+function participantMarkup(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile); const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="'+uiText('Kommunikationssprache', 'Communication language')+': '+escapeHtml(languageCode)+'">'+escapeHtml(languageCode)+'</span>':''; const currentPoints=p.totalPoints ?? 0; const lastWordPoints=p.lastWordPoints ?? 0; const en=document.documentElement.lang==='en'; const points=p.role==='player'?'<span class="participant-points" data-points-label="'+uiText('Punkte:', 'Points:')+'"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+'</span><span aria-hidden="true">·</span><span title="'+(en?'Points last word turn':'Punkte im letzten Wortzug')+'">'+escapeHtml(lastWordPoints)+'</span></span>':''; const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last word turn':'Letzter Wortzug')+': '+escapeHtml(lastWordPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&p.online&&!p.isLeader&&!p.departed?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot='<span class="participant-summary-avatar'+(avatar&&p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>'; const offline=p.departed||!p.online?offlinePlayerMarkup():''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+offline+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
 const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];
 function renderScrabbleBoard() {
   const board = $('result');
@@ -656,6 +931,7 @@ function returnTileToRack(tile, targetSlot = null) {
   tile.remove();
   clearTileSelection();
   renderRack(rackTiles);
+  setMoveMessage('');
   updateTurnButton();
 }
 function createRackTile(tileData) {
@@ -749,9 +1025,13 @@ function bindBoardInteraction() {
   board.dataset.interactionBound = 'true';
   board.addEventListener('click', event => {
     const tile = event.target.closest('.rack-tile');
-    if (tile?.classList.contains('placed-tile')) returnTileToRack(tile);
+    if (event.detail === 0 && tile?.classList.contains('placed-tile')) returnTileToRack(tile);
     const cell = event.target.closest('.board-cell');
     if (cell && !tile) placeTile(cell);
+  });
+  board.addEventListener('dblclick', event => {
+    const tile = event.target.closest('.placed-tile:not(.committed-tile)');
+    if (tile) returnTileToRack(tile);
   });
   board.addEventListener('dragover', event => {
     const cell = event.target.closest('.board-cell');
@@ -802,9 +1082,11 @@ function ensureLeaderActions() {
   leaderActions.className = 'room-leader-actions';
   leaderActions.hidden = true;
   const en=document.documentElement.lang==='en';
-  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
+  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="startLeaderRematch" type="button" hidden></button><button id="editPlayerOrder" type="button"></button><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
   panel.append(leaderActions);
   $('startRound').addEventListener('click', startRound);
+  $('startLeaderRematch').addEventListener('click', startRematch);
+  $('editPlayerOrder').addEventListener('click', openPlayerOrder);
   $('setStarter').addEventListener('click', setStarter);
   $('endGame').addEventListener('click', endGame);
 }
@@ -1117,10 +1399,11 @@ function syncFeedHeight() {
 }
 function markCurrentTurn(players, state) {
   if (state.gameStatus !== 'active') return;
-  const storedTurn = state.currentTurnParticipantId;
-  const currentId = storedTurn && players.some(player => player.id === storedTurn) ? storedTurn : (state.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
+  const activePlayers = state.participants.filter(player => player.role === 'player');
+  const currentId = state.currentTurnParticipantId ||
+    (state.gameKey !== 'dice' && activePlayers.length === 1 ? activePlayers[0].id : null);
   document.querySelectorAll('#players .participant-row').forEach((row, index) => {
-    if (players[index]?.id !== currentId) return;
+    if (players[index]?.departed || players[index]?.id !== currentId) return;
     row.classList.add('participant-current-turn');
     const line = row.querySelector('.participant-first-line');
     if (line && !line.querySelector('.current-turn-badge')) line.insertAdjacentHTML('beforeend', `<span class="current-turn-badge">${document.documentElement.lang==='en'?'Current turn':'Am Zug'}</span>`);
@@ -1196,7 +1479,7 @@ function ensureGameResults() {
   return panel;
 }
 
-function renderGameResults(state, isLeader) {
+function renderGameResults(state) {
   const ended = state.gameStatus === 'ended';
   const panel = $('gameResults') ?? (ended ? ensureGameResults() : null);
   if (!panel) return;
@@ -1207,7 +1490,6 @@ function renderGameResults(state, isLeader) {
     delete panel.dataset.game;
     return;
   }
-  const rematch = $('startRematch');
   if (panel.dataset.game !== game) {
     panel.dataset.game = game;
     panel.hidden = false;
@@ -1216,7 +1498,12 @@ function renderGameResults(state, isLeader) {
     $('rematchError').textContent = '';
   }
   const end = state.history?.findLast(event => event.type === 'game_end');
-  const standings = [...(state.finalStandings ?? end?.data?.standings ?? state.participants.filter(player => player.role === 'player'))]
+  const departedPlayers = state.departedPlayers ?? [];
+  const departedIds = new Set(departedPlayers.map(player => player.id));
+  const standings = [...(state.finalStandings ?? end?.data?.standings ?? [
+    ...state.participants.filter(player => player.role === 'player'),
+    ...departedPlayers.map(player => ({...player,departed:true}))
+  ])]
     .sort((a,b) => b.totalPoints-a.totalPoints || a.displayName.localeCompare(b.displayName));
   const winners = standings.filter(player => player.totalPoints === standings[0].totalPoints);
   const names = new Intl.ListFormat(document.documentElement.lang).format(winners.map(player => player.displayName));
@@ -1231,6 +1518,8 @@ function renderGameResults(state, isLeader) {
     row.value = rank;
     const name = document.createElement('span');
     name.textContent = player.displayName;
+    if (player.departed || departedIds.has(player.participantId))
+      name.insertAdjacentHTML('beforeend', offlinePlayerMarkup());
     const points = document.createElement('strong');
     points.textContent = pointsText(player.totalPoints);
     const details = document.createElement('div');
@@ -1241,33 +1530,44 @@ function renderGameResults(state, isLeader) {
   $('closeGameResults').setAttribute('aria-label',uiText('Ergebnis schließen', 'Close results'));
   reopen.textContent = uiText('Ergebnis anzeigen', 'Show results');
   reopen.hidden = !panel.hidden;
-  rematch.textContent = uiText('Neue Partie starten', 'Start new game');
-  rematch.hidden = !isLeader;
-  rematch.disabled = !isLeader || rematch.dataset.pending === game;
+}
+
+function updateRematchButtons(state) {
+  const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
+  const available = state.gameStatus === 'ended' && isLeader;
+  const pending = rematchRequest?.run === sessionRun && rematchRequest.gameId === state.gameId;
+  for (const id of ['startRematch','startLeaderRematch']) {
+    const button = $(id);
+    if (!button) continue;
+    button.textContent = uiText('Neue Partie starten', 'Start new game');
+    button.hidden = !available;
+    button.disabled = !available || pending;
+  }
 }
 
 async function startRematch() {
   const current = session;
   const run = sessionRun;
-  const button = $('startRematch');
-  if (!current || button.disabled || current.state.gameStatus !== 'ended') return;
-  const game = $('gameResults').dataset.game;
-  button.dataset.pending = game;
-  button.disabled = true;
-  $('rematchError').textContent = '';
+  if (!current || current.state.gameStatus !== 'ended' ||
+      !current.state.participants.some(player => player.id === current.participantId && player.isLeader)) return;
+  const {gameId} = current.state;
+  if (rematchRequest?.run === run && rematchRequest.gameId === gameId) return;
+  const request = rematchRequest = {run,gameId};
+  updateRematchButtons(current.state);
+  if ($('rematchError')) $('rematchError').textContent = '';
+  setError('', true);
   try {
     const state = await call(`/api/rooms/${current.roomCode}/rematch`, {method:'POST',
-      body:JSON.stringify({gameId:current.state.gameId})}, current);
+      body:JSON.stringify({gameId})}, current);
     await applyRoomState(state, run);
   } catch (error) {
-    if (run !== sessionRun || $('gameResults').dataset.game !== game) return;
+    if (run !== sessionRun || session?.state.gameId !== gameId) return;
     if (error.status === 401 || error.status === 410) fail(error, run);
-    else $('rematchError').textContent = errorText(error);
+    else if ($('gameResults')?.hidden === false) $('rematchError').textContent = errorText(error);
+    else setError(errorText(error), true);
   } finally {
-    if (button.dataset.pending === game) {
-      delete button.dataset.pending;
-      if (run === sessionRun && session?.state.gameStatus === 'ended') renderGameResults(session.state, !button.hidden);
-    }
+    if (rematchRequest === request) rematchRequest = null;
+    if (run === sessionRun && session) updateRematchButtons(session.state);
   }
 }
 
@@ -1313,6 +1613,10 @@ function show(state) {
   updateRulesToggleLabel();
   iconifyCopyButtons();
   $('leaderActions').hidden = !isLeader;
+  $('editPlayerOrder').textContent = uiText('Spieler-Reihenfolge', 'Player order');
+  $('editPlayerOrder').disabled = !canConfigureGame(state);
+  renderPlayerOrderDialog(state);
+  $('startRound').hidden = state.gameStatus === 'ended';
   $('startRound').disabled = state.gameStatus !== 'waiting';
   const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
   $('setStarter').hidden = dice;
@@ -1322,15 +1626,17 @@ function show(state) {
   $('endGame').disabled = dice || state.gameStatus !== 'active';
   updateTurnButton();
   requestAnimationFrame(syncFeedHeight);
-  const players=state.participants.filter(p=>p.role==='player'&&p.online); const spectators=state.participants.filter(p=>p.role!=='player'&&p.online);
+  const players=roomPlayersInTurnOrder(state); const spectators=state.participants.filter(p=>p.role==='spectator'&&p.online);
+  players.push(...(state.departedPlayers ?? []).map(player => ({...player,role:'player',departed:true})));
   const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(participantMarkup).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(participantMarkup).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
   markCurrentTurn(players, state);
   renderFeed(state);
-  renderGameResults(state, isLeader);
+  renderGameResults(state);
+  updateRematchButtons(state);
   applyGeneratedLanguage();
 }
 function stopPolling() { sessionRun++; if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } }
-function showLanding() { clearTileSelection(); placedTiles=[]; rackTiles=[]; setMoveMessage(''); document.querySelectorAll('#result .board-cell .rack-tile').forEach(tile => tile.remove()); const rulesPanel=$('rulesPanel'); if(rulesPanel)rulesPanel.hidden=true; hideRulesInfo(); $('setup').hidden=false; $('room').hidden=true; $('roomName').value=''; document.querySelector('main').classList.remove('game-room-active'); updatePageTitle(); setError('', false); setError('', true); loadRooms(); }
+function showLanding() { if ($('playerOrderDialog')?.open) $('playerOrderDialog').close(); clearTileSelection(); placedTiles=[]; rackTiles=[]; setMoveMessage(''); document.querySelectorAll('#result .board-cell .rack-tile').forEach(tile => tile.remove()); const rulesPanel=$('rulesPanel'); if(rulesPanel)rulesPanel.hidden=true; hideRulesInfo(); $('setup').hidden=false; $('room').hidden=true; $('roomName').value=''; document.querySelector('main').classList.remove('game-room-active'); updatePageTitle(); setError('', false); setError('', true); loadRooms(); }
 function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (run !== sessionRun) return;
   if (error.status === 401 || error.status === 410) { stopPolling(); session=null; showLanding(); }
@@ -1342,6 +1648,31 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (!$('room').hidden) $('connection').textContent = $('uiLanguage').value==='en'?'Error':'Fehler';
 }
 function startPolling() { const run = ++sessionRun; heartbeat(run); pollSignal(run); }
+async function leaveRoom() {
+  const current = session;
+  const button = $('leave');
+  if (!current || button.disabled) return;
+  if (!window.confirm(uiText('Möchtest du den Raum wirklich verlassen?', 'Are you sure you want to leave the room?'))) return;
+  button.disabled = true;
+  stopPolling();
+  const run = sessionRun;
+  try {
+    await call(`/api/rooms/${current.roomCode}/leave`, {method:'POST'}, current);
+  } catch (error) {
+    if (run !== sessionRun) return;
+    if (error.status !== 401 && error.status !== 410) {
+      fail(error, run);
+      if (error.message !== 'leave_pending') startPolling();
+      return;
+    }
+  } finally {
+    button.disabled = false;
+  }
+  if (run === sessionRun) {
+    session = null;
+    showLanding();
+  }
+}
 async function enter(path, role = selectedRole(), roomName = '', fallbackPath = '') {
   ensureRoomControls();
   stopPolling();
@@ -1350,6 +1681,7 @@ async function enter(path, role = selectedRole(), roomName = '', fallbackPath = 
   clearInvalid('name');
   if (!$('name').value.trim()) { markInvalid('name'); setError(errorText(new Error('display_name_required'))); return; }
   clearInvalid('initials');
+  updateAvatarInitials();
   if ($('avatarType').value==='initials' && $('initialsFont').value==='piqad' && !validKlingonInitials($('initials').value.trim())) { markInvalid('initials'); setError(errorText(new Error('initials_invalid'))); return; }
   try {
     const currentProfile=await profile(); saveProfile(currentProfile);
@@ -1376,7 +1708,7 @@ async function selectGame(event) {
   const current = session;
   const run = sessionRun;
   const select = event.target;
-  if (!canSelectGame(current.state) || select.disabled) {
+  if (!canConfigureGame(current.state) || select.disabled) {
     updateGameSelection(current.state);
     return;
   }
@@ -1459,16 +1791,63 @@ async function loadRooms() {
   catch(e) { $('roomList').innerHTML=`<li class="empty">${$('uiLanguage').value==='en'?'Rooms could not be loaded':'Räume konnten nicht geladen werden'}</li>`; }
 }
 function startRoomListPolling(){loadRooms();if(roomListTimer)clearInterval(roomListTimer);roomListTimer=setInterval(()=>{if(!session)loadRooms();},ROOM_LIST_INTERVAL_MS);}
+function renderLandingChangelog() {
+  const details = $('landingChangelog');
+  if (!details) return;
+  details.hidden = landingChangelog.length === 0;
+  $('landingChangelogTitle').textContent = uiText('Änderungshistorie', 'Change history');
+  const formatter = new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
+  $('landingChangelogEntries').replaceChildren(...landingChangelog.map(({timestamp,summaries,url}) => {
+    const row = document.createElement('li');
+    const time = document.createElement('time');
+    time.dateTime = timestamp;
+    time.textContent = formatter.format(new Date(timestamp));
+    const link = document.createElement('a');
+    link.href = url;
+    link.append(time);
+    row.append(link);
+    if (summaries.length) {
+      const list = document.createElement('ul');
+      list.replaceChildren(...summaries.map(summary => {
+        const item = document.createElement('li');
+        item.textContent = summary;
+        return item;
+      }));
+      row.append(list);
+    }
+    return row;
+  }));
+}
+async function loadLandingChangelog() {
+  try {
+    const url = new URL('changelog.json',document.baseURI);
+    if (window.APP_REVISION) url.searchParams.set('v',window.APP_REVISION);
+    const response = await fetch(url);
+    if (!response.ok) return;
+    const entries = await response.json();
+    landingChangelog = entries.filter(entry => typeof entry?.timestamp === 'string' &&
+      Number.isFinite(Date.parse(entry.timestamp)) && Array.isArray(entry.summaries) &&
+      typeof entry.url === 'string' && entry.url.startsWith('https://'));
+    renderLandingChangelog();
+  } catch {
+    // The local frontend works without a generated deployment changelog.
+  }
+}
 async function enterByNameOrCode() { clearInvalid('roomName'); const value=$('roomName').value.trim(); const role=selectedRole(); if(!value){if(role==='spectator'){markInvalid('roomName');setError(errorText(new Error('room_required')));return;}enter('/api/rooms',role,'');return;} try { const matches=await call(`/api/rooms?name=${encodeURIComponent(value)}`,{},null); if(matches.length){enter(`/api/rooms/${encodeURIComponent(matches[0].roomCode)}/participants`,role);return;} if(/^[A-Z0-9]{6}$/i.test(value)){enter(`/api/rooms/${encodeURIComponent(value.toUpperCase())}/participants`,role,value,role==='player'?'/api/rooms':'');return;} if(role==='spectator'){markInvalid('roomName');setError(errorText(new Error('room_not_found')));return;} enter('/api/rooms',role,value); } catch(e) { fail(e); } }
 bind('enterRoom','click',enterByNameOrCode);
 bind('roomName','input',()=>{clearInvalid('roomName');updateRoleAvailability();});
 bind('copyRoomLink','click',copyRoomLink);
 bind('chatTab','click',()=>selectFeedTab('chat'));
 bind('historyTab','click',()=>selectFeedTab('history'));
+bind('historyEntries','pointerover',positionHistoryPopups);
+bind('historyEntries','focusin',positionHistoryPopups);
+window.addEventListener('scroll',positionHistoryPopups,{capture:true,passive:true});
+window.addEventListener('resize',positionHistoryPopups);
 bind('downloadHistory','click',downloadHistory);
 bind('chatForm','submit',submitComment);
 bind('avatarType','change',()=>{const managed=$('avatarType').value==='managed';if(!managed){managedAvatar=null;managedName=null;}$('name').disabled=managed;updateAvatarConfigurationVisibility();updateAvatarPreview();});
-bind('name','input',updateLandingAvatarPreview);
+bind('name','input',updateAvatarPreview);
+bind('initials','input',()=>{initialsCustomized=true;updateAvatarPreview();});
 bind('refreshRooms','click',loadRooms);
 bind('roomList','click',event=>{const button=event.target.closest('[data-join]');if(button)enter(`/api/rooms/${encodeURIComponent(button.dataset.join)}/participants`,button.dataset.role);});
 bind('participants','click',async event=>{const button=event.target.closest('[data-transfer-leader]');if(!button||!session)return;const participant=session.state.participants.find(item=>item.id===button.dataset.transferLeader);if(!participant)return;const en=$('uiLanguage').value==='en';if(!window.confirm(en?`Transfer room leadership to ${participant.displayName}?`:`Anführerrolle an ${participant.displayName} übertragen?`))return;try{session={...session,state:await call(`/api/rooms/${session.roomCode}/leader`,{method:'POST',body:JSON.stringify({participantId:participant.id})},session)};show(session.state);}catch(e){fail(e);}});
@@ -1476,17 +1855,18 @@ document.addEventListener('click',event=>{document.querySelectorAll('.participan
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelectorAll('.participant-details[open]').forEach(detail=>detail.removeAttribute('open'));});
 window.addEventListener('resize',syncFeedHeight);
 bind('roll','click',async()=>{const current=session;try{session={...current,state:await call(`/api/rooms/${current.roomCode}/roll`,{method:'POST'},current)};show(session.state);}catch(e){fail(e);}});
-bind('leave','click',async()=>{const current=session;stopPolling();try{await call(`/api/rooms/${current.roomCode}/leave`,{method:'POST'},current);}catch(e){if(e.status!==401&&e.status!==410){fail(e);return;}}finally{session=null;showLanding();}});
+bind('leave','click',leaveRoom);
 bind('clearLocalData','click',()=>{const en=$('uiLanguage').value==='en';if(!window.confirm(en?'Delete this application’s local data? The room on the server will remain.':'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;savedGravatarHash=null;managedAvatar=null;managedName=null;fillProfile({});$('name').disabled=false;$('rememberProfile').checked=false;$('piqadDecoration').checked=false;renderPiqadDecoration();showLanding();});
 bind('rememberProfile','change',async()=>{if(!$('rememberProfile').checked){localStorage.removeItem(PROFILE_KEY);return;}saveProfile(await profile());});
 $('uiLanguage').value=localStorage.getItem(UI_LANGUAGE_KEY)==='en'?'en':'de';
 $('uiLanguage').onchange=event=>{localStorage.setItem(UI_LANGUAGE_KEY,event.target.value);applyUiLanguage();applyAvatarLanguage();applyCommentColorLanguage();applyAvatarOptions();applyProfileHints();applyAvatarColorLanguage();updateAvatarConfigurationVisibility();loadRooms();if(session)show(session.state);};
 $('piqadDecoration').onchange=event=>{localStorage.setItem(PIQAD_KEY,event.target.checked?'1':'0');renderPiqadDecoration();};
 async function claimManagedAvatar() { const params=new URLSearchParams(location.hash.slice(1)); const id=params.get('managed'); const claim=params.get('claim'); if(!id||!claim)return; try { const result=await call(`/api/managed/${encodeURIComponent(id)}/claim`,{method:'POST',body:JSON.stringify({claimCode:claim})},null); fillProfile(result.profile); $('rememberProfile').checked=true; localStorage.setItem(PROFILE_KEY,JSON.stringify(result.profile)); $('extraProfile').open=false; history.replaceState(null,'',location.pathname+location.search); setError(uiText('Managed-Avatar wurde übernommen.', 'Managed avatar imported.')); } catch(e) { setError(errorText(e)); } }
-ensureAvatarControls();const storedProfile=readStoredProfile();if(storedProfile){fillProfile(storedProfile);$('rememberProfile').checked=true;$('extraProfile').open=false;}['initials','initialsFont','initialsColor','avatarMotif','avatarBackground','avatarDecoration','avatarDecorationPosition'].forEach(id=>$(id)?.addEventListener('input',updateAvatarPreview));['initialsFont','initialsColor','avatarMotif','avatarBackground','avatarDecoration','avatarDecorationPosition'].forEach(id=>$(id)?.addEventListener('change',updateAvatarPreview));$('gravatarEmail')?.addEventListener('input',async event=>{savedGravatarHash=event.target.value.trim()?await gravatarHash(event.target.value):null;updateAvatarPreview();});updateAvatarPreview();
+ensureAvatarControls();const storedProfile=readStoredProfile();if(storedProfile){fillProfile(storedProfile);$('rememberProfile').checked=true;$('extraProfile').open=false;}['initialsFont','initialsColor','avatarMotif','avatarBackground','avatarDecoration','avatarDecorationPosition'].forEach(id=>$(id)?.addEventListener('input',updateAvatarPreview));['initialsFont','initialsColor','avatarMotif','avatarBackground','avatarDecoration','avatarDecorationPosition'].forEach(id=>$(id)?.addEventListener('change',updateAvatarPreview));$('gravatarEmail')?.addEventListener('input',async event=>{savedGravatarHash=event.target.value.trim()?await gravatarHash(event.target.value):null;updateAvatarPreview();});updateAvatarPreview();
 const storedPiqad=localStorage.getItem(PIQAD_KEY)==='1';$('avatarMotif')?.addEventListener('change',updateAvatarPreview);$('piqadDecoration').checked=storedPiqad;renderPiqadDecoration();
 startRoomListPolling();claimManagedAvatar();
 ensureCommentColorPicker();applyUiLanguage();applyAvatarLanguage();applyCommentColorLanguage();applyAvatarOptions();applyProfileHints();applyAvatarColorLanguage();updateAvatarConfigurationVisibility();
+loadLandingChangelog();
 prepareRoomLink();
 ensureRoomControls();
 updateRoleAvailability();

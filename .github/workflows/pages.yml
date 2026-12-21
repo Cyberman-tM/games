@@ -3,9 +3,6 @@ name: Deploy frontend to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -26,10 +23,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
       - name: Stamp frontend revision
         run: sed -i "s/__BUILD_REVISION__/${GITHUB_SHA}/g" frontend/config.js
+      - name: Generate the push changelog
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/build-changelog.mjs
       - name: Upload frontend
         uses: actions/upload-pages-artifact@v5
         with:

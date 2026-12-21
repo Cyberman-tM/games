@@ -7,6 +7,8 @@
   beschreiben den jeweiligen Spieltyp.
 - [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie)
   beschreibt das gemeinsame Ergebnisfenster und den Neustart.
+- [Spieler-Reihenfolge](game-rules.md#spieler-reihenfolge) beschreibt
+  die Reihenfolge in der Spielführung und in der Übersicht.
 - [Regelcode-Format](rule-code-format.md) enthält Bitbelegung und Profilwerte.
 - [Klingonische Wortprüfung](klingon-word-validation-proposal.md) erklärt
   Lautzählung, Silbenprüfung und Wörterbuchabgleich.
@@ -38,7 +40,7 @@ Für normales Scrabble gilt:
 - Beim Start und in der laufenden Partie wird ein neuer Spielerbeitritt
   zum Zuschauerbeitritt. Bei sechs Spielern mit Handgröße 16 meldet das
   Spiel den Engpass und teilt `16 / 16 / 16 / 16 / 16 / 5` Steine in
-  Beitrittsreihenfolge aus.
+  Zugreihenfolge aus.
 - Die Verlaufsliste und ihr CSV-Export umfassen höchstens 200 Ereignisse.
   Brett und Punktestand kommen aus der vollständigen Historie. Der Export
   enthält die gebildeten Wörter und den gespeicherten Zugwert.
@@ -48,7 +50,7 @@ Für normales Scrabble gilt:
 - [Scrabble Dice](scrabble-dice.md) dokumentiert den Spieltypwechsel,
   den Würfelsatz, drehbare Würfel, Zugprüfung und Rundenwechsel. Im
   Warteraum gibt es keine Würfel. Beim Start erhält der erste Spieler
-  nach Beitrittsreihenfolge den Starterwürfel, auch wenn jemand anderes
+  nach der festgelegten Reihenfolge den Starterwürfel, auch wenn jemand anderes
   die Partie startet. Die Ausgabe des Starterwürfels erfolgt einmalig.
   Nach jedem Durchlauf bleiben gelegte Würfel auf dem Brett und der
   Server verteilt nur die übrigen normalen Würfel. Ablage, Zugmeldung
@@ -94,6 +96,7 @@ Für normales Scrabble gilt:
   danach und den Vorratszähler ab. In Edge wurden die breiten und
   schmalen Raster sowie die Namensausrichtung mit und ohne Avatar geprüft.
   Der Mehrbrowser-Abnahmetest gegen Azure steht aus.
-- Ein Push auf `main` startet das Azure-Deployment. Bei Änderungen am
-  Frontend startet auch das Deployment zu GitHub Pages. Den Status der
-  laufenden Workflows getrennt vom Git-Stand prüfen.
+- Jeder Push auf `main` startet das Azure-Deployment und GitHub Pages.
+  Der Pages-Workflow erzeugt die Änderungshistorie der LandingPage aus
+  GitHub-Push-Zeitpunkten und den Titeln der enthaltenen Commits. Den
+  Status der laufenden Workflows getrennt vom Git-Stand prüfen.

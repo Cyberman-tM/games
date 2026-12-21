@@ -31,6 +31,22 @@ Ein Raum kann ohne Namen automatisch erzeugt werden. Bestehende Räume
 lassen sich über Raumname oder sechsstelligen Raumcode betreten. Die Daten
 des lokalen Servers gehen beim Neustart verloren.
 
+## Änderungshistorie
+
+Die Landing Page zeigt zur veröffentlichten `main`-Historie pro Push den
+Zeitpunkt in der Zeitzone des Browsers und bis zu drei Commit-Titel.
+Das Datum verlinkt auf die Änderungen in GitHub. Der Pages-Workflow
+erzeugt die Liste aus den Push-Aktivitäten des Repositorys.
+
+Für eine lokale Vorschau lässt sich dieselbe Datei erzeugen:
+
+```powershell
+$env:GITHUB_REPOSITORY = 'Cyberman-tM/games'
+node scripts/build-changelog.mjs
+```
+
+Die erzeugte `frontend/changelog.json` wird beim Commit ignoriert.
+
 ## Azure Functions
 
 Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für Azure werden `AzureWebJobsStorage`, `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated` und `AllowedOrigins` benötigt. Secrets gehören ausschließlich in Azure Application Settings oder lokale, nicht versionierte Einstellungen.

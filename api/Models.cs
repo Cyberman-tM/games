@@ -14,7 +14,7 @@ public record BoardTileDto(int Row, int Column, string Consonant, string Face, l
 public record InitialHandShortageDto(int RequiredTiles, int AvailableTiles);
 public record GameActionRequest(string GameId = "", string Type = "", JsonElement Payload = default, long? ExpectedVersion = null, string RequestId = "", long? DiceTurn = null);
 public record ParticipantDto(string Id, string DisplayName, string Role, bool Online, bool IsLeader, ParticipantProfile? Profile = null, long TotalPoints = 0, int LastWordPoints = 0);
-public record RoomStateDto(string RoomCode, string RoomName, long Version, int? LastRoll, string? LastRoller, IReadOnlyList<ParticipantDto> Participants, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, IReadOnlyList<CommentDto>? Comments = null, IReadOnlyList<HistoryEventDto>? History = null, string? CurrentTurnParticipantId = null, JsonElement? Starter = null, string? RulesCode = null, int TurnTimeLimitSeconds = 0, DateTimeOffset? TurnDeadline = null, DateTimeOffset? StartedAt = null, int? RemainingTiles = null, IReadOnlyList<BoardTileDto>? BoardTiles = null, InitialHandShortageDto? InitialHandShortage = null, string? StarterDieParticipantId = null, int? DiceRound = null, long? DiceTurn = null, IReadOnlyList<GameStandingDto>? FinalStandings = null);
+public record RoomStateDto(string RoomCode, string RoomName, long Version, int? LastRoll, string? LastRoller, IReadOnlyList<ParticipantDto> Participants, string RoomLifecycle, string GameStatus, string? GameId, string? GameKey, IReadOnlyList<CommentDto>? Comments = null, IReadOnlyList<HistoryEventDto>? History = null, string? CurrentTurnParticipantId = null, JsonElement? Starter = null, string? RulesCode = null, int TurnTimeLimitSeconds = 0, DateTimeOffset? TurnDeadline = null, DateTimeOffset? StartedAt = null, int? RemainingTiles = null, IReadOnlyList<BoardTileDto>? BoardTiles = null, InitialHandShortageDto? InitialHandShortage = null, string? StarterDieParticipantId = null, int? DiceRound = null, long? DiceTurn = null, IReadOnlyList<GameStandingDto>? FinalStandings = null, IReadOnlyList<DepartedPlayerDto>? DepartedPlayers = null, IReadOnlyList<string>? PlayerOrder = null);
 public record CommentRequest(string Text = "");
 public record CommentDto(long Sequence, string DisplayName, string? Color, string Text, DateTimeOffset CreatedAt);
 public record HistoryEventDto(long Sequence, string Type, string? GameKey, string? GameId, string? ActorId, string? DisplayName, DateTimeOffset CreatedAt, JsonElement Data);
@@ -25,4 +25,6 @@ public record StarterRequest(string Word = "");
 public record RulesCodeRequest(string RulesCode = "", int TurnTimeLimitMinutes = 0);
 public record GameSelectionRequest(string GameKey = "");
 public record RematchRequest(string? GameId = null);
-public record GameStandingDto(string DisplayName, long TotalPoints);
+public record PlayerOrderRequest(string? GameId = null, string[]? PlayerIds = null);
+public record GameStandingDto(string DisplayName, long TotalPoints, string? ParticipantId = null, bool Departed = false);
+public record DepartedPlayerDto(string Id, string DisplayName, long TotalPoints, int LastWordPoints);

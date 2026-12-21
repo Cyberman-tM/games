@@ -29,11 +29,15 @@ ursprüngliche Schreibweise.
 ## Zulassung
 
 - Unter zwei Lautzeichen scheidet eine Folge aus.
+- Beide Backends erlauben die exakten Schreibweisen in der gemeinsamen
+  Ausnahmeliste, auch wenn Wörterbuchtreffer oder zulässige Silben fehlen.
+  Aktuelle Beispiele sind `qIrq`, `pIqarD` und `'oqranD`.
+  [Ausnahmeliste](../api/data/word-exceptions.json)
 - Bei genau zwei Lautzeichen verlangen beide Backends einen exakten Treffer
   der Originalschreibweise in der Wortdatenbank. `Do` und `cha` sind Treffer.
   `cha` besteht aus `ch` und `a`.
 - Ab drei Lautzeichen genügt eine vollständige Zerlegung in zulässige
-  Silben. `qIrq` und `pIqarD` sind Eigennamen-Ausnahmen.
+  Silben.
   Wörterbuchtreffer sind in diesem Prüfpfad Zusatzinformationen.
 
 Für normale Silben gelten `KV`, `KVK`, `KVrgh`, `KVw'` und `KVy'`.

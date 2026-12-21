@@ -63,6 +63,8 @@ Wortpool hinzu.
   englischen Wörterbucheinträge hinaus.
 - Mehrdeutige Wörter mit der gemeinten Bedeutung versehen.
 - Unterschiedliche Wörterbuchprofile, zum Beispiel offiziell belegte Wörter oder zusätzlich akzeptierte Community-Wörter.
+- Regeloption, die nur Wörter aus ausgewählten Kategorien zulässt.
+  Dafür braucht die Wortliste verlässliche Kategoriezuordnungen.
 - Wörterbuchversion pro Partie speichern.
 - Optionale Aussprachehilfe, falls Audioaufnahmen verfügbar sind.
 

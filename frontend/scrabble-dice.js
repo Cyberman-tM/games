@@ -141,20 +141,20 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
 
   function diceLabel(die) {
     const {consonant, alternate} = die.dataset;
-    if ('trefoil' in die.dataset) {
-      die.setAttribute('aria-label', language === 'en' ? `Die, top ${consonant}, Trefoil` : `Würfel, oben ${consonant}, Trefoil`);
-      return;
-    }
-    if (!alternate) {
-      die.setAttribute('aria-label', language === 'en' ? `Starter die, top ${consonant}` : `Starterwürfel, oben ${consonant}`);
-      return;
-    }
+    const en = language === 'en';
     const top = topFace(die);
-    const bottom = top === consonant ? alternate : consonant;
-    const label = 'starter' in die.dataset
-      ? (language === 'en' ? 'Starter die' : 'Starterwürfel')
-      : (language === 'en' ? 'Die' : 'Würfel');
-    die.setAttribute('aria-label', language === 'en' ? `${label}, top ${top}, bottom ${bottom}` : `${label}, oben ${top}, unten ${bottom}`);
+    const points = tilePoints({consonant:top});
+    die.parentElement.dataset.dicePoints = en ? `${points} pts` : `${points} P`;
+    const pointsLabel = en ? (points === 1 ? 'point' : 'points') : (points === 1 ? 'Punkt' : 'Punkte');
+    let label = 'starter' in die.dataset ? (en ? 'Starter die' : 'Starterwürfel') : (en ? 'Die' : 'Würfel');
+    label += en ? `, top ${top}` : `, oben ${top}`;
+    if ('trefoil' in die.dataset) {
+      label += ', Trefoil';
+    } else if (alternate) {
+      const bottom = top === consonant ? alternate : consonant;
+      label += en ? `, bottom ${bottom}` : `, unten ${bottom}`;
+    }
+    die.setAttribute('aria-label', `${label}, ${points} ${pointsLabel}`);
   }
 
   function setLanguage(nextLanguage) {
@@ -226,9 +226,9 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
       const previous = handDice.get(data.dieId);
       if (previous.dataset.dieId === data.id) continue;
       const die = createDie(data);
-      diceLabel(die);
       cancelPress();
       previous.replaceWith(die);
+      diceLabel(die);
       handDice.set(data.dieId, die);
       if (selected === previous) select(die);
     }
@@ -237,9 +237,11 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
   function place(target, focus) {
     if (!selected || target.disabled || target.hidden) return;
     const die = selected;
+    delete die.parentElement.dataset.dicePoints;
     die.parentElement.firstElementChild.hidden = false;
     target.hidden = true;
     target.parentElement.append(die);
+    diceLabel(die);
     select(null);
     onChange();
     if (focus) die.focus();
@@ -265,6 +267,13 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     } else if (target) {
       place(target, true);
     }
+  });
+  element.addEventListener('dblclick', event => {
+    const die = event.target.closest('.dice-die');
+    const slot = rackTargets.find(target => !target.hidden);
+    if (!die || die.disabled || !slot) return;
+    select(die);
+    place(slot, true);
   });
 
   function cancelPress() {
