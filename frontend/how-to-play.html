@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spielanleitung – Klingon Games</title>
+  <link rel="icon" type="image/png" href="assets/avatar-dice.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="play-guide">
+    <div id="guide-de">
+      <header><h1>Spielanleitung</h1></header>
+      <section class="card">
+        <h2>Steine und Würfel legen</h2>
+        <ul>
+          <li>Klicke einen eigenen Stein oder Würfel an und dann auf ein freies Feld. Du kannst ihn auch auf das Feld ziehen. So kannst du ihn vor dem Zugende auch auf ein anderes Feld setzen.</li>
+          <li>Hole einen unbestätigten Stein oder Würfel mit einem Doppelklick vom Brett zurück oder ziehe ihn in die Ablage.</li>
+          <li><strong>Zug prüfen</strong> prüft die gelegten Wörter. <strong>Zug beenden</strong> bestätigt den Zug. Wenn du nichts gelegt hast, kannst du damit nach einer Rückfrage passen.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Scrabble</h2>
+        <p>Jeder Stein hat einen Konsonanten und die fünf Vokale <strong>a, e, I, o, u</strong>.</p>
+        <ul>
+          <li><strong>Mausrad:</strong> Fahre über einen Stein in der Ablage oder auf dem Brett und scrolle, um zwischen seinen sechs Seiten zu wechseln.</li>
+          <li><strong>Vokal direkt wählen:</strong> Halte den Mauszeiger über den Stein. Drücke <kbd>A</kbd>, <kbd>E</kbd>, <kbd>I</kbd>, <kbd>O</kbd> oder <kbd>U</kbd>. Die Tasten <kbd>1</kbd> bis <kbd>5</kbd> wählen dieselben Vokale in dieser Reihenfolge.</li>
+          <li><strong>Hand sortieren:</strong> Ziehe Steine auf andere Plätze in der Ablage oder wähle im Sortiermenü die alphabetische Reihenfolge oder die Sortierung nach Punktewert.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Scrabble Dice</h2>
+        <ul>
+          <li><strong>Tastatur:</strong> Wähle einen fokussierten Würfel mit <kbd>Enter</kbd> oder <kbd>Leertaste</kbd> aus. Auf dem Brett wechselst du mit den Pfeiltasten zwischen freien Feldern. Mit <kbd>Enter</kbd> oder <kbd>Leertaste</kbd> legst du den Würfel ab. <kbd>Esc</kbd> hebt die Auswahl auf.</li>
+          <li><strong>Würfel drehen:</strong> Scrolle mit dem Mausrad über dem Würfel, halte ihn etwa eine halbe Sekunde gedrückt oder wähle ihn aus und klicke <strong>Würfel drehen</strong>. Drücke <kbd>R</kbd>, wenn der Würfel im Fokus ist oder du ihn ausgewählt hast und der Fokus auf dem Brett oder in der Ablage liegt. Beim Starterwürfel wechselst du zwischen seinen beiden Konsonanten.</li>
+          <li><strong>Neu würfeln:</strong> Wähle einen eigenen Trefoil-Würfel aus und klicke <strong>Neu würfeln</strong>. Der Würfel bleibt auf seinem Platz.</li>
+        </ul>
+      </section>
+      <p><a href="index.html">Zur Startseite</a></p>
+    </div>
+    <div id="guide-en" lang="en" hidden>
+      <header><h1>How to play</h1></header>
+      <section class="card">
+        <h2>Place tiles and dice</h2>
+        <ul>
+          <li>Click one of your tiles or dice, then click an empty square. You can also drag it onto the square. Use either method to move it to another square before ending your turn.</li>
+          <li>Double-click an uncommitted tile or die on the board to return it to your rack, or drag it back.</li>
+          <li><strong>Check move</strong> checks the words you've placed. <strong>End turn</strong> submits your move. With no pieces placed, it asks you to confirm that you want to pass.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Scrabble</h2>
+        <p>Each tile has one consonant and the five vowels <strong>a, e, I, o, u</strong>.</p>
+        <ul>
+          <li><strong>Mouse wheel:</strong> Hover over a tile in your rack or on the board and scroll to cycle through its six faces.</li>
+          <li><strong>Pick a vowel:</strong> Hover over the tile and press <kbd>A</kbd>, <kbd>E</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, or <kbd>U</kbd>. The <kbd>1</kbd> through <kbd>5</kbd> keys select the same vowels in that order.</li>
+          <li><strong>Sort your hand:</strong> Drag tiles to reorder them in the rack, or use the sort menu to arrange them alphabetically or by point value.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Scrabble Dice</h2>
+        <ul>
+          <li><strong>Keyboard:</strong> Press <kbd>Enter</kbd> or <kbd>Space</kbd> on a focused die to select it. Use the arrow keys to move between empty board squares. Press <kbd>Enter</kbd> or <kbd>Space</kbd> to place the die. Press <kbd>Esc</kbd> to clear the selection.</li>
+          <li><strong>Rotate a die:</strong> Use the mouse wheel over the die, hold it down for about half a second, or select it and click <strong>Rotate die</strong>. Press <kbd>R</kbd> when the die has focus or when it's selected and focus is on the board or rack. Rotating the starter die switches between its two consonants.</li>
+          <li><strong>Reroll:</strong> Select one of your trefoil dice and click <strong>Reroll die</strong>. The die stays in place.</li>
+        </ul>
+      </section>
+      <p><a href="index.html">Back to home</a></p>
+    </div>
+  </main>
+  <script>
+    if (localStorage.getItem('klingon-ui-language') === 'en') {
+      document.documentElement.lang = 'en';
+      document.title = 'How to play – Klingon Games';
+      document.getElementById('guide-de').hidden = true;
+      document.getElementById('guide-en').hidden = false;
+    }
+  </script>
+</body>
+</html>

@@ -35,11 +35,11 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&'
 const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name ist zu lang.',room_required:'Bitte gib einen Raumnamen oder Code ein.',room_name_taken:'Dieser Raumname ist bereits vergeben.',name_taken:'Dieser Name ist bereits aktiv.',name_blocked:'Dieser Name ist nicht verfügbar.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.',managed_claim_invalid:'Der Managed-Avatar-Link ist ungültig.',managed_profile_invalid:'Das Managed-Profil ist momentan nicht verfügbar.',initials_invalid:'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.'};
 const errorTextsEn = {invalid_request:'Please check your input.',display_name_required:'Please enter a player name.',display_name_too_long:'The name is too long.',room_required:'Please enter a room name or code.',room_name_taken:'This room name is already in use.',name_taken:'This player name is already active.',name_blocked:'This name is not available.',room_not_found:'This room code was not found.',player_slots_full:'This room already has six players.',invalid_session:'This session is no longer valid.',forbidden:'This action is not allowed.',signal_unavailable:'The room status is currently unavailable.',managed_claim_invalid:'The managed-avatar link is invalid.',managed_profile_invalid:'The managed profile is currently unavailable.',initials_invalid:'pIqaD initials must contain up to three valid Klingon letters.'};
 Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',round_already_started:'Die Runde wurde bereits gestartet.',starter_already_set:'Der Starterstein wurde bereits gesetzt.',starter_word_too_long:'Das Starterwort passt nicht in die mittlere Spalte.',not_your_turn:'Du bist noch nicht an der Reihe.',invalid_word_form:'Das gelegte Wort entspricht keinem gültigen klingonischen Silbenmuster.',word_must_connect:'Der Zug muss an bereits liegende Steine anschließen.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
-Object.assign(errorTexts,{invalid_rules_code:'Der Regelcode ist ungültig.'});
+Object.assign(errorTexts,{invalid_rules_code:'Der Regelcode ist ungültig.',score_target_required:'Gib im Regelpanel ein Punkteziel ein und übernimm die Regeln.'});
 Object.assign(errorTexts,{game_not_active:'Die Partie ist bereits beendet.'});
 Object.assign(errorTexts,{multiple_words_not_allowed:'In diesem Regelset müssen alle neu gelegten Steine zu einem Wort gehören.',tile_must_form_word:'Jeder neu gelegte Stein muss ein Wort bilden.'});
 Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',starter_already_set:'The starter tile has already been set.',starter_word_too_long:'The starter word does not fit the center column.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',word_must_connect:'The move must connect to tiles already on the board.',comment_invalid:'The comment must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
-Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.'});
+Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.',score_target_required:'Enter a score target in the rules panel and apply the rules.'});
 Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
 Object.assign(errorTexts,{game_not_ended:'Eine Revanche ist nach Partieende möglich.'});
 Object.assign(errorTextsEn,{game_not_ended:'A rematch is available after the game ends.'});
@@ -96,11 +96,11 @@ function ruleFields(en) {
     ['ruleScoringScope', 9, 7, en?'Tiles that score':'Punkteumfang', wordScopeLabels(en), 'scope'],
     ['ruleRefillHand', 12, 1, en?'Refill hand':'Hand auffüllen', null, 'refill'],
     ['ruleTurnTimeLimit', 13, 7, en?'Turn time limit':'Zugzeitlimit', [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]],
+    ['ruleScoreTarget', 22, 7, en?'Score target':'Punkteziel', [unlimited, ...[50,100,150,250,500].map(value => `${value} ${en?'points':'Punkte'}`), custom]],
+    ['ruleAllPass', 28, 1, en?'When everyone passes':'Wenn alle Spieler passen', [en?'Redeal tiles':'Steine neu verteilen', en?'End the game':'Partie beenden']],
     ['ruleBoardMultipliers', 16, 7, en?'Board multipliers':'Brettmultiplikatoren', [en?'None':'Keine', ...numbered(en?'Set':'Satz', 5), custom]],
     ['ruleTotalTimeLimit', 19, 7, en?'Total time limit':'Gesamtzeitlimit', [unlimited, ...[15,30,60,90,120,180].map(minutes), custom]],
-    ['ruleScoreTarget', 22, 7, en?'Score target':'Punkteziel', [unlimited, ...[50,100,150,250,500].map(value => `${value} ${en?'points':'Punkte'}`), custom]],
-    ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...numbered(en?'Profile':'Profil', 5).map(label => `${label} (${en?'TBD':'noch offen'})`), custom]],
-    ['ruleAllPass', 28, 1, en?'When everyone passes':'Wenn alle Spieler passen', [en?'Keep current hands':'Hände behalten', en?'End the game':'Partie beenden']]
+    ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...numbered(en?'Profile':'Profil', 5).map(label => `${label} (${en?'TBD':'noch offen'})`), custom]]
   ].map(([id, shift, mask, label, options, info]) => ({id, shift, mask, label, options, info}));
 }
 function renderRuleField({id, label, options, info}, en) {
@@ -126,11 +126,17 @@ function updateRuleProfileKey(control, reservedValue) {
   control.title = control.selectedOptions[0]?.textContent ??
     (reservedValue == null ? '' : uiText(`Reservierter Wert ${reservedValue}`, `Reserved value ${reservedValue}`));
 }
-function updateCustomTurnTime() {
-  const custom = $('ruleCustomTurnTime');
-  const enabled = $('ruleTurnTimeLimit').value === '7';
-  custom.closest('li').hidden = !enabled;
-  custom.disabled = !enabled || $('rulesCodeEditor').readOnly;
+function updateCustomRuleFields() {
+  const readOnly = $('rulesCodeEditor').readOnly;
+  for (const [selectId, fieldId, profile] of [
+    ['ruleTurnTimeLimit', 'ruleCustomTurnTime', '7'],
+    ['ruleScoreTarget', 'ruleCustomScoreTarget', '6']
+  ]) {
+    const field = $(fieldId);
+    const enabled = $(selectId).value === profile;
+    field.closest('li').hidden = !enabled;
+    field.disabled = !enabled || readOnly;
+  }
 }
 function previewRulesCode() {
   clearRulesCodeError();
@@ -149,7 +155,7 @@ function previewRulesCode() {
       control.disabled = input.readOnly;
     }
   }
-  updateCustomTurnTime();
+  updateCustomRuleFields();
 }
 function ruleCodeFromControls() {
   const draft = decodeRulesCode($('rulesCodeEditor').value.trim());
@@ -329,7 +335,7 @@ function ensureRulesPanel() {
       return;
     }
     if (event.target.matches('select')) updateRuleProfileKey(event.target);
-    updateCustomTurnTime();
+    updateCustomRuleFields();
     $('rulesCodeEditor').value = ruleCodeFromControls();
     clearRulesCodeError();
   });
@@ -544,7 +550,7 @@ function updateRulesPanel(state) {
   const editable = Boolean(!dice && isLeader && state.gameStatus === 'waiting' && !session?.hand?.granted);
   const code = state.rulesCode || ruleCodeDefault;
   const content = $('rulesContent');
-  const renderKey = JSON.stringify([sessionRun, state.roomCode, code, state.turnTimeLimitSeconds, editable, en]);
+  const renderKey = JSON.stringify([sessionRun, state.roomCode, code, state.turnTimeLimitSeconds, state.scoreTargetPoints, editable, en]);
   if (content.dataset.renderKey === renderKey) return;
   content.dataset.renderKey = renderKey;
   hideRulesInfo();
@@ -562,7 +568,10 @@ function updateRulesPanel(state) {
   const fields = ruleFields(en);
   content.innerHTML = `
     <div class="rules-group"><h3>${en?'Global rules':'Globale Regeln'}</h3>
-      <ul><li>${en?'Words run horizontally or vertically. Diagonal contact is allowed.':'Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.'}</li></ul>
+      <ul>
+        <li>${en?'Words run horizontally or vertically. Diagonal contact is allowed.':'Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.'}</li>
+        <li>${en?'Each tile has one consonant and all five vowels (a, e, I, o, u). Rotate the tile to choose which letter faces up.':'Jeder Stein hat einen Konsonanten und alle fünf Vokale (a, e, I, o, u). Durch Drehen wählst du den sichtbaren Buchstaben.'}</li>
+      </ul>
     </div>
     <div class="rules-group"><h3>${en?'Turn rules':'Zugregeln'}</h3>
       <ul>${fields.slice(0, 5).map(field => renderRuleField(field, en)).join('')}
@@ -570,13 +579,21 @@ function updateRulesPanel(state) {
           <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>
       </ul>
     </div>
+    <div class="rules-group"><h3>${en?'Game rules':'Partieregeln'}</h3>
+      <ul>${renderRuleField(fields[5], en)}
+        <li class="rule-field" hidden><label class="rule-field-label" for="ruleCustomScoreTarget">${en?'Target points':'Punktzahl'}</label>
+          <input id="ruleCustomScoreTarget" type="number" min="1" max="2147483647" step="1" required></li>
+        ${renderRuleField(fields[6], en)}
+      </ul>
+    </div>
     <div class="rules-group planned-rules"><h3>${en?'Prepared rules':'Vorbereitete Regeln'}</h3>
       <p class="hint">${en?'These profiles are saved in the code. Their effects and custom values are pending.':'Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.'}</p>
-      <ul>${fields.slice(5).map(field => renderRuleField(field, en)).join('')}</ul>
+      <ul>${fields.slice(7).map(field => renderRuleField(field, en)).join('')}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
   const customMinutes = ((decoded?.payload >> 13) & 7) === 7 ? Math.round((Number(state.turnTimeLimitSeconds) || 0)/60) : 1;
   $('ruleCustomTurnTime').value = Math.max(1, customMinutes);
+  $('ruleCustomScoreTarget').value = ((decoded?.payload >> 22) & 7) === 6 ? state.scoreTargetPoints ?? '' : '';
   previewRulesCode();
 }
 async function copyRulesPanel() { const input=$('rulesCodeEditor');if(!input?.value)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else {input.select();document.execCommand('copy');}showCopySuccess('copyRulesPanel');}catch {setError($('uiLanguage').value==='en'?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
@@ -592,13 +609,16 @@ async function applyRulesCode() {
     return;
   }
   const customTime = $('ruleCustomTurnTime');
-  const isCustom = ((decoded.payload >> 13) & 7) === 7;
-  if (isCustom && !customTime.reportValidity()) return;
-  const turnTimeLimitMinutes = isCustom ? customTime.valueAsNumber : 0;
+  const customTarget = $('ruleCustomScoreTarget');
+  const hasCustomTime = ((decoded.payload >> 13) & 7) === 7;
+  const hasCustomTarget = ((decoded.payload >> 22) & 7) === 6;
+  if ((hasCustomTime && !customTime.reportValidity()) || (hasCustomTarget && !customTarget.reportValidity())) return;
+  const turnTimeLimitMinutes = hasCustomTime ? customTime.valueAsNumber : 0;
+  const scoreTargetPoints = hasCustomTarget ? customTarget.valueAsNumber : null;
   clearRulesCodeError();
   button.disabled = true;
   try {
-    const state = await call(`/api/rooms/${session.roomCode}/rules`, {method:'POST', body:JSON.stringify({rulesCode,turnTimeLimitMinutes})}, session);
+    const state = await call(`/api/rooms/${session.roomCode}/rules`, {method:'POST', body:JSON.stringify({rulesCode,turnTimeLimitMinutes,scoreTargetPoints})}, session);
     session = {...session,state};
     show(state);
   } catch (error) {
@@ -686,8 +706,11 @@ function historyLabel(item) {
   if (item.type === 'roll') return `${en?'Roll':'Wurf'}: ${data.value ?? ''}`;
   if (item.type === 'timeout') return en?'Time expired':'Zeit abgelaufen';
   if (item.type === 'empty_turn') return en?'Empty turn':'Leerer Zug';
+  if (item.type === 'scrabble_redeal') return en?'Everyone passed. Tiles redealt.':'Alle haben gepasst. Steine neu verteilt.';
   if (item.type === 'game_end') {
+    if (data.reason === 'score_target_reached') return en?'Game ended: score target reached':'Partie beendet: Punkteziel erreicht';
     if (data.reason === 'hand_emptied') return en?'Game ended: hand emptied':'Partie beendet: Hand leer';
+    if (data.reason === 'all_passed') return en?'Game ended: everyone passed':'Partie beendet: Alle haben gepasst';
     if (data.reason === 'dice_exhausted') return en?'Game ended: all dice used':'Partie beendet: Alle Würfel aufgebraucht';
     if (data.reason === 'manual') return en?'Game ended manually':'Partie manuell beendet';
     return en?'Game ended':'Partie beendet';
@@ -707,7 +730,7 @@ function ensureAvatarColorControls() { if($('avatarColorPicker'))return;const pa
 function updateAvatarConfigurationVisibility() { const type=$('avatarType')?.value;const detail=$('avatarCustomize');if(!detail)return;const ids=['initials','initialsFont','initialsColor','avatarMotif','gravatarEmail'];const labels=Object.fromEntries(ids.map(id=>[id,$(id)?.closest('label')]));const colorPanel=$('avatarColorPicker')?.closest('.avatar-colors');ids.forEach(id=>{if(labels[id])labels[id].hidden=true;});if(colorPanel)colorPanel.hidden=true;detail.hidden=type==='none';detail.open=type!=='none';const visible={initials:['initials','initialsFont','initialsColor'],motif:['avatarMotif'],gravatar:['gravatarEmail']}[type]||[];visible.forEach(id=>{if(labels[id])labels[id].hidden=false;});if(type==='initials'||type==='motif')if(colorPanel)colorPanel.hidden=false;if(type==='managed'){let status=$('managedAvatarStatus');if(!status){status=document.createElement('p');status.id='managedAvatarStatus';status.className='hint';detail.append(status);}status.textContent=managedAvatar?(document.documentElement.lang==='en'?'Managed avatar loaded.':'Managed Avatar geladen.'):(document.documentElement.lang==='en'?'No managed avatar is available.':'Kein Managed Avatar verfügbar.');status.hidden=false;} }
 function ensureAvatarControls() { const initials=$('initials');if(initials){initials.maxLength=12;initials.placeholder='z.B. tlhngch';} const font=$('initialsFont'); if(font&&!$('initialsColor')){const label=document.createElement('label');label.append(document.createTextNode('Schriftfarbe '));const input=document.createElement('input');input.id='initialsColor';input.type='color';input.value='#ffffff';input.title='Farbe der Initialen';label.append(input);font.closest('label')?.after(label);} const grid=$('avatarBackground')?.closest('.grid');const motif=$('avatarMotif')?.closest('label');const background=$('avatarBackground')?.closest('label');if(grid&&motif&&background){grid.classList.add('avatar-settings-grid');grid.insertBefore(background,motif);} ensureAvatarColorControls();updateAvatarConfigurationVisibility(); }
 function updatePageTitle() { document.title=!$('room')?.hidden?'tlhIngan Quj wIQuj':'tlhIngan Quj'; }
-function applyStaticLanguage() { const en=$('uiLanguage').value==='en'; const subtitle=document.querySelector('.subtitle'); if(subtitle)subtitle.firstChild.textContent=en?'Play together. ':'Gemeinsam spielen. '; const revision=document.querySelector('.revision'); if(revision)revision.firstChild.textContent=en?'Revision: ':'Revision: '; const local=document.querySelector('main>details'); if(local){local.querySelector('summary').textContent=en?'Local data':'Lokale Daten';local.querySelector('p').textContent=en?'Only this application’s local data is deleted. Rooms on the server remain.':'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.';local.querySelector('button').textContent=en?'Delete local data':'Lokale Daten löschen';} const privacy=document.querySelector('footer a');if(privacy)privacy.textContent=en?'Privacy and stored data':'Datenschutz und gespeicherte Daten';$('roomName').placeholder=en?'Leave empty to generate a room code automatically':'Leer lassen, um automatisch einen Raumcode zu erzeugen'; updatePageTitle();}
+function applyStaticLanguage() { const en=$('uiLanguage').value==='en'; const subtitle=document.querySelector('.subtitle'); if(subtitle)subtitle.firstChild.textContent=en?'Play together. ':'Gemeinsam spielen. '; const revision=document.querySelector('.revision'); if(revision)revision.firstChild.textContent=en?'Revision: ':'Revision: '; const local=document.querySelector('main>details'); if(local){local.querySelector('summary').textContent=en?'Local data':'Lokale Daten';local.querySelector('p').textContent=en?'Only this application’s local data is deleted. Rooms on the server remain.':'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.';local.querySelector('button').textContent=en?'Delete local data':'Lokale Daten löschen';} $('privacyLink').textContent=en?'Privacy and stored data':'Datenschutz und gespeicherte Daten';$('howToPlayLink').textContent=en?'How to play':'Spielanleitung';$('roomName').placeholder=en?'Leave empty to generate a room code automatically':'Leer lassen, um automatisch einen Raumcode zu erzeugen'; updatePageTitle();}
 function applyUiLanguage() { const en=$('uiLanguage').value==='en'; document.documentElement.lang=en?'en':'de'; applyStaticLanguage(); const headings=[...document.querySelectorAll('#setup h2')]; ['Raum betreten oder erstellen', 'Offene Räume'].forEach((text,index)=>{if(headings[index])headings[index].textContent=en?['Enter or create room','Open rooms'][index]:text;}); setLabelText('name',en?'Player name':'Spielername'); setLabelText('uiLanguage',en?'UI language':'UI-Sprache'); setLabelText('playerLanguage',en?'Communication language':'Kommunikationssprache'); setLabelText('roomName',en?'Room name or code':'Raumname oder Code'); setLabelText('rulesCode',en?'Rules code':'Regelcode'); $('enterRoom').textContent=en?'Enter or create room':'Raum betreten oder erstellen'; $('refreshRooms').textContent=en?'Refresh':'Aktualisieren'; $('roll').textContent=en?'Roll':'Würfeln'; $('leave').textContent=en?'Leave room':'Raum verlassen'; $('copyRoomLink').textContent=en?'Copy room code':'Raumcode kopieren'; feedTabLabel('chatTab',en?'Chat':'Chat'); feedTabLabel('historyTab',en?'History':'Historie'); $('downloadHistory').textContent=en?'Download history':'Historie herunterladen'; $('chatInput').placeholder=en?'Enter message':'Nachricht eingeben'; const extraSummary=$('extraProfile')?.querySelector('summary'); if(extraSummary)extraSummary.textContent=en?'Additional profile data':'Weitere Profildaten'; const legend=document.querySelector('.role-options legend'); if(legend)legend.textContent=en?'Role':'Rolle'; const roles=document.querySelectorAll('.role-options label'); if(roles[0])roles[0].lastChild.textContent=en?' Player':' Spieler'; if(roles[1])roles[1].lastChild.textContent=en?' Spectator':' Zuschauer'; applyGeneratedLanguage(); renderLandingChangelog(); }
 function applyGeneratedLanguage() {
   const en = document.documentElement.lang === 'en';
@@ -1111,8 +1134,9 @@ async function applyRoomState(next, run) {
   const isPlayer = next.participants.some(player => player.id === current.participantId && player.role === 'player');
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
   const newDiceRound = next.gameKey === 'dice' && next.diceRound !== current.state.diceRound;
-  const hand = isPlayer && next.gameStatus === 'active' && (newGame || newDiceRound ||
-      (!current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null)))
+  const redealt = next.scrabbleRedealSequence != null && next.scrabbleRedealSequence !== current.state.scrabbleRedealSequence;
+  const initialHand = !current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null);
+  const hand = isPlayer && (redealt || (next.gameStatus === 'active' && (newGame || newDiceRound || initialHand)))
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
     : null;
   if (!session || run !== sessionRun || next.version <= session.state.version) return;
@@ -1121,6 +1145,10 @@ async function applyRoomState(next, run) {
     discardPendingMove();
     setMoveMessage('');
     feedUnread.history = 0;
+  }
+  if (redealt && isPlayer && next.scrabbleRedealSequence !== previous.scrabbleRedealSequence) {
+    discardPendingMove();
+    setMoveMessage(uiText('Steine neu verteilt', 'Tiles redealt'));
   }
   const previousTimeouts = new Set((previous.history || []).filter(item => item.type === 'timeout').map(item => item.sequence));
   if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
@@ -1325,10 +1353,11 @@ async function submitTurn() {
     })}, current);
     if (run !== sessionRun || state.gameId !== session?.state?.gameId || state.version < session.state.version) return;
     const hand = await call(`/api/rooms/${current.roomCode}/hand`, {}, current);
-    if (run !== sessionRun || state.gameId !== session?.state?.gameId) return;
+    if (run !== sessionRun || state.gameId !== session?.state?.gameId || state.version < session.state.version) return;
     const committedMove = (state.history || []).slice().reverse().find(item => item.type === 'word' && item.actorId === session.participantId);
     const committedPoints = committedMove?.data?.points;
-    setMoveMessage(prepared.empty
+    const redealt = state.scrabbleRedealSequence != null && state.scrabbleRedealSequence !== current.state.scrabbleRedealSequence;
+    setMoveMessage(redealt ? uiText('Steine neu verteilt', 'Tiles redealt') : prepared.empty
       ? uiText('Leerer Zug beendet', 'Empty turn ended')
       : `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0)}`);
     session = {...session,state,hand};

@@ -1,5 +1,14 @@
 # Einstieg für einen neuen Chat
 
+## Letzter veröffentlichter Stand
+
+`main` enthält den Commit `cb8a880` mit dem Stand nach dem ersten Test
+mit einem Mitspieler. Für diesen Commit sind
+[GitHub Pages](https://github.com/Cyberman-tM/games/actions/runs/50887528950)
+und [Azure Functions](https://github.com/Cyberman-tM/games/actions/runs/50887528639)
+erfolgreich durchgelaufen. Der formale Mehrbrowser-Abnahmetest gegen Azure
+steht noch aus. Es ist keine nächste Implementierungsaufgabe festgelegt.
+
 ## Wo der aktuelle Stand steht
 
 - [Arbeitsanweisungen](../AGENTS.md) gelten für Änderungen und Git.
@@ -14,6 +23,8 @@
   Lautzählung, Silbenprüfung und Wörterbuchabgleich.
 - [Backend-Vertrag](../BACKEND_CONTRACT.md) beschreibt die Schnittstelle, die
   Frontend, Azure-API und lokaler Testserver gemeinsam verwenden.
+- [Managed Avatars](managed-avatars.md) beschreibt die Einrichtung und den
+  Import über die Azure-API. Ein praktischer Importtest steht noch aus.
 - [Offene Punkte](../OPEN_ISSUES.md) und die beiden Spielbeschreibungen
   führen geplante Regeln und zurückgestellte Arbeiten.
 
@@ -26,6 +37,21 @@ englisch verfügbar. Das Panel hat goldene Überschriften,
 kompakte Profilfelder mit kurzen Schlüsseln und ausführliche Menüoptionen.
 Reservierte Werte fehlen in den Menüs. Ein im Code vorhandener reservierter
 Wert bleibt beim Bearbeiten eines anderen Felds erhalten.
+
+- Alle Teilnehmer können die Regel-Dropdowns öffnen. Änderungen sind dem
+  Spielführer vorbehalten. Er legt auch die Zugreihenfolge fest und kann
+  eine Revanche in der Spielführung oder im Ergebnisfenster starten.
+- Bestätigtes Verlassen entfernt den Spieler aus der Zugfolge. Gelegte
+  Steine oder Würfel und erzielte Punkte bleiben erhalten. Die Rangliste
+  zeigt ausgeschiedene Spieler als offline.
+- Nach einem Netzabbruch verbindet sich derselbe offene Tab mit seinem
+  vorhandenen Sitzungstoken erneut. Nach einem Neuladen fehlt das Token.
+  Ein neuer Beitritt in die laufende Partie ergibt einen Zuschauerplatz.
+  Die Wiederaufnahme nach einem Neuladen ist bewusst zurückgestellt.
+  [Verbindungsabbruch](game-rules.md#verbindungsabbruch)
+- Die Landing Page schlägt Initialen aus dem Spielernamen vor und zeigt
+  unter **Offene Räume** die Änderungshistorie pro Push auf `main`.
+  [Änderungshistorie und lokale Vorschau](../README.md#änderungshistorie)
 
 Für normales Scrabble gilt:
 
@@ -68,6 +94,8 @@ Für normales Scrabble gilt:
   verwirft die Oberfläche die Antwort für die vorige Stellung. Die
   Wortprüfung erlaubt `uw` und `ow` an Silbengrenzen. Ein `w` oder
   `w'` nach `o` oder `u` am Silbenende ergibt `invalid_w_coda`.
+  Beide Backends lesen dieselbe [Ausnahmeliste](../api/data/word-exceptions.json)
+  für exakte Schreibweisen wie `'oqranD`.
 - Die Rangliste steht bei Partieende in `finalStandings` und in
   `game_end.data.standings`. Das Frontend zeigt sie im verschiebbaren
   Ergebnisfenster. `POST /rematch` startet für den Spielführer eine
@@ -76,12 +104,16 @@ Für normales Scrabble gilt:
 - Einstiegspunkte für Codeänderungen sind
   [Frontend](../frontend/app.js), [Azure-API](../api/GameFunctions.cs),
   [Regelcode](../api/RuleCode.cs) und [lokaler Server](../local-dev/server.mjs).
-- Bei normalem Scrabble sind Gesamtzeit, Punkteziel, Rundenzahl, Passrunde
+- Bei normalem Scrabble sind Gesamtzeit, Rundenzahl
   und Brettmultiplikatoren im Regelcode vorbereitet. Ihre Spielwirkung
   steht noch aus. Aktive
   Zeitregel ist die Zugzeit. Die Partie kann manuell enden und endet
-  automatisch, wenn nach einem gültigen Wortzug und möglichem Auffüllen
-  keine Steine auf der Hand des Spielers bleiben.
+  automatisch, wenn ein Wortzug das Punkteziel erreicht oder wenn nach
+  dem Wortzug und möglichem Auffüllen keine Steine auf der Hand des Spielers
+  bleiben. Für ein freies Punkteziel speichert der Raum die Punktzahl
+  separat vom Regelcode. Passen alle Spieler
+  nacheinander, verteilt der Server die Handsteine mit dem Vorrat neu.
+  Mit gesetztem Bit `28` endet die Partie nach dieser Passfolge.
 - Lokal wurden unter anderem Wertungsprofile, Spieler- und Zuschauerbeitritt,
   Anschlussregeln, Engpass, Brettstand nach mehr als 200 Ereignissen sowie
   Sprachwechsel und CSV geprüft. Der lokale REST-Test für das automatische
@@ -95,7 +127,10 @@ Für normales Scrabble gilt:
   Lokale Tests decken das Passen in beiden Spieltypen, die Dice-Austeilung
   danach und den Vorratszähler ab. In Edge wurden die breiten und
   schmalen Raster sowie die Namensausrichtung mit und ohne Avatar geprüft.
-  Der Mehrbrowser-Abnahmetest gegen Azure steht aus.
+  Für `cb8a880` waren der .NET-Build und die JavaScript-Syntaxprüfungen
+  erfolgreich. Der lokale REST-Test prüfte für beide Spiele die gesetzte
+  Reihenfolge, den Start, den Austritt und den Zugwechsel sowie bei
+  Scrabble die Rangliste und Revanche.
 - Jeder Push auf `main` startet das Azure-Deployment und GitHub Pages.
   Der Pages-Workflow erzeugt die Änderungshistorie der LandingPage aus
   GitHub-Push-Zeitpunkten und den Titeln der enthaltenen Commits. Den

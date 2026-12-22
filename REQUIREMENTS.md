@@ -16,8 +16,10 @@
   haben. Die Anzeige am Brett zeigt die freien normalen Würfel im
   Vorrat. Die Partie endet, sobald der Würfelvorrat
   einschließlich Starterwürfel aufgebraucht ist.
-- Wer passt, behält in beiden Spieltypen seine Hand und erhält keine neuen
-  Steine oder Würfel. Bei Dice gilt das auch beim Rundenwechsel.
+- Bei einem einzelnen Pass behält der Spieler seine Hand. Passen in Scrabble
+  alle Spieler nacheinander, werden die Handsteine mit dem Vorrat neu
+  verteilt oder die Partie endet gemäß Regelcode. Bei Dice behalten
+  passende Spieler ihre Würfel auch beim Rundenwechsel.
 - Beide Spieltypen haben eine separate Ablage, eine Zugmeldung und
   Schaltflächen für Zugprüfung und Zugende unter dem Brett. Nur Scrabble
   bietet eine Sortierung. Scrabble Dice bietet stattdessen eine

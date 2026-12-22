@@ -230,6 +230,9 @@
 .player-order-dialog h2 { margin: 0 0 .65rem; }
 .player-order-tools, .player-order-dialog footer { display: flex; gap: .45rem; flex-wrap: wrap; }
 .player-order-dialog footer { margin: .75rem 0 0; justify-content: flex-end; }
+.site-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.25rem; }
+.play-guide li + li { margin-top: .45rem; }
+.play-guide kbd { padding: .05em .25em; border: 1px solid var(--line); border-radius: .2em; }
 .player-order-dialog button { margin: 0; }
 .player-order-dialog ol { margin: .7rem 0; padding: 0 0 0 1.75rem; }
 .player-order-dialog li { padding: .3rem .4rem; border-radius: .25rem; background: #101820; }
@@ -383,7 +386,8 @@
   .rules-panel .rule-profile-select > select { appearance: auto; color: ButtonText; }
   .rule-profile-key, .rule-profile-select::after { display: none; }
 }
-.rules-panel #ruleCustomTurnTime {
+.rules-panel #ruleCustomTurnTime,
+.rules-panel #ruleCustomScoreTarget {
   flex: 0 1 5rem;
   width: 5rem;
   min-width: 0;

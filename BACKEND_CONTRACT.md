@@ -121,7 +121,7 @@ Daten im Arbeitsspeicher.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Für Scrabble-Punktezielprofil `6` ist außerdem `scoreTargetPoints` erforderlich. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/player-order` | Der Spielführer speichert vor dem Start oder nach Partieende die Zugreihenfolge mit `{ gameId, playerIds }`. `playerIds` enthält jede aktuelle Spielerkennung genau einmal. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
@@ -131,11 +131,16 @@ Daten im Arbeitsspeicher.
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet eine aktive Scrabble-Partie. Für aktives Scrabble Dice antwortet der Server mit `409 dice_must_be_used`. |
 
 Eine Folgepartie erhält eine neue `gameId` und frische Hände.
-Spieltyp, Regelcode, Zugzeitlimit, Spielerreihenfolge, Teilnehmer, Sitzungen und Chat bleiben
+Spieltyp, Regelcode, Zugzeitlimit, Punkteziel, Spielerreihenfolge, Teilnehmer, Sitzungen und Chat bleiben
 erhalten. Brett, Punkte, Starterentwurf und sichtbare Partiehistorie
 beginnen leer. Vor dem Partieende antwortet `/rematch` mit
 `409 game_not_ended`. Eine veraltete Partiekennung ergibt
 `409 version_conflict`.
+
+`scoreTargetPoints` im Raumzustand enthält das wirksame Scrabble-Punkteziel
+oder `null`. Für Profil `6` speichert der Server einen ganzzahligen Wert
+von 1 bis 2147483647 separat vom Regelcode. Fehlt bei diesem Profil die
+Punktzahl, antworten `/rules` und `/start` mit `400 score_target_required`.
 
 Der Raumzustand enthält nach Partieende `finalStandings` und das
 Ereignis `game_end` dieselbe Rangliste in `data.standings`. Sie enthält
@@ -260,16 +265,27 @@ die Zuordnung zu eigenen Steinen, fremden Steinen oder Startersteinen.
 und gibt den Raumzustand zurück. Bei Scrabble folgt ein
 `game_end`-Ereignis mit `reason: "hand_emptied"`, wenn die Hand nach
 einem Wortzug leer bleibt. Bei aktiver Handauffüllung wird zuerst
-aus dem Vorrat nachgezogen. Wortzug und
-Spielende erhöhen die Raumversion zusammen einmal. Bei Spielende ist
+aus dem Vorrat nachgezogen. Erreicht oder überschreitet die Gesamtpunktzahl
+des Spielers das Punkteziel, lautet der Grund `score_target_reached`.
+Dieser Grund hat Vorrang, falls beim selben Wortzug die Hand leer wird.
+Wortzug und Spielende erhöhen die Raumversion zusammen einmal. Bei Spielende ist
 `gameStatus` gleich `ended`. `currentTurnParticipantId` und `turnDeadline`
 sind dann `null`.
 
 Ein Passzug sendet
 `{ "type": "end_turn", "payload": { "emptyTurn": true } }` und speichert
 `empty_turn`. Wer passt, behält in beiden Spieltypen dieselbe Hand und
-erhält keine neuen Steine oder Würfel. Manuelles Spielende bei Scrabble speichert `game_end` mit
-`reason: "manual"`.
+erhält zunächst keine neuen Steine oder Würfel. Wenn alle Spieler der
+Scrabble-Zugfolge nacheinander passen, folgt bei Bit `28` gleich `0` ein
+`scrabble_redeal`-Ereignis. Der Server verteilt die Handsteine zusammen mit
+dem bisherigen Vorrat neu. `scrabbleRedealSequence` im Raumzustand enthält
+die Sequenz dieser letzten Neuverteilung oder `null`. Bei einer Änderung
+fragt das Frontend die private Hand erneut ab. Bei Bit `28` gleich `1`
+folgt ein `game_end` mit Rangliste. Beide Folgeereignisse haben
+`data.reason: "all_passed"` und erhöhen die Raumversion zusammen mit dem
+Passzug einmal. Ein Wortzug, ein Zeitablauf oder ein Spieleraustritt setzt
+die Passfolge zurück. Manuelles Spielende bei Scrabble speichert
+`game_end` mit `reason: "manual"`.
 
 Die [Wortprüfung](docs/klingon-word-validation-proposal.md) verlangt für
 zwei Lautzeichen einen Wörterbuchtreffer. `dictionaries` liefert je Wort

@@ -45,8 +45,7 @@ Standardcode `AAAAAAAFc`.
 | 28 | 1 Bit | Passrunde beendet die Partie |
 | 29–41 | 13 Bit | Für spätere Regeln reserviert |
 
-Brettmultiplikatoren, Gesamtzeit, Punkteziel,
-Rundenzahl und Passrunde sind als Profile vorbereitet. Der Regelbildschirm
+Brettmultiplikatoren, Gesamtzeit und Rundenzahl sind als Profile vorbereitet. Der Regelbildschirm
 speichert diese Auswahlen im Code. Die Spielwirkung und die dafür nötigen
 freien Werte stehen noch aus.
 
@@ -120,8 +119,8 @@ Für Profil `7` ist ein separater Minutenwert pro Raum vorgesehen.
 
 ### Punktezielprofil
 
-Die vorgesehene Punktezielregel beendet die Partie, sobald ein Spieler die festgelegte
-Gesamtpunktzahl erreicht oder überschreitet. Die vorläufigen Profile sind:
+Die Partie endet nach einem bestätigten Wortzug, sobald ein Spieler die
+festgelegte Gesamtpunktzahl erreicht oder überschreitet.
 
 | Wert | Bedeutung |
 | ---: | --- |
@@ -134,9 +133,9 @@ Gesamtpunktzahl erreicht oder überschreitet. Die vorläufigen Profile sind:
 | 6 | Freier Wert aus dem Raum |
 | 7 | Reserviert |
 
-Für Profil `6` ist eine Punktzahl des Spielleiters pro Raum vorgesehen.
-Die fünf vordefinierten Werte sind zunächst Arbeitswerte und können später
-geändert werden.
+Für Profil `6` trägt der Spielführer vor dem Start eine positive ganze
+Punktzahl ein. Der Raum speichert sie separat. Der Regelcode enthält nur
+die Profilnummer. Eine Revanche übernimmt die eingetragene Punktzahl.
 
 ### Rundenzahlprofil
 
@@ -155,10 +154,10 @@ Für Profil `6` ist eine Rundenzahl des Spielleiters pro Raum vorgesehen.
 
 ### Passrunde
 
-Eine Passrunde liegt vor, wenn alle Spieler einer vollständigen Runde
-passen. Bei gesetztem Bit soll die Partie nach dieser Passrunde enden.
-Die Spielwirkung des Bits steht noch aus. Auch bei einer vollständigen
-Passrunde behalten alle Spieler ihre Hände und ziehen keine neuen Steine.
+Eine Passrunde liegt vor, wenn alle Spieler der Zugfolge nacheinander
+passen. Bei Bitwert `0` kommen die Handsteine zurück in den Vorrat und
+werden daraus neu verteilt. Bei Bitwert `1` endet die Partie. Ein Wortzug,
+ein Zeitablauf oder ein Spieleraustritt setzt die Passfolge zurück.
 
 ### Multiplikatorbereich
 

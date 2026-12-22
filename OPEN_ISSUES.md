@@ -1,11 +1,13 @@
 # Offene Punkte
 
 - Mehrbrowser-Abnahmetest gegen die veröffentlichte API fehlt.
-- Rejoin und Umgang mit Offline-Spielern in der Zugfolge bleiben offen.
-  Neue Teilnehmer treten einer laufenden Partie als Zuschauer bei.
-  Aktuell zählt die Platzprüfung nur Online-Spieler. Austeilung und
-  Zugfolge berücksichtigen auch Offline-Spieler, die den Raum noch nicht
-  verlassen haben.
+- Die Wiederaufnahme der Spielersitzung nach einem Neuladen und der
+  Umgang mit länger offline geführten Spielern bleiben zurückgestellt.
+  Ein offener Tab verbindet sich nach einem Netzausfall mit der bestehenden
+  Sitzung. Ein neuer Teilnehmer wird in einer laufenden Partie Zuschauer.
+  Die Platzprüfung zählt Online-Spieler. Austeilung und Zugfolge umfassen
+  auch Spieler, die offline sind und den Raum noch nicht verlassen haben.
+  [Verbindungsabbruch](docs/game-rules.md#verbindungsabbruch)
 - Die Wiederherstellung nach Teilausfällen in Azure ist zurückgestellt.
   Raumzustand und Historie werden getrennt gespeichert. Ältere Partien
   von normalem Scrabble können Hände in Teilnehmerzeilen führen.

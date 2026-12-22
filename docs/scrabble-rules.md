@@ -18,10 +18,17 @@ rotieren in dieser Reihenfolge. Standard ist die Beitrittsreihenfolge.
 Eine vollständige Runde umfasst einen Zug jedes teilnehmenden Spielers.
 Der aktuelle Spielablauf führt keinen Rundenzähler.
 
-Ein Spieler kann Steine legen oder passen. Beim Passen behält er alle
-Handsteine, zieht keine neuen und der nächste Spieler ist an der Reihe. Ein optionales
-Zugzeitlimit überspringt den aktuellen Spieler bei Ablauf. Der Spielführer
-kann eine aktive Partie manuell beenden.
+Ein Spieler kann Steine legen oder passen. Bei einem einzelnen Pass behält
+er seine Hand und der nächste Spieler ist an der Reihe. Ein optionales
+Zugzeitlimit überspringt den aktuellen Spieler bei Ablauf.
+
+Passen alle Spieler der Zugfolge nacheinander, kommen im Standardfall ihre
+Handsteine zurück in den gemeinsamen Vorrat. Daraus zieht der Server in
+Zugreihenfolge neue Hände bis zur eingestellten Handgröße, solange der Vorrat
+reicht. Der nächste Spieler ist wie üblich an der Reihe. Brett und Punkte
+bleiben erhalten. Ein Wortzug, ein Zeitablauf oder der Austritt eines
+Spielers unterbricht die Passfolge. Mit Bit `28` endet die Partie nach
+einer vollständigen Passfolge.
 
 ## Steine, Vorrat und Hand
 
@@ -48,7 +55,8 @@ kleinere oder leere Anfangshand erhalten. Bei sechs Spielern mit Handgröße
 je 16 Steine, der sechste erhält die verbleibenden fünf.
 
 Bit `12` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
-Vorrat reicht. Passen und abgelehnte Züge lösen kein Auffüllen aus.
+Vorrat reicht. Die Neuverteilung nach einer Passfolge gilt unabhängig
+von Bit `12`.
 
 Die eigene Ablage, die Zugmeldung und die Schaltflächen **Zug prüfen**
 und **Zug beenden** liegen unter dem Brett. Ein Mausradschritt über
@@ -130,13 +138,16 @@ letzten Handsteine, endet die Partie automatisch, wenn seine Hand nach dem
 Zug leer bleibt. Bei aktiver Handauffüllung zieht er zuerst die verfügbaren
 Steine nach. Der letzte Wortzug zählt vollständig zur Gesamtpunktzahl.
 
-Weitere automatische Endbedingungen sind vorbereitet:
-- Das Gesamtzeitlimit, das Punkteziel oder die maximale Rundenzahl ist erreicht.
-- Alle Spieler passen in derselben Runde und Bit `28` ist gesetzt.
+Mit einem [Punkteziel](rule-code-format.md#punktezielprofil) endet die Partie
+nach dem Wortzug, mit dem ein Spieler die gewählte Gesamtpunktzahl erreicht
+oder überschreitet. Bei **Freie Eingabe** trägt der Spielführer das Ziel vor
+dem Start ein.
 
-Wenn alle passen, behalten alle ihre Hände. Das mögliche Partieende über
-Bit `28` ist vorbereitet. Der Server wertet die Passrunde dafür derzeit
-noch nicht aus.
+Gesamtzeitlimit und maximale Rundenzahl sind als weitere Endbedingungen
+vorbereitet.
+
+Mit Bit `28` endet die Partie außerdem, wenn alle Spieler der Zugfolge
+nacheinander passen.
 
 Bei Partieende gewinnt die höchste Gesamtpunktzahl. Punktgleiche Spieler
 teilen sich den Rang. Der Server speichert den Grund für das Ende und

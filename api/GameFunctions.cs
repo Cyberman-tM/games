@@ -162,6 +162,9 @@ public sealed class GameFunctions
         var tileSet = ResolveTileSet(room);
         if (dice ? StoredRulesCode(room) != RuleCode.DiceDefault : tileSet is null)
             return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        if (!dice && RuleCode.TryDecode(StoredRulesCode(room), out var startRules) &&
+            RuleCode.Options(startRules).ScoreTargetProfile == 6 && ScoreTargetPoints(room) is null)
+            return Error(req, HttpStatusCode.BadRequest, "score_target_required");
         var players = new List<TableEntity>();
         await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) players.Add(participant);
         var ordered = PlayersInTurnOrder(room, players);
@@ -266,10 +269,19 @@ public sealed class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "round_already_started");
-        var input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new();
-        if (input.TurnTimeLimitMinutes is < 0 or > 60) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        RulesCodeRequest input;
+        try { input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new(); }
+        catch (JsonException) { return Error(req, HttpStatusCode.BadRequest, "invalid_request"); }
+        if (input.TurnTimeLimitMinutes is < 0 or > 60 || input.ScoreTargetPoints is <= 0)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var rulesCode = input.RulesCode.Trim();
         if (!RuleCode.TryDecode(rulesCode, out var decodedRules) || RuleCode.GameKey(decodedRules) != RoomGameKey(room)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        if (RuleCode.Options(decodedRules).ScoreTargetProfile == 6)
+        {
+            if (input.ScoreTargetPoints is not int target) return Error(req, HttpStatusCode.BadRequest, "score_target_required");
+            room["CustomScoreTargetPoints"] = target;
+        }
+        else room.Remove("CustomScoreTargetPoints");
         room["RulesCode"] = rulesCode;
         room["TurnTimeLimitSeconds"] = TurnTimeSecondsForRules(decodedRules, input.TurnTimeLimitMinutes);
         room["Version"] = Version(room) + 1;
@@ -300,6 +312,7 @@ public sealed class GameFunctions
         room["RoundStarted"] = false;
         room["RulesCode"] = input.GameKey == "dice" ? RuleCode.DiceDefault : RuleCode.Default;
         room["TurnTimeLimitSeconds"] = 0;
+        room.Remove("CustomScoreTargetPoints");
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
         try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
@@ -314,7 +327,7 @@ public sealed class GameFunctions
         foreach (var field in new[] { "StarterJson", "BagJson", "CurrentTurnParticipantId", "TurnDeadline", "StartedAt",
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "LastRoll", "LastRoller", "StarterDieParticipantId",
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
-                     "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson" })
+                     "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson", "ScrabbleRedealSequence" })
             room.Remove(field);
     }
 
@@ -406,6 +419,7 @@ public sealed class GameFunctions
         if (input.Type == "end_turn" && input.Payload.TryGetProperty("emptyTurn", out var emptyTurn) && emptyTurn.ValueKind == JsonValueKind.True)
         {
             var emptyTurnData = JsonSerializer.SerializeToElement(new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>(), round = diceRound }, JsonOptions);
+            (string Type, JsonElement Data)? followUp = null;
             if (dice)
             {
                 var passed = ReadPassedDicePlayers(room);
@@ -413,16 +427,42 @@ public sealed class GameFunctions
                 room["DicePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
                 AdvanceDiceTurn(room, participant.RowKey, ordered);
             }
-            else room["CurrentTurnParticipantId"] = nextPlayerId;
+            else
+            {
+                if (!RuleCode.TryDecode(StoredRulesCode(room), out var passRules) || GameRuleCatalog.Resolve(passRules) is not { } tileSet)
+                    return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+                room["CurrentTurnParticipantId"] = nextPlayerId;
+                var passed = JsonSerializer.Deserialize<HashSet<string>>(Text(room, "ScrabblePassedIdsJson") ?? "[]", JsonOptions) ?? new();
+                passed.Add(participant.RowKey);
+                if (ordered.All(player => passed.Contains(player.RowKey)))
+                {
+                    room.Remove("ScrabblePassedIdsJson");
+                    var allPassed = JsonSerializer.SerializeToElement(new { reason = "all_passed" }, JsonOptions);
+                    if (RuleCode.Options(passRules).AllPassEndsGame)
+                    {
+                        room["GameStatus"] = "ended";
+                        room.Remove("CurrentTurnParticipantId");
+                        followUp = ("game_end", allPassed);
+                    }
+                    else
+                    {
+                        RedealScrabbleHands(room, ordered, tileSet.HandSize);
+                        room["ScrabbleRedealSequence"] = (room.GetInt64("HistorySequence") ?? 0) + 2;
+                        followUp = ("scrabble_redeal", allPassed);
+                    }
+                }
+                else room["ScrabblePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
+            }
             SetTurnDeadline(room, DateTimeOffset.UtcNow);
-            if (await AppendHistory(code, room, "empty_turn", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), emptyTurnData) is null)
+            if (await AppendHistory(code, room, "empty_turn", Text(room, "GameKey") ?? "scrabble", Text(room, "GameId") ?? "temporary", participant.RowKey, Text(participant, "DisplayName"), emptyTurnData, followUp: followUp) is null)
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
             return await Json(req, HttpStatusCode.OK, await State(code, room));
         }
         if (!RuleCode.TryDecode(StoredRulesCode(room), out var activeRules)) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         if (!input.Payload.TryGetProperty("tiles", out var submittedTileList) || submittedTileList.ValueKind != JsonValueKind.Array) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var tiles = submittedTileList.Clone();
-        var board = BuildBoard(await ReadHistory(code, room));
+        var gameHistory = await ReadHistory(code, room);
+        var board = BuildBoard(gameHistory);
         var placedPositions = new HashSet<(int Row, int Column)>();
         var gameId = Text(room, "GameId");
         var diceHands = dice ? ReadDiceHands(room) : null;
@@ -502,10 +542,13 @@ public sealed class GameFunctions
         var tileSetForTurn = GameRuleCatalog.Resolve(activeRules);
         if (tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var bagTiles = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
+        room.Remove("ScrabblePassedIdsJson");
         if (options.RefillHand) handTiles.AddRange(DrawHand(bagTiles, tileSetForTurn.HandSize - handTiles.Count));
         room["BagJson"] = JsonSerializer.Serialize(bagTiles, JsonOptions);
-        var handEmptied = handTiles.Count == 0;
-        if (handEmptied)
+        var scoreTarget = RuleCode.ScoreTargetPoints(activeRules, room.GetInt32("CustomScoreTargetPoints"));
+        var reachedTarget = scoreTarget is int target && WordScores(gameHistory).GetValueOrDefault(participant.RowKey).Total + points >= target;
+        var endReason = reachedTarget ? "score_target_reached" : handTiles.Count == 0 ? "hand_emptied" : null;
+        if (endReason is not null)
         {
             room["GameStatus"] = "ended";
             room.Remove("CurrentTurnParticipantId");
@@ -516,8 +559,8 @@ public sealed class GameFunctions
             room["CurrentTurnParticipantId"] = nextPlayerId;
             SetTurnDeadline(room, DateTimeOffset.UtcNow);
         }
-        (string Type, JsonElement Data)? gameEnd = handEmptied
-            ? ("game_end", JsonSerializer.SerializeToElement(new { reason = "hand_emptied" }, JsonOptions))
+        (string Type, JsonElement Data)? gameEnd = endReason is not null
+            ? ("game_end", JsonSerializer.SerializeToElement(new { reason = endReason }, JsonOptions))
             : null;
         if (scrabbleHands is not null)
         {
@@ -635,6 +678,7 @@ public sealed class GameFunctions
             {
                 var hands = ReadScrabbleHands(room);
                 if (hands?.Remove(playerId) == true) room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+                if (status == "active" && participant.GetBoolean("WasPlayer") == true) room.Remove("ScrabblePassedIdsJson");
                 if (wasTurn && status == "active")
                 {
                     var order = PlayersInTurnOrder(room, players.Append(participant));
@@ -896,6 +940,18 @@ public sealed class GameFunctions
         hands is not null ? hands.GetValueOrDefault(participant.RowKey) :
         HasHandForGame(participant, Text(room, "GameId")) ? ReadHand(participant) : null;
 
+    private static void RedealScrabbleHands(TableEntity room, List<TableEntity> ordered, int handSize)
+    {
+        var oldHands = ReadScrabbleHands(room);
+        var bag = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
+        foreach (var player in ordered)
+            if (ScrabbleHand(room, player, oldHands) is { } hand)
+                bag.AddRange(hand.Select(tile => tile.Consonant));
+        var hands = ordered.ToDictionary(player => player.RowKey, _ => DrawHand(bag, handSize));
+        room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
+    }
+
     private static bool HasHandForGame(TableEntity participant, string? gameId) =>
         (Text(participant, "HandGameId") ?? "") == (gameId ?? "") && participant.GetBoolean("HandGranted") == true;
 
@@ -1033,6 +1089,11 @@ public sealed class GameFunctions
         return RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? TurnTimeSecondsForRules(rules, customMinutes) : 0;
     }
 
+    private static int? ScoreTargetPoints(TableEntity room) =>
+        RuleCode.TryDecode(StoredRulesCode(room), out var rules)
+            ? RuleCode.ScoreTargetPoints(rules, room.GetInt32("CustomScoreTargetPoints"))
+            : null;
+
     private static void SetTurnDeadline(TableEntity room, DateTimeOffset now)
     {
         var limit = TurnTimeLimitSeconds(room);
@@ -1052,6 +1113,7 @@ public sealed class GameFunctions
         if (currentIndex < 0 || ordered.Count == 0) return room;
         var next = ordered[(currentIndex + 1) % ordered.Count];
         room["CurrentTurnParticipantId"] = next.RowKey;
+        room.Remove("ScrabblePassedIdsJson");
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
         var data = JsonSerializer.SerializeToElement(new { reason = "time_expired", skippedParticipantId = currentId, timeLimitSeconds = TurnTimeLimitSeconds(room) }, JsonOptions);
         if (history is null) return (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
@@ -1108,7 +1170,7 @@ public sealed class GameFunctions
             return new DepartedPlayerDto(player.Key, player.Value, score.Total, score.LastWord);
         }).ToArray();
         var playerOrder = PlayersInTurnOrder(room, players).Select(player => player.RowKey).ToArray();
-        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), gameKey, await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room, list), boardTiles, shortage, starterDieParticipantId, diceRound, room.GetInt64("DiceTurn"), ReadFinalStandings(room), departed, playerOrder);
+        return new(code, Text(room, "RoomName") ?? $"Raum {code}", Version(room), lastRoll, Text(room, "LastRoller"), list, Lifecycle(room), gameStatus, Text(room, "GameId"), gameKey, await ReadComments(code), fullHistory.TakeLast(200).ToArray(), Text(room, "CurrentTurnParticipantId"), starter, StoredRulesCode(room), TurnTimeLimitSeconds(room), room.GetDateTimeOffset("TurnDeadline"), room.GetDateTimeOffset("StartedAt"), RemainingTiles(room, list), boardTiles, shortage, starterDieParticipantId, diceRound, room.GetInt64("DiceTurn"), ReadFinalStandings(room), departed, playerOrder, room.GetInt64("ScrabbleRedealSequence"), ScoreTargetPoints(room));
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

@@ -101,6 +101,17 @@ public static class RuleCode
             (rules.Payload & (1L << 28)) != 0);
     }
 
+    public static int? ScoreTargetPoints(RuleCodeValue rules, int? customPoints) => Options(rules).ScoreTargetProfile switch
+    {
+        1 => 50,
+        2 => 100,
+        3 => 150,
+        4 => 250,
+        5 => 500,
+        6 when customPoints > 0 => customPoints,
+        _ => null
+    };
+
     private static int Checksum(int gameId, int schemaVersion, long payload)
     {
         var value = payload ^ (payload >> 8) ^ (payload >> 16) ^ (payload >> 24) ^ (payload >> 32) ^ (gameId * 0x5D) ^ (schemaVersion * 0xA7);
