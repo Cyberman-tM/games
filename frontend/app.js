@@ -16,6 +16,8 @@ let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
 let turnRequest = null;
 let rematchRequest = null;
+let startRoundRun = null;
+let rulesSaveRun = null;
 let playerOrderDraft = null;
 let initialsCustomized = false;
 let savedGravatarHash = null;
@@ -112,7 +114,10 @@ function renderRuleField({id, label, options, info}, en) {
     return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select></li>`;
   }
   const choices = options.map((name, value) => `<option value="${value}">${value} – ${escapeHtml(name)}</option>`).join('');
-  return `<li class="rule-field">${labelMarkup}<span class="rule-profile-select"><select id="${id}">${choices}</select><span class="rule-profile-key" aria-hidden="true">0</span></span></li>`;
+  const customTarget = id === 'ruleScoreTarget'
+    ? `<input id="ruleCustomScoreTarget" type="number" min="1" max="2147483647" step="1" aria-label="${en?'Target points':'Punktzahl'}" required data-custom-rule-field hidden>`
+    : '';
+  return `<li class="rule-field">${labelMarkup}<span class="rule-profile-select"><select id="${id}">${choices}</select><span class="rule-profile-key" aria-hidden="true">0</span></span>${customTarget}</li>`;
 }
 function setRuleSelectEditable(select, editable) {
   for (const option of select.options) option.toggleAttribute('disabled', !editable && !option.selected);
@@ -134,7 +139,7 @@ function updateCustomRuleFields() {
   ]) {
     const field = $(fieldId);
     const enabled = $(selectId).value === profile;
-    field.closest('li').hidden = !enabled;
+    field.closest('[data-custom-rule-field]').hidden = !enabled;
     field.disabled = !enabled || readOnly;
   }
 }
@@ -557,7 +562,7 @@ function updateRulesPanel(state) {
   const input = $('rulesCodeEditor');
   input.value = code;
   input.readOnly = !editable;
-  $('applyRulesCode').disabled = !editable;
+  $('applyRulesCode').disabled = !editable || rulesSaveRun === sessionRun;
   $('applyRulesCode').textContent = en ? 'Apply' : 'Übernehmen';
   if (dice) {
     content.innerHTML = `<p class="hint">${en?'Up to two dice per player. The first player receives the starter die once. Placed dice stay on the board between rounds. Players who pass keep their dice.':'Bis zu zwei Würfel pro Spieler. Der erste Spieler erhält den Starterwürfel einmalig. Gelegte Würfel bleiben beim Rundenwechsel liegen. Wer passt, behält seine Würfel.'}</p>`;
@@ -575,16 +580,12 @@ function updateRulesPanel(state) {
     </div>
     <div class="rules-group"><h3>${en?'Turn rules':'Zugregeln'}</h3>
       <ul>${fields.slice(0, 5).map(field => renderRuleField(field, en)).join('')}
-        <li class="rule-field" hidden><label class="rule-field-label" for="ruleCustomTurnTime">${en?'Minutes per turn':'Minuten pro Zug'}</label>
+        <li class="rule-field" data-custom-rule-field hidden><label class="rule-field-label" for="ruleCustomTurnTime">${en?'Minutes per turn':'Minuten pro Zug'}</label>
           <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>
       </ul>
     </div>
     <div class="rules-group"><h3>${en?'Game rules':'Partieregeln'}</h3>
-      <ul>${renderRuleField(fields[5], en)}
-        <li class="rule-field" hidden><label class="rule-field-label" for="ruleCustomScoreTarget">${en?'Target points':'Punktzahl'}</label>
-          <input id="ruleCustomScoreTarget" type="number" min="1" max="2147483647" step="1" required></li>
-        ${renderRuleField(fields[6], en)}
-      </ul>
+      <ul>${renderRuleField(fields[5], en)}${renderRuleField(fields[6], en)}</ul>
     </div>
     <div class="rules-group planned-rules"><h3>${en?'Prepared rules':'Vorbereitete Regeln'}</h3>
       <p class="hint">${en?'These profiles are saved in the code. Their effects and custom values are pending.':'Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.'}</p>
@@ -597,34 +598,55 @@ function updateRulesPanel(state) {
   previewRulesCode();
 }
 async function copyRulesPanel() { const input=$('rulesCodeEditor');if(!input?.value)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else {input.select();document.execCommand('copy');}showCopySuccess('copyRulesPanel');}catch {setError($('uiLanguage').value==='en'?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
+function readRulesDraft() {
+  const rulesCode = $('rulesCodeEditor').value.trim();
+  const decoded = decodeRulesCode(rulesCode);
+  const customTime = ((decoded?.payload >> 13) & 7) === 7 ? $('ruleCustomTurnTime') : null;
+  const customTarget = ((decoded?.payload >> 22) & 7) === 6 ? $('ruleCustomScoreTarget') : null;
+  return {
+    rulesCode, decoded, customTime, customTarget,
+    turnTimeLimitMinutes: customTime?.valueAsNumber ?? 0,
+    scoreTargetPoints: customTarget && (customTarget.value !== '' || customTarget.validity.badInput)
+      ? customTarget.valueAsNumber : null
+  };
+}
+function hasUnappliedRules(state) {
+  if ($('rulesCodeEditor').readOnly) return false;
+  const draft = readRulesDraft();
+  return draft.rulesCode !== (state.rulesCode || ruleCodeDefault) ||
+    (draft.customTime !== null && draft.turnTimeLimitMinutes * 60 !== state.turnTimeLimitSeconds) ||
+    (draft.customTarget !== null && draft.scoreTargetPoints !== (state.scoreTargetPoints ?? null));
+}
 async function applyRulesCode() {
-  if (!session) return;
+  if (!session) return false;
+  const current = session;
+  const run = sessionRun;
   const input = $('rulesCodeEditor');
   const button = $('applyRulesCode');
-  if (input.readOnly || button.disabled) return;
-  const rulesCode = input.value.trim();
-  const decoded = decodeRulesCode(rulesCode);
+  if (input.readOnly || button.disabled || rulesSaveRun === run) return false;
+  const {rulesCode, decoded, customTime, customTarget, turnTimeLimitMinutes, scoreTargetPoints} = readRulesDraft();
   if (!decoded || decoded.gameId !== 0) {
     setRulesCodeError(new Error('invalid_rules_code'));
-    return;
+    return false;
   }
-  const customTime = $('ruleCustomTurnTime');
-  const customTarget = $('ruleCustomScoreTarget');
-  const hasCustomTime = ((decoded.payload >> 13) & 7) === 7;
-  const hasCustomTarget = ((decoded.payload >> 22) & 7) === 6;
-  if ((hasCustomTime && !customTime.reportValidity()) || (hasCustomTarget && !customTarget.reportValidity())) return;
-  const turnTimeLimitMinutes = hasCustomTime ? customTime.valueAsNumber : 0;
-  const scoreTargetPoints = hasCustomTarget ? customTarget.valueAsNumber : null;
+  if ((customTime && !customTime.reportValidity()) || (customTarget && !customTarget.reportValidity())) return false;
   clearRulesCodeError();
+  rulesSaveRun = run;
   button.disabled = true;
+  updateStartRoundButton(current.state);
   try {
-    const state = await call(`/api/rooms/${session.roomCode}/rules`, {method:'POST', body:JSON.stringify({rulesCode,turnTimeLimitMinutes,scoreTargetPoints})}, session);
-    session = {...session,state};
-    show(state);
+    const state = await call(`/api/rooms/${current.roomCode}/rules`, {method:'POST', body:JSON.stringify({rulesCode,turnTimeLimitMinutes,scoreTargetPoints})}, current);
+    await applyRoomState(state, run);
+    return run === sessionRun;
   } catch (error) {
-    setRulesCodeError(error);
+    if (run === sessionRun) setRulesCodeError(error);
+    return false;
   } finally {
-    button.disabled = input.readOnly;
+    if (rulesSaveRun === run) rulesSaveRun = null;
+    if (run === sessionRun) {
+      button.disabled = input.readOnly;
+      updateStartRoundButton(session?.state);
+    }
   }
 }
 function ensureRulesCodeDisplay() { if($('rulesCodeDisplay'))return; const heading=document.querySelector('.room-heading');if(!heading)return;const roomButton=$('copyRoomLink');const row=document.createElement('span');row.className='room-codes';row.innerHTML='<span><span id="roomCodeLabel">Raumcode:</span> <code id="roomCodeDisplay"></code></span><span><span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code> <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';heading.append(row);if(roomButton)row.firstElementChild.append(roomButton);$('copyRulesCode').addEventListener('click',copyRulesCode); }
@@ -729,8 +751,15 @@ function setAvatarPreset(name) { const preset=avatarColorPresets[name];if(!prese
 function ensureAvatarColorControls() { if($('avatarColorPicker'))return;const panel=document.createElement('div');panel.className='avatar-colors';panel.innerHTML='<span class="avatar-color-label">Avatar-Farben</span><div class="avatar-color-presets"><button type="button" data-avatar-preset="steel">Stahl</button><button type="button" data-avatar-preset="crimson">Karmesin</button><button type="button" data-avatar-preset="gold">Gold</button><button type="button" data-avatar-preset="void">Dunkel</button></div><div class="avatar-color-editor"><button type="button" data-avatar-color-target="background">Hintergrund ändern</button><button type="button" data-avatar-color-target="foreground">Vordergrund ändern</button><input id="avatarColorPicker" type="color" value="#536572"><span id="avatarColorText">Hintergrund</span><button type="button" class="avatar-color-preview" id="avatarColorBackgroundPreview" data-avatar-color-target="background" aria-label="Hintergrundfarbe"></button><button type="button" class="avatar-color-preview" id="avatarColorTextPreview" data-avatar-color-target="foreground" aria-label="Vordergrundfarbe"></button></div>';const background=$('avatarBackground')?.closest('label');const text=$('initialsColor')?.closest('label');const grid=$('avatarBackground')?.closest('.grid');const state=document.createElement('div');state.className='avatar-color-state';state.hidden=true;document.body.append(state);if(background)state.append(background);if(text)state.append(text);grid?.after(panel);panel.querySelectorAll('[data-avatar-preset]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset(button.dataset.avatarPreset);}));panel.querySelectorAll('[data-avatar-color-target]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();setAvatarColorTarget(button.dataset.avatarColorTarget);}));$('avatarColorPicker').addEventListener('input',event=>{const value=event.target.value;if(avatarColorTarget==='background'){$('avatarBackground').value=value;const option=document.createElement('option');option.value=value;option.textContent=uiText('Eigene Farbe', 'Custom color');option.hidden=true;$('avatarBackground').append(option);$('avatarBackground').value=value;}else $('initialsColor').value=value;updateAvatarPreview();updateAvatarColorControls();});setAvatarColorTarget('background'); }
 function updateAvatarConfigurationVisibility() { const type=$('avatarType')?.value;const detail=$('avatarCustomize');if(!detail)return;const ids=['initials','initialsFont','initialsColor','avatarMotif','gravatarEmail'];const labels=Object.fromEntries(ids.map(id=>[id,$(id)?.closest('label')]));const colorPanel=$('avatarColorPicker')?.closest('.avatar-colors');ids.forEach(id=>{if(labels[id])labels[id].hidden=true;});if(colorPanel)colorPanel.hidden=true;detail.hidden=type==='none';detail.open=type!=='none';const visible={initials:['initials','initialsFont','initialsColor'],motif:['avatarMotif'],gravatar:['gravatarEmail']}[type]||[];visible.forEach(id=>{if(labels[id])labels[id].hidden=false;});if(type==='initials'||type==='motif')if(colorPanel)colorPanel.hidden=false;if(type==='managed'){let status=$('managedAvatarStatus');if(!status){status=document.createElement('p');status.id='managedAvatarStatus';status.className='hint';detail.append(status);}status.textContent=managedAvatar?(document.documentElement.lang==='en'?'Managed avatar loaded.':'Managed Avatar geladen.'):(document.documentElement.lang==='en'?'No managed avatar is available.':'Kein Managed Avatar verfügbar.');status.hidden=false;} }
 function ensureAvatarControls() { const initials=$('initials');if(initials){initials.maxLength=12;initials.placeholder='z.B. tlhngch';} const font=$('initialsFont'); if(font&&!$('initialsColor')){const label=document.createElement('label');label.append(document.createTextNode('Schriftfarbe '));const input=document.createElement('input');input.id='initialsColor';input.type='color';input.value='#ffffff';input.title='Farbe der Initialen';label.append(input);font.closest('label')?.after(label);} const grid=$('avatarBackground')?.closest('.grid');const motif=$('avatarMotif')?.closest('label');const background=$('avatarBackground')?.closest('label');if(grid&&motif&&background){grid.classList.add('avatar-settings-grid');grid.insertBefore(background,motif);} ensureAvatarColorControls();updateAvatarConfigurationVisibility(); }
-function updatePageTitle() { document.title=!$('room')?.hidden?'tlhIngan Quj wIQuj':'tlhIngan Quj'; }
-function applyStaticLanguage() { const en=$('uiLanguage').value==='en'; const subtitle=document.querySelector('.subtitle'); if(subtitle)subtitle.firstChild.textContent=en?'Play together. ':'Gemeinsam spielen. '; const revision=document.querySelector('.revision'); if(revision)revision.firstChild.textContent=en?'Revision: ':'Revision: '; const local=document.querySelector('main>details'); if(local){local.querySelector('summary').textContent=en?'Local data':'Lokale Daten';local.querySelector('p').textContent=en?'Only this application’s local data is deleted. Rooms on the server remain.':'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.';local.querySelector('button').textContent=en?'Delete local data':'Lokale Daten löschen';} $('privacyLink').textContent=en?'Privacy and stored data':'Datenschutz und gespeicherte Daten';$('howToPlayLink').textContent=en?'How to play':'Spielanleitung';$('roomName').placeholder=en?'Leave empty to generate a room code automatically':'Leer lassen, um automatisch einen Raumcode zu erzeugen'; updatePageTitle();}
+function updatePageNavigation() {
+  const inRoom = !$('room').hidden;
+  document.title = inRoom ? 'tlhIngan Quj wIQuj' : 'tlhIngan Quj';
+  const guide = $('howToPlayLink');
+  guide.href = inRoom ? 'how-to-play.html?from=room' : 'how-to-play.html';
+  if (inRoom) guide.target = '_blank';
+  else guide.removeAttribute('target');
+}
+function applyStaticLanguage() { const en=$('uiLanguage').value==='en'; const subtitle=document.querySelector('.subtitle'); if(subtitle)subtitle.firstChild.textContent=en?'Play together. ':'Gemeinsam spielen. '; const revision=document.querySelector('.revision'); if(revision)revision.firstChild.textContent=en?'Revision: ':'Revision: '; const local=document.querySelector('main>details'); if(local){local.querySelector('summary').textContent=en?'Local data':'Lokale Daten';local.querySelector('p').textContent=en?'Only this application’s local data is deleted. Rooms on the server remain.':'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.';local.querySelector('button').textContent=en?'Delete local data':'Lokale Daten löschen';} $('privacyLink').textContent=en?'Privacy and stored data':'Datenschutz und gespeicherte Daten';$('howToPlayLink').textContent=en?'How to play':'Spielanleitung';$('roomName').placeholder=en?'Leave empty to generate a room code automatically':'Leer lassen, um automatisch einen Raumcode zu erzeugen'; updatePageNavigation();}
 function applyUiLanguage() { const en=$('uiLanguage').value==='en'; document.documentElement.lang=en?'en':'de'; applyStaticLanguage(); const headings=[...document.querySelectorAll('#setup h2')]; ['Raum betreten oder erstellen', 'Offene Räume'].forEach((text,index)=>{if(headings[index])headings[index].textContent=en?['Enter or create room','Open rooms'][index]:text;}); setLabelText('name',en?'Player name':'Spielername'); setLabelText('uiLanguage',en?'UI language':'UI-Sprache'); setLabelText('playerLanguage',en?'Communication language':'Kommunikationssprache'); setLabelText('roomName',en?'Room name or code':'Raumname oder Code'); setLabelText('rulesCode',en?'Rules code':'Regelcode'); $('enterRoom').textContent=en?'Enter or create room':'Raum betreten oder erstellen'; $('refreshRooms').textContent=en?'Refresh':'Aktualisieren'; $('roll').textContent=en?'Roll':'Würfeln'; $('leave').textContent=en?'Leave room':'Raum verlassen'; $('copyRoomLink').textContent=en?'Copy room code':'Raumcode kopieren'; feedTabLabel('chatTab',en?'Chat':'Chat'); feedTabLabel('historyTab',en?'History':'Historie'); $('downloadHistory').textContent=en?'Download history':'Historie herunterladen'; $('chatInput').placeholder=en?'Enter message':'Nachricht eingeben'; const extraSummary=$('extraProfile')?.querySelector('summary'); if(extraSummary)extraSummary.textContent=en?'Additional profile data':'Weitere Profildaten'; const legend=document.querySelector('.role-options legend'); if(legend)legend.textContent=en?'Role':'Rolle'; const roles=document.querySelectorAll('.role-options label'); if(roles[0])roles[0].lastChild.textContent=en?' Player':' Spieler'; if(roles[1])roles[1].lastChild.textContent=en?' Spectator':' Zuschauer'; applyGeneratedLanguage(); renderLandingChangelog(); }
 function applyGeneratedLanguage() {
   const en = document.documentElement.lang === 'en';
@@ -1115,8 +1144,14 @@ function ensureLeaderActions() {
 }
 function ensureRoomControls() {
   const stage = document.querySelector('.game-stage');
-  if (stage && !$('turnInfo')) { const info = document.createElement('div'); info.id = 'turnInfo'; info.className = 'room-shoulder-info'; info.hidden = true; stage.append(info); }
-  if (stage && !$('gameInfo')) { const info = document.createElement('div'); info.id = 'gameInfo'; info.className = 'room-shoulder-info'; info.hidden = true; stage.append(info); }
+  if (stage && !$('scrabbleStatus')) {
+    const status = document.createElement('div');
+    status.id = 'scrabbleStatus';
+    status.className = 'scrabble-status';
+    status.hidden = true;
+    status.innerHTML = '<div id="turnInfo"></div><div id="scoreTargetInfo" hidden></div>';
+    $('result').after(status);
+  }
   if (stage && !$('initialHandNotice')) {
     const notice = document.createElement('p');
     notice.id = 'initialHandNotice';
@@ -1159,17 +1194,31 @@ async function applyRoomState(next, run) {
 function renderRoomInfo(state) {
   ensureRoomControls();
   renderInitialHandNotice(state);
-  const visible = state?.gameKey !== 'dice';
-  const left = $('turnInfo'); const right = $('gameInfo');
-  if (!left || !right) return;
-  left.hidden = right.hidden = !visible;
-  if (!visible) { if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } return; }
-  const players = state.participants?.filter(item => item.role === 'player') || [];
-  const current = players.find(item => item.id === state.currentTurnParticipantId);
-  const en=document.documentElement.lang==='en';
+  if (roomClockTimer) clearInterval(roomClockTimer);
+  roomClockTimer = null;
+  const status = $('scrabbleStatus');
+  if (!status) return;
+  status.hidden = state.gameKey === 'dice';
+  if (status.hidden) return;
+  const turnInfo = $('turnInfo');
+  const scoreTarget = $('scoreTargetInfo');
+  const active = state.gameStatus === 'active';
   const ended = state.gameStatus === 'ended';
   const endEvent = ended ? state.history?.findLast(item => item.type === 'game_end') : null;
-  const name = current?.displayName || (state.gameStatus === 'active' ? (en?'nobody yet':'noch niemand') : (en?'Round has not started':'Runde noch nicht gestartet'));
+  const player = state.participants?.find(item => item.role === 'player' && item.id === state.currentTurnParticipantId);
+  const turnHeading = ended
+    ? `<strong>${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
+    : active
+      ? `${uiText('Am Zug', 'Current turn')} <strong>${escapeHtml(player?.displayName || uiText('noch niemand', 'nobody yet'))}</strong>`
+      : uiText('Runde noch nicht gestartet', 'Round has not started');
+  scoreTarget.hidden = !(state.scoreTargetPoints > 0);
+  if (!scoreTarget.hidden) {
+    const points = state.scoreTargetPoints.toLocaleString(document.documentElement.lang);
+    scoreTarget.innerHTML = `${uiText('Punkteziel', 'Score target')} <strong>${points}</strong>`;
+  }
+  const timeLimit = state.turnTimeLimitSeconds > 0
+    ? `${Math.floor(state.turnTimeLimitSeconds / 60)} min`
+    : uiText('unbegrenzt', 'unlimited');
   const render = () => {
     const deadline = state.turnDeadline ? new Date(state.turnDeadline).getTime() : 0;
     const remaining = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
@@ -1180,17 +1229,16 @@ function renderRoomInfo(state) {
       const run = sessionRun;
       call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => applyRoomState(next, run)).catch(() => {});
     }
-    const timer = state.turnTimeLimitSeconds > 0 && deadline ? `<strong>${formatDuration(remaining)}</strong>` : (en?'no limit':'kein Limit');
-    left.innerHTML = ended
-      ? `<strong>${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
-      : `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><strong>${escapeHtml(name)}</strong><span>${timer}</span>`;
+    const countdown = active && deadline ? ` · <strong>${formatDuration(remaining)}</strong> ${uiText('übrig', 'left')}` : '';
     const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
-    const started = state.startedAt ? Math.max(0, Math.floor((time - new Date(state.startedAt).getTime()) / 1000)) : 0;
-    right.innerHTML = `<span class="room-info-label">${en?'Game information':'Spielinformation'}</span><span>${en?'Game time':'Spielzeit'} <strong>${formatDuration(started)}</strong></span><span>${en?'Turn time':'Zugzeit'}: ${state.turnTimeLimitSeconds > 0 ? `${Math.floor(state.turnTimeLimitSeconds / 60)} min.` : (en?'unlimited':'unbegrenzt')}</span>`;
+    const elapsed = state.startedAt
+      ? `<span>${uiText('Spielzeit', 'Game time')} <strong>${formatDuration((time - new Date(state.startedAt).getTime()) / 1000)}</strong></span>`
+      : '';
+    turnInfo.innerHTML = `<div>${turnHeading}</div>
+      <div class="scrabble-times"><span>${uiText('Zugzeit', 'Turn time')} ${timeLimit}${countdown}</span>${elapsed}</div>`;
   };
   render();
-  if (roomClockTimer) clearInterval(roomClockTimer);
-  roomClockTimer = ended ? null : setInterval(render, 1000);
+  if (active) roomClockTimer = setInterval(render, 1000);
 }
 function renderInitialHandNotice(state) {
   const notice = $('initialHandNotice');
@@ -1614,7 +1662,7 @@ function show(state) {
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('roomCodeDisplay').textContent = state.roomCode || '';
   $('rulesCodeDisplay').textContent = state.rulesCode || '';
-  updatePageTitle();
+  updatePageNavigation();
   renderRoomInfo(state);
   $('roll').hidden = true;
   document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
@@ -1646,7 +1694,7 @@ function show(state) {
   $('editPlayerOrder').disabled = !canConfigureGame(state);
   renderPlayerOrderDialog(state);
   $('startRound').hidden = state.gameStatus === 'ended';
-  $('startRound').disabled = state.gameStatus !== 'waiting';
+  updateStartRoundButton(state);
   const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
   $('setStarter').hidden = dice;
   $('setStarter').textContent = $('uiLanguage').value==='en' ? (state.starter ? 'Change starter tile' : 'Set starter tile') : (state.starter ? 'Starterstein ändern' : 'Starterstein setzen');
@@ -1664,8 +1712,8 @@ function show(state) {
   updateRematchButtons(state);
   applyGeneratedLanguage();
 }
-function stopPolling() { sessionRun++; if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } }
-function showLanding() { if ($('playerOrderDialog')?.open) $('playerOrderDialog').close(); clearTileSelection(); placedTiles=[]; rackTiles=[]; setMoveMessage(''); document.querySelectorAll('#result .board-cell .rack-tile').forEach(tile => tile.remove()); const rulesPanel=$('rulesPanel'); if(rulesPanel)rulesPanel.hidden=true; hideRulesInfo(); $('setup').hidden=false; $('room').hidden=true; $('roomName').value=''; document.querySelector('main').classList.remove('game-room-active'); updatePageTitle(); setError('', false); setError('', true); loadRooms(); }
+function stopPolling() { sessionRun++; $('startRulesDialog')?.close(); if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } }
+function showLanding() { if ($('playerOrderDialog')?.open) $('playerOrderDialog').close(); clearTileSelection(); placedTiles=[]; rackTiles=[]; setMoveMessage(''); document.querySelectorAll('#result .board-cell .rack-tile').forEach(tile => tile.remove()); const rulesPanel=$('rulesPanel'); if(rulesPanel)rulesPanel.hidden=true; hideRulesInfo(); $('setup').hidden=false; $('room').hidden=true; $('roomName').value=''; document.querySelector('main').classList.remove('game-room-active'); updatePageNavigation(); setError('', false); setError('', true); loadRooms(); }
 function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (run !== sessionRun) return;
   if (error.status === 401 || error.status === 410) { stopPolling(); session=null; showLanding(); }
@@ -1755,25 +1803,65 @@ async function selectGame(event) {
     if (session) updateGameSelection(session.state);
   }
 }
+function updateStartRoundButton(state) {
+  $('startRound').disabled = state?.gameStatus !== 'waiting' || startRoundRun === sessionRun || rulesSaveRun === sessionRun;
+}
+function confirmStartRules() {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'startRulesDialog';
+  dialog.className = 'start-rules-dialog';
+  dialog.setAttribute('aria-labelledby', 'startRulesTitle');
+  dialog.setAttribute('aria-describedby', 'startRulesDescription');
+  dialog.innerHTML = `
+    <h2 id="startRulesTitle">${uiText('Offene Regeländerungen', 'Unapplied rule changes')}</h2>
+    <p id="startRulesDescription">${uiText('Möchtest du die Änderungen vor dem Start übernehmen?', 'Apply your changes before starting?')}</p>
+    <form method="dialog">
+      <button value="apply">${uiText('Übernehmen und starten', 'Apply and start')}</button>
+      <button value="saved">${uiText('Mit gespeicherten Regeln starten', 'Start with saved rules')}</button>
+      <button value="cancel" autofocus>${uiText('Abbrechen', 'Cancel')}</button>
+    </form>`;
+  document.body.append(dialog);
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      resolve(dialog.returnValue);
+    }, {once:true});
+    dialog.showModal();
+  });
+}
 async function startRound() {
-  if (!session) return;
+  if (!session || $('startRound').disabled) return;
   const current = session;
   const run = sessionRun;
-  const button = $('startRound');
-  if (button) button.disabled = true;
+  const canStart = () => run === sessionRun && session && session.state.gameId === current.state.gameId &&
+    session.state.gameStatus === 'waiting' && canConfigureGame(session.state);
+  if (!canStart()) return;
+  startRoundRun = run;
+  updateStartRoundButton(current.state);
   try {
-    const state = await call(`/api/rooms/${current.roomCode}/start`, {method:'POST'}, current);
+    if (hasUnappliedRules(current.state)) {
+      const choice = await confirmStartRules();
+      if (!canStart() || (choice !== 'apply' && choice !== 'saved')) return;
+      if (choice === 'apply') {
+        $('rulesPanel').hidden = false;
+        updateRulesToggleLabel();
+        if (!await applyRulesCode() || !canStart()) return;
+      }
+    }
+    const state = await call(`/api/rooms/${current.roomCode}/start`, {method:'POST'}, session);
     await applyRoomState(state, run);
     if (run === sessionRun) setError('', true);
   } catch (error) {
     if (run !== sessionRun) return;
-    if (button) button.disabled = session?.state?.gameStatus !== 'waiting';
     if (current.state.gameKey === 'dice' && error.message === 'game_not_ready') {
       setError(uiText('Der Dice-Partiestart ist auf dem verbundenen Server noch nicht verfügbar.',
         'Starting Scrabble Dice is not available on the connected server yet.'), true);
       return;
     }
     fail(error, run);
+  } finally {
+    if (startRoundRun === run) startRoundRun = null;
+    if (run === sessionRun) updateStartRoundButton(session?.state);
   }
 }
 async function endGame() {

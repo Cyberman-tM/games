@@ -36,7 +36,8 @@
           <li><strong>Neu würfeln:</strong> Wähle einen eigenen Trefoil-Würfel aus und klicke <strong>Neu würfeln</strong>. Der Würfel bleibt auf seinem Platz.</li>
         </ul>
       </section>
-      <p><a href="index.html">Zur Startseite</a></p>
+      <p data-guide-home><a href="index.html">Zur Startseite</a></p>
+      <p data-guide-room hidden>Wechsle zurück zum Spiel-Tab, um weiterzuspielen.</p>
     </div>
     <div id="guide-en" lang="en" hidden>
       <header><h1>How to play</h1></header>
@@ -65,10 +66,14 @@
           <li><strong>Reroll:</strong> Select one of your trefoil dice and click <strong>Reroll die</strong>. The die stays in place.</li>
         </ul>
       </section>
-      <p><a href="index.html">Back to home</a></p>
+      <p data-guide-home><a href="index.html">Back to home</a></p>
+      <p data-guide-room hidden>Switch back to the game tab to keep playing.</p>
     </div>
   </main>
   <script>
+    const fromRoom = new URLSearchParams(location.search).get('from') === 'room';
+    for (const link of document.querySelectorAll('[data-guide-home]')) link.hidden = fromRoom;
+    for (const hint of document.querySelectorAll('[data-guide-room]')) hint.hidden = !fromRoom;
     if (localStorage.getItem('klingon-ui-language') === 'en') {
       document.documentElement.lang = 'en';
       document.title = 'How to play – Klingon Games';
