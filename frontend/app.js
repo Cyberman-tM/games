@@ -1144,14 +1144,8 @@ function ensureLeaderActions() {
 }
 function ensureRoomControls() {
   const stage = document.querySelector('.game-stage');
-  if (stage && !$('scrabbleStatus')) {
-    const status = document.createElement('div');
-    status.id = 'scrabbleStatus';
-    status.className = 'scrabble-status';
-    status.hidden = true;
-    status.innerHTML = '<div id="turnInfo"></div><div id="scoreTargetInfo" hidden></div>';
-    $('result').after(status);
-  }
+  if (stage && !$('turnInfo')) { const info = document.createElement('div'); info.id = 'turnInfo'; info.className = 'room-shoulder-info'; info.hidden = true; stage.append(info); }
+  if (stage && !$('gameInfo')) { const info = document.createElement('div'); info.id = 'gameInfo'; info.className = 'room-shoulder-info'; info.hidden = true; stage.append(info); }
   if (stage && !$('initialHandNotice')) {
     const notice = document.createElement('p');
     notice.id = 'initialHandNotice';
@@ -1194,31 +1188,17 @@ async function applyRoomState(next, run) {
 function renderRoomInfo(state) {
   ensureRoomControls();
   renderInitialHandNotice(state);
-  if (roomClockTimer) clearInterval(roomClockTimer);
-  roomClockTimer = null;
-  const status = $('scrabbleStatus');
-  if (!status) return;
-  status.hidden = state.gameKey === 'dice';
-  if (status.hidden) return;
-  const turnInfo = $('turnInfo');
-  const scoreTarget = $('scoreTargetInfo');
-  const active = state.gameStatus === 'active';
+  const visible = state?.gameKey !== 'dice';
+  const left = $('turnInfo'); const right = $('gameInfo');
+  if (!left || !right) return;
+  left.hidden = right.hidden = !visible;
+  if (!visible) { if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } return; }
+  const players = state.participants?.filter(item => item.role === 'player') || [];
+  const current = players.find(item => item.id === state.currentTurnParticipantId);
+  const en=document.documentElement.lang==='en';
   const ended = state.gameStatus === 'ended';
   const endEvent = ended ? state.history?.findLast(item => item.type === 'game_end') : null;
-  const player = state.participants?.find(item => item.role === 'player' && item.id === state.currentTurnParticipantId);
-  const turnHeading = ended
-    ? `<strong>${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
-    : active
-      ? `${uiText('Am Zug', 'Current turn')} <strong>${escapeHtml(player?.displayName || uiText('noch niemand', 'nobody yet'))}</strong>`
-      : uiText('Runde noch nicht gestartet', 'Round has not started');
-  scoreTarget.hidden = !(state.scoreTargetPoints > 0);
-  if (!scoreTarget.hidden) {
-    const points = state.scoreTargetPoints.toLocaleString(document.documentElement.lang);
-    scoreTarget.innerHTML = `${uiText('Punkteziel', 'Score target')} <strong>${points}</strong>`;
-  }
-  const timeLimit = state.turnTimeLimitSeconds > 0
-    ? `${Math.floor(state.turnTimeLimitSeconds / 60)} min`
-    : uiText('unbegrenzt', 'unlimited');
+  const name = current?.displayName || (state.gameStatus === 'active' ? (en?'nobody yet':'noch niemand') : (en?'Round has not started':'Runde noch nicht gestartet'));
   const render = () => {
     const deadline = state.turnDeadline ? new Date(state.turnDeadline).getTime() : 0;
     const remaining = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
@@ -1229,16 +1209,17 @@ function renderRoomInfo(state) {
       const run = sessionRun;
       call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => applyRoomState(next, run)).catch(() => {});
     }
-    const countdown = active && deadline ? ` · <strong>${formatDuration(remaining)}</strong> ${uiText('übrig', 'left')}` : '';
+    const timer = state.turnTimeLimitSeconds > 0 && deadline ? `<strong>${formatDuration(remaining)}</strong>` : (en?'no limit':'kein Limit');
+    left.innerHTML = ended
+      ? `<strong>${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
+      : `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><strong>${escapeHtml(name)}</strong><span>${timer}</span>`;
     const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
-    const elapsed = state.startedAt
-      ? `<span>${uiText('Spielzeit', 'Game time')} <strong>${formatDuration((time - new Date(state.startedAt).getTime()) / 1000)}</strong></span>`
-      : '';
-    turnInfo.innerHTML = `<div>${turnHeading}</div>
-      <div class="scrabble-times"><span>${uiText('Zugzeit', 'Turn time')} ${timeLimit}${countdown}</span>${elapsed}</div>`;
+    const started = state.startedAt ? Math.max(0, Math.floor((time - new Date(state.startedAt).getTime()) / 1000)) : 0;
+    right.innerHTML = `<span class="room-info-label">${en?'Game information':'Spielinformation'}</span><span>${en?'Game time':'Spielzeit'} <strong>${formatDuration(started)}</strong></span><span>${en?'Turn time':'Zugzeit'}: ${state.turnTimeLimitSeconds > 0 ? `${Math.floor(state.turnTimeLimitSeconds / 60)} min.` : (en?'unlimited':'unbegrenzt')}</span>`;
   };
   render();
-  if (active) roomClockTimer = setInterval(render, 1000);
+  if (roomClockTimer) clearInterval(roomClockTimer);
+  roomClockTimer = ended ? null : setInterval(render, 1000);
 }
 function renderInitialHandNotice(state) {
   const notice = $('initialHandNotice');
