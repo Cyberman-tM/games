@@ -70,7 +70,9 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
 
 ## Aktueller LandingPage- und Avatar-Stand
 
-- Beitreten und Erstellen haben eigene Bereiche unter dem gemeinsamen Profil.
+- Erstellen und Beitreten haben eigene Bereiche unter dem gemeinsamen Profil.
+  Erstellen steht links, Beitreten rechts. Bei schmalen Ansichten steht
+  Erstellen oberhalb von Beitreten.
   Offene Räume bieten **Als Spieler beitreten** und **Zuschauen** an.
   Beim Beitritt per Name oder Code wird die Rolle am Eingabefeld gewählt.
 - **Raum erstellen** legt mit leerem Namen einen Raum mit automatisch

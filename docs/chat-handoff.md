@@ -58,8 +58,8 @@ Wert bleibt beim Bearbeiten eines anderen Felds erhalten.
   Die Wiederaufnahme nach einem Neuladen ist bewusst zurückgestellt.
   [Verbindungsabbruch](game-rules.md#verbindungsabbruch)
 - Die Landing Page schlägt Initialen aus dem Spielernamen vor. Unter dem
-  Profil stehen Beitreten und Erstellen nebeneinander oder auf schmalen
-  Ansichten untereinander. Bei offenen Räumen stehen **Als Spieler
+  Profil steht Erstellen links und Beitreten rechts. Auf schmalen
+  Ansichten steht Erstellen oberhalb von Beitreten. Bei offenen Räumen stehen **Als Spieler
   beitreten** und **Zuschauen** direkt am Raum. Die Änderungshistorie
   steht unter beiden Bereichen.
   [Änderungshistorie und lokale Vorschau](../README.md#änderungshistorie)

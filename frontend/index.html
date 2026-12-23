@@ -7,16 +7,6 @@
 </div>
 <p id="landingError" class="error landing-error" role="alert"></p>
 <div class="landing-room-actions">
-  <section class="card landing-room-panel" aria-labelledby="joinRoomHeading">
-    <h2 id="joinRoomHeading">Bestehendem Raum beitreten</h2>
-    <div class="toolbar"><span id="roomCount"></span><button id="refreshRooms" class="room-secondary-action" type="button">Aktualisieren</button></div>
-    <ul id="roomList" class="room-list"><li class="empty">Räume werden geladen …</li></ul>
-    <form id="joinRoomForm" class="join-room-form">
-      <label>Raumcode oder Name <input id="joinRoomCode" maxlength="60" placeholder="z. B. 75QBA5" required></label>
-      <label>Rolle <select id="joinRoomRole"><option value="player">Spieler</option><option value="spectator">Zuschauer</option></select></label>
-      <button id="joinRoomButton" type="submit">Beitreten</button>
-    </form>
-  </section>
   <section class="card landing-room-panel" aria-labelledby="createRoomHeading">
     <h2 id="createRoomHeading">Neuen Raum erstellen</h2>
     <form id="createRoomForm">
@@ -25,6 +15,16 @@
         <label>Regelcode <input id="rulesCode" maxlength="9" pattern="[A-Za-z0-9_\-]{9}" placeholder="AAAAAEAAQ" autocapitalize="none" spellcheck="false"></label>
         <button id="createRoomButton" type="submit">Raum erstellen</button>
       </div>
+    </form>
+  </section>
+  <section class="card landing-room-panel" aria-labelledby="joinRoomHeading">
+    <h2 id="joinRoomHeading">Bestehendem Raum beitreten</h2>
+    <div class="toolbar"><span id="roomCount"></span><button id="refreshRooms" class="room-secondary-action" type="button">Aktualisieren</button></div>
+    <ul id="roomList" class="room-list"><li class="empty">Räume werden geladen …</li></ul>
+    <form id="joinRoomForm" class="join-room-form">
+      <label>Raumcode oder Name <input id="joinRoomCode" maxlength="60" placeholder="z. B. 75QBA5" required></label>
+      <label>Rolle <select id="joinRoomRole"><option value="player">Spieler</option><option value="spectator">Zuschauer</option></select></label>
+      <button id="joinRoomButton" type="submit">Beitreten</button>
     </form>
   </section>
 </div>
