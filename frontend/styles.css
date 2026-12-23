@@ -437,7 +437,8 @@ main:has(> #setup:not([hidden])) > header,
 .participant-spoken-language { font-size: .82rem; line-height: 1.2; }
 .participant-spoken-language .language-flag { width: 1.15rem; height: auto; vertical-align: middle; }
 .participant-player-status .current-turn-badge { margin: 0; }
-.participant-player-summary > .participant-name { font-weight: 600; line-height: 1.15; }
+.participant-player-summary > .participant-name { font-weight: 600; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+.participant-player-meta .participant-points { margin-top: 0; flex-wrap: wrap; white-space: normal; }
 .participant-player .participant-popup { margin-left: 0; }
 .participant-popup-details strong, .participant-popup-details .leader-transfer { overflow-wrap: anywhere; }
 .participant-system-badge { padding: .08rem .3rem; border: 1px solid var(--line); border-radius: .25rem; color: var(--gold); font-size: .72rem; }

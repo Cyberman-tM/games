@@ -79,9 +79,10 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
   erzeugtem Namen an. Der Regelcode ist optional.
 - „Profildaten in diesem Browser merken“ speichert das Profil im Browser. Beim erfolgreichen Import eines Managed Avatars wird die Option automatisch aktiviert und das übernommene Profil direkt gespeichert. Der Raumzugang wird nur für die laufende Sitzung gehalten.
 - Avatar-Typen sind: kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.
-- In der Spielerliste stehen Status und Kommunikationssprache mit Flagge
-  neben dem Avatar. Der Name hat darunter eine eigene Zeile, die Punkte
-  stehen in der folgenden Zeile.
+- In der Spielerliste steht der Name zuerst über die volle Breite und darf
+  bei langen Namen umbrechen. Darunter stehen Status, Kommunikationssprache
+  mit Flagge und Punkte in einer gemeinsamen Textspalte. Links davon ist
+  der Avatar vertikal zentriert; ohne Avatar bleibt derselbe Platz frei.
 - Für Initialen stehen die Systemschrift, Lexend und pIqaD zur Auswahl. Das Eingabefeld erlaubt bis zu zwölf Zeichen. Bei pIqaD prüft das Frontend vor dem Raumbeitritt, dass die Eingabe aus einem bis drei gültigen klingonischen Zeichen besteht. `ch`, `gh`, `ng` und `tlh` zählen jeweils als ein Zeichen.
 - Beim Initialen-Avatar schlägt die LandingPage die Anfangszeichen des
   Spielernamens vor, zum Beispiel `M` für „Mara“ und `ML` für „Mara Lehmann“.

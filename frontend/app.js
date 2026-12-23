@@ -909,8 +909,9 @@ function participantMarkup(p, scoreTarget) {
   const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
   const offline = p.departed || !p.online ? offlinePlayerMarkup() : '';
   const nameLine = `<span class="participant-name" title="${name}">${name}</span>`;
+  // Keep the player name full-width; reserve the avatar column only for metadata.
   const summary = p.role === 'player'
-    ? `<span class="participant-summary-content participant-player-summary"><span class="participant-player-status">${avatarSlot}<span class="participant-player-meta"><span class="participant-turn-status">${offline}</span>${spokenLanguage}</span></span>${nameLine}${points}</span>`
+    ? `<span class="participant-summary-content participant-player-summary">${nameLine}<span class="participant-player-status">${avatarSlot}<span class="participant-player-meta"><span class="participant-turn-status">${offline}</span>${spokenLanguage}${points}</span></span></span>`
     : `<span class="participant-summary-content">${avatarSlot}<span class="participant-summary-text"><span class="participant-first-line">${nameLine}${systemBadge}${language}${offline}</span></span></span>`;
   const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${name}</strong>${profileDetails}${transfer}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details"><summary>${summary}</summary>${popup}</details></li>`;

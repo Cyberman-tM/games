@@ -82,6 +82,12 @@ Für normales Scrabble gilt:
   Brett und Punktestand kommen aus der vollständigen Historie. Der Export
   enthält die gebildeten Wörter und den gespeicherten Zugwert.
 
+- Die Spielerübersicht zeigt den Namen zuerst über die volle Breite mit
+  möglichem Zeilenumbruch. Darunter stehen Status, Sprache und Punkte
+  bündig neben dem vertikal zentrierten Avatar. Auch ohne Avatar bleibt
+  dessen Platz frei. Zuschauer und Profildetails bleiben unverändert.
+  Ein Browsertest dieser Layoutänderung steht noch aus.
+
 ## Umsetzung und Prüfung
 
 - [Scrabble Dice](scrabble-dice.md) dokumentiert den Spieltypwechsel,
