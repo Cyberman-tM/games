@@ -112,6 +112,20 @@ public static class RuleCode
         _ => null
     };
 
+    public static int? TotalTimeLimitMinutes(RuleOptions options, int? customMinutes) => options.TotalTimeProfile switch
+    {
+        1 => 15, 2 => 30, 3 => 60, 4 => 90, 5 => 120, 6 => 180,
+        7 => customMinutes,
+        _ => null
+    };
+
+    public static int? RoundLimit(RuleOptions options, int? customRounds) => options.RoundCountProfile switch
+    {
+        1 => 5, 2 => 10, 3 => 15, 4 => 20, 5 => 30,
+        6 => customRounds,
+        _ => null
+    };
+
     private static int Checksum(int gameId, int schemaVersion, long payload)
     {
         var value = payload ^ (payload >> 8) ^ (payload >> 16) ^ (payload >> 24) ^ (payload >> 32) ^ (gameId * 0x5D) ^ (schemaVersion * 0xA7);

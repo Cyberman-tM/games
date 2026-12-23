@@ -45,9 +45,8 @@ Standardcode `AAAAAAAFc`.
 | 28 | 1 Bit | Passrunde beendet die Partie |
 | 29–41 | 13 Bit | Für spätere Regeln reserviert |
 
-Brettmultiplikatoren, Gesamtzeit und Rundenzahl sind als Profile vorbereitet. Der Regelbildschirm
-speichert diese Auswahlen im Code. Die Spielwirkung und die dafür nötigen
-freien Werte stehen noch aus.
+Der Regelbildschirm speichert das Brettmultiplikator-Profil im Code.
+Die Spielwirkung der Multiplikatoren steht noch aus.
 
 Bei Bit `8 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
 liegen. Weitere waagerechte und senkrechte Wörter, die dabei entstehen,
@@ -115,7 +114,9 @@ dieses Profil eine Minute. Beim Kopieren des Regelcodes wird das Profil
 | 6 | 180 Minuten |
 | 7 | Freier Wert aus dem Raum |
 
-Für Profil `7` ist ein separater Minutenwert pro Raum vorgesehen.
+Die Gesamtzeit läuft ab Partiestart. Bei Ablauf endet die Partie mit
+dem erreichten Punktestand. Für Profil `7` speichert der Raum
+einen freien Wert von 1 bis 1440 Minuten separat vom Regelcode.
 
 ### Punktezielprofil
 
@@ -146,11 +147,19 @@ der festgelegten Reihenfolge.
 | Wert | Bedeutung |
 | ---: | --- |
 | 0 | Keine Begrenzung |
-| 1–5 | Vordefinierte Rundenzahlen, noch festzulegen |
+| 1 | 5 Runden |
+| 2 | 10 Runden |
+| 3 | 15 Runden |
+| 4 | 20 Runden |
+| 5 | 30 Runden |
 | 6 | Freie Rundenzahl aus dem Raum |
 | 7 | Reserviert |
 
-Für Profil `6` ist eine Rundenzahl des Spielleiters pro Raum vorgesehen.
+Für Profil `6` speichert der Raum eine positive ganze Rundenzahl
+separat vom Regelcode. Wortzug, Pass und abgelaufene Zugzeit zählen
+jeweils als Zug. Verlässt der letzte Spieler der Zugfolge den Raum
+während seines Zugs, ist die Runde ebenfalls abgeschlossen, sofern
+noch Spieler im Raum sind.
 
 ### Passrunde
 

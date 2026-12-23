@@ -201,9 +201,8 @@ Partiedaten unterschiedlich darstellen.
 ## Mögliche Reihenfolge
 
 1. Raum- und Rejoin-Verhalten stabilisieren.
-2. Regelprofile für das automatische Spielende anbinden.
-3. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
-4. Rollenwechsel und vollständige Spielaufzeichnung ergänzen.
-5. Responsive und barrierearme Darstellung ausbauen.
-6. Animationen und Sounds hinzufügen.
-7. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.
+2. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
+3. Rollenwechsel und vollständige Spielaufzeichnung ergänzen.
+4. Responsive und barrierearme Darstellung ausbauen.
+5. Animationen und Sounds hinzufügen.
+6. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.

@@ -121,7 +121,7 @@ Daten im Arbeitsspeicher.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start einen `rulesCode` für den gewählten Spieltyp und optional `turnTimeLimitMinutes`. Für Scrabble-Punktezielprofil `6` ist außerdem `scoreTargetPoints` erforderlich. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start den `rulesCode` und die zum Profil gehörenden freien Werte. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/player-order` | Der Spielführer speichert vor dem Start oder nach Partieende die Zugreihenfolge mit `{ gameId, playerIds }`. `playerIds` enthält jede aktuelle Spielerkennung genau einmal. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
@@ -131,7 +131,7 @@ Daten im Arbeitsspeicher.
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet eine aktive Scrabble-Partie. Für aktives Scrabble Dice antwortet der Server mit `409 dice_must_be_used`. |
 
 Eine Folgepartie erhält eine neue `gameId` und frische Hände.
-Spieltyp, Regelcode, Zugzeitlimit, Punkteziel, Spielerreihenfolge, Teilnehmer, Sitzungen und Chat bleiben
+Spieltyp, Regelcode, Limits, Spielerreihenfolge, Teilnehmer, Sitzungen und Chat bleiben
 erhalten. Brett, Punkte, Starterentwurf und sichtbare Partiehistorie
 beginnen leer. Vor dem Partieende antwortet `/rematch` mit
 `409 game_not_ended`. Eine veraltete Partiekennung ergibt
@@ -141,6 +141,19 @@ beginnen leer. Vor dem Partieende antwortet `/rematch` mit
 oder `null`. Für Profil `6` speichert der Server einen ganzzahligen Wert
 von 1 bis 2147483647 separat vom Regelcode. Fehlt bei diesem Profil die
 Punktzahl, antworten `/rules` und `/start` mit `400 score_target_required`.
+
+Für Gesamtzeitprofil `7` erwartet `/rules` `totalTimeLimitMinutes`
+(1 bis 1440), für Rundenprofil `6` `roundLimit` (1 bis 2147483647).
+Die Werte sind ganze Zahlen und werden separat vom Regelcode gespeichert.
+Fehlt ein erforderlicher Wert, antworten `/rules` und `/start` mit
+`400 game_limit_required`. Der Raumzustand liefert die wirksamen Limits
+als `totalTimeLimitSeconds` und `roundLimit` oder jeweils `null`.
+`scrabbleRound` beginnt beim Partiestart bei 1. Beim Erreichen des
+Rundenlimits speichert der Server `game_end` mit `round_limit_reached`.
+Bei einer abschließenden Passrunde endet die Partie vor einer Neuverteilung.
+Bei Ablauf der Gesamtzeit ab `startedAt` lautet der Grund
+`total_time_expired`. Die Prüfung erfolgt serverseitig beim
+Zustandsabruf, Heartbeat und vor einem Zug.
 
 Der Raumzustand enthält nach Partieende `finalStandings` und das
 Ereignis `game_end` dieselbe Rangliste in `data.standings`. Sie enthält
@@ -268,6 +281,7 @@ einem Wortzug leer bleibt. Bei aktiver Handauffüllung wird zuerst
 aus dem Vorrat nachgezogen. Erreicht oder überschreitet die Gesamtpunktzahl
 des Spielers das Punkteziel, lautet der Grund `score_target_reached`.
 Dieser Grund hat Vorrang, falls beim selben Wortzug die Hand leer wird.
+Beide Gründe haben Vorrang vor einem gleichzeitig erreichten Rundenlimit.
 Wortzug und Spielende erhöhen die Raumversion zusammen einmal. Bei Spielende ist
 `gameStatus` gleich `ended`. `currentTurnParticipantId` und `turnDeadline`
 sind dann `null`.

@@ -1,19 +1,19 @@
 # Einstieg für einen neuen Chat
 
-## Letzter veröffentlichter Stand
+## Veröffentlichung und Abnahme
 
-`main` enthält den Commit `cb8a880` mit dem Stand nach dem ersten Test
-mit einem Mitspieler. Für diesen Commit sind
-[GitHub Pages](https://github.com/Cyberman-tM/games/actions/runs/50887528950)
-und [Azure Functions](https://github.com/Cyberman-tM/games/actions/runs/50887528639)
-erfolgreich durchgelaufen. Der formale Mehrbrowser-Abnahmetest gegen Azure
-steht noch aus. Es ist keine nächste Implementierungsaufgabe festgelegt.
+Der Git-Stand liegt auf `origin/main`. Den Veröffentlichungsstand zeigen
+die [Deployments für GitHub Pages und Azure Functions](https://github.com/Cyberman-tM/games/actions).
+Der formale Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
+Es ist keine nächste Implementierungsaufgabe festgelegt.
 
 ## Wo der aktuelle Stand steht
 
 - [Arbeitsanweisungen](../AGENTS.md) gelten für Änderungen und Git.
 - [Scrabble-Regeln](scrabble-rules.md) und [Scrabble Dice](scrabble-dice.md)
   beschreiben den jeweiligen Spieltyp.
+- Die Spielanleitung im Footer dokumentiert Maus und Tastatur. Aus dem
+  Spielraum öffnet sie einen separaten Tab, damit die Sitzung offen bleibt.
 - [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie)
   beschreibt das gemeinsame Ergebnisfenster und den Neustart.
 - [Spieler-Reihenfolge](game-rules.md#spieler-reihenfolge) beschreibt
@@ -41,6 +41,8 @@ Wert bleibt beim Bearbeiten eines anderen Felds erhalten.
 - Alle Teilnehmer können die Regel-Dropdowns öffnen. Änderungen sind dem
   Spielführer vorbehalten. Er legt auch die Zugreihenfolge fest und kann
   eine Revanche in der Spielführung oder im Ergebnisfenster starten.
+  Bei offenen Regeländerungen fragt **Starten**, ob der Spielführer sie
+  übernehmen, mit den gespeicherten Regeln starten oder abbrechen will.
 - Bestätigtes Verlassen entfernt den Spieler aus der Zugfolge. Gelegte
   Steine oder Würfel und erzielte Punkte bleiben erhalten. Die Rangliste
   zeigt ausgeschiedene Spieler als offline.
@@ -81,8 +83,7 @@ Für normales Scrabble gilt:
   Nach jedem Durchlauf bleiben gelegte Würfel auf dem Brett und der
   Server verteilt nur die übrigen normalen Würfel. Ablage, Zugmeldung
   und Zugschaltflächen liegen wie bei Scrabble unter dem Brett. Würfel
-  und Zugmeldung verwenden Lexend. Wer passt, behält in beiden
-  Spieltypen die Hand und bekommt keinen Nachschub. Bei Dice gilt das
+  und Zugmeldung verwenden Lexend. Wer bei Dice passt, behält die Hand
   auch beim Rundenwechsel. Der Vorratszähler oberhalb des Bretts zeigt
   die freien normalen Würfel. Beide Farben der 91 Rauten sind
   belegbar. Der Bretthintergrund läuft zwischen den Rauten durch.
@@ -99,21 +100,23 @@ Für normales Scrabble gilt:
 - Die Rangliste steht bei Partieende in `finalStandings` und in
   `game_end.data.standings`. Das Frontend zeigt sie im verschiebbaren
   Ergebnisfenster. `POST /rematch` startet für den Spielführer eine
-  neue Partie mit derselben Variante, demselben Regelcode und
-  demselben individuellen Zugzeitlimit.
+  neue Partie mit derselben Variante, demselben Regelcode und denselben
+  Limitwerten.
 - Einstiegspunkte für Codeänderungen sind
   [Frontend](../frontend/app.js), [Azure-API](../api/GameFunctions.cs),
   [Regelcode](../api/RuleCode.cs) und [lokaler Server](../local-dev/server.mjs).
-- Bei normalem Scrabble sind Gesamtzeit, Rundenzahl
-  und Brettmultiplikatoren im Regelcode vorbereitet. Ihre Spielwirkung
-  steht noch aus. Aktive
-  Zeitregel ist die Zugzeit. Die Partie kann manuell enden und endet
+- Bei normalem Scrabble gilt das Zugzeitlimit für den aktuellen Zug,
+  das Gesamtzeitlimit für die Partie ab dem Start und das Rundenlimit
+  bis zum Ende der letzten vollständigen Runde. Die Spielwirkung
+  der vorbereiteten Brettmultiplikatoren steht aus.
+  Die Partie kann manuell enden und endet
   automatisch, wenn ein Wortzug das Punkteziel erreicht oder wenn nach
   dem Wortzug und möglichem Auffüllen keine Steine auf der Hand des Spielers
-  bleiben. Für ein freies Punkteziel speichert der Raum die Punktzahl
-  separat vom Regelcode. Passen alle Spieler
-  nacheinander, verteilt der Server die Handsteine mit dem Vorrat neu.
-  Mit gesetztem Bit `28` endet die Partie nach dieser Passfolge.
+  bleiben. Die Schulteranzeigen zeigen Zug und Restzeit links und
+  verstrichene Spielzeit samt Gesamtzeitlimit rechts. Die Brettmitte
+  zeigt die Runde, die Spielerliste bei aktivem Punkteziel den Fortschritt.
+  Die [Scrabble-Regeln](scrabble-rules.md#beschlossene-oder-vorbereitete-spielenden)
+  beschreiben die Endbedingungen und die Passrunde.
 - Lokal wurden unter anderem Wertungsprofile, Spieler- und Zuschauerbeitritt,
   Anschlussregeln, Engpass, Brettstand nach mehr als 200 Ereignissen sowie
   Sprachwechsel und CSV geprüft. Der lokale REST-Test für das automatische
@@ -131,6 +134,9 @@ Für normales Scrabble gilt:
   erfolgreich. Der lokale REST-Test prüfte für beide Spiele die gesetzte
   Reihenfolge, den Start, den Austritt und den Zugwechsel sowie bei
   Scrabble die Rangliste und Revanche.
+  Lokale Tests für die neuen Limits prüfen Wortzug, Pass, abgelaufene
+  Zugzeit, Austritt, Ende bei Gesamtzeitablauf und die Übernahme der
+  Limits bei einer Revanche.
 - Jeder Push auf `main` startet das Azure-Deployment und GitHub Pages.
   Der Pages-Workflow erzeugt die Änderungshistorie der LandingPage aus
   GitHub-Push-Zeitpunkten und den Titeln der enthaltenen Commits. Den

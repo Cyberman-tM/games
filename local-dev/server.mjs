@@ -58,6 +58,17 @@ const turnTimeSecondsForRules = (rulesCode, customMinutes) => {
   return (turnTimeProfiles[profile] ?? Math.max(1, customMinutes)) * 60;
 };
 const turnTimeLimitSeconds = room => turnTimeSecondsForRules(room.rulesCode, (room.turnTimeLimitSeconds || 0) / 60);
+const totalTimeProfiles = [null, 15, 30, 60, 90, 120, 180];
+const roundProfiles = [null, 5, 10, 15, 20, 30];
+const totalTimeLimitSeconds = room => {
+  const {totalTimeProfile} = ruleOptions(room.rulesCode);
+  const minutes = totalTimeProfile === 7 ? room.customTotalTimeLimitMinutes : totalTimeProfiles[totalTimeProfile];
+  return minutes == null ? null : minutes * 60;
+};
+const roundLimit = room => {
+  const {roundCountProfile} = ruleOptions(room.rulesCode);
+  return (roundCountProfile === 6 ? room.customRoundLimit : roundProfiles[roundCountProfile]) ?? null;
+};
 const setTurnDeadline = room => { const limit = turnTimeLimitSeconds(room); room.turnDeadline = limit > 0 && room.currentTurnParticipantId ? now() + limit * 1000 : null; };
 const finishGame = (room, player, reason) => {
   const scores = wordScores(room.history.slice(room.gameHistoryStart));
@@ -72,21 +83,39 @@ const finishGame = (room, player, reason) => {
   room.turnDeadline = null;
   room.history.push({
     sequence: room.history.length + 1, type: 'game_end', gameKey: room.gameKey || 'scrabble',
-    gameId: room.gameId || 'temporary', actorId: player.id, displayName: player.profile.name,
+    gameId: room.gameId || 'temporary', actorId: player?.id ?? null, displayName: player?.profile.name ?? null,
     createdAt: new Date().toISOString(), data: {reason,standings}
   });
 };
+function advanceScrabbleTurn(room, nextPlayerId, completedRound, player) {
+  if (completedRound) {
+    const limit = roundLimit(room);
+    if (limit !== null && room.scrabbleRound >= limit) {
+      finishGame(room, player, 'round_limit_reached');
+      return;
+    }
+    room.scrabbleRound++;
+  }
+  room.currentTurnParticipantId = nextPlayerId;
+  setTurnDeadline(room);
+}
 const expireTurn = room => {
+  if (room.gameStatus !== 'active') return false;
+  const total = totalTimeLimitSeconds(room);
+  if (room.gameKey === 'scrabble' && total !== null && room.startedAt != null && now() >= room.startedAt + total * 1000) {
+    finishGame(room, null, 'total_time_expired');
+    room.version++;
+    return true;
+  }
   const deadline = Number(room.turnDeadline || 0);
   if (!deadline || deadline > now() || !room.currentTurnParticipantId || !turnTimeLimitSeconds(room)) return false;
   const players = playersInTurnOrder(room);
   const currentIndex = players.findIndex(player => player.id === room.currentTurnParticipantId);
   if (currentIndex < 0 || !players.length) return false;
   const current = players[currentIndex];
-  room.currentTurnParticipantId = players[(currentIndex + 1) % players.length]?.id || '';
   room.scrabblePassedIds?.clear();
-  setTurnDeadline(room);
   room.history.push({sequence:room.history.length+1,type:'timeout',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:current.id,displayName:current.profile.name,createdAt:new Date().toISOString(),data:{reason:'time_expired',skippedParticipantId:current.id,timeLimitSeconds:turnTimeLimitSeconds(room)}});
+  advanceScrabbleTurn(room, players[(currentIndex + 1) % players.length].id, currentIndex === players.length - 1, current);
   room.version++;
   return true;
 };
@@ -271,7 +300,7 @@ function resetGame(room) {
     gameId:crypto.randomUUID(), gameHistoryStart:room.history.length, turnDeadline:null, startedAt:null,
     currentTurnParticipantId:null, lastRoll:null, lastRoller:null, starter:null, starterDieParticipantId:null,
     bag:null, initialHandShortage:null, diceRound:null, diceTurn:null, diceOrder:null, diceHands:null, diceUsedIds:null,
-    finalStandings:null, dicePassedIds:null, scrabblePassedIds:null, scrabbleRedealSequence:null
+    finalStandings:null, dicePassedIds:null, scrabblePassedIds:null, scrabbleRedealSequence:null, scrabbleRound:null
   });
   for (const player of playersInJoinOrder(room)) {
     player.hand = [];
@@ -320,6 +349,7 @@ function state(room) {
     roomLifecycle:room.lifecycle, gameStatus:room.gameStatus, gameId:room.gameId, gameKey:room.gameKey,
     rulesCode:room.rulesCode ?? ruleCodeDefault, currentTurnParticipantId:room.currentTurnParticipantId ?? null,
     scoreTargetPoints:scoreTargetPoints(room),
+    totalTimeLimitSeconds:totalTimeLimitSeconds(room), roundLimit:roundLimit(room), scrabbleRound:room.scrabbleRound ?? null,
     turnTimeLimitSeconds:turnTimeLimitSeconds(room), turnDeadline:room.turnDeadline ? new Date(room.turnDeadline).toISOString() : null,
     startedAt:room.startedAt ? new Date(room.startedAt).toISOString() : null,
     remainingTiles, starter:room.starter ?? null,
@@ -433,6 +463,8 @@ const server = http.createServer(async (req,res) => {
         room.rulesCode = gameKey === 'dice' ? diceRuleCode : ruleCodeDefault;
         room.turnTimeLimitSeconds = 0;
         room.customScoreTargetPoints = null;
+        room.customTotalTimeLimitMinutes = null;
+        room.customRoundLimit = null;
         room.version++;
         return json(res,200,state(room));
       }
@@ -445,12 +477,21 @@ const server = http.createServer(async (req,res) => {
         if (!Number.isInteger(requestedLimit) || requestedLimit < 0 || requestedLimit > 60) return error(res,400,'invalid_request');
         const target = b.scoreTargetPoints ?? null;
         if (target !== null && (!Number.isInteger(target) || target <= 0 || target > 2147483647)) return error(res,400,'invalid_request');
+        const totalMinutes = b.totalTimeLimitMinutes ?? null;
+        const rounds = b.roundLimit ?? null;
+        if (totalMinutes !== null && (!Number.isInteger(totalMinutes) || totalMinutes < 1 || totalMinutes > 1440)) return error(res,400,'invalid_request');
+        if (rounds !== null && (!Number.isInteger(rounds) || rounds < 1 || rounds > 2147483647)) return error(res,400,'invalid_request');
         if (!rulesCode || gameKeyForRules(rulesCode) !== room.gameKey) return error(res,400,'invalid_rules_code');
-        const customTarget = ruleOptions(rulesCode).scoreTargetProfile === 6;
+        const options = ruleOptions(rulesCode);
+        const customTarget = options.scoreTargetProfile === 6;
+        if ((options.totalTimeProfile === 7 && totalMinutes === null) || (options.roundCountProfile === 6 && rounds === null))
+          return error(res,400,'game_limit_required');
         if (customTarget && target === null) return error(res,400,'score_target_required');
         room.rulesCode = rulesCode;
         room.turnTimeLimitSeconds = turnTimeSecondsForRules(rulesCode, requestedLimit);
         room.customScoreTargetPoints = customTarget ? target : null;
+        room.customTotalTimeLimitMinutes = options.totalTimeProfile === 7 ? totalMinutes : null;
+        room.customRoundLimit = options.roundCountProfile === 6 ? rounds : null;
         room.version++;
         return json(res,200,state(room));
       }
@@ -470,6 +511,10 @@ const server = http.createServer(async (req,res) => {
         if (dice ? room.rulesCode !== diceRuleCode : !tileSet) return error(res,400,'invalid_rules_code');
         if (!dice && ruleOptions(room.rulesCode).scoreTargetProfile === 6 && scoreTargetPoints(room) === null)
           return error(res,400,'score_target_required');
+        const options = ruleOptions(room.rulesCode);
+        if (!dice && ((options.totalTimeProfile === 7 && totalTimeLimitSeconds(room) === null) ||
+            (options.roundCountProfile === 6 && roundLimit(room) === null)))
+          return error(res,400,'game_limit_required');
         const players = playersInTurnOrder(room);
         if (dice && players.length * 2 > Object.keys(diceSet.dice).length) return error(res,409,'dice_too_many_players');
         if (rematch) resetGame(room);
@@ -480,6 +525,7 @@ const server = http.createServer(async (req,res) => {
           dealDiceRound(room, players.map(player => player.id));
           room.diceTurn = 1;
         } else {
+          room.scrabbleRound = 1;
           room.initialHandShortage = getInitialHandShortage(tileSet, players.length);
           room.scrabblePassedIds = new Set();
           const bag = createBag(tileSet);
@@ -504,6 +550,8 @@ const server = http.createServer(async (req,res) => {
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
         if (room.gameStatus !== 'active') return error(res,409,'game_not_active');
         if (room.gameKey === 'dice') return error(res,409,'dice_must_be_used');
+        expireTurn(room);
+        if (room.gameStatus === 'ended') return json(res,200,state(room));
         finishGame(room, p, 'manual');
         room.version++;
         return json(res,200,state(room));
@@ -553,6 +601,7 @@ const server = http.createServer(async (req,res) => {
         if (!['end_turn','validate_turn'].includes(b?.type) || !payload || typeof payload !== 'object' || Array.isArray(payload))
           return error(res,400,'invalid_request');
         expireTurn(room);
+        if (room.gameStatus !== 'active') return error(res,409,'game_not_active');
         const players = playersInTurnOrder(room);
         let currentIndex = players.findIndex(player => player.id === room.currentTurnParticipantId);
         if (currentIndex < 0 && players.length === 1) currentIndex = 0;
@@ -565,10 +614,12 @@ const server = http.createServer(async (req,res) => {
           if (dice) {
             room.dicePassedIds.add(p.id);
             advanceDiceTurn(room, p.id, players);
+            setTurnDeadline(room);
           } else {
-            room.currentTurnParticipantId = nextPlayerId;
+            advanceScrabbleTurn(room, nextPlayerId, currentIndex === players.length - 1, p);
             room.scrabblePassedIds.add(p.id);
-            if (players.every(player => room.scrabblePassedIds.has(player.id))) {
+            if (room.gameStatus === 'ended') room.scrabblePassedIds.clear();
+            else if (players.every(player => room.scrabblePassedIds.has(player.id))) {
               room.scrabblePassedIds.clear();
               if (ruleOptions(room.rulesCode).allPassEndsGame) {
                 finishGame(room, p, 'all_passed');
@@ -581,7 +632,6 @@ const server = http.createServer(async (req,res) => {
               }
             }
           }
-          setTurnDeadline(room);
           room.version++;
           return json(res,200,state(room));
         }
@@ -658,14 +708,14 @@ const server = http.createServer(async (req,res) => {
         } else if (p.hand.length === 0) {
           finishGame(room, p, 'hand_emptied');
         } else {
-          room.currentTurnParticipantId = nextPlayerId;
-          setTurnDeadline(room);
+          advanceScrabbleTurn(room, nextPlayerId, currentIndex === players.length - 1, p);
         }
         room.version++;
         return json(res,200,state(room));
       }
       if(req.method==='POST'&&parts[3]==='heartbeat'){p.lastSeen=now();expireTurn(room);return json(res,200,heartbeat(room));}
       if (req.method === 'POST' && parts[3] === 'leave') {
+        expireTurn(room);
         const wasLeader = p.id === room.leaderParticipantId;
         const wasTurn = p.id === room.currentTurnParticipantId;
         const order = wasTurn ? playersInTurnOrder(room) : [];
@@ -684,8 +734,9 @@ const server = http.createServer(async (req,res) => {
             finishGame(room, p, 'dice_exhausted');
           } else if (wasTurn) advanceDiceTurn(room, p.id, players);
         } else if (wasTurn && room.gameStatus === 'active') {
-          room.currentTurnParticipantId = order.length > 1 ? order[(order.indexOf(p)+1) % order.length].id : null;
-          setTurnDeadline(room);
+          const index = order.indexOf(p);
+          const next = order.length > 1 ? order[(index+1) % order.length].id : null;
+          advanceScrabbleTurn(room, next, next !== null && index === order.length - 1, p);
         }
         room.version++;
         return json(res,200,{ok:true});

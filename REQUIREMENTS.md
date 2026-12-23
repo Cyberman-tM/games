@@ -26,6 +26,8 @@
   Schaltfläche zum Drehen und eine zum Neuwürfeln eines ausgewählten
   Trefoil-Würfels.
 - Regelbildschirm und kopierbarer neunstelliger Regelcode
+- Einstellbare Zugzeit, Gesamtzeit, Rundenzahl und Punkteziel für Scrabble.
+  Eine Revanche übernimmt die eingestellten Limits.
 - Raumchat und gemeinsame Zug-Historie
 - Verschiebbares Ergebnisfenster nach Partieende mit Sieger und
   Rangliste. Der Spielführer kann daraus mit denselben Regeln direkt

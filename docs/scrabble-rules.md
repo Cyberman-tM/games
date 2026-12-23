@@ -16,7 +16,7 @@ Zug gehört dem ersten Spieler der festgelegten Reihenfolge. Die Züge
 rotieren in dieser Reihenfolge. Standard ist die Beitrittsreihenfolge.
 [Spieler-Reihenfolge](game-rules.md#spieler-reihenfolge)
 Eine vollständige Runde umfasst einen Zug jedes teilnehmenden Spielers.
-Der aktuelle Spielablauf führt keinen Rundenzähler.
+Der Rundenzähler beginnt beim Partiestart bei 1.
 
 Ein Spieler kann Steine legen oder passen. Bei einem einzelnen Pass behält
 er seine Hand und der nächste Spieler ist an der Reihe. Ein optionales
@@ -28,7 +28,8 @@ Zugreihenfolge neue Hände bis zur eingestellten Handgröße, solange der Vorrat
 reicht. Der nächste Spieler ist wie üblich an der Reihe. Brett und Punkte
 bleiben erhalten. Ein Wortzug, ein Zeitablauf oder der Austritt eines
 Spielers unterbricht die Passfolge. Mit Bit `28` endet die Partie nach
-einer vollständigen Passfolge.
+einer vollständigen Passfolge. Ist das Rundenlimit erreicht, entfällt
+die Neuverteilung.
 
 ## Steine, Vorrat und Hand
 
@@ -143,8 +144,17 @@ nach dem Wortzug, mit dem ein Spieler die gewählte Gesamtpunktzahl erreicht
 oder überschreitet. Bei **Freie Eingabe** trägt der Spielführer das Ziel vor
 dem Start ein.
 
-Gesamtzeitlimit und maximale Rundenzahl sind als weitere Endbedingungen
-vorbereitet.
+Beim [Gesamtzeitlimit](rule-code-format.md#gesamtzeitprofil) endet die
+Partie nach Ablauf der eingestellten Zeit seit Partiestart. Mit einem
+[Rundenlimit](rule-code-format.md#rundenzahlprofil) endet sie nach der
+letzten vollständigen Runde. Die Brettmitte zeigt die aktuelle Runde
+und ein gegebenenfalls eingestelltes Rundenlimit an.
+
+Die linke Brettschulter zeigt den aktuellen Spieler mit seiner Restzeit
+oder `∞` bei unbegrenzter Zugzeit. Die rechte Brettschulter zeigt die
+verstrichene Spielzeit und, sofern gesetzt, das Gesamtzeitlimit. Bei
+aktivem Punkteziel stehen in der Spielerliste Gesamtpunkte und Ziel
+nebeneinander. Die Punkte des letzten Wortzugs stehen in den Spielerdetails.
 
 Mit Bit `28` endet die Partie außerdem, wenn alle Spieler der Zugfolge
 nacheinander passen.
@@ -157,7 +167,7 @@ Regeln gelten für beide Spieltypen. [Ergebnis und neue Partie](game-rules.md#er
 
 ## Offene Entscheidungen
 
-- Konkrete Rundenzahl-Vorgaben und Minuspunkte für Reststeine.
+- Minuspunkte für Reststeine.
 - Definition und Wirkung der Multiplikatorsätze.
 - Umgang mit getrennten oder ausgeschiedenen Spielern während der Partie.
 - Wörterbuchprofile, Wörterbuchversion je Partie und Zulassung weiterer

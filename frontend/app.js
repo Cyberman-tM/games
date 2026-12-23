@@ -42,6 +42,8 @@ Object.assign(errorTexts,{game_not_active:'Die Partie ist bereits beendet.'});
 Object.assign(errorTexts,{multiple_words_not_allowed:'In diesem Regelset müssen alle neu gelegten Steine zu einem Wort gehören.',tile_must_form_word:'Jeder neu gelegte Stein muss ein Wort bilden.'});
 Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',starter_already_set:'The starter tile has already been set.',starter_word_too_long:'The starter word does not fit the center column.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',word_must_connect:'The move must connect to tiles already on the board.',comment_invalid:'The comment must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
 Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.',score_target_required:'Enter a score target in the rules panel and apply the rules.'});
+Object.assign(errorTexts,{game_limit_required:'Gib im Regelpanel den freien Wert für Gesamtzeit oder Rundenzahl ein und übernimm die Regeln.'});
+Object.assign(errorTextsEn,{game_limit_required:'Enter the custom total time or round limit in the rules panel and apply the rules.'});
 Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
 Object.assign(errorTexts,{game_not_ended:'Eine Revanche ist nach Partieende möglich.'});
 Object.assign(errorTextsEn,{game_not_ended:'A rematch is available after the game ends.'});
@@ -90,7 +92,6 @@ const turnTimeProfiles = [0, 1, 2, 5, 10, 15, 30];
 function ruleFields(en) {
   const unlimited = en ? 'Unlimited' : 'Unbegrenzt';
   const custom = en ? 'Leader-defined' : 'Freie Eingabe';
-  const numbered = (label, count) => Array.from({length:count}, (_, index) => `${label} ${index+1}`);
   const minutes = value => `${value} min`;
   return [
     ['ruleHandSize', 4, 15, en?'Hand size':'Handgröße', [en?'Game default (7)':'Spielstandard (7)', ...Array.from({length:15}, (_, i) => String(i+2))], 'hand'],
@@ -100,9 +101,9 @@ function ruleFields(en) {
     ['ruleTurnTimeLimit', 13, 7, en?'Turn time limit':'Zugzeitlimit', [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]],
     ['ruleScoreTarget', 22, 7, en?'Score target':'Punkteziel', [unlimited, ...[50,100,150,250,500].map(value => `${value} ${en?'points':'Punkte'}`), custom]],
     ['ruleAllPass', 28, 1, en?'When everyone passes':'Wenn alle Spieler passen', [en?'Redeal tiles':'Steine neu verteilen', en?'End the game':'Partie beenden']],
-    ['ruleBoardMultipliers', 16, 7, en?'Board multipliers':'Brettmultiplikatoren', [en?'None':'Keine', ...numbered(en?'Set':'Satz', 5), custom]],
     ['ruleTotalTimeLimit', 19, 7, en?'Total time limit':'Gesamtzeitlimit', [unlimited, ...[15,30,60,90,120,180].map(minutes), custom]],
-    ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...numbered(en?'Profile':'Profil', 5).map(label => `${label} (${en?'TBD':'noch offen'})`), custom]]
+    ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...[5,10,15,20,30].map(value => `${value} ${en?'rounds':'Runden'}`), custom]],
+    ['ruleBoardMultipliers', 16, 7, en?'Board multipliers':'Brettmultiplikatoren', [en?'None':'Keine', ...[1,2,3,4,5].map(value => `${en?'Set':'Satz'} ${value}`), custom]]
   ].map(([id, shift, mask, label, options, info]) => ({id, shift, mask, label, options, info}));
 }
 function renderRuleField({id, label, options, info}, en) {
@@ -114,10 +115,15 @@ function renderRuleField({id, label, options, info}, en) {
     return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select></li>`;
   }
   const choices = options.map((name, value) => `<option value="${value}">${value} – ${escapeHtml(name)}</option>`).join('');
-  const customTarget = id === 'ruleScoreTarget'
-    ? `<input id="ruleCustomScoreTarget" type="number" min="1" max="2147483647" step="1" aria-label="${en?'Target points':'Punktzahl'}" required data-custom-rule-field hidden>`
+  const custom = {
+    ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, en?'Target points':'Punktzahl'],
+    ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, en?'Total time in minutes':'Gesamtzeit in Minuten'],
+    ruleRoundCount: ['ruleCustomRoundLimit', 2147483647, en?'Number of rounds':'Anzahl Runden']
+  }[id];
+  const customInput = custom
+    ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
     : '';
-  return `<li class="rule-field">${labelMarkup}<span class="rule-profile-select"><select id="${id}">${choices}</select><span class="rule-profile-key" aria-hidden="true">0</span></span>${customTarget}</li>`;
+  return `<li class="rule-field">${labelMarkup}<span class="rule-profile-select"><select id="${id}">${choices}</select><span class="rule-profile-key" aria-hidden="true">0</span></span>${customInput}</li>`;
 }
 function setRuleSelectEditable(select, editable) {
   for (const option of select.options) option.toggleAttribute('disabled', !editable && !option.selected);
@@ -135,7 +141,9 @@ function updateCustomRuleFields() {
   const readOnly = $('rulesCodeEditor').readOnly;
   for (const [selectId, fieldId, profile] of [
     ['ruleTurnTimeLimit', 'ruleCustomTurnTime', '7'],
-    ['ruleScoreTarget', 'ruleCustomScoreTarget', '6']
+    ['ruleScoreTarget', 'ruleCustomScoreTarget', '6'],
+    ['ruleTotalTimeLimit', 'ruleCustomTotalTime', '7'],
+    ['ruleRoundCount', 'ruleCustomRoundLimit', '6']
   ]) {
     const field = $(fieldId);
     const enabled = $(selectId).value === profile;
@@ -555,7 +563,7 @@ function updateRulesPanel(state) {
   const editable = Boolean(!dice && isLeader && state.gameStatus === 'waiting' && !session?.hand?.granted);
   const code = state.rulesCode || ruleCodeDefault;
   const content = $('rulesContent');
-  const renderKey = JSON.stringify([sessionRun, state.roomCode, code, state.turnTimeLimitSeconds, state.scoreTargetPoints, editable, en]);
+  const renderKey = JSON.stringify([sessionRun, state.roomCode, code, state.turnTimeLimitSeconds, state.scoreTargetPoints, state.totalTimeLimitSeconds, state.roundLimit, editable, en]);
   if (content.dataset.renderKey === renderKey) return;
   content.dataset.renderKey = renderKey;
   hideRulesInfo();
@@ -585,16 +593,18 @@ function updateRulesPanel(state) {
       </ul>
     </div>
     <div class="rules-group"><h3>${en?'Game rules':'Partieregeln'}</h3>
-      <ul>${renderRuleField(fields[5], en)}${renderRuleField(fields[6], en)}</ul>
+      <ul>${fields.slice(5, 9).map(field => renderRuleField(field, en)).join('')}</ul>
     </div>
     <div class="rules-group planned-rules"><h3>${en?'Prepared rules':'Vorbereitete Regeln'}</h3>
       <p class="hint">${en?'These profiles are saved in the code. Their effects and custom values are pending.':'Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.'}</p>
-      <ul>${fields.slice(7).map(field => renderRuleField(field, en)).join('')}</ul>
+      <ul>${fields.slice(9).map(field => renderRuleField(field, en)).join('')}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
   const customMinutes = ((decoded?.payload >> 13) & 7) === 7 ? Math.round((Number(state.turnTimeLimitSeconds) || 0)/60) : 1;
   $('ruleCustomTurnTime').value = Math.max(1, customMinutes);
   $('ruleCustomScoreTarget').value = ((decoded?.payload >> 22) & 7) === 6 ? state.scoreTargetPoints ?? '' : '';
+  $('ruleCustomTotalTime').value = ((decoded?.payload >> 19) & 7) === 7 && state.totalTimeLimitSeconds != null ? state.totalTimeLimitSeconds / 60 : '';
+  $('ruleCustomRoundLimit').value = ((decoded?.payload >> 25) & 7) === 6 ? state.roundLimit ?? '' : '';
   previewRulesCode();
 }
 async function copyRulesPanel() { const input=$('rulesCodeEditor');if(!input?.value)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else {input.select();document.execCommand('copy');}showCopySuccess('copyRulesPanel');}catch {setError($('uiLanguage').value==='en'?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
@@ -603,11 +613,15 @@ function readRulesDraft() {
   const decoded = decodeRulesCode(rulesCode);
   const customTime = ((decoded?.payload >> 13) & 7) === 7 ? $('ruleCustomTurnTime') : null;
   const customTarget = ((decoded?.payload >> 22) & 7) === 6 ? $('ruleCustomScoreTarget') : null;
+  const customTotalTime = ((decoded?.payload >> 19) & 7) === 7 ? $('ruleCustomTotalTime') : null;
+  const customRounds = ((decoded?.payload >> 25) & 7) === 6 ? $('ruleCustomRoundLimit') : null;
+  const optionalNumber = field => field && (field.value !== '' || field.validity.badInput) ? field.valueAsNumber : null;
   return {
-    rulesCode, decoded, customTime, customTarget,
+    rulesCode, decoded, customTime, customTarget, customTotalTime, customRounds,
     turnTimeLimitMinutes: customTime?.valueAsNumber ?? 0,
-    scoreTargetPoints: customTarget && (customTarget.value !== '' || customTarget.validity.badInput)
-      ? customTarget.valueAsNumber : null
+    scoreTargetPoints: optionalNumber(customTarget),
+    totalTimeLimitMinutes: optionalNumber(customTotalTime),
+    roundLimit: optionalNumber(customRounds)
   };
 }
 function hasUnappliedRules(state) {
@@ -615,7 +629,9 @@ function hasUnappliedRules(state) {
   const draft = readRulesDraft();
   return draft.rulesCode !== (state.rulesCode || ruleCodeDefault) ||
     (draft.customTime !== null && draft.turnTimeLimitMinutes * 60 !== state.turnTimeLimitSeconds) ||
-    (draft.customTarget !== null && draft.scoreTargetPoints !== (state.scoreTargetPoints ?? null));
+    (draft.customTarget !== null && draft.scoreTargetPoints !== (state.scoreTargetPoints ?? null)) ||
+    (draft.customTotalTime !== null && draft.totalTimeLimitMinutes !== (state.totalTimeLimitSeconds == null ? null : state.totalTimeLimitSeconds / 60)) ||
+    (draft.customRounds !== null && draft.roundLimit !== (state.roundLimit ?? null));
 }
 async function applyRulesCode() {
   if (!session) return false;
@@ -624,18 +640,18 @@ async function applyRulesCode() {
   const input = $('rulesCodeEditor');
   const button = $('applyRulesCode');
   if (input.readOnly || button.disabled || rulesSaveRun === run) return false;
-  const {rulesCode, decoded, customTime, customTarget, turnTimeLimitMinutes, scoreTargetPoints} = readRulesDraft();
+  const {rulesCode, decoded, customTime, customTarget, customTotalTime, customRounds, turnTimeLimitMinutes, scoreTargetPoints, totalTimeLimitMinutes, roundLimit} = readRulesDraft();
   if (!decoded || decoded.gameId !== 0) {
     setRulesCodeError(new Error('invalid_rules_code'));
     return false;
   }
-  if ((customTime && !customTime.reportValidity()) || (customTarget && !customTarget.reportValidity())) return false;
+  if ([customTime, customTarget, customTotalTime, customRounds].some(field => field && !field.reportValidity())) return false;
   clearRulesCodeError();
   rulesSaveRun = run;
   button.disabled = true;
   updateStartRoundButton(current.state);
   try {
-    const state = await call(`/api/rooms/${current.roomCode}/rules`, {method:'POST', body:JSON.stringify({rulesCode,turnTimeLimitMinutes,scoreTargetPoints})}, current);
+    const state = await call(`/api/rooms/${current.roomCode}/rules`, {method:'POST', body:JSON.stringify({rulesCode,turnTimeLimitMinutes,scoreTargetPoints,totalTimeLimitMinutes,roundLimit})}, current);
     await applyRoomState(state, run);
     return run === sessionRun;
   } catch (error) {
@@ -730,6 +746,8 @@ function historyLabel(item) {
   if (item.type === 'empty_turn') return en?'Empty turn':'Leerer Zug';
   if (item.type === 'scrabble_redeal') return en?'Everyone passed. Tiles redealt.':'Alle haben gepasst. Steine neu verteilt.';
   if (item.type === 'game_end') {
+    if (data.reason === 'total_time_expired') return en?'Game ended: total time expired':'Partie beendet: Gesamtzeit abgelaufen';
+    if (data.reason === 'round_limit_reached') return en?'Game ended: round limit reached':'Partie beendet: Rundenlimit erreicht';
     if (data.reason === 'score_target_reached') return en?'Game ended: score target reached':'Partie beendet: Punkteziel erreicht';
     if (data.reason === 'hand_emptied') return en?'Game ended: hand emptied':'Partie beendet: Hand leer';
     if (data.reason === 'all_passed') return en?'Game ended: everyone passed':'Partie beendet: Alle haben gepasst';
@@ -820,7 +838,16 @@ function flag(code, language = false) { const raw=String(code||'').trim().toLowe
 function offlinePlayerMarkup() {
   return '<span class="participant-offline">Offline</span>';
 }
-function participantMarkup(p) { const profile=p.profile||{}; const avatar=avatarMarkup(profile); const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="'+uiText('Kommunikationssprache', 'Communication language')+': '+escapeHtml(languageCode)+'">'+escapeHtml(languageCode)+'</span>':''; const currentPoints=p.totalPoints ?? 0; const lastWordPoints=p.lastWordPoints ?? 0; const en=document.documentElement.lang==='en'; const points=p.role==='player'?'<span class="participant-points" data-points-label="'+uiText('Punkte:', 'Points:')+'"><span title="'+(en?'Total points':'Punkte insgesamt')+'">'+escapeHtml(currentPoints)+'</span><span aria-hidden="true">·</span><span title="'+(en?'Points last word turn':'Punkte im letzten Wortzug')+'">'+escapeHtml(lastWordPoints)+'</span></span>':''; const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last word turn':'Letzter Wortzug')+': '+escapeHtml(lastWordPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&p.online&&!p.isLeader&&!p.departed?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot='<span class="participant-summary-avatar'+(avatar&&p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>'; const offline=p.departed||!p.online?offlinePlayerMarkup():''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+offline+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
+function participantMarkup(p, scoreTarget) { const profile=p.profile||{}; const avatar=avatarMarkup(profile); const languageCode=profile.language==='tlh'?'tlh':String(profile.language||'').toUpperCase(); const language=profile.language?'<span class="participant-language" title="'+uiText('Kommunikationssprache', 'Communication language')+': '+escapeHtml(languageCode)+'">'+escapeHtml(languageCode)+'</span>':''; const currentPoints=p.totalPoints ?? 0; const lastWordPoints=p.lastWordPoints ?? 0; const en=document.documentElement.lang==='en';
+  const hasTarget = scoreTarget > 0;
+  const total = `<span title="${uiText('Punkte insgesamt', 'Total points')}">${escapeHtml(currentPoints)}</span>`;
+  const detail = hasTarget
+    ? `<span title="${uiText('Punkteziel', 'Score target')}">/ ${escapeHtml(scoreTarget)}</span>`
+    : `<span aria-hidden="true">·</span><span title="${uiText('Punkte im letzten Wortzug', 'Points last word turn')}">${escapeHtml(lastWordPoints)}</span>`;
+  const points = p.role === 'player'
+    ? `<span class="participant-points${hasTarget ? ' participant-points-target' : ''}" data-points-label="${uiText('Punkte:', 'Points:')}">${total}${detail}</span>`
+    : '';
+ const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last word turn':'Letzter Wortzug')+': '+escapeHtml(lastWordPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&p.online&&!p.isLeader&&!p.departed?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot='<span class="participant-summary-avatar'+(avatar&&p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>'; const offline=p.departed||!p.online?offlinePlayerMarkup():''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+offline+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
 const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];
 function renderScrabbleBoard() {
   const board = $('result');
@@ -861,6 +888,11 @@ function renderScrabbleBoard() {
       center.dataset.boardColumn = 11;
       center.setAttribute('aria-hidden', 'true');
       row.append(center);
+    } else {
+      const round = document.createElement('span');
+      round.id = 'scrabbleRoundInfo';
+      round.hidden = true;
+      row.append(round);
     }
     grid.append(row);
   });
@@ -1199,23 +1231,36 @@ function renderRoomInfo(state) {
   const ended = state.gameStatus === 'ended';
   const endEvent = ended ? state.history?.findLast(item => item.type === 'game_end') : null;
   const name = current?.displayName || (state.gameStatus === 'active' ? (en?'nobody yet':'noch niemand') : (en?'Round has not started':'Runde noch nicht gestartet'));
+  const totalDeadline = state.startedAt && state.totalTimeLimitSeconds
+    ? new Date(state.startedAt).getTime() + state.totalTimeLimitSeconds * 1000 : 0;
   const render = () => {
     const deadline = state.turnDeadline ? new Date(state.turnDeadline).getTime() : 0;
     const remaining = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
-    if (state.turnDeadline !== roomTimerDeadlineRequested) roomTimerDeadlineRequested = null;
-    if (deadline && remaining <= 0 && roomTimerDeadlineRequested !== state.turnDeadline && session) {
-      roomTimerDeadlineRequested = state.turnDeadline;
+    const expiresAt = Math.min(deadline || Infinity, totalDeadline || Infinity);
+    if (expiresAt !== roomTimerDeadlineRequested) roomTimerDeadlineRequested = null;
+    if (state.gameStatus === 'active' && expiresAt <= Date.now() && roomTimerDeadlineRequested !== expiresAt && session) {
+      roomTimerDeadlineRequested = expiresAt;
       const current = session;
       const run = sessionRun;
       call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => applyRoomState(next, run)).catch(() => {});
     }
-    const timer = state.turnTimeLimitSeconds > 0 && deadline ? `<strong>${formatDuration(remaining)}</strong>` : (en?'no limit':'kein Limit');
+    let timer = '';
+    if (state.gameStatus === 'active' && current) {
+      if (deadline) {
+        timer = `<span class="turn-remaining">· ${formatDuration(remaining)} ${uiText('übrig', 'remaining')}</span>`;
+      } else if (!(state.turnTimeLimitSeconds > 0)) {
+        const unlimited = uiText('Keine Zugzeitbegrenzung', 'Unlimited turn time');
+        timer = `<span class="turn-remaining" title="${unlimited}"><span aria-hidden="true">· ∞</span><span class="sr-only">${unlimited}</span></span>`;
+      }
+    }
     left.innerHTML = ended
       ? `<strong>${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
-      : `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><strong>${escapeHtml(name)}</strong><span>${timer}</span>`;
+      : `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><div class="turn-player"><strong>${escapeHtml(name)}</strong>${timer}</div>`;
     const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
-    const started = state.startedAt ? Math.max(0, Math.floor((time - new Date(state.startedAt).getTime()) / 1000)) : 0;
-    right.innerHTML = `<span class="room-info-label">${en?'Game information':'Spielinformation'}</span><span>${en?'Game time':'Spielzeit'} <strong>${formatDuration(started)}</strong></span><span>${en?'Turn time':'Zugzeit'}: ${state.turnTimeLimitSeconds > 0 ? `${Math.floor(state.turnTimeLimitSeconds / 60)} min.` : (en?'unlimited':'unbegrenzt')}</span>`;
+    const elapsed = state.startedAt ? (time - new Date(state.startedAt).getTime()) / 1000 : 0;
+    const limit = state.totalTimeLimitSeconds;
+    const timeLabel = limit ? `${formatDuration(Math.min(elapsed, limit))} / ${formatDuration(limit)}` : formatDuration(elapsed);
+    right.innerHTML = `<span class="room-info-label">${en?'Game information':'Spielinformation'}</span><span>${en?'Game time':'Spielzeit'} <strong>${timeLabel}</strong></span>`;
   };
   render();
   if (roomClockTimer) clearInterval(roomClockTimer);
@@ -1660,6 +1705,9 @@ function show(state) {
     removeDicePreview($('result'));
     $('result').classList.add('scrabble-board');
     renderScrabbleBoard();
+    const roundInfo = $('scrabbleRoundInfo');
+    roundInfo.hidden = state.scrabbleRound == null;
+    if (!roundInfo.hidden) roundInfo.textContent = `${uiText('Runde', 'Round')} ${state.scrabbleRound}${state.roundLimit == null ? '' : ` / ${state.roundLimit}`}`;
     renderRemainingTiles(state);
     renderBoardState(state);
     renderRack(placedTiles.length ? rackTiles : (session?.hand?.tiles ?? []));
@@ -1686,7 +1734,7 @@ function show(state) {
   requestAnimationFrame(syncFeedHeight);
   const players=roomPlayersInTurnOrder(state); const spectators=state.participants.filter(p=>p.role==='spectator'&&p.online);
   players.push(...(state.departedPlayers ?? []).map(player => ({...player,role:'player',departed:true})));
-  const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(participantMarkup).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(participantMarkup).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
+  const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(player => participantMarkup(player, state.gameKey === 'scrabble' ? state.scoreTargetPoints : null)).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(player => participantMarkup(player)).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
   markCurrentTurn(players, state);
   renderFeed(state);
   renderGameResults(state);

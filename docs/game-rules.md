@@ -34,8 +34,8 @@ Die Kopfzeile lässt sich ziehen, etwa für einen Screenshot des Bretts.
 
 Der Spielführer kann mit **Neue Partie starten** direkt wieder spielen.
 Der Button steht im Ergebnisfenster und in der Spielführung.
-Spieltyp, Regelcode und ein individuell
-eingestelltes Zugzeitlimit bleiben erhalten. Das Brett startet leer,
+Spieltyp, Regelcode und die eingestellten Limits bleiben erhalten,
+einschließlich der frei eingegebenen Werte. Das Brett startet leer,
 die Punkte beginnen bei null und der Server teilt neue Hände aus.
 Das optionale Scrabble-Starterwort gilt jeweils für eine Partie.
 
@@ -51,8 +51,8 @@ richtet sich weiterhin nach der Gesamtpunktzahl.
 
 Nach etwa 15 Sekunden ohne Kontakt gilt ein Spieler als offline. Sein
 Platz bleibt erhalten. Der offene Tab verbindet sich automatisch wieder
-mit derselben Sitzung, sobald das Netz zurück ist. Ein laufendes
-Zugzeitlimit läuft während der Unterbrechung weiter.
+mit derselben Sitzung, sobald das Netz zurück ist. Zug- und Gesamtzeit
+laufen während der Unterbrechung weiter, wenn das jeweilige Limit gesetzt ist.
 
 Beim Neuladen oder Schließen des Tabs geht die Sitzung verloren. Der
 gespeicherte Anzeigename reicht für einen neuen Beitritt, sobald der alte
