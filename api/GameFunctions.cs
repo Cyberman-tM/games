@@ -27,6 +27,7 @@ public sealed class GameFunctions
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private const string ApiVersion = "1.0";
     private const string BackendVersion = "2026.12.15-dev";
+    private const int MaxDisplayNameLength = 20;
     private static readonly ParticipantDto SystemParticipant = new("system-beq", "beq", "spectator", true, false,
         new ParticipantProfile("beq", Language: "", Avatar: new AvatarConfig(Type: "system", Url: "assets/avatar-beq.png")),
         IsSystem: true);
@@ -782,7 +783,7 @@ public sealed class GameFunctions
         if (code is null && gameKey is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
         if (string.IsNullOrWhiteSpace(profile.Name)) return Error(req, HttpStatusCode.BadRequest, "display_name_required");
-        if (profile.Name.Trim().Length > 30) return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
+        if (profile.Name.Trim().Length > MaxDisplayNameLength) return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
         if (!ValidProfile(profile) || input.Role is not ("player" or "spectator")) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (code is null)
         {
@@ -1640,7 +1641,7 @@ public sealed class GameFunctions
         }
     }
 
-    private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= 30 && profile.Language.Trim().Length is >= 2 and <= 8 && ValidAvatar(profile) && ValidManagedAvatar(profile);
+    private static bool ValidProfile(ParticipantProfile profile) => profile.Name.Trim().Length is > 0 and <= MaxDisplayNameLength && profile.Language.Trim().Length is >= 2 and <= 8 && ValidAvatar(profile) && ValidManagedAvatar(profile);
     private static bool ValidAvatar(ParticipantProfile profile)
     {
         var avatar = profile.Avatar;

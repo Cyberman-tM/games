@@ -57,8 +57,11 @@ Wert bleibt beim Bearbeiten eines anderen Felds erhalten.
   Ein neuer Beitritt in die laufende Partie ergibt einen Zuschauerplatz.
   Die Wiederaufnahme nach einem Neuladen ist bewusst zurückgestellt.
   [Verbindungsabbruch](game-rules.md#verbindungsabbruch)
-- Die Landing Page schlägt Initialen aus dem Spielernamen vor und zeigt
-  unter **Offene Räume** die Änderungshistorie pro Push auf `main`.
+- Die Landing Page schlägt Initialen aus dem Spielernamen vor. Unter dem
+  Profil stehen Beitreten und Erstellen nebeneinander oder auf schmalen
+  Ansichten untereinander. Bei offenen Räumen stehen **Als Spieler
+  beitreten** und **Zuschauen** direkt am Raum. Die Änderungshistorie
+  steht unter beiden Bereichen.
   [Änderungshistorie und lokale Vorschau](../README.md#änderungshistorie)
 
 Für normales Scrabble gilt:

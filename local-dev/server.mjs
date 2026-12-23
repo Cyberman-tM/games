@@ -12,6 +12,7 @@ const dictionaryPath = path.resolve(fileURLToPath(new URL('../api/data/qawHaq.db
 const dictionaryDb = await (async () => { try { return new DatabaseSync(dictionaryPath, {readOnly:true}); } catch { return null; } })();
 const dictionaryLookup = word => { if (!dictionaryDb) return {known:false,partOfSpeech:null,english:null,german:null,wikiUrlEn:null,wikiUrlDe:null}; const row=dictionaryDb.prepare('SELECT part_of_speech, definition, definition_de FROM mem WHERE entry_name = ? LIMIT 1').get(word); if(!row)return {known:false,partOfSpeech:null,english:null,german:null,wikiUrlEn:null,wikiUrlDe:null}; const pageName=word.replaceAll('q','k').replaceAll('Q','q').replaceAll("'",'-').replaceAll(' ','_').replace(/^[^A-Za-z]*([A-Za-z])/,(_,letter)=>letter.toUpperCase()); const encoded=encodeURIComponent(pageName); return {known:true,partOfSpeech:row.part_of_speech??null,english:row.definition??null,german:row.definition_de??null,wikiUrlEn:`https://klingon.wiki/Word/${encoded}`,wikiUrlDe:`https://klingon.wiki/Wort/${encoded}`}; };
 const rooms = new Map();
+const maxDisplayNameLength = 20;
 const systemParticipant = {
   id:'system-beq', displayName:'beq', role:'spectator', online:true, isLeader:false, isSystem:true,
   profile:{name:'beq',language:'',avatar:{type:'system',url:'assets/avatar-beq.png'}},
@@ -139,7 +140,7 @@ const error = (res, status, code) => json(res, status, {error:code});
 const body = req => new Promise((resolve, reject) => { let s=''; req.on('data', c=>s+=c); req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch(e){reject(e);}}); });
 const profile = b => b.profile ?? {name:b.displayName ?? '', language:'de'};
 const validHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-const valid = p => { const a=p.avatar; if(!a)return typeof p.name === 'string' && p.name.trim().length > 0 && p.name.trim().length <= 30 && typeof p.language === 'string' && p.language.length >= 2 && p.language.length <= 8; const types=['none','initials','motif','gravatar','managed']; const fonts=['normal','lexend','piqad']; const motifs=['trefoil','bop','fist','book','dice','batleth']; const backgrounds=['steel','crimson','gold','void']; return typeof p.name === 'string' && p.name.trim().length > 0 && p.name.trim().length <= 30 && typeof p.language === 'string' && p.language.length >= 2 && p.language.length <= 8 && types.includes(a.type) && fonts.includes(a.font) && (backgrounds.includes(a.background) || validHex(a.background)) && validHex(a.initialsColor) && (a.type !== 'initials' || (typeof a.initials === 'string' && a.initials.length <= 12)) && (a.type !== 'motif' || motifs.includes(a.motif)) && (a.type !== 'gravatar' || /^[a-f0-9]{64}$/i.test(a.gravatarHash ?? '')); };
+const valid = p => { const a=p.avatar; if(!a)return typeof p.name === 'string' && p.name.trim().length > 0 && p.name.trim().length <= maxDisplayNameLength && typeof p.language === 'string' && p.language.length >= 2 && p.language.length <= 8; const types=['none','initials','motif','gravatar','managed']; const fonts=['normal','lexend','piqad']; const motifs=['trefoil','bop','fist','book','dice','batleth']; const backgrounds=['steel','crimson','gold','void']; return typeof p.name === 'string' && p.name.trim().length > 0 && p.name.trim().length <= maxDisplayNameLength && typeof p.language === 'string' && p.language.length >= 2 && p.language.length <= 8 && types.includes(a.type) && fonts.includes(a.font) && (backgrounds.includes(a.background) || validHex(a.background)) && validHex(a.initialsColor) && (a.type !== 'initials' || (typeof a.initials === 'string' && a.initials.length <= 12)) && (a.type !== 'motif' || motifs.includes(a.motif)) && (a.type !== 'gravatar' || /^[a-f0-9]{64}$/i.test(a.gravatarHash ?? '')); };
 const tileSets = {standardScrabble:{id:'standard-scrabble',handSize:7,counts:[['n',6],['H',6],["'",6],['r',5],['q',5],['m',5],['p',5],['j',4],['S',4],['D',4],['l',4],['gh',4],['b',3],['tlh',3],['ch',3],['Q',3],['v',3],['ng',3],['y',3],['w',3],['t',3]]}};
 const resolveTileSet = rulesCode => { if(decodeRuleCode(rulesCode)?.gameId!==0)return null;const options=ruleOptions(rulesCode);return {...tileSets.standardScrabble,handSize:options.handSizeOverride||tileSets.standardScrabble.handSize}; };
 const tilePoints = {n:1,H:1,"'":1,r:2,q:2,m:2,p:2,j:2,S:2,D:2,l:2,gh:2,b:3,tlh:3,ch:3,Q:3,v:3,ng:3,y:3,w:3,t:3};
@@ -401,7 +402,8 @@ const server = http.createServer(async (req,res) => {
         throw error;
       });
       const type = file.endsWith('.json') ? 'application/json' : file.endsWith('.css') ? 'text/css' :
-        file.endsWith('.js') ? 'text/javascript' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
+        file.endsWith('.js') ? 'text/javascript' : file.endsWith('.svg') ? 'image/svg+xml' :
+        file.endsWith('.png') ? 'image/png' : 'text/html';
       res.writeHead(200,{'content-type':type});
       return res.end(content);
     }
@@ -415,7 +417,7 @@ const server = http.createServer(async (req,res) => {
         if (input.role === 'spectator') return error(res,400,'spectator_requires_existing_room');
         const owner = {id:crypto.randomUUID(), token:token(), profile:profile(input), role:'player', lastSeen:now()};
         if (!owner.profile.name?.trim()) return error(res,400,'display_name_required');
-        if (owner.profile.name.trim().length > 30) return error(res,400,'display_name_too_long');
+        if (owner.profile.name.trim().length > maxDisplayNameLength) return error(res,400,'display_name_too_long');
         if (!valid(owner.profile) || (input.role && input.role !== 'player')) return error(res,400,'invalid_request');
         if (isSystemName(owner.profile.name)) return error(res,409,'name_blocked');
         if (nameInUse(owner.profile.name)) return error(res,409,'name_taken');
@@ -440,7 +442,7 @@ const server = http.createServer(async (req,res) => {
         const requestedRole = b.role ?? 'player';
         const participantProfile = profile(b);
         if (!participantProfile.name?.trim()) return error(res,400,'display_name_required');
-        if (participantProfile.name.trim().length > 30) return error(res,400,'display_name_too_long');
+        if (participantProfile.name.trim().length > maxDisplayNameLength) return error(res,400,'display_name_too_long');
         if (!valid(participantProfile) || !['player','spectator'].includes(requestedRole))
           return error(res,400,'invalid_request');
         if (isSystemName(participantProfile.name)) return error(res,409,'name_blocked');

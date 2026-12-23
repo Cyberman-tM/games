@@ -21,6 +21,13 @@ Pfeilschaltflächen verwenden. **Zufällig** mischt die Liste.
 beginnt der erste Spieler die nächste Partie. Die Übersicht links
 zeigt dieselbe Reihenfolge und behält sie während der Partie bei.
 
+Neben dem Avatar stehen der Zugstatus und darunter die Kommunikationssprache
+mit Sprachflagge. Der Name und die Punkte haben jeweils eine eigene Zeile.
+**Anführer übertragen** steht in den aufklappbaren Spielerdetails.
+Die Flaggen für Deutsch und Englisch stammen von
+[FlagCDN](https://flagcdn.com/). Die Klingonenflagge ist das SVG von
+[Oren neu dag auf Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Klingon_Empire_Flag.svg).
+
 Ohne Einstellung gilt die Beitrittsreihenfolge. Neu beitretende
 Spieler werden am Ende ergänzt. Eine Revanche übernimmt die zuletzt
 gespeicherte Reihenfolge.

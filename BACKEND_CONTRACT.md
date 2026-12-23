@@ -31,7 +31,7 @@ Ein bestätigter Austritt macht das alte Token ungültig.
 
 Raum- und Teilnehmernamen sind unter aktiven Räumen bzw. Teilnehmern eindeutig.
 Der Raumname wird bei Bedarf aus dem sechsstelligen Raumcode erzeugt.
-Spielernamen sind auf 30 Zeichen begrenzt. Standardmäßig gibt es sechs
+Spielernamen sind auf 20 Zeichen begrenzt. Standardmäßig gibt es sechs
 aktive Spielerplätze. Für die Platzprüfung zählen die als online geltenden
 Spieler. Zuschauer treten bestehenden Räumen bei und belegen keinen Spielerplatz.
 Der Zustand kennzeichnet den Spielführer mit `participants[].isLeader`.

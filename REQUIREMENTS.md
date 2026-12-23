@@ -70,13 +70,16 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
 
 ## Aktueller LandingPage- und Avatar-Stand
 
-- Der gemeinsame Einstieg verwendet „Raum betreten oder erstellen“ bzw. „Enter or create room“.
-- Ein leeres Raumfeld erzeugt automatisch einen Raum; der Platzhalter erklärt diesen Fall.
+- Beitreten und Erstellen haben eigene Bereiche unter dem gemeinsamen Profil.
+  Offene Räume bieten **Als Spieler beitreten** und **Zuschauen** an.
+  Beim Beitritt per Name oder Code wird die Rolle am Eingabefeld gewählt.
+- **Raum erstellen** legt mit leerem Namen einen Raum mit automatisch
+  erzeugtem Namen an. Der Regelcode ist optional.
 - „Profildaten in diesem Browser merken“ speichert das Profil im Browser. Beim erfolgreichen Import eines Managed Avatars wird die Option automatisch aktiviert und das übernommene Profil direkt gespeichert. Der Raumzugang wird nur für die laufende Sitzung gehalten.
 - Avatar-Typen sind: kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.
-- In der Teilnehmerliste belegt jede Zeile einen Avatarplatz. Bei einem
-  Teilnehmer ohne Avatar bleibt er leer, damit die Namen innerhalb
-  einer Gruppe bündig untereinander stehen.
+- In der Spielerliste stehen Status und Kommunikationssprache mit Flagge
+  neben dem Avatar. Der Name hat darunter eine eigene Zeile, die Punkte
+  stehen in der folgenden Zeile.
 - Für Initialen stehen die Systemschrift, Lexend und pIqaD zur Auswahl. Das Eingabefeld erlaubt bis zu zwölf Zeichen. Bei pIqaD prüft das Frontend vor dem Raumbeitritt, dass die Eingabe aus einem bis drei gültigen klingonischen Zeichen besteht. `ch`, `gh`, `ng` und `tlh` zählen jeweils als ein Zeichen.
 - Beim Initialen-Avatar schlägt die LandingPage die Anfangszeichen des
   Spielernamens vor, zum Beispiel `M` für „Mara“ und `ML` für „Mara Lehmann“.

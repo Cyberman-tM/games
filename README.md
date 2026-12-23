@@ -27,9 +27,10 @@ Die versionierte [Frontend-Konfiguration](frontend/config.js) verweist auf
 Azure. Auch eine über localhost ausgelieferte Seite nutzt diese Ziele,
 solange die Konfiguration nicht lokal überschrieben wird.
 
-Ein Raum kann ohne Namen automatisch erzeugt werden. Bestehende Räume
-lassen sich über Raumname oder sechsstelligen Raumcode betreten. Die Daten
-des lokalen Servers gehen beim Neustart verloren.
+Die Startseite bietet getrennte Bereiche zum Beitreten und Erstellen.
+Offene Räume lassen sich direkt aus der Liste oder über ihren Namen bzw.
+den sechsstelligen Raumcode betreten. Beim Erstellen sind Name und
+Regelcode optional. Die Daten des lokalen Servers gehen beim Neustart verloren.
 
 ## Änderungshistorie
 

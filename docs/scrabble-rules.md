@@ -61,7 +61,8 @@ Vorrat reicht. Die Neuverteilung nach einer Passfolge gilt unabhängig
 von Bit `12`.
 
 Die eigene Ablage, die Zugmeldung und die Schaltflächen **Zug prüfen**
-und **Zug beenden** liegen unter dem Brett. Ein Mausradschritt über
+und **Zug beenden** liegen unter dem Brett. In der Ablage steht der
+Punktwert unten rechts auf dem Stein. Ein Mausradschritt über
 einem unbestätigten Stein wechselt zwischen seinem Konsonanten und den
 fünf Vokalen. In der Ablage lassen sich Steine per Ziehen umsortieren,
 nach Punktewert ordnen oder alphabetisch sortieren.

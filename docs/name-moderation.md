@@ -1,5 +1,8 @@
 # Namensmoderation
 
+Beim Erstellen oder Betreten eines Raums sind bis zu 20 Zeichen im
+Anzeigenamen erlaubt. Das gilt auch für Managed-Profile.
+
 Der Anzeigename `beq` ist für den System-Zuschauer reserviert. Die Prüfung
 ignoriert Groß-/Kleinschreibung und Leerraum am Anfang und Ende.
 
