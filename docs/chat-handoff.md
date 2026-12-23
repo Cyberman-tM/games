@@ -85,7 +85,8 @@ Für normales Scrabble gilt:
 - Die Spielerübersicht zeigt den Namen zuerst über die volle Breite mit
   möglichem Zeilenumbruch. Darunter stehen Status, Sprache und Punkte
   bündig neben dem vertikal zentrierten Avatar. Auch ohne Avatar bleibt
-  dessen Platz frei. Zuschauer und Profildetails bleiben unverändert.
+  dessen Platz frei. Das Layout der Zuschauer und Profildetails bleibt
+  unverändert. Spieler- und Zuschauernamen sind warmweiß (`#f5ead0`).
   Ein Browsertest dieser Layoutänderung steht noch aus.
 
 ## Umsetzung und Prüfung
