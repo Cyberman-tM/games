@@ -1,6 +1,9 @@
 # Namensmoderation
 
-Spielernamen werden in drei Gruppen geprüft:
+Der Anzeigename `beq` ist für den System-Zuschauer reserviert. Die Prüfung
+ignoriert Groß-/Kleinschreibung und Leerraum am Anfang und Ende.
+
+Weitere Namensprüfungen verwenden drei Gruppen:
 
 1. `NameClaims` verhindert gleichzeitig aktive Namen.
 2. `ManagedProfiles` reserviert Namen für serverseitig verwaltete Profile.

@@ -4,7 +4,7 @@ Das Projekt bietet klingonisches Scrabble und Scrabble Dice für mehrere
 Browser. Beide Spiele teilen sich den Raum mit Regelpanel, Chat und
 Zugverlauf. Der Spielführer wählt den Spieltyp im Regelpanel und kann
 nach Partieende in der Ergebnisansicht oder in der Spielführung eine
-neue Partie mit denselben Regeln starten.
+neue Partie mit den zuletzt gespeicherten Regeln starten.
 
 ## Status
 

@@ -398,5 +398,6 @@
   margin: 0;
 }
 .participant-points-target { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
+.participant-system-badge { padding: .08rem .3rem; border: 1px solid var(--line); border-radius: .25rem; color: var(--gold); font-size: .72rem; }
 .rules-panel #rulesCodeEditor { width: 12ch; font-family: monospace; }
 .initial-hand-notice { margin: .35rem 0; padding: .5rem .65rem; border: 1px solid var(--gold); border-radius: .3rem; }

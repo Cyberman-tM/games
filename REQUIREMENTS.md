@@ -28,10 +28,12 @@
 - Regelbildschirm und kopierbarer neunstelliger Regelcode
 - Einstellbare Zugzeit, Gesamtzeit, Rundenzahl und Punkteziel für Scrabble.
   Eine Revanche übernimmt die eingestellten Limits.
-- Raumchat und gemeinsame Zug-Historie
+- Raumchat und gemeinsame Zug-Historie. Systemmeldungen führen beq als
+  Absender. Sein Profil steht mit der Kennzeichnung **System** unter den
+  Zuschauern.
 - Verschiebbares Ergebnisfenster nach Partieende mit Sieger und
-  Rangliste. Der Spielführer kann daraus mit denselben Regeln direkt
-  eine neue Partie starten.
+  Rangliste. Der Spielführer kann daraus direkt eine neue Partie mit den
+  zuletzt gespeicherten Regeln starten.
 - Versionsabgleich über Signal und Heartbeat
 
 ## Teststatus

@@ -25,7 +25,8 @@ Zugzeitlimit überspringt den aktuellen Spieler bei Ablauf.
 Passen alle Spieler der Zugfolge nacheinander, kommen im Standardfall ihre
 Handsteine zurück in den gemeinsamen Vorrat. Daraus zieht der Server in
 Zugreihenfolge neue Hände bis zur eingestellten Handgröße, solange der Vorrat
-reicht. Der nächste Spieler ist wie üblich an der Reihe. Brett und Punkte
+reicht. Im Verlauf meldet der System-Zuschauer **beq** die Neuverteilung.
+Der nächste Spieler ist wie üblich an der Reihe. Brett und Punkte
 bleiben erhalten. Ein Wortzug, ein Zeitablauf oder der Austritt eines
 Spielers unterbricht die Passfolge. Mit Bit `28` endet die Partie nach
 einer vollständigen Passfolge. Ist das Rundenlimit erreicht, entfällt
@@ -150,8 +151,8 @@ Partie nach Ablauf der eingestellten Zeit seit Partiestart. Mit einem
 letzten vollständigen Runde. Die Brettmitte zeigt die aktuelle Runde
 und ein gegebenenfalls eingestelltes Rundenlimit an.
 
-Die linke Brettschulter zeigt den aktuellen Spieler mit seiner Restzeit
-oder `∞` bei unbegrenzter Zugzeit. Die rechte Brettschulter zeigt die
+Die linke Brettschulter zeigt den aktuellen Spieler und bei aktivem
+Zugzeitlimit seine Restzeit. Die rechte Brettschulter zeigt die
 verstrichene Spielzeit und, sofern gesetzt, das Gesamtzeitlimit. Bei
 aktivem Punkteziel stehen in der Spielerliste Gesamtpunkte und Ziel
 nebeneinander. Die Punkte des letzten Wortzugs stehen in den Spielerdetails.

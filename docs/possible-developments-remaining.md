@@ -160,6 +160,8 @@ Wortpool hinzu.
 ## Optionale soziale Funktionen
 
 - Discord-Verknüpfung für Einladungen, Status oder Avatar-Übernahme.
+- beq als Helfer auch in Discord einsetzen. Er könnte Spielergebnisse und
+  Ankündigungen in einem dafür vorgesehenen Kanal posten.
 - Private Räume mit Eintrittscode oder öffentliche Räume mit Link.
 - Private Räume aus der Lobby ausblenden.
 - Optionaler PIN-Code zum Beitreten.

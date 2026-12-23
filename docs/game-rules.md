@@ -8,8 +8,9 @@ klingonische Wortprüfung und dieselben Buchstabenwerte. Die Ideen zu
 Entwicklungsnotizen.
 
 Im Regelpanel können alle Teilnehmer die Dropdowns öffnen und die
-eingestellten Regeln nachlesen. Der Spielführer kann die Regeln vor
-dem Start ändern. Den Spieltyp kann er auch nach Partieende wechseln.
+eingestellten Regeln nachlesen. Der Spielführer kann die Scrabble-Regeln
+vor dem Start und nach Partieende ändern. Nach Partieende gelten Änderungen
+für die nächste Partie. Der Spieltyp lässt sich in beiden Fällen wechseln.
 
 ## Spieler-Reihenfolge
 
@@ -34,8 +35,8 @@ Die Kopfzeile lässt sich ziehen, etwa für einen Screenshot des Bretts.
 
 Der Spielführer kann mit **Neue Partie starten** direkt wieder spielen.
 Der Button steht im Ergebnisfenster und in der Spielführung.
-Spieltyp, Regelcode und die eingestellten Limits bleiben erhalten,
-einschließlich der frei eingegebenen Werte. Das Brett startet leer,
+Die neue Partie übernimmt die zuletzt gespeicherten Regeln und Limits.
+Bei offenen Änderungen fragt das Spiel vor dem Start nach. Das Brett startet leer,
 die Punkte beginnen bei null und der Server teilt neue Hände aus.
 Das optionale Scrabble-Starterwort gilt jeweils für eine Partie.
 

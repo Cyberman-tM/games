@@ -77,6 +77,10 @@ den Starterwürfel. Der Starterentwurf vor dem Start bleibt separat.
 aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
 zuletzt gespeicherten Wortzug dieses Spielers. Passen und Zeitablauf ändern
 diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
+Der Raumzustand enthält den virtuellen Zuschauer `system-beq` mit
+`displayName: "beq"`, `isSystem: true` und einem Profil mit lokalem
+Avatar (`avatar.type: "system"`). Er hat keine
+Sitzung und zählt bei der Raumliste und Platzprüfung nicht mit.
 Ausgeschiedene Spieler der aktuellen Partie stehen separat in
 `departedPlayers` mit `id`, `displayName`, `totalPoints` und
 `lastWordPoints`. Sie belegen keinen Spielerplatz. Eine neue Partie
@@ -100,8 +104,12 @@ lädt der Client den Zustand mit bis zu 200 Historienereignissen und
 100 Kommentaren über `/state`. Ältere Einträge dürfen aus der Verlaufsliste
 herausfallen. Für Brett, Punktestand und Zugprüfung verwendet der Server
 die vollständige Partiehistorie.
+Systemereignisse wie Starterwort, Zugzeitablauf, Neuverteilung und
+Partieende führen `system-beq` als Absender. Wortzüge, einzelne Passzüge
+und ausgelöste Würfe führen den jeweiligen Spieler.
+
 Der CSV-Export enthält den geladenen Historienausschnitt mit Sequenz,
-Spieler und Ereignis. Bei Wortzügen stehen die gebildeten Wörter und
+Absender und Ereignis. Bei Wortzügen stehen die gebildeten Wörter und
 der gespeicherte Zugwert in der Ereignisspalte, auch bei null Punkten.
 
 Azure verwendet diese relativen Blob-Pfade:
@@ -121,7 +129,7 @@ Daten im Arbeitsspeicher.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert vor dem Start den `rulesCode` und die zum Profil gehörenden freien Werte. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/rules` | Der Spielführer speichert im Warteraum oder nach Partieende den `rulesCode` und die zum Profil gehörenden freien Werte. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/player-order` | Der Spielführer speichert vor dem Start oder nach Partieende die Zugreihenfolge mit `{ gameId, playerIds }`. `playerIds` enthält jede aktuelle Spielerkennung genau einmal. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
@@ -131,11 +139,19 @@ Daten im Arbeitsspeicher.
 | `POST /rooms/{roomCode}/end` | Der Spielführer beendet eine aktive Scrabble-Partie. Für aktives Scrabble Dice antwortet der Server mit `409 dice_must_be_used`. |
 
 Eine Folgepartie erhält eine neue `gameId` und frische Hände.
-Spieltyp, Regelcode, Limits, Spielerreihenfolge, Teilnehmer, Sitzungen und Chat bleiben
-erhalten. Brett, Punkte, Starterentwurf und sichtbare Partiehistorie
+Spieltyp, Spielerreihenfolge, Teilnehmer, Sitzungen und Chat bleiben
+erhalten. `/rematch` verwendet die nach Partieende in `nextRules`
+gespeicherten Regeln und Limits, falls vorhanden. Andernfalls übernimmt
+es die bisherigen Werte. Brett, Punkte, Starterentwurf und sichtbare Partiehistorie
 beginnen leer. Vor dem Partieende antwortet `/rematch` mit
 `409 game_not_ended`. Eine veraltete Partiekennung ergibt
 `409 version_conflict`.
+
+Die obersten Regelfelder im Raumzustand beschreiben weiterhin die beendete
+Partie. `nextRules` ist entweder `null` oder enthält `rulesCode`,
+`turnTimeLimitSeconds`, `scoreTargetPoints`, `totalTimeLimitSeconds` und
+`roundLimit` für die nächste Partie. Ein Spieltypwechsel verwirft diese
+Einstellungen.
 
 `scoreTargetPoints` im Raumzustand enthält das wirksame Scrabble-Punkteziel
 oder `null`. Für Profil `6` speichert der Server einen ganzzahligen Wert
@@ -181,7 +197,8 @@ Bei Scrabble prüft der lokale Testserver abgelaufene Deadlines unter anderem im
 Sekundentakt. Azure prüft sie bei einer authentifizierten Anfrage an
 `/state`, `/heartbeat` oder `/actions`. Beim Verarbeiten des Ablaufs
 wird der Zug weitergegeben und ein `timeout`-Ereignis mit
-`reason: "time_expired"` und `skippedParticipantId` gespeichert.
+`reason: "time_expired"`, `skippedParticipantId` und `skippedDisplayName`
+gespeichert.
 
 Das Scrabble-Starterwort darf höchstens elf klingonische Lautzeichen enthalten.
 Mehrzeichen-Konsonanten zählen als ein Lautzeichen. Beim Start wird der
@@ -291,7 +308,7 @@ Ein Passzug sendet
 `empty_turn`. Wer passt, behält in beiden Spieltypen dieselbe Hand und
 erhält zunächst keine neuen Steine oder Würfel. Wenn alle Spieler der
 Scrabble-Zugfolge nacheinander passen, folgt bei Bit `28` gleich `0` ein
-`scrabble_redeal`-Ereignis. Der Server verteilt die Handsteine zusammen mit
+`scrabble_redeal`-Ereignis von `beq` (`actorId: "system-beq"`). Der Server verteilt die Handsteine zusammen mit
 dem bisherigen Vorrat neu. `scrabbleRedealSequence` im Raumzustand enthält
 die Sequenz dieser letzten Neuverteilung oder `null`. Bei einer Änderung
 fragt das Frontend die private Hand erneut ab. Bei Bit `28` gleich `1`

@@ -172,7 +172,8 @@ function previewRulesCode() {
 }
 function ruleCodeFromControls() {
   const draft = decodeRulesCode($('rulesCodeEditor').value.trim());
-  const current = draft?.gameId === 0 ? draft : decodeRulesCode(session.state.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
+  const savedRules = session.state.nextRules ?? session.state;
+  const current = draft?.gameId === 0 ? draft : decodeRulesCode(savedRules.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
   let payload = BigInt(current.payload);
   for (const {id, shift, mask, options} of ruleFields($('uiLanguage').value === 'en')) {
     const control = $(id);
@@ -558,12 +559,13 @@ function updateRulesPanel(state) {
   ensureRulesPanel();
   updateGameSelection(state);
   const en = $('uiLanguage').value === 'en';
-  const isLeader = state.participants?.some(participant => participant.id === session?.participantId && participant.isLeader);
   const dice = state.gameKey === 'dice';
-  const editable = Boolean(!dice && isLeader && state.gameStatus === 'waiting' && !session?.hand?.granted);
-  const code = state.rulesCode || ruleCodeDefault;
+  const ended = state.gameStatus === 'ended';
+  const editable = !dice && canConfigureGame(state);
+  const settings = state.nextRules ?? state;
+  const code = settings.rulesCode || ruleCodeDefault;
   const content = $('rulesContent');
-  const renderKey = JSON.stringify([sessionRun, state.roomCode, code, state.turnTimeLimitSeconds, state.scoreTargetPoints, state.totalTimeLimitSeconds, state.roundLimit, editable, en]);
+  const renderKey = JSON.stringify([sessionRun, state.roomCode, state.gameId, ended, code, settings.turnTimeLimitSeconds, settings.scoreTargetPoints, settings.totalTimeLimitSeconds, settings.roundLimit, editable, en]);
   if (content.dataset.renderKey === renderKey) return;
   content.dataset.renderKey = renderKey;
   hideRulesInfo();
@@ -580,6 +582,7 @@ function updateRulesPanel(state) {
 
   const fields = ruleFields(en);
   content.innerHTML = `
+    ${ended ? `<p class="hint">${en?'Rules for the next game':'Regeln für die nächste Partie'}</p>` : ''}
     <div class="rules-group"><h3>${en?'Global rules':'Globale Regeln'}</h3>
       <ul>
         <li>${en?'Words run horizontally or vertically. Diagonal contact is allowed.':'Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.'}</li>
@@ -600,11 +603,11 @@ function updateRulesPanel(state) {
       <ul>${fields.slice(9).map(field => renderRuleField(field, en)).join('')}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
-  const customMinutes = ((decoded?.payload >> 13) & 7) === 7 ? Math.round((Number(state.turnTimeLimitSeconds) || 0)/60) : 1;
+  const customMinutes = ((decoded?.payload >> 13) & 7) === 7 ? Math.round((Number(settings.turnTimeLimitSeconds) || 0)/60) : 1;
   $('ruleCustomTurnTime').value = Math.max(1, customMinutes);
-  $('ruleCustomScoreTarget').value = ((decoded?.payload >> 22) & 7) === 6 ? state.scoreTargetPoints ?? '' : '';
-  $('ruleCustomTotalTime').value = ((decoded?.payload >> 19) & 7) === 7 && state.totalTimeLimitSeconds != null ? state.totalTimeLimitSeconds / 60 : '';
-  $('ruleCustomRoundLimit').value = ((decoded?.payload >> 25) & 7) === 6 ? state.roundLimit ?? '' : '';
+  $('ruleCustomScoreTarget').value = ((decoded?.payload >> 22) & 7) === 6 ? settings.scoreTargetPoints ?? '' : '';
+  $('ruleCustomTotalTime').value = ((decoded?.payload >> 19) & 7) === 7 && settings.totalTimeLimitSeconds != null ? settings.totalTimeLimitSeconds / 60 : '';
+  $('ruleCustomRoundLimit').value = ((decoded?.payload >> 25) & 7) === 6 ? settings.roundLimit ?? '' : '';
   previewRulesCode();
 }
 async function copyRulesPanel() { const input=$('rulesCodeEditor');if(!input?.value)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else {input.select();document.execCommand('copy');}showCopySuccess('copyRulesPanel');}catch {setError($('uiLanguage').value==='en'?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
@@ -627,11 +630,12 @@ function readRulesDraft() {
 function hasUnappliedRules(state) {
   if ($('rulesCodeEditor').readOnly) return false;
   const draft = readRulesDraft();
-  return draft.rulesCode !== (state.rulesCode || ruleCodeDefault) ||
-    (draft.customTime !== null && draft.turnTimeLimitMinutes * 60 !== state.turnTimeLimitSeconds) ||
-    (draft.customTarget !== null && draft.scoreTargetPoints !== (state.scoreTargetPoints ?? null)) ||
-    (draft.customTotalTime !== null && draft.totalTimeLimitMinutes !== (state.totalTimeLimitSeconds == null ? null : state.totalTimeLimitSeconds / 60)) ||
-    (draft.customRounds !== null && draft.roundLimit !== (state.roundLimit ?? null));
+  const saved = state.nextRules ?? state;
+  return draft.rulesCode !== (saved.rulesCode || ruleCodeDefault) ||
+    (draft.customTime !== null && draft.turnTimeLimitMinutes * 60 !== saved.turnTimeLimitSeconds) ||
+    (draft.customTarget !== null && draft.scoreTargetPoints !== (saved.scoreTargetPoints ?? null)) ||
+    (draft.customTotalTime !== null && draft.totalTimeLimitMinutes !== (saved.totalTimeLimitSeconds == null ? null : saved.totalTimeLimitSeconds / 60)) ||
+    (draft.customRounds !== null && draft.roundLimit !== (saved.roundLimit ?? null));
 }
 async function applyRulesCode() {
   if (!session) return false;
@@ -650,6 +654,7 @@ async function applyRulesCode() {
   rulesSaveRun = run;
   button.disabled = true;
   updateStartRoundButton(current.state);
+  updateRematchButtons(current.state);
   try {
     const state = await call(`/api/rooms/${current.roomCode}/rules`, {method:'POST', body:JSON.stringify({rulesCode,turnTimeLimitMinutes,scoreTargetPoints,totalTimeLimitMinutes,roundLimit})}, current);
     await applyRoomState(state, run);
@@ -662,6 +667,7 @@ async function applyRulesCode() {
     if (run === sessionRun) {
       button.disabled = input.readOnly;
       updateStartRoundButton(session?.state);
+      if (session) updateRematchButtons(session.state);
     }
   }
 }
@@ -742,7 +748,10 @@ function historyLabel(item) {
   }
   if (item.type === 'starter') return `${en?'Starter word':'Starterwort'}: ${data.word ?? ''}`;
   if (item.type === 'roll') return `${en?'Roll':'Wurf'}: ${data.value ?? ''}`;
-  if (item.type === 'timeout') return en?'Time expired':'Zeit abgelaufen';
+  if (item.type === 'timeout') {
+    const label = en ? 'Time expired' : 'Zeit abgelaufen';
+    return data.skippedDisplayName ? `${label} (${data.skippedDisplayName})` : label;
+  }
   if (item.type === 'empty_turn') return en?'Empty turn':'Leerer Zug';
   if (item.type === 'scrabble_redeal') return en?'Everyone passed. Tiles redealt.':'Alle haben gepasst. Steine neu verteilt.';
   if (item.type === 'game_end') {
@@ -759,7 +768,7 @@ function historyLabel(item) {
 }
 function selectFeedTab(tab) { feedTab=tab;feedUnread[tab]=0;updateFeedTabs(); }
 async function submitComment(event) { event.preventDefault(); const input=$('chatInput');const text=input.value.trim();if(!text||!session)return;const button=$('chatForm').querySelector('button');input.disabled=true;button.disabled=true;try { const comment=await call(`/api/rooms/${session.roomCode}/comments`,{method:'POST',body:JSON.stringify({text})},session);session={...session,state:{...session.state,comments:[...(session.state.comments||[]),comment]}};input.value='';show(session.state); } catch(e) { fail(e); } finally { input.disabled=false;button.disabled=false;input.focus(); } }
-function downloadHistory() { const history=Array.isArray(session?.state?.history)?session.state.history:[];if(!history.length)return;const rows=[uiText(['Sequenz','Spieler','Ereignis'], ['Sequence','Player','Event']),...history.map(item=>[item.sequence??'',item.displayName??'',historyLabel(item)])];const csv=rows.map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(',')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([`\ufeff${csv}`],{type:'text/csv;charset=utf-8'}));link.download=`${session.roomCode}-${uiText('historie', 'history')}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
+function downloadHistory() { const history=Array.isArray(session?.state?.history)?session.state.history:[];if(!history.length)return;const rows=[uiText(['Sequenz','Absender','Ereignis'], ['Sequence','Author','Event']),...history.map(item=>[item.sequence??'',item.displayName??'',historyLabel(item)])];const csv=rows.map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(',')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([`\ufeff${csv}`],{type:'text/csv;charset=utf-8'}));link.download=`${session.roomCode}-${uiText('historie', 'history')}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
 function saveProfile(profileValue) { if ($('rememberProfile').checked) localStorage.setItem(PROFILE_KEY, JSON.stringify(profileValue)); else localStorage.removeItem(PROFILE_KEY); }
 function setLabelText(id, text) { const field=$(id); const label=field?.closest('label'); const node=[...(label?.childNodes||[])].find(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim()); if(node)node.textContent=`${text} `; }
 function setCheckText(id, text) { const input=$(id); const label=input?.closest('label'); const node=[...(label?.childNodes||[])].find(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim()); if(node)node.textContent=` ${text} `; }
@@ -826,7 +835,11 @@ function applyAvatarOptions() { const en=$('uiLanguage').value==='en'; const opt
 function applyProfileHints() { const en=$('uiLanguage').value==='en'; const hint=$('rememberProfile')?.closest('label')?.querySelector('.hint'); if(hint)hint.textContent=en?'(Room access is not saved permanently)':'(Der Raumzugang wird nicht dauerhaft gespeichert)'; }
 function applyCommentColorLanguage() { setCheckText('colorEnabled',$('uiLanguage').value==='en'?'Use comment color':'Kommentarfarbe verwenden'); }
 function applyAvatarColorLanguage() { const en=$('uiLanguage').value==='en';const panel=$('avatarColorPicker')?.closest('.avatar-colors');if(!panel)return;panel.querySelector('.avatar-color-label').textContent=en?'Avatar colors':'Avatar-Farben';panel.querySelector('[data-avatar-preset="steel"]').textContent=en?'Steel':'Stahl';panel.querySelector('[data-avatar-preset="crimson"]').textContent=en?'Crimson':'Karmesin';panel.querySelector('[data-avatar-preset="gold"]').textContent=en?'Gold':'Gold';panel.querySelector('[data-avatar-preset="void"]').textContent=en?'Dark':'Dunkel';panel.querySelector('[data-avatar-color-target="background"]').textContent=en?'Change background':'Hintergrund ändern';panel.querySelector('[data-avatar-color-target="foreground"]').textContent=en?'Change foreground':'Vordergrund ändern';$('avatarColorBackgroundPreview')?.setAttribute('aria-label', uiText('Hintergrundfarbe', 'Background color')); $('avatarColorTextPreview')?.setAttribute('aria-label', uiText('Vordergrundfarbe', 'Foreground color')); $('avatarColorPicker').setAttribute('aria-label', uiText('Avatarfarbe wählen', 'Choose avatar color')); updateAvatarColorControls(); }
-function avatarMarkup(profile) { const avatar=profile?.avatar||{}; if((avatar.type==='gravatar'&&/^[a-f0-9]{64}$/.test(avatar.gravatarHash||''))||(avatar.type==='managed'&&/^https:\/\//.test(avatar.url||'')))return `<img class="avatar" src="${escapeHtml(avatar.type==='managed'?avatar.url:`https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`; if(!['initials','motif'].includes(avatar.type))return ''; const backgrounds=['steel','crimson','gold','void'];const fonts=['normal','lexend','piqad'];const preset=avatarColorPresets[avatar.background];const background=backgrounds.includes(avatar.background)?avatar.background:'custom';const backgroundColor=/^#[0-9a-f]{6}$/i.test(avatar.background||'')?avatar.background:(preset?.background||avatarColorPresets.steel.background);const font=fonts.includes(avatar.font)?avatar.font:'normal';const color=/^#[0-9a-f]{6}$/i.test(avatar.initialsColor||'')?avatar.initialsColor:(preset?.text||avatarColorPresets.steel.text);const motifFiles={fist:'avatar-fist.png',book:'avatar-book.png',dice:'avatar-dice.png'};const svgMotif=['trefoil','bop','batleth'].includes(avatar.motif)?`<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`:'';const motifFile=motifFiles[avatar.motif]||motifFiles.fist;const content=avatar.type==='motif'?(svgMotif||`<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`):escapeHtml(font==='piqad'?klingonToPiqad(avatar.initials||''):avatar.initials||'');return `<span class="avatar-badge ${backgrounds.includes(background)?`avatar-bg-${background}`:''} ${avatar.type==='motif'?'avatar-motif':''} avatar-font-${font}" style="color:${color};background:${backgroundColor}">${content}</span>`; }
+function avatarMarkup(profile) {
+  const avatar = profile?.avatar || {};
+  if (avatar.type === 'system' && avatar.url === 'assets/avatar-beq.png')
+    return '<img class="avatar" src="assets/avatar-beq.png" alt="">';
+  if((avatar.type==='gravatar'&&/^[a-f0-9]{64}$/.test(avatar.gravatarHash||''))||(avatar.type==='managed'&&/^https:\/\//.test(avatar.url||'')))return `<img class="avatar" src="${escapeHtml(avatar.type==='managed'?avatar.url:`https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`; if(!['initials','motif'].includes(avatar.type))return ''; const backgrounds=['steel','crimson','gold','void'];const fonts=['normal','lexend','piqad'];const preset=avatarColorPresets[avatar.background];const background=backgrounds.includes(avatar.background)?avatar.background:'custom';const backgroundColor=/^#[0-9a-f]{6}$/i.test(avatar.background||'')?avatar.background:(preset?.background||avatarColorPresets.steel.background);const font=fonts.includes(avatar.font)?avatar.font:'normal';const color=/^#[0-9a-f]{6}$/i.test(avatar.initialsColor||'')?avatar.initialsColor:(preset?.text||avatarColorPresets.steel.text);const motifFiles={fist:'avatar-fist.png',book:'avatar-book.png',dice:'avatar-dice.png'};const svgMotif=['trefoil','bop','batleth'].includes(avatar.motif)?`<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`:'';const motifFile=motifFiles[avatar.motif]||motifFiles.fist;const content=avatar.type==='motif'?(svgMotif||`<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`):escapeHtml(font==='piqad'?klingonToPiqad(avatar.initials||''):avatar.initials||'');return `<span class="avatar-badge ${backgrounds.includes(background)?`avatar-bg-${background}`:''} ${avatar.type==='motif'?'avatar-motif':''} avatar-font-${font}" style="color:${color};background:${backgroundColor}">${content}</span>`; }
 function ensureMilitaryPreset() { const panel=$('avatarColorPicker')?.closest('.avatar-colors'); if(!panel)return; let button=panel.querySelector('[data-avatar-preset="military"]'); if(button){button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';return;} button=document.createElement('button');button.type='button';button.dataset.avatarPreset='military';button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset('military');});panel.querySelector('.avatar-color-presets')?.append(button); }
 function currentAvatarPreview() { const type=$('avatarType')?.value||'none'; return type==='managed'&&managedAvatar?managedAvatar:{type,initials:$('initials')?.value.trim().slice(0,12),motif:type==='motif'?$('avatarMotif')?.value:'trefoil',font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground')?.value||'steel',gravatarHash:savedGravatarHash}; }
 function ensureLandingAvatarPreview() { const nameLabel=$('name')?.closest('label'); if(!nameLabel||$('landingAvatarPreview'))return; const preview=document.createElement('div'); preview.id='landingAvatarPreview'; preview.className='landing-avatar-preview'; preview.setAttribute('aria-label','Avatar-Vorschau'); nameLabel.after(preview); }
@@ -847,7 +860,16 @@ function participantMarkup(p, scoreTarget) { const profile=p.profile||{}; const 
   const points = p.role === 'player'
     ? `<span class="participant-points${hasTarget ? ' participant-points-target' : ''}" data-points-label="${uiText('Punkte:', 'Points:')}">${total}${detail}</span>`
     : '';
- const country=flag(profile.country)||'<span>–</span>'; const largeAvatar=avatarMarkup(profile)||'<span class="participant-placeholder" aria-hidden="true"></span>'; const popup='<div class="participant-popup"><div class="participant-popup-avatar">'+largeAvatar+'</div><div class="participant-popup-details"><strong>'+escapeHtml(p.displayName)+'</strong><span>'+(en?'Wants to speak':'Will sprechen')+': '+escapeHtml(languageCode||'–')+'</span><span>'+(en?'Country':'Land')+': '+country+'</span>'+(p.role==='player'?'<span>'+(en?'Current score':'Punkte aktuell')+': '+escapeHtml(currentPoints)+'</span><span>'+(en?'Last word turn':'Letzter Wortzug')+': '+escapeHtml(lastWordPoints)+'</span>':'')+'</div></div>'; const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&p.online&&!p.isLeader&&!p.departed?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot='<span class="participant-summary-avatar'+(avatar&&p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>'; const offline=p.departed||!p.online?offlinePlayerMarkup():''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+language+offline+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
+  const systemBadge = p.isSystem ? '<span class="participant-system-badge">System</span>' : '';
+  const country = flag(profile.country) || '<span>–</span>';
+  const largeAvatar = avatar || '<span class="participant-placeholder" aria-hidden="true"></span>';
+  const profileDetails = p.isSystem
+    ? `<span>${uiText('Meldet automatische Spielereignisse.', 'Reports automatic game events.')}</span>`
+    : `<span>${uiText('Will sprechen', 'Wants to speak')}: ${escapeHtml(languageCode || '–')}</span><span>${uiText('Land', 'Country')}: ${country}</span>${p.role === 'player'
+      ? `<span>${uiText('Punkte aktuell', 'Current score')}: ${escapeHtml(currentPoints)}</span><span>${uiText('Letzter Wortzug', 'Last word turn')}: ${escapeHtml(lastWordPoints)}</span>`
+      : ''}`;
+  const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${escapeHtml(p.displayName)}</strong>${profileDetails}</div></div>`;
+ const currentIsLeader=session?.state?.participants?.some(item=>item.id===session.participantId&&item.isLeader); const transfer=currentIsLeader&&p.role==='player'&&p.online&&!p.isLeader&&!p.departed?'<button type="button" class="leader-transfer" data-transfer-leader="'+escapeHtml(p.id)+'">'+(en?'Make leader':'Anführer übertragen')+'</button>':''; const avatarSlot='<span class="participant-summary-avatar'+(avatar&&p.isLeader?' leader-avatar-frame':'')+'">'+avatar+'</span>'; const offline=p.departed||!p.online?offlinePlayerMarkup():''; const firstLine='<span class="participant-first-line"><span class="participant-name">'+escapeHtml(p.displayName)+'</span>'+systemBadge+language+offline+'</span>'; return '<li class="participant-row participant-'+escapeHtml(p.role)+'"><details class="participant-details"><summary><span class="participant-summary-content">'+avatarSlot+'<span class="participant-summary-text">'+firstLine+points+'</span></span></summary>'+popup+'</details>'+transfer+'</li>'; }
 const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];
 function renderScrabbleBoard() {
   const board = $('result');
@@ -1213,7 +1235,7 @@ async function applyRoomState(next, run) {
   }
   const previousTimeouts = new Set((previous.history || []).filter(item => item.type === 'timeout').map(item => item.sequence));
   if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
-      item.actorId === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
+      (item.data?.skippedParticipantId ?? item.actorId) === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
   session = {...session, state:next, hand:hand ?? (newGame ? null : session.hand)};
   show(next);
 }
@@ -1244,15 +1266,9 @@ function renderRoomInfo(state) {
       const run = sessionRun;
       call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => applyRoomState(next, run)).catch(() => {});
     }
-    let timer = '';
-    if (state.gameStatus === 'active' && current) {
-      if (deadline) {
-        timer = `<span class="turn-remaining">· ${formatDuration(remaining)} ${uiText('übrig', 'remaining')}</span>`;
-      } else if (!(state.turnTimeLimitSeconds > 0)) {
-        const unlimited = uiText('Keine Zugzeitbegrenzung', 'Unlimited turn time');
-        timer = `<span class="turn-remaining" title="${unlimited}"><span aria-hidden="true">· ∞</span><span class="sr-only">${unlimited}</span></span>`;
-      }
-    }
+    const timer = state.gameStatus === 'active' && current && state.turnTimeLimitSeconds > 0 && deadline
+      ? `<span class="turn-remaining">· ${formatDuration(remaining)} ${uiText('übrig', 'remaining')}</span>`
+      : '';
     left.innerHTML = ended
       ? `<strong>${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
       : `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><div class="turn-player"><strong>${escapeHtml(name)}</strong>${timer}</div>`;
@@ -1644,14 +1660,14 @@ function updateRematchButtons(state) {
     if (!button) continue;
     button.textContent = uiText('Neue Partie starten', 'Start new game');
     button.hidden = !available;
-    button.disabled = !available || pending;
+    button.disabled = !available || pending || rulesSaveRun === sessionRun;
   }
 }
 
 async function startRematch() {
   const current = session;
   const run = sessionRun;
-  if (!current || current.state.gameStatus !== 'ended' ||
+  if (!current || current.state.gameStatus !== 'ended' || rulesSaveRun === run ||
       !current.state.participants.some(player => player.id === current.participantId && player.isLeader)) return;
   const {gameId} = current.state;
   if (rematchRequest?.run === run && rematchRequest.gameId === gameId) return;
@@ -1660,8 +1676,11 @@ async function startRematch() {
   if ($('rematchError')) $('rematchError').textContent = '';
   setError('', true);
   try {
+    const canStart = () => run === sessionRun && session && session.state.gameId === gameId &&
+      session.state.gameStatus === 'ended' && canConfigureGame(session.state);
+    if (!await confirmRulesBeforeStart(current.state, canStart) || !canStart()) return;
     const state = await call(`/api/rooms/${current.roomCode}/rematch`, {method:'POST',
-      body:JSON.stringify({gameId})}, current);
+      body:JSON.stringify({gameId})}, session);
     await applyRoomState(state, run);
   } catch (error) {
     if (run !== sessionRun || session?.state.gameId !== gameId) return;
@@ -1858,6 +1877,15 @@ function confirmStartRules() {
     dialog.showModal();
   });
 }
+async function confirmRulesBeforeStart(state, canStart) {
+  if (!hasUnappliedRules(state)) return true;
+  const choice = await confirmStartRules();
+  if (!canStart() || (choice !== 'apply' && choice !== 'saved')) return false;
+  if (choice === 'saved') return true;
+  $('rulesPanel').hidden = false;
+  updateRulesToggleLabel();
+  return applyRulesCode();
+}
 async function startRound() {
   if (!session || $('startRound').disabled) return;
   const current = session;
@@ -1868,15 +1896,7 @@ async function startRound() {
   startRoundRun = run;
   updateStartRoundButton(current.state);
   try {
-    if (hasUnappliedRules(current.state)) {
-      const choice = await confirmStartRules();
-      if (!canStart() || (choice !== 'apply' && choice !== 'saved')) return;
-      if (choice === 'apply') {
-        $('rulesPanel').hidden = false;
-        updateRulesToggleLabel();
-        if (!await applyRulesCode() || !canStart()) return;
-      }
-    }
+    if (!await confirmRulesBeforeStart(current.state, canStart) || !canStart()) return;
     const state = await call(`/api/rooms/${current.roomCode}/start`, {method:'POST'}, session);
     await applyRoomState(state, run);
     if (run === sessionRun) setError('', true);

@@ -41,8 +41,14 @@ Wert bleibt beim Bearbeiten eines anderen Felds erhalten.
 - Alle Teilnehmer können die Regel-Dropdowns öffnen. Änderungen sind dem
   Spielführer vorbehalten. Er legt auch die Zugreihenfolge fest und kann
   eine Revanche in der Spielführung oder im Ergebnisfenster starten.
-  Bei offenen Regeländerungen fragt **Starten**, ob der Spielführer sie
-  übernehmen, mit den gespeicherten Regeln starten oder abbrechen will.
+  Nach Partieende kann er die Scrabble-Regeln für die nächste Partie ändern.
+  Bei offenen Regeländerungen fragen **Starten** und **Neue Partie starten**,
+  ob der Spielführer sie übernehmen, mit den gespeicherten Regeln starten
+  oder abbrechen will.
+- **beq** steht als System-Zuschauer mit lokal ausgeliefertem Discord-Avatar
+  in der Liste. Starterwort, Zugzeitablauf, Neuverteilung und Partieende
+  kommen im Verlauf und CSV-Export von ihm. Eine spätere Discord-Anbindung
+  für Ergebnisse und Ankündigungen steht bei den Ausbaustufen.
 - Bestätigtes Verlassen entfernt den Spieler aus der Zugfolge. Gelegte
   Steine oder Würfel und erzielte Punkte bleiben erhalten. Die Rangliste
   zeigt ausgeschiedene Spieler als offline.
@@ -100,8 +106,8 @@ Für normales Scrabble gilt:
 - Die Rangliste steht bei Partieende in `finalStandings` und in
   `game_end.data.standings`. Das Frontend zeigt sie im verschiebbaren
   Ergebnisfenster. `POST /rematch` startet für den Spielführer eine
-  neue Partie mit derselben Variante, demselben Regelcode und denselben
-  Limitwerten.
+  neue Partie mit derselben Variante und den zuletzt gespeicherten Regeln
+  und Limitwerten.
 - Einstiegspunkte für Codeänderungen sind
   [Frontend](../frontend/app.js), [Azure-API](../api/GameFunctions.cs),
   [Regelcode](../api/RuleCode.cs) und [lokaler Server](../local-dev/server.mjs).
