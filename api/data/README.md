@@ -27,6 +27,8 @@ word-search preferences, and the `isPublic` flag. `abilities` is an object keyed
 by game key, such as `{ "scrabble": "medium", "dice": "strong" }`.
 `preferredPartsOfSpeech` ranks matching candidate moves ahead of other
 allowed candidates and falls back to those when no preferred move is possible.
+`messages` is an optional object keyed by event name; `gameWon` messages are
+currently posted to chat when an NPC is among the winners.
 Only profiles with `isPublic: true` are returned by the public catalog endpoint
 or accepted by the NPC add endpoint. Currently only chaqI' is public; the
 other profiles remain private. The endpoint returns an `ETag` so clients can

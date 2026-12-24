@@ -148,17 +148,19 @@ public sealed class GameFunctions
         var leader = await Authenticate(req, code);
         if (leader is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != leader.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
-        if (GameStatus(room) != "waiting" || IsRoundStarted(room) || RoomGameKey(room) != "scrabble") return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
+        if (GameStatus(room) is not ("waiting" or "ended") || (GameStatus(room) == "waiting" && IsRoundStarted(room))) return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
         var input = await JsonSerializer.DeserializeAsync<NpcRequest>(req.Body, JsonOptions) ?? new();
         using var catalog = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "data", "npc-catalog.json")));
         var npcProfile = catalog.RootElement.GetProperty("profiles").EnumerateArray().FirstOrDefault(profile => profile.GetProperty("id").GetString() == input.CatalogId);
         if (npcProfile.ValueKind != JsonValueKind.Object || !npcProfile.TryGetProperty("isPublic", out var isPublic) || isPublic.ValueKind != JsonValueKind.True) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var gameKey = RoomGameKey(room);
+        if (gameKey != "scrabble") return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
         if (!npcProfile.TryGetProperty("abilities", out var abilities) || !abilities.TryGetProperty(gameKey, out var gameAbility) || gameAbility.GetString() is not ("easy" or "medium" or "strong")) return Error(req, HttpStatusCode.BadRequest, "npc_game_unsupported");
         var profileName = npcProfile.GetProperty("name").GetString() ?? "NPC";
         var difficulty = gameAbility.GetString()!;
         var avatar = npcProfile.GetProperty("avatar").Deserialize<AvatarConfig>(JsonOptions) ?? new AvatarConfig("motif");
         var preferences = npcProfile.GetProperty("preferences").GetRawText();
+        var messages = npcProfile.TryGetProperty("messages", out var configuredMessages) ? configuredMessages.GetRawText() : "{}";
         var playerCount = 0;
         await foreach (var item in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code && x.GetString("Role") == "player"))
         {
@@ -173,7 +175,7 @@ public sealed class GameFunctions
         {
             ["DisplayName"] = name, ["Role"] = "player", ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions),
             ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow, ["IsNpc"] = true, ["NpcDifficulty"] = difficulty,
-            ["NpcCatalogId"] = input.CatalogId, ["NpcPreferencesJson"] = preferences
+            ["NpcCatalogId"] = input.CatalogId, ["NpcPreferencesJson"] = preferences, ["NpcMessagesJson"] = messages
         });
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -204,7 +206,7 @@ public sealed class GameFunctions
         var leader = await Authenticate(req, code);
         if (leader is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != leader.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
-        if (GameStatus(room) != "waiting" || IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
+        if (GameStatus(room) is not ("waiting" or "ended") || (GameStatus(room) == "waiting" && IsRoundStarted(room))) return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
         var npc = await participants.GetEntityIfExistsAsync<TableEntity>(code, npcId);
         if (!npc.HasValue || !IsNpc(npc.Value!)) return Error(req, HttpStatusCode.NotFound, "npc_not_found");
         await ReleaseName(npc.Value!);
@@ -255,9 +257,15 @@ public sealed class GameFunctions
         var players = new List<TableEntity>();
         await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player")) players.Add(participant);
         var ordered = PlayersInTurnOrder(room, players);
+        if (dice && players.Any(IsNpc)) return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
         if (dice && ordered.Count * 2 > Dice.Value.Dice.Count)
             return Error(req, HttpStatusCode.Conflict, "dice_too_many_players");
-        if (rematch) ResetGame(room);
+        if (rematch)
+        {
+            var nextStarter = Text(room, "StarterJson");
+            ResetGame(room);
+            if (!string.IsNullOrWhiteSpace(nextStarter)) room["StarterJson"] = nextStarter;
+        }
         room["CurrentTurnParticipantId"] = ordered.FirstOrDefault()?.RowKey ?? "";
         if (dice)
         {
@@ -334,7 +342,7 @@ public sealed class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
-        if (IsRoundStarted(room)) return Error(req, HttpStatusCode.Conflict, "starter_already_set");
+        if (GameStatus(room) == "active" || (GameStatus(room) == "waiting" && IsRoundStarted(room))) return Error(req, HttpStatusCode.Conflict, "starter_already_set");
         var input = await JsonSerializer.DeserializeAsync<StarterRequest>(req.Body, JsonOptions) ?? new();
         var word = input.Word.Trim();
         if (word.Length is < 1 or > 200) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
@@ -417,12 +425,6 @@ public sealed class GameFunctions
         if (input.GameKey == RoomGameKey(room)) return await Json(req, HttpStatusCode.OK, await State(code, room));
         if (GameStatus(room) == "active" || (IsRoundStarted(room) && GameStatus(room) == "waiting"))
             return Error(req, HttpStatusCode.Conflict, "game_switch_unavailable");
-        if (input.GameKey == "dice")
-        {
-            await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player"))
-                if (IsNpc(player)) return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
-        }
-
         room["GameKey"] = input.GameKey;
         ResetGame(room);
         room["GameStatus"] = "waiting";
@@ -554,6 +556,7 @@ public sealed class GameFunctions
         var nextPlayerId = ordered[(currentIndex + 1) % ordered.Count].RowKey;
         if (input.Type == "end_turn" && input.Payload.TryGetProperty("emptyTurn", out var emptyTurn) && emptyTurn.ValueKind == JsonValueKind.True)
         {
+            await AppendNpcEventComment(code, Text(room, "GameId") ?? "temporary", participant, "pass");
             var emptyTurnData = JsonSerializer.SerializeToElement(new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>(), round = diceRound }, JsonOptions);
             (string Type, JsonElement Data)? followUp = null;
             if (dice)
@@ -813,6 +816,26 @@ public sealed class GameFunctions
                 }
             }
 
+            var hasOnlineHuman = false;
+            await foreach (var remaining in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+            {
+                if (remaining.RowKey == playerId || IsNpc(remaining) || Text(remaining, "Role") is not ("player" or "spectator")) continue;
+                if (DateTimeOffset.UtcNow - (remaining.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow)
+                {
+                    hasOnlineHuman = true;
+                    break;
+                }
+            }
+            var closeRoom = !hasOnlineHuman;
+            if (closeRoom)
+            {
+                room["RoomLifecycle"] = "expired";
+                room["GameStatus"] = "ended";
+                room["OwnerParticipantId"] = "";
+                room.Remove("CurrentTurnParticipantId");
+                room.Remove("TurnDeadline");
+            }
+
             if (gameEnd is { } end)
             {
                 if (await AppendHistory(code, room, end.Type, RoomGameKey(room), Text(room, "GameId"), playerId, displayName, end.Data, publish: false) is null)
@@ -826,9 +849,23 @@ public sealed class GameFunctions
                 catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
             }
 
-            await ReleaseName(participant);
-            try { await participants.DeleteEntityAsync(participant.PartitionKey, playerId, ETag.All); }
-            catch (RequestFailedException ex) when (ex.Status == 404) { }
+            if (closeRoom)
+            {
+                var remainingParticipants = new List<TableEntity>();
+                await foreach (var remaining in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant())) remainingParticipants.Add(remaining);
+                foreach (var remaining in remainingParticipants)
+                {
+                    await ReleaseName(remaining);
+                    try { await participants.DeleteEntityAsync(remaining.PartitionKey, remaining.RowKey, ETag.All); }
+                    catch (RequestFailedException ex) when (ex.Status == 404) { }
+                }
+            }
+            else
+            {
+                await ReleaseName(participant);
+                try { await participants.DeleteEntityAsync(participant.PartitionKey, playerId, ETag.All); }
+                catch (RequestFailedException ex) when (ex.Status == 404) { }
+            }
             await PublishSignal(code, Version(room));
             return await Json(req, HttpStatusCode.OK, new { ok = true });
         }
@@ -1659,7 +1696,66 @@ public sealed class GameFunctions
             await history.GetBlobClient($"{prefix}/{nextEntry.Sequence}.json").UploadAsync(BinaryData.FromObjectAsJson(nextEntry, JsonOptions), overwrite: false);
         }
         if (publish) await PublishSignal(code, Version(room));
+        if (type == "game_end" || followUp is { Type: "game_end" })
+            await AppendNpcWinComments(code, gameId ?? "temporary", ReadFinalStandings(room) ?? []);
         return entry;
+    }
+
+    private async Task AppendNpcWinComments(string code, string gameId, IReadOnlyList<GameStandingDto> standings)
+    {
+        if (comments is null || standings.Count == 0) return;
+        var winningScore = standings.Max(standing => standing.TotalPoints);
+        foreach (var winner in standings.Where(standing => !standing.Departed && standing.TotalPoints == winningScore && standing.ParticipantId is not null))
+        {
+            var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), winner.ParticipantId!);
+            if (!result.HasValue || !IsNpc(result.Value!)) continue;
+            var configured = Text(result.Value!, "NpcMessagesJson");
+            if (string.IsNullOrWhiteSpace(configured)) continue;
+            using var messages = JsonDocument.Parse(configured);
+            if (!messages.RootElement.TryGetProperty("gameWon", out var value)) continue;
+            var choices = value.ValueKind switch
+            {
+                JsonValueKind.String => new[] { value.GetString() ?? "" },
+                JsonValueKind.Array => value.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString() ?? "").ToArray(),
+                _ => []
+            };
+            choices = choices.Select(text => text.Trim()).Where(text => text.Length is > 0 and <= 500).ToArray();
+            if (choices.Length == 0) continue;
+            await AppendNpcComment(code, gameId, result.Value!, "gameWon", choices[Random.Shared.Next(choices.Length)]);
+        }
+    }
+
+    private async Task AppendNpcComment(string code, string gameId, TableEntity npc, string eventName, string text)
+    {
+        if (comments is null) return;
+        var key = $"{gameId}:{npc.RowKey}:{eventName}";
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var room = await FindRoom(code);
+            if (room is null) return;
+            var sent = JsonSerializer.Deserialize<HashSet<string>>(Text(room, "NpcMessagesSentJson") ?? "[]", JsonOptions) ?? new();
+            if (!sent.Add(key)) return;
+            var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
+            room["CommentSequence"] = sequence;
+            room["NpcMessagesSentJson"] = JsonSerializer.Serialize(sent, JsonOptions);
+            room["Version"] = Version(room) + 1;
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
+            try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+            catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
+            var comment = new CommentDto(sequence, Text(npc, "DisplayName") ?? "", ProfileColor(npc), text, DateTimeOffset.UtcNow);
+            await comments.GetBlobClient($"{code.ToUpperInvariant()}/{sequence}.json").UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
+            await PublishSignal(code, Version(room));
+            return;
+        }
+    }
+
+    private async Task AppendNpcEventComment(string code, string gameId, TableEntity npc, string eventName)
+    {
+        if (!IsNpc(npc) || comments is null || Text(npc, "NpcMessagesJson") is not { } configured) return;
+        using var messages = JsonDocument.Parse(configured);
+        if (!messages.RootElement.TryGetProperty(eventName, out var value)) return;
+        var text = value.ValueKind == JsonValueKind.String ? value.GetString() : value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().FirstOrDefault(item => item.ValueKind == JsonValueKind.String).GetString() : null;
+        if (!string.IsNullOrWhiteSpace(text) && text.Trim().Length <= 500) await AppendNpcComment(code, gameId, npc, eventName, text.Trim());
     }
 
     private async Task<(int players, int spectators)> Counts(string code)

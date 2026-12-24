@@ -16,12 +16,12 @@ Alle folgenden REST-Pfade beginnen mit `/api`.
 | `GET /rooms/{roomCode}/state` | Liefert den Raumzustand. |
 | `POST /rooms/{roomCode}/heartbeat` | Aktualisiert die Anwesenheit und liefert Versions- und Sequenzstände. |
 | `POST /rooms/{roomCode}/leader` | Der Spielführer übergibt die Rolle mit `{ "participantId": "…" }` an einen Spieler. |
-| `POST /rooms/{roomCode}/game` | Der Spielführer wählt mit `{ "gameKey": "scrabble" }` oder `{ "gameKey": "dice" }` den Spieltyp. Antwort ist der Raumzustand. Für einen Wechsel zu Dice müssen vorher alle NPCs entfernt werden. |
-| `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme und entfernt Spieler aus der Zugfolge. Die öffentliche Ergebnisliste führt ausgeschiedene Spieler der Partie samt Punkten weiter. |
+| `POST /rooms/{roomCode}/game` | Der Spielführer wählt mit `{ "gameKey": "scrabble" }` oder `{ "gameKey": "dice" }` den Spieltyp, solange keine Partie aktiv ist. NPCs blockieren den Spielwechsel nicht. NPCs können derzeit nur Scrabble spielen; vor einem Dice-Start müssen sie entfernt werden. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme und entfernt Spieler aus der Zugfolge. Wenn danach kein menschlicher Spieler oder Zuschauer online ist, wird der Raum auf `expired` gesetzt und alle Teilnehmerdaten werden entfernt. Die öffentliche Ergebnisliste führt ausgeschiedene Spieler der Partie samt Punkten weiter. |
 | `GET /dictionary/words` | Öffentlich und ohne Raum-Token. Liefert `{ version, words, nounStems, verbStems }` mit sortierten, eindeutigen Wörterbuchformen sowie Nomen- und Verbstämmen. `version` und `ETag` sind der SHA-256-Inhaltshash aller drei Listen; passendes `If-None-Match` liefert `304`. |
-| `GET /npc-catalog` | Öffentlich und ohne Raum-Token. Liefert `{ profiles }` mit Profil-ID, Anzeigenamen, Spezies, Geschlecht, Notiz, Avatar, spielbezogenen Fähigkeiten (`abilities`, Schlüssel sind `gameKey`-Werte) und Wortpräferenzen, aber nur Profile mit `isPublic: true`. `preferredPartsOfSpeech` priorisiert passende Züge und fällt auf andere zulässige Züge zurück. `ETag` unterstützt die Cache-Revalidierung. |
-| `POST /rooms/{roomCode}/npcs` | Spielführer fügt vor einem Scrabble-Start ein festes NPC-Profil mit `{ "catalogId": "…" }` hinzu. Die Fähigkeit für das aktuelle Spiel und die Wortpräferenzen kommen aus dem NPC-Katalog. Fehlt für das Spiel eine Fähigkeit, wird `npc_game_unsupported` zurückgegeben. Dieselbe Profil-ID darf im Raum nur einmal vorkommen. Antwort ist der Raumzustand. NPCs zählen zu den Spielerplätzen. |
-| `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC, solange noch keine Runde gestartet wurde. Antwort ist der Raumzustand. |
+| `GET /npc-catalog` | Öffentlich und ohne Raum-Token. Liefert `{ profiles }` mit Profil-ID, Anzeigenamen, Spezies, Geschlecht, Notiz, Avatar, spielbezogenen Fähigkeiten (`abilities`, Schlüssel sind `gameKey`-Werte), Wortpräferenzen und optionalen Ereignistexten (`messages`), aber nur Profile mit `isPublic: true`. `preferredPartsOfSpeech` priorisiert passende Züge und fällt auf andere zulässige Züge zurück. `messages.gameWon` wird bei einem NPC-Sieg als Chat-Kommentar ausgegeben. `ETag` unterstützt die Cache-Revalidierung. |
+| `POST /rooms/{roomCode}/npcs` | Spielführer fügt in einem wartenden oder beendeten Scrabble-Raum ein festes NPC-Profil mit `{ "catalogId": "…" }` hinzu. Die Scrabble-Fähigkeit und Wortpräferenzen kommen aus dem NPC-Katalog. Für andere Spiele wird `npc_game_unsupported` zurückgegeben. Dieselbe Profil-ID darf im Raum nur einmal vorkommen. Antwort ist der Raumzustand. NPCs zählen zu den Spielerplätzen. |
+| `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC vor dem Start oder nach Spielende. Antwort ist der Raumzustand. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die private Hand des NPCs. |
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer sendet dieselbe `GameActionRequest`-Form wie an `/actions`, zum Beispiel `validate_turn` oder `end_turn`. Der Server prüft NPC-Identität, aktuelle Zugfolge, Handbesitz, Brett und Wortformen wie beim normalen Spielzug. |
 
@@ -86,7 +86,7 @@ diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
 NPCs sind Spieler mit `isNpc: true`, der Fähigkeit des aktuellen Spiels in `npcDifficulty`, `npcCatalogId` und `npcPreferences`. Sie bleiben unabhängig
 von Client-Heartbeats online. Ihre Hände sind nur über den geschützten NPC-
 Handendpunkt für den Spielführer zugänglich. NPC-Verwaltung ist auf Scrabble
-im Warteraum beschränkt. NPCs können nicht Spielführer werden. Der Raumzustand
+auf den Warteraum und den Zustand nach Spielende beschränkt. NPCs können nicht Spielführer werden. Der Raumzustand
 enthält den virtuellen Zuschauer `system-beq` mit
 `displayName: "beq"`, `isSystem: true` und einem Profil mit lokalem
 Avatar (`avatar.type: "system"`). Er hat keine
@@ -141,7 +141,7 @@ Daten im Arbeitsspeicher.
 | --- | --- |
 | `POST /rooms/{roomCode}/rules` | Der Spielführer speichert im Warteraum oder nach Partieende den `rulesCode` und die zum Profil gehörenden freien Werte. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/player-order` | Der Spielführer speichert vor dem Start oder nach Partieende die Zugreihenfolge mit `{ gameId, playerIds }`. `playerIds` enthält jede aktuelle Spielerkennung genau einmal. Antwort ist der Raumzustand. |
-| `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/starter` | In Scrabble setzt der Spielführer vor dem Start oder nach Spielende das Starterwort mit `{ "word": "…" }`. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/start` | Der Spielführer startet das gewählte Spiel, schreibt das Regelset fest und aktiviert den ersten Zug. Bei Scrabble teilt der Server die Hände aus. Bei Scrabble Dice teilt er die Würfel einschließlich Starterwürfel aus und legt die sichtbaren Seiten fest. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/rematch` | Der Spielführer startet nach Partieende eine neue aktive Partie. Eingabe ist `{ "gameId": "<beendete Partie>" }`. Antwort ist der neue Raumzustand. |
 | `GET /rooms/{roomCode}/hand` | Liefert die eigene Hand als `{ tiles, granted }`. Ein Stein enthält `id`, `consonant` und `points`. |

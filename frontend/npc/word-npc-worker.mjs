@@ -13,8 +13,8 @@ self.addEventListener('message', event => {
   const preferredMoves = preferredParts.length ? allMoves.filter(move => preferredParts.includes(move.partOfSpeech)) : [];
   const movePool = preferredMoves.length ? preferredMoves : allMoves;
   const selected = difficulty === 'strong' ? movePool.slice(0,20)
-    : difficulty === 'medium' ? movePool.slice(10,70)
-      : movePool.slice(-120).reverse();
+    : difficulty === 'medium' ? movePool.slice(0,70)
+      : movePool.slice(0,120);
   if (!selected.length && movePool.length) selected.push(movePool[0]);
   self.postMessage({requestId, moves:selected});
 });

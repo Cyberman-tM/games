@@ -10,7 +10,12 @@ Fähigkeiten, Avatar, Spezies, Geschlecht, optionale Notizen und Vorlieben liege
 zentral pro Profil. `abilities` wird nach `gameKey` indiziert und kann beliebige
 Spielschlüssel enthalten; fehlt ein Eintrag, ist das Profil für dieses Spiel
 nicht verfügbar. Die Präferenz `preferredPartsOfSpeech` bevorzugt passende
-Stämme, ohne andere zulässige Stämme auszuschließen.
+Stämme, ohne andere zulässige Stämme auszuschließen. `messages` ist nach
+Ereignisnamen organisiert; `gameWon` wird derzeit automatisch in den Chat
+geschrieben, wenn der NPC ein Spiel gewinnt, und `pass` beim Passen. Die Suche
+liefert je nach Stärke nur einen begrenzten Kandidatenpool: Experten prüfen 20,
+Fortgeschrittene 70 und Anfänger 120 Kandidaten. Anfänger passen zusätzlich
+gelegentlich häufiger als stärkere NPCs.
 Spezies, Geschlecht und Notizen werden derzeit noch nicht angezeigt. Einige
 Stärken und Notizen sind vorläufig. Nur Profile mit `isPublic: true` können
 ausgewählt werden; aktuell ist nur chaqI' freigegeben. `ETag` unterstützt

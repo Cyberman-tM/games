@@ -22,6 +22,10 @@
       "abilities": {
         "scrabble": "medium",
         "dice": "strong"
+      },
+      "messages": {
+          "gameWon": ["pItlh."],
+          "pass": ["I pass."]
       }
     },
     {
@@ -95,6 +99,10 @@
       },
       "abilities": {
         "scrabble": "easy"
+      },
+      "messages": {
+          "gameWon": ["I won? Heh, I won!"],
+          "pass": ["No words. I pass."]
       }
     },
     {

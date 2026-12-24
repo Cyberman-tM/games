@@ -92,6 +92,18 @@ function appendSystemHistory(room, type, data) {
   });
   return sequence;
 }
+const appendNpcMessage = (room, npc, eventName) => {
+  if (!npc?.isNpc) return;
+  const configured = npc.npcMessages?.[eventName];
+  const choices = (Array.isArray(configured) ? configured : [configured]).filter(text => typeof text === 'string' && text.trim() && text.trim().length <= 500);
+  if (!choices.length) return;
+  room.npcMessageKeys ??= new Set();
+  const key = `${room.gameId}:${npc.id}:${eventName}`;
+  if (room.npcMessageKeys.has(key)) return;
+  room.npcMessageKeys.add(key);
+  const text = choices[Math.floor(Math.random() * choices.length)].trim();
+  room.comments.push({sequence:room.comments.length+1,displayName:npc.profile.name,color:npc.profile.color||null,text,createdAt:new Date().toISOString()});
+};
 const finishGame = (room, reason) => {
   const scores = wordScores(room.history.slice(room.gameHistoryStart));
   const standings = playersInJoinOrder(room)
@@ -103,6 +115,9 @@ const finishGame = (room, reason) => {
   room.gameStatus = 'ended';
   room.currentTurnParticipantId = null;
   room.turnDeadline = null;
+  const winningScore = standings[0]?.totalPoints;
+  for (const winner of standings.filter(player => !player.departed && player.totalPoints === winningScore))
+    appendNpcMessage(room, room.participants.get(winner.participantId), 'gameWon');
   appendSystemHistory(room, 'game_end', {reason, standings});
 };
 function advanceScrabbleTurn(room, nextPlayerId, completedRound) {
@@ -481,23 +496,24 @@ const server = http.createServer(async (req,res) => {
       const p=auth(req,room); if(!p)return error(res,401,'invalid_session');
       if (req.method === 'POST' && parts[3] === 'npcs' && parts.length === 4) {
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
-        if (room.gameStatus !== 'waiting' || room.roundStarted || room.gameKey !== 'scrabble') return error(res,409,'npc_configuration_locked');
+        if (!['waiting','ended'].includes(room.gameStatus) || (room.gameStatus === 'waiting' && room.roundStarted)) return error(res,409,'npc_configuration_locked');
         const input = await body(req);
         const npcProfile = npcCatalog.profiles.find(profile => profile.id === input.catalogId);
         if (!npcProfile || npcProfile.isPublic !== true) return error(res,400,'invalid_request');
+        if (room.gameKey !== 'scrabble') return error(res,409,'npc_game_unsupported');
         const npcAbility = npcProfile.abilities?.[room.gameKey];
         if (!['easy','medium','strong'].includes(npcAbility)) return error(res,400,'npc_game_unsupported');
         const players = playersInJoinOrder(room);
         if (players.length >= room.playerSlots) return error(res,409,'player_slots_full');
         if (players.some(player => player.npcCatalogId === npcProfile.id)) return error(res,409,'npc_already_added');
-        const npc = {id:`npc-${crypto.randomUUID()}`,profile:{name:npcProfile.name,language:'de',avatar:npcProfile.avatar},role:'player',lastSeen:now(),isNpc:true,npcDifficulty:npcAbility,npcCatalogId:npcProfile.id,npcPreferences:npcProfile.preferences,hand:[],handGranted:false};
+        const npc = {id:`npc-${crypto.randomUUID()}`,profile:{name:npcProfile.name,language:'de',avatar:npcProfile.avatar},role:'player',lastSeen:now(),isNpc:true,npcDifficulty:npcAbility,npcCatalogId:npcProfile.id,npcPreferences:npcProfile.preferences,npcMessages:npcProfile.messages??{},hand:[],handGranted:false};
         room.participants.set(npc.id,npc);
         room.version++;
         return json(res,200,state(room));
       }
       if (parts[3] === 'npcs' && parts.length === 5 && req.method === 'DELETE') {
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
-        if (room.gameStatus !== 'waiting' || room.roundStarted) return error(res,409,'npc_configuration_locked');
+        if (!['waiting','ended'].includes(room.gameStatus) || (room.gameStatus === 'waiting' && room.roundStarted)) return error(res,409,'npc_configuration_locked');
         const npc = room.participants.get(parts[4]);
         if (!npc?.isNpc) return error(res,404,'npc_not_found');
         room.participants.delete(npc.id);
@@ -533,7 +549,6 @@ const server = http.createServer(async (req,res) => {
         if (gameKey === room.gameKey) return json(res,200,state(room));
         if (room.gameStatus === 'active' || (room.roundStarted && room.gameStatus === 'waiting'))
           return error(res,409,'game_switch_unavailable');
-        if (gameKey === 'dice' && playersInJoinOrder(room).some(player => player.isNpc)) return error(res,409,'npc_configuration_locked');
         resetGame(room);
         room.gameKey = gameKey;
         room.gameStatus = 'waiting';
@@ -599,9 +614,12 @@ const server = http.createServer(async (req,res) => {
             (options.roundCountProfile === 6 && roundLimit(settings) === null)))
           return error(res,400,'game_limit_required');
         const players = playersInTurnOrder(room);
+        if (dice && players.some(player => player.isNpc)) return error(res,409,'npc_game_unsupported');
         if (dice && players.length * 2 > Object.keys(diceSet.dice).length) return error(res,409,'dice_too_many_players');
         if (rematch) {
+          const nextStarter = room.starter;
           resetGame(room);
+          if (nextStarter) room.starter = nextStarter;
           if (settings !== room) Object.assign(room,settings);
         }
         room.currentTurnParticipantId = players[0]?.id ?? null;
@@ -646,7 +664,7 @@ const server = http.createServer(async (req,res) => {
         const input = await body(req);
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
         if (room.gameKey === 'dice') return error(res,409,'game_not_ready');
-        if (room.roundStarted) return error(res,409,'starter_already_set');
+        if (room.gameStatus === 'active' || (room.gameStatus === 'waiting' && room.roundStarted)) return error(res,409,'starter_already_set');
         const word = typeof input.word === 'string' ? input.word.trim() : '';
         if (!word || word.length > 200) return error(res,400,'invalid_request');
         const wordError = klingonWordFormError(word);
@@ -702,6 +720,7 @@ const server = http.createServer(async (req,res) => {
         const round = room.diceRound ?? null;
         const emptyTurn=b.type==='end_turn'&&payload.emptyTurn===true;
         if(emptyTurn){
+          appendNpcMessage(room, actor, 'pass');
           room.history.push({sequence:room.history.length+1,type:'empty_turn',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:actor.id,displayName:actor.profile.name,createdAt:new Date().toISOString(),data:{reason:'empty_turn',points:0,tiles:[],round}});
           if (dice) {
             room.dicePassedIds.add(actor.id);
@@ -828,6 +847,16 @@ const server = http.createServer(async (req,res) => {
           const index = order.indexOf(p);
           const next = order.length > 1 ? order[(index+1) % order.length].id : null;
           advanceScrabbleTurn(room, next, next !== null && index === order.length - 1);
+        }
+        const hasOnlineHuman = [...room.participants.values()].some(participant =>
+          !participant.isNpc && ['player','spectator'].includes(participant.role) && isOnline(participant));
+        if (!hasOnlineHuman) {
+          room.lifecycle = 'expired';
+          room.gameStatus = 'ended';
+          room.leaderParticipantId = null;
+          room.currentTurnParticipantId = null;
+          room.participants.clear();
+          room.diceHands?.clear();
         }
         room.version++;
         return json(res,200,{ok:true});
