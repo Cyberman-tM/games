@@ -8,11 +8,16 @@ import {fileURLToPath} from 'node:url';
 const root = path.resolve(fileURLToPath(new URL('../frontend', import.meta.url)));
 const diceSet = JSON.parse(await fs.readFile(new URL('../api/data/scrabble-dice.json', import.meta.url),'utf8'));
 const wordExceptions = new Set(JSON.parse(await fs.readFile(new URL('../api/data/word-exceptions.json', import.meta.url),'utf8')));
+const npcCatalogSource = await fs.readFile(new URL('../api/data/npc-catalog.json', import.meta.url),'utf8');
+const npcCatalog = JSON.parse(npcCatalogSource);
+const npcCatalogEtag = `"${crypto.createHash('sha256').update(npcCatalogSource).digest('hex')}"`;
 const dictionaryPath = path.resolve(fileURLToPath(new URL('../api/data/qawHaq.db', import.meta.url)));
 const dictionaryDb = await (async () => { try { return new DatabaseSync(dictionaryPath, {readOnly:true}); } catch { return null; } })();
 const dictionaryLookup = word => { if (!dictionaryDb) return {known:false,partOfSpeech:null,english:null,german:null,wikiUrlEn:null,wikiUrlDe:null}; const row=dictionaryDb.prepare('SELECT part_of_speech, definition, definition_de FROM mem WHERE entry_name = ? LIMIT 1').get(word); if(!row)return {known:false,partOfSpeech:null,english:null,german:null,wikiUrlEn:null,wikiUrlDe:null}; const pageName=word.replaceAll('q','k').replaceAll('Q','q').replaceAll("'",'-').replaceAll(' ','_').replace(/^[^A-Za-z]*([A-Za-z])/,(_,letter)=>letter.toUpperCase()); const encoded=encodeURIComponent(pageName); return {known:true,partOfSpeech:row.part_of_speech??null,english:row.definition??null,german:row.definition_de??null,wikiUrlEn:`https://klingon.wiki/Word/${encoded}`,wikiUrlDe:`https://klingon.wiki/Wort/${encoded}`}; };
 const dictionaryWords = dictionaryDb?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' ORDER BY entry_name COLLATE BINARY").all().map(row => row.entry_name) ?? [];
-const dictionaryVersion = crypto.createHash('sha256').update(dictionaryWords.join('\n')).digest('hex');
+const dictionaryNounStems = dictionaryDb?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' AND (part_of_speech = 'n' OR part_of_speech LIKE 'n:%' OR part_of_speech LIKE 'n,%') ORDER BY entry_name COLLATE BINARY").all().map(row => row.entry_name) ?? [];
+const dictionaryVerbStems = dictionaryDb?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' AND (part_of_speech = 'v' OR part_of_speech LIKE 'v:%' OR part_of_speech LIKE 'v,%') ORDER BY entry_name COLLATE BINARY").all().map(row => row.entry_name) ?? [];
+const dictionaryVersion = crypto.createHash('sha256').update(`${dictionaryWords.join('\n')}\n--NOUN-STEMS--\n${dictionaryNounStems.join('\n')}\n--VERB-STEMS--\n${dictionaryVerbStems.join('\n')}`).digest('hex');
 const rooms = new Map();
 const maxDisplayNameLength = 20;
 const systemParticipant = {
@@ -353,7 +358,7 @@ function state(room) {
   const scores = wordScores(history);
   const participants = [...room.participants.values()].map(p => ({
     id:p.id, displayName:p.profile.name, role:p.role, isLeader:p.id === room.leaderParticipantId,
-    online:isOnline(p), isSystem:false, isNpc:Boolean(p.isNpc), npcDifficulty:p.npcDifficulty ?? null, profile:p.profile,
+    online:isOnline(p), isSystem:false, isNpc:Boolean(p.isNpc), npcDifficulty:p.npcDifficulty ?? null, npcCatalogId:p.npcCatalogId ?? null, npcPreferences:p.npcPreferences ?? null, profile:p.profile,
     ...(scores.get(p.id) ?? {totalPoints:0,lastWordPoints:0})
   }));
   participants.push(systemParticipant);
@@ -397,6 +402,12 @@ const server = http.createServer(async (req,res) => {
   if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,DELETE','access-control-allow-headers':'content-type,authorization,if-none-match'});return res.end();}
   const u=new URL(req.url,'http://localhost'); const parts=u.pathname.split('/').filter(Boolean);
   try {
+    if (req.method === 'GET' && u.pathname === '/api/npc-catalog') {
+      const headers = {'content-type':'application/json','access-control-allow-origin':'*','cache-control':'public, max-age=0, must-revalidate','etag':npcCatalogEtag};
+      if (req.headers['if-none-match'] === npcCatalogEtag) { res.writeHead(304,headers); return res.end(); }
+      res.writeHead(200,headers);
+      return res.end(JSON.stringify({profiles:npcCatalog.profiles.filter(profile=>profile.isPublic===true)}));
+    }
     if (req.method === 'GET' && u.pathname === '/api/dictionary/words') {
       if (!dictionaryDb || dictionaryWords.length === 0) return error(res,503,'dictionary_unavailable');
       const etag = `"${dictionaryVersion}"`;
@@ -404,7 +415,7 @@ const server = http.createServer(async (req,res) => {
       res.setHeader('cache-control','public, max-age=0, must-revalidate');
       res.setHeader('etag',etag);
       if (req.headers['if-none-match'] === etag) { res.writeHead(304); return res.end(); }
-      return json(res,200,{version:dictionaryVersion,words:dictionaryWords});
+      return json(res,200,{version:dictionaryVersion,words:dictionaryWords,nounStems:dictionaryNounStems,verbStems:dictionaryVerbStems});
     }
     if(req.method==='GET' && parts[0]==='signals' && parts.length===2){const room=rooms.get(parts[1].replace(/\.json$/,'').toUpperCase());if(!room)return error(res,404,'room_not_found');res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'});return res.end(String(room.version));}
     if (req.method === 'GET' && (u.pathname === '/' || u.pathname.startsWith('/frontend/'))) {
@@ -472,14 +483,14 @@ const server = http.createServer(async (req,res) => {
         if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
         if (room.gameStatus !== 'waiting' || room.roundStarted || room.gameKey !== 'scrabble') return error(res,409,'npc_configuration_locked');
         const input = await body(req);
-        input.difficulty ??= 'easy';
-        if (!['easy','medium','strong'].includes(input.difficulty)) return error(res,400,'invalid_request');
+        const npcProfile = npcCatalog.profiles.find(profile => profile.id === input.catalogId);
+        if (!npcProfile || npcProfile.isPublic !== true) return error(res,400,'invalid_request');
+        const npcAbility = npcProfile.abilities?.[room.gameKey];
+        if (!['easy','medium','strong'].includes(npcAbility)) return error(res,400,'npc_game_unsupported');
         const players = playersInJoinOrder(room);
         if (players.length >= room.playerSlots) return error(res,409,'player_slots_full');
-        const usedNames = new Set(players.map(player => player.profile.name.toLowerCase()));
-        let number = 1;
-        while (usedNames.has(`npc ${number}`) || nameInUse(`NPC ${number}`)) number++;
-        const npc = {id:`npc-${crypto.randomUUID()}`,profile:{name:`NPC ${number}`,language:'de',avatar:{type:'motif',motif:'bop',font:'normal',background:'steel',initialsColor:'#ffffff'}},role:'player',lastSeen:now(),isNpc:true,npcDifficulty:input.difficulty,hand:[],handGranted:false};
+        if (players.some(player => player.npcCatalogId === npcProfile.id)) return error(res,409,'npc_already_added');
+        const npc = {id:`npc-${crypto.randomUUID()}`,profile:{name:npcProfile.name,language:'de',avatar:npcProfile.avatar},role:'player',lastSeen:now(),isNpc:true,npcDifficulty:npcAbility,npcCatalogId:npcProfile.id,npcPreferences:npcProfile.preferences,hand:[],handGranted:false};
         room.participants.set(npc.id,npc);
         room.version++;
         return json(res,200,state(room));

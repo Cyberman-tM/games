@@ -252,8 +252,8 @@
 .board-cell.board-hover{box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 5px var(--gold)}
 .rack-tile{position:relative;width:88%;height:88%;margin:auto;padding:0;border:1px solid #536572;border-radius:.18rem;background:#e8c875;color:#101820;font:700 var(--rack-tile-size,clamp(1rem,3vw,2rem))/1 "Lexend",sans-serif;box-shadow:inset 0 .15rem .2rem #fff8,0 .1rem .15rem #0006;touch-action:none}
 .rack-tile .tile-face{display:block}
-.rack-tile .tile-points{position:absolute;right:.18em;bottom:.12em;font-size:.35em;font-weight:800;line-height:1}
-.rack-slot .rack-tile .tile-points{font-size:.8em;right:.09em;bottom:.06em}
+.rack-tile .tile-points{position:absolute;right:.18em;bottom:.12em;font-size:.26em;font-weight:800;line-height:1;color:#62501f}
+.rack-slot .rack-tile .tile-points{font-size:.6em;right:.09em;bottom:.06em}
 .rack-tile:hover{background:#f2d996}
 .rack-tile.selected{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 .55rem #e5b84bcc}
 .board-cell .rack-tile{width:88%;height:88%;font-size:clamp(.65rem,1.8vw,1.25rem)}
@@ -326,7 +326,7 @@ main:has(> #setup:not([hidden])) > header,
  .participant-player .participant-summary-avatar{width:2.45rem;height:2.45rem}.participant-popup{width:calc(100% - .25rem);margin:.55rem .25rem 0 0;align-items:flex-start}.participant-popup-avatar{display:flex;flex:0 0 4rem;width:4rem;height:4rem;align-self:flex-start}.participant-popup-details{flex:1}
  .room-leader-actions{border-top:1px solid var(--line);padding-top:.7rem;margin-top:1rem;align-self:start}
 .room-leader-actions h2{display:block;margin:.2rem 0 .6rem;font-size:1rem}
-.npc-controls{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin:.45rem 0}.npc-controls label{font-size:.8rem}.npc-controls select{max-width:7rem}
+.npc-controls{display:flex;align-items:center;gap:.4rem;margin:.45rem 0}.npc-controls select{flex:1;min-width:0;max-width:9rem}
 .current-turn-badge{display:inline-flex;margin-left:.4rem;padding:.1rem .35rem;border:1px solid var(--gold);border-radius:.2rem;color:var(--gold);font-size:.72rem;font-weight:700;white-space:nowrap}
 .game-room .feed-panel:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0}
 .room-exit-actions{margin-top:auto;padding:.75rem;border-top:1px solid var(--line)}
@@ -446,3 +446,13 @@ main:has(> #setup:not([hidden])) > header,
 .participant-system-badge { padding: .08rem .3rem; border: 1px solid var(--line); border-radius: .25rem; color: var(--gold); font-size: .72rem; }
 .rules-panel #rulesCodeEditor { width: 12ch; font-family: monospace; }
 .initial-hand-notice { margin: .35rem 0; padding: .5rem .65rem; border: 1px solid var(--gold); border-radius: .3rem; }
+.npc-picker-dialog { width: min(42rem, calc(100vw - 2rem)); max-height: min(85vh, 48rem); padding: 1rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: .6rem; }
+.npc-picker-dialog::backdrop { background: rgb(0 0 0 / .68); }
+.npc-picker-dialog > header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.npc-picker-dialog h2 { margin:0; }
+.npc-picker-list { display:grid; gap:.6rem; margin-top:.8rem; }
+.npc-picker-card { display:grid; grid-template-columns:3rem minmax(0,1fr) auto; align-items:center; gap:.7rem; padding:.65rem; border:1px solid var(--line); border-radius:.4rem; }
+.npc-picker-avatar .avatar-badge, .npc-picker-avatar .avatar { width:2.7rem; height:2.7rem; }
+.npc-picker-info { display:grid; gap:.15rem; min-width:0; }
+.npc-picker-info small { color:var(--muted); }
+@media (max-width: 32rem) { .npc-picker-card { grid-template-columns:2.5rem minmax(0,1fr); } .npc-picker-card > button { grid-column:2; justify-self:start; } }

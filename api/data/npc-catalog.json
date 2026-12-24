@@ -1,0 +1,170 @@
+{
+  "profiles": [
+    {
+      "id": "draft-stems",
+      "isPublic": true,
+      "name": "chaqI'",
+      "nameEn": "chaqI'",
+      "species": "Klingone",
+      "gender": "female",
+      "notes": "chaqI', part of Gowrons crew. Science, weapons, navigation.",
+      "avatar": {
+        "type": "image",
+        "url": "assets/avatars/chaqi.jpg"
+      },
+      "preferences": {
+        "wordScope": "dictionary",
+        "partsOfSpeech": [
+          "any"
+        ],
+        "allowNounSuffixes": true
+      },
+      "abilities": {
+        "scrabble": "medium",
+        "dice": "strong"
+      }
+    },
+    {
+      "id": "draft-nouns",
+      "isPublic": false,
+      "name": "qItar",
+      "nameEn": "qItar",
+      "species": "Klingone",
+      "gender": "female",
+      "notes": "Mag klare, handfeste Nomen.",
+      "avatar": {
+        "type": "image",
+        "url": "assets/avatars/qitar.jpg"
+      },
+      "preferences": {
+        "wordScope": "dictionary",
+        "partsOfSpeech": [
+          "noun"
+        ],
+        "allowNounSuffixes": true
+      },
+      "abilities": {
+        "scrabble": "medium"
+      }
+    },
+    {
+      "id": "draft-allrounder",
+      "isPublic": false,
+      "name": "Qorvaq",
+      "nameEn": "Qorvaq",
+      "species": "Klingone",
+      "gender": "male",
+      "notes": "Greift gern offensiv zu langen Wörtern.",
+      "avatar": {
+        "type": "image",
+        "url": "assets/avatars/qorvaq.jpg"
+      },
+      "preferences": {
+        "wordScope": "dictionary",
+        "partsOfSpeech": [
+          "any"
+        ],
+        "allowNounSuffixes": true
+      },
+      "abilities": {
+        "scrabble": "strong"
+      }
+    },
+    {
+      "id": "grobnar",
+      "isPublic": true,
+      "name": "Grobnar",
+      "nameEn": "Grobnar",
+      "species": "Pakled",
+      "gender": "male",
+      "notes": "Pakled. Need I say more?",
+      "avatar": {
+        "type": "image",
+        "url": "assets/avatars/grobnar.jpg"
+      },
+      "preferences": {
+        "wordScope": "stems",
+        "preferredPartsOfSpeech": [
+          "noun"
+        ],
+        "partsOfSpeech": [
+          "noun",
+          "verb"
+        ],
+        "allowNounSuffixes": false
+      },
+      "abilities": {
+        "scrabble": "easy"
+      }
+    },
+    {
+      "id": "qalon",
+      "isPublic": false,
+      "name": "Qa'lon",
+      "nameEn": "Qa'lon",
+      "species": "Klingone",
+      "gender": "male",
+      "notes": "Bleibt ruhig und prüft das Brett aufmerksam.",
+      "avatar": {
+        "type": "image",
+        "url": "assets/avatars/qalon.jpg"
+      },
+      "preferences": {
+        "wordScope": "dictionary",
+        "partsOfSpeech": [
+          "any"
+        ],
+        "allowNounSuffixes": false
+      },
+      "abilities": {
+        "scrabble": "easy"
+      }
+    },
+    {
+      "id": "tilaq",
+      "isPublic": false,
+      "name": "tIlaq",
+      "nameEn": "tIlaq",
+      "species": "Klingone",
+      "gender": "male",
+      "notes": "Lässt sich nicht leicht beeindrucken.",
+      "avatar": {
+        "type": "image",
+        "url": "assets/avatars/tilaq.jpg"
+      },
+      "preferences": {
+        "wordScope": "dictionary",
+        "partsOfSpeech": [
+          "any"
+        ],
+        "allowNounSuffixes": false
+      },
+      "abilities": {
+        "scrabble": "easy"
+      }
+    },
+    {
+      "id": "tivar",
+      "isPublic": false,
+      "name": "tIvar",
+      "nameEn": "tIvar",
+      "species": "Klingone",
+      "gender": "female",
+      "notes": "Lässt sich Zeit und beobachtet erst.",
+      "avatar": {
+        "type": "image",
+        "url": "assets/avatars/tivar.jpg"
+      },
+      "preferences": {
+        "wordScope": "dictionary",
+        "partsOfSpeech": [
+          "any"
+        ],
+        "allowNounSuffixes": false
+      },
+      "abilities": {
+        "scrabble": "easy"
+      }
+    }
+  ]
+}

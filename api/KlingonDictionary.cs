@@ -34,6 +34,43 @@ internal static class KlingonDictionary
         }
     }
 
+    public static IReadOnlyList<string> NounForms()
+    {
+        if (!File.Exists(DatabasePath)) return [];
+        try
+        {
+            using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' AND (part_of_speech = 'n' OR part_of_speech LIKE 'n:%' OR part_of_speech LIKE 'n,%') ORDER BY entry_name COLLATE BINARY";
+            using var reader = command.ExecuteReader();
+            var words = new List<string>();
+            while (reader.Read()) words.Add(reader.GetString(0));
+            return words;
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    public static IReadOnlyList<string> VerbForms()
+    {
+        if (!File.Exists(DatabasePath)) return [];
+        try
+        {
+            using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' AND (part_of_speech = 'v' OR part_of_speech LIKE 'v:%' OR part_of_speech LIKE 'v,%') ORDER BY entry_name COLLATE BINARY";
+            using var reader = command.ExecuteReader();
+            var words = new List<string>();
+            while (reader.Read()) words.Add(reader.GetString(0));
+            return words;
+        }
+        catch (Exception) { return []; }
+    }
+
     public static KlingonWordMatch Lookup(string word)
     {
         if (!File.Exists(DatabasePath)) return new(false, null, null, null, null, null);

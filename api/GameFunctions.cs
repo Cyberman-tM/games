@@ -150,32 +150,30 @@ public sealed class GameFunctions
         if (Text(room, "OwnerParticipantId") != leader.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (GameStatus(room) != "waiting" || IsRoundStarted(room) || RoomGameKey(room) != "scrabble") return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
         var input = await JsonSerializer.DeserializeAsync<NpcRequest>(req.Body, JsonOptions) ?? new();
-        if (input.Difficulty is not ("easy" or "medium" or "strong")) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        var existingNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var catalog = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "data", "npc-catalog.json")));
+        var npcProfile = catalog.RootElement.GetProperty("profiles").EnumerateArray().FirstOrDefault(profile => profile.GetProperty("id").GetString() == input.CatalogId);
+        if (npcProfile.ValueKind != JsonValueKind.Object || !npcProfile.TryGetProperty("isPublic", out var isPublic) || isPublic.ValueKind != JsonValueKind.True) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        var gameKey = RoomGameKey(room);
+        if (!npcProfile.TryGetProperty("abilities", out var abilities) || !abilities.TryGetProperty(gameKey, out var gameAbility) || gameAbility.GetString() is not ("easy" or "medium" or "strong")) return Error(req, HttpStatusCode.BadRequest, "npc_game_unsupported");
+        var profileName = npcProfile.GetProperty("name").GetString() ?? "NPC";
+        var difficulty = gameAbility.GetString()!;
+        var avatar = npcProfile.GetProperty("avatar").Deserialize<AvatarConfig>(JsonOptions) ?? new AvatarConfig("motif");
+        var preferences = npcProfile.GetProperty("preferences").GetRawText();
         var playerCount = 0;
         await foreach (var item in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code && x.GetString("Role") == "player"))
         {
             playerCount++;
-            existingNames.Add(Text(item, "DisplayName") ?? "");
+            if (Text(item, "NpcCatalogId") == input.CatalogId) return Error(req, HttpStatusCode.Conflict, "npc_already_added");
         }
         if (playerCount >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var id = $"npc-{Guid.NewGuid():N}";
-        var number = 1;
-        while (existingNames.Contains($"NPC {number}")) number++;
-        ParticipantProfile profile;
-        var claimed = false;
-        do
-        {
-            var candidateName = $"NPC {number++}";
-            profile = new ParticipantProfile(candidateName, Language: "de", Avatar: new AvatarConfig("motif", Motif: "bop"));
-            claimed = await ReserveName(profile, code, id);
-        } while (!claimed && number < 1000);
-        if (!claimed) return Error(req, HttpStatusCode.Conflict, "name_taken");
+        var profile = new ParticipantProfile(profileName, Language: "de", Avatar: avatar);
         var name = profile.Name;
         await participants.AddEntityAsync(new TableEntity(code, id)
         {
             ["DisplayName"] = name, ["Role"] = "player", ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions),
-            ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow, ["IsNpc"] = true, ["NpcDifficulty"] = input.Difficulty
+            ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow, ["IsNpc"] = true, ["NpcDifficulty"] = difficulty,
+            ["NpcCatalogId"] = input.CatalogId, ["NpcPreferencesJson"] = preferences
         });
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -1322,7 +1320,9 @@ public sealed class GameFunctions
             var seen = p.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
             var score = scores.GetValueOrDefault(p.RowKey);
             var isNpc = IsNpc(p);
-            list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", role ?? "player", isNpc || DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile, score.Total, score.LastWord, IsNpc: isNpc, NpcDifficulty: Text(p, "NpcDifficulty")));
+            JsonElement? npcPreferences = null;
+            if (Text(p, "NpcPreferencesJson") is { } preferencesJson) { using var parsed = JsonDocument.Parse(preferencesJson); npcPreferences = parsed.RootElement.Clone(); }
+            list.Add(new(p.RowKey, Text(p, "DisplayName") ?? "", role ?? "player", isNpc || DateTimeOffset.UtcNow - seen < OnlineWindow, Text(room, "OwnerParticipantId") == p.RowKey, profile, score.Total, score.LastWord, IsNpc: isNpc, NpcDifficulty: Text(p, "NpcDifficulty"), NpcCatalogId: Text(p, "NpcCatalogId"), NpcPreferences: npcPreferences));
         }
         list.Add(SystemParticipant);
         if (gameKey == "dice" && gameStatus != "waiting")

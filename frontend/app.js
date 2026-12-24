@@ -265,7 +265,9 @@ async function ensureNpcWordCache() {
       if (response.status === 304 && cached) return cached;
       if (!response.ok) throw new Error(`dictionary_http_${response.status}`);
       const data = await response.json();
-      if (typeof data.version !== 'string' || !Array.isArray(data.words) || data.words.some(word => typeof word !== 'string'))
+      if (typeof data.version !== 'string' || !Array.isArray(data.words) || data.words.some(word => typeof word !== 'string') ||
+          !Array.isArray(data.nounStems) || data.nounStems.some(word => typeof word !== 'string') ||
+          !Array.isArray(data.verbStems) || data.verbStems.some(word => typeof word !== 'string'))
         throw new Error('dictionary_response_invalid');
       localStorage.setItem(NPC_WORDS_KEY, JSON.stringify(data));
       return data;
@@ -276,7 +278,7 @@ async function ensureNpcWordCache() {
   })().finally(() => { npcWordListPromise = null; if (sessionRun === requestRun) npcWordListCheckedRun = requestRun; });
   return npcWordListPromise;
 }
-function findNpcMoves(dictionary, state, hand, difficulty) {
+function findNpcMoves(dictionary, state, hand, difficulty, preferences = null) {
   npcWorker ??= new Worker(new URL('npc/word-npc-worker.mjs', location.href), {type:'module'});
   const requestId = ++npcWorkerRequest;
   return new Promise((resolve, reject) => {
@@ -287,7 +289,8 @@ function findNpcMoves(dictionary, state, hand, difficulty) {
       resolve(event.data.moves ?? []);
     };
     npcWorker.addEventListener('message', onMessage);
-    npcWorker.postMessage({requestId,version:dictionary.version,words:npcWorkerVersion === dictionary.version ? null : dictionary.words,boardTiles:state.boardTiles ?? [],hand,difficulty});
+    npcWorker.postMessage({requestId,version:dictionary.version,words:npcWorkerVersion === dictionary.version ? null : dictionary.words,
+      nounStems:npcWorkerVersion === dictionary.version ? null : dictionary.nounStems,verbStems:npcWorkerVersion === dictionary.version ? null : dictionary.verbStems,boardTiles:state.boardTiles ?? [],hand,difficulty,preferences});
     npcWorkerVersion = dictionary.version;
     const timeout = setTimeout(() => {
       npcWorker.removeEventListener('message', onMessage);
@@ -311,12 +314,15 @@ async function maybeRunNpcTurn(state, isLeader) {
       call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/hand`, {}, current)
     ]);
     if (!session || run !== sessionRun || session.state.currentTurnParticipantId !== npc.id) return;
-    const moves = await findNpcMoves(dictionary, session.state, privateHand.tiles ?? [], npc.npcDifficulty ?? 'easy');
+    const moves = await findNpcMoves(dictionary, session.state, privateHand.tiles ?? [], npc.npcDifficulty ?? 'easy', npc.npcPreferences);
     let committed = false;
     for (const move of moves) {
       const baseAction = {gameId:session.state.gameId,type:'validate_turn',payload:{tiles:move.tiles}};
       try {
-        await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`, {method:'POST',body:JSON.stringify(baseAction)}, current);
+        const validation = await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`, {method:'POST',body:JSON.stringify(baseAction)}, current);
+        if (!Array.isArray(validation.words) || !Array.isArray(validation.dictionaries) || validation.words.length !== validation.dictionaries.length) continue;
+        const unknownWords = validation.words.filter((word, index) => validation.dictionaries[index]?.known !== true);
+        if (unknownWords.some(word => !move.derived || word.word !== move.word)) continue;
         const result = await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`, {method:'POST',body:JSON.stringify({...baseAction,type:'end_turn'})}, current);
         committed = true;
         await applyRoomState(result, run);
@@ -912,8 +918,6 @@ function applyGeneratedLanguage() {
   text($('endGame'), 'Partie beenden', 'End game');
   text($('leaderActions')?.querySelector('h2'), 'Spielführung', 'Game management');
   text($('addNpc'), 'NPC hinzufügen', 'Add NPC');
-  text(document.querySelector('label[for="npcDifficulty"]'), 'NPC-Stärke', 'NPC strength');
-  if ($('npcDifficulty')) [...$('npcDifficulty').options].forEach((option,index) => { option.textContent = (en ? ['Easy','Medium','Strong'] : ['Leicht','Mittel','Stark'])[index]; });
   if (session?.state?.starter) text($('setStarter'), 'Starterstein ändern', 'Change starter tile');
   else text($('setStarter'), 'Starterstein setzen', 'Set starter tile');
   text($('roomCodeLabel'), 'Raumcode:', 'Room code:');
@@ -956,6 +960,8 @@ function avatarMarkup(profile) {
   const avatar = profile?.avatar || {};
   if (avatar.type === 'system' && avatar.url === 'assets/avatar-beq.png')
     return '<img class="avatar" src="assets/avatar-beq.png" alt="">';
+  if (avatar.type === 'image' && /^assets\/avatars\/[a-z0-9._-]+$/i.test(avatar.url || ''))
+    return `<img class="avatar" src="${escapeHtml(avatar.url)}" alt="">`;
   if((avatar.type==='gravatar'&&/^[a-f0-9]{64}$/.test(avatar.gravatarHash||''))||(avatar.type==='managed'&&/^https:\/\//.test(avatar.url||'')))return `<img class="avatar" src="${escapeHtml(avatar.type==='managed'?avatar.url:`https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`; if(!['initials','motif'].includes(avatar.type))return ''; const backgrounds=['steel','crimson','gold','void'];const fonts=['normal','lexend','piqad'];const preset=avatarColorPresets[avatar.background];const background=backgrounds.includes(avatar.background)?avatar.background:'custom';const backgroundColor=/^#[0-9a-f]{6}$/i.test(avatar.background||'')?avatar.background:(preset?.background||avatarColorPresets.steel.background);const font=fonts.includes(avatar.font)?avatar.font:'normal';const color=/^#[0-9a-f]{6}$/i.test(avatar.initialsColor||'')?avatar.initialsColor:(preset?.text||avatarColorPresets.steel.text);const motifFiles={fist:'avatar-fist.png',book:'avatar-book.png',dice:'avatar-dice.png'};const svgMotif=['trefoil','bop','batleth'].includes(avatar.motif)?`<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`:'';const motifFile=motifFiles[avatar.motif]||motifFiles.fist;const content=avatar.type==='motif'?(svgMotif||`<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`):escapeHtml(font==='piqad'?klingonToPiqad(avatar.initials||''):avatar.initials||'');return `<span class="avatar-badge ${backgrounds.includes(background)?`avatar-bg-${background}`:''} ${avatar.type==='motif'?'avatar-motif':''} avatar-font-${font}" style="color:${color};background:${backgroundColor}">${content}</span>`; }
 function ensureMilitaryPreset() { const panel=$('avatarColorPicker')?.closest('.avatar-colors'); if(!panel)return; let button=panel.querySelector('[data-avatar-preset="military"]'); if(button){button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';return;} button=document.createElement('button');button.type='button';button.dataset.avatarPreset='military';button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset('military');});panel.querySelector('.avatar-color-presets')?.append(button); }
 function currentAvatarPreview() { const type=$('avatarType')?.value||'none'; return type==='managed'&&managedAvatar?managedAvatar:{type,initials:$('initials')?.value.trim().slice(0,12),motif:type==='motif'?$('avatarMotif')?.value:'trefoil',font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground')?.value||'steel',gravatarHash:savedGravatarHash}; }
@@ -1006,7 +1012,7 @@ function participantMarkup(p, scoreTarget) {
       ? `<span>${uiText('Punkte aktuell', 'Current score')}: ${escapeHtml(currentPoints)}</span><span>${uiText('Letzter Wortzug', 'Last word turn')}: ${escapeHtml(lastWordPoints)}</span>`
       : ''}`;
   const currentIsLeader = session?.state?.participants?.some(item => item.id === session.participantId && item.isLeader);
-  const transfer = currentIsLeader && p.role === 'player' && p.online && !p.isLeader && !p.departed
+  const transfer = currentIsLeader && p.role === 'player' && !p.isNpc && p.online && !p.isLeader && !p.departed
     ? `<button type="button" class="leader-transfer" data-transfer-leader="${escapeHtml(p.id)}">${uiText('Anführer übertragen', 'Make leader')}</button>`
     : '';
   const removeNpc = currentIsLeader && p.isNpc && session?.state?.gameStatus === 'waiting'
@@ -1019,7 +1025,8 @@ function participantMarkup(p, scoreTarget) {
   const summary = p.role === 'player'
     ? `<span class="participant-summary-content participant-player-summary">${nameLine}<span class="participant-player-status">${avatarSlot}<span class="participant-player-meta"><span class="participant-turn-status">${offline}</span>${spokenLanguage}${points}</span></span></span>`
     : `<span class="participant-summary-content">${avatarSlot}<span class="participant-summary-text"><span class="participant-first-line">${nameLine}${systemBadge}${language}${offline}</span></span></span>`;
-  const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${name}</strong>${profileDetails}${p.isNpc ? `<span>NPC · ${escapeHtml(p.npcDifficulty || 'easy')}</span>` : ''}${transfer}${removeNpc}</div></div>`;
+  const npcDifficulty = {easy:uiText('Anfänger','Beginner'),medium:uiText('Fortschrittlich','Advanced'),strong:uiText('Experte','Expert')}[p.npcDifficulty] || uiText('Anfänger','Beginner');
+  const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${name}</strong>${profileDetails}${p.isNpc ? `<span>NPC · ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${removeNpc}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details"><summary>${summary}</summary>${popup}</details></li>`;
 }
 const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];
@@ -1340,7 +1347,7 @@ function ensureLeaderActions() {
   leaderActions.className = 'room-leader-actions';
   leaderActions.hidden = true;
   const en=document.documentElement.lang==='en';
-  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="startLeaderRematch" type="button" hidden></button><button id="editPlayerOrder" type="button"></button><div class="npc-controls"><label for="npcDifficulty">${en?'NPC strength':'NPC-Stärke'}</label><select id="npcDifficulty"><option value="easy">${en?'Easy':'Leicht'}</option><option value="medium">${en?'Medium':'Mittel'}</option><option value="strong">${en?'Strong':'Stark'}</option></select><button id="addNpc" type="button">${en?'Add NPC':'NPC hinzufügen'}</button></div><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
+  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="startLeaderRematch" type="button" hidden></button><button id="editPlayerOrder" type="button"></button><div class="npc-controls"><button id="addNpc" type="button">${en?'Choose NPC…':'NPC auswählen…'}</button></div><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
   panel.append(leaderActions);
   $('startRound').addEventListener('click', startRound);
   $('startLeaderRematch').addEventListener('click', startRematch);
@@ -1354,8 +1361,31 @@ async function addNpc() {
   const run = sessionRun;
   if (!current || !canConfigureGame(current.state) || current.state.gameKey !== 'scrabble') return;
   try {
-    const state = await call(`/api/rooms/${current.roomCode}/npcs`, {method:'POST',body:JSON.stringify({difficulty:$('npcDifficulty').value})}, current);
-    await applyRoomState(state, run);
+    const catalog = await call('/api/npc-catalog', {}, current);
+    const existing = new Set(current.state.participants.filter(player=>player.isNpc).map(player=>player.npcCatalogId));
+    const en = $('uiLanguage').value === 'en';
+    const dialog = document.createElement('dialog');
+    dialog.className = 'npc-picker-dialog';
+    const cards = catalog.profiles.map(profile=>{
+      const pref=profile.preferences||{};
+      const ability=profile.abilities?.[current.state.gameKey];
+      const scope=pref.wordScope==='stems'?(en?'Word stems only':'Nur Wortstämme'):pref.partsOfSpeech?.includes('noun')?(en?'Nouns only':'Nur Nomen'):(en?'All dictionary words':'Alle Wörterbuchwörter');
+      const preference=pref.preferredPartsOfSpeech?.includes('noun')?(en?' · prefers nouns':' · bevorzugt Nomen'):'';
+      const summary=scope+preference;
+      const abilityLabel={easy:en?'Beginner':'Anfänger',medium:en?'Advanced':'Fortschrittlich',strong:en?'Expert':'Experte'}[ability]||(en?'Unavailable for this game':'Für dieses Spiel nicht verfügbar');
+      const disabled=existing.has(profile.id)||!ability;
+      return `<article class="npc-picker-card"><div class="npc-picker-avatar">${avatarMarkup({avatar:profile.avatar})}</div><div class="npc-picker-info"><strong>${escapeHtml(en?profile.nameEn||profile.name:profile.name)}</strong><span>${abilityLabel}</span><small>${summary}${pref.allowNounSuffixes?(en?' · noun suffixes':' · Nominal-Suffixe'):''}</small></div><button type="button" data-catalog-id="${escapeHtml(profile.id)}" ${disabled?'disabled':''}>${existing.has(profile.id)?(en?'Added':'Hinzugefügt'):(en?'Add':'Hinzufügen')}</button></article>`;
+    }).join('');
+    dialog.innerHTML = `<header><h2>${en?'Choose an NPC':'NPC auswählen'}</h2><button type="button" class="npc-picker-close">${en?'Close':'Schließen'}</button></header><div class="npc-picker-list">${cards||`<p>${en?'No NPCs are currently available.':'Aktuell sind keine NPCs freigegeben.'}</p>`}</div>`;
+    document.body.append(dialog);
+    dialog.querySelector('.npc-picker-close').addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('close',()=>dialog.remove());
+    dialog.querySelectorAll('[data-catalog-id]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      try { const state=await call(`/api/rooms/${current.roomCode}/npcs`,{method:'POST',body:JSON.stringify({catalogId:button.dataset.catalogId})},current); await applyRoomState(state,run); dialog.close(); }
+      catch(error){button.disabled=false;fail(error,run);}
+    }));
+    dialog.showModal();
   } catch (error) { fail(error, run); }
 }
 async function removeNpc(id) {
