@@ -14,6 +14,12 @@ Both backends use the database read-only. Exactly two Klingon letters after
 normalization require a dictionary match on the original spelling. Longer
 forms are checked for syntax and may pass without a dictionary match.
 
+`GET /api/dictionary/words` serves the distinct, binary-sorted `entry_name`
+values for the client NPC search. Its `version` is a SHA-256 hash of those
+word forms, so the browser cache changes only when the served list changes.
+The upstream database snapshot does not expose a standalone release field in
+its SQLite schema; this content hash versions the exact list used by the NPC.
+
 [`word-exceptions.json`](word-exceptions.json) is the shared list of
 case-sensitive spelling exceptions for both backends. Listed words
 are accepted even if their syllable structure fails validation or the

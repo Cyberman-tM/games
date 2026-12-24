@@ -5,6 +5,7 @@ const SIGNAL_INTERVAL_MS = 1000;
 const HEARTBEAT_INTERVAL_MS = 5000;
 const ROOM_LIST_INTERVAL_MS = 10000;
 const PROFILE_KEY = 'klingon-profile';
+const NPC_WORDS_KEY = 'klingon-npc-words';
 const PIQAD_KEY = 'klingon-piqad-decoration';
 const UI_LANGUAGE_KEY = 'klingon-ui-language';
 localStorage.removeItem('klingon-session');
@@ -19,6 +20,13 @@ let rematchRequest = null;
 let startRoundRun = null;
 let rulesSaveRun = null;
 let playerOrderDraft = null;
+let npcWordListPromise = null;
+let npcWordListCheckedRun = null;
+let npcWorker = null;
+let npcWorkerVersion = null;
+let npcWorkerRequest = 0;
+let npcTurnInFlight = null;
+let npcTurnHandled = null;
 let initialsCustomized = false;
 let savedGravatarHash = null;
 let managedAvatar = null;
@@ -48,6 +56,8 @@ Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
 Object.assign(errorTexts,{game_not_ended:'Eine Revanche ist nach Partieende möglich.'});
 Object.assign(errorTextsEn,{game_not_ended:'A rematch is available after the game ends.'});
 Object.assign(errorTexts,{leave_pending:'Der Austritt wird noch verarbeitet. Bitte klicke erneut auf „Raum verlassen“.'});
+Object.assign(errorTexts,{npc_configuration_locked:'NPCs können nur vor dem Start eines Scrabble-Spiels geändert werden.',npc_not_found:'Dieser NPC ist nicht mehr im Raum.'});
+Object.assign(errorTextsEn,{npc_configuration_locked:'NPCs can only be changed before a Scrabble game starts.',npc_not_found:'This NPC is no longer in the room.'});
 Object.assign(errorTextsEn,{leave_pending:'Your departure is still being processed. Please select “Leave room” again.'});
 Object.assign(errorTexts,{player_order_locked:'Die Spielerreihenfolge kann vor dem Start oder nach Partieende geändert werden.',player_order_changed:'Die Spielerliste hat sich geändert. Prüfe die Reihenfolge und speichere erneut.'});
 Object.assign(errorTextsEn,{player_order_locked:'Player order can be changed before or after a game.',player_order_changed:'The player list changed. Check the order and save again.'});
@@ -237,6 +247,97 @@ function updateAvatarInitials() {
 function renderPiqadDecoration() { const enabled=$('piqadDecoration').checked; const title=$('pageTitle'); const motto=$('klingonMotto'); title.textContent=enabled?klingonToPiqad('tlhIngan Quj'):'tlhIngan Quj'; motto.textContent=enabled?klingonToPiqad("Qapla'"):"Qapla'"; title.classList.toggle('piqad',enabled); motto.classList.toggle('piqad',enabled); }
 function readStoredProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { localStorage.removeItem(PROFILE_KEY); return null; } }
 function authHeaders(authSession) { return authSession?.sessionToken ? {authorization:`Bearer ${authSession.sessionToken}`} : {}; }
+function readNpcWordCache() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(NPC_WORDS_KEY) || 'null');
+    return stored && typeof stored.version === 'string' && Array.isArray(stored.words) ? stored : null;
+  } catch { localStorage.removeItem(NPC_WORDS_KEY); return null; }
+}
+async function ensureNpcWordCache() {
+  if (npcWordListCheckedRun === sessionRun) return readNpcWordCache();
+  if (npcWordListPromise) return npcWordListPromise;
+  const requestRun = sessionRun;
+  npcWordListPromise = (async () => {
+    const cached = readNpcWordCache();
+    const headers = cached ? {'if-none-match':`"${cached.version}"`} : {};
+    try {
+      const response = await fetch(`${base}/api/dictionary/words`, {headers});
+      if (response.status === 304 && cached) return cached;
+      if (!response.ok) throw new Error(`dictionary_http_${response.status}`);
+      const data = await response.json();
+      if (typeof data.version !== 'string' || !Array.isArray(data.words) || data.words.some(word => typeof word !== 'string'))
+        throw new Error('dictionary_response_invalid');
+      localStorage.setItem(NPC_WORDS_KEY, JSON.stringify(data));
+      return data;
+    } catch (error) {
+      if (cached) return cached;
+      throw error;
+    }
+  })().finally(() => { npcWordListPromise = null; if (sessionRun === requestRun) npcWordListCheckedRun = requestRun; });
+  return npcWordListPromise;
+}
+function findNpcMoves(dictionary, state, hand, difficulty) {
+  npcWorker ??= new Worker(new URL('npc/word-npc-worker.mjs', location.href), {type:'module'});
+  const requestId = ++npcWorkerRequest;
+  return new Promise((resolve, reject) => {
+    const onMessage = event => {
+      if (event.data?.requestId !== requestId) return;
+      npcWorker.removeEventListener('message', onMessage);
+      clearTimeout(timeout);
+      resolve(event.data.moves ?? []);
+    };
+    npcWorker.addEventListener('message', onMessage);
+    npcWorker.postMessage({requestId,version:dictionary.version,words:npcWorkerVersion === dictionary.version ? null : dictionary.words,boardTiles:state.boardTiles ?? [],hand,difficulty});
+    npcWorkerVersion = dictionary.version;
+    const timeout = setTimeout(() => {
+      npcWorker.removeEventListener('message', onMessage);
+      reject(new Error('npc_search_timeout'));
+    }, 30000);
+  });
+}
+async function maybeRunNpcTurn(state, isLeader) {
+  const npc = state.participants?.find(player => player.id === state.currentTurnParticipantId && player.isNpc);
+  if (!isLeader || !npc || state.gameKey !== 'scrabble' || state.gameStatus !== 'active') return;
+  const lastSequence = state.history?.at(-1)?.sequence ?? 0;
+  const turnKey = `${state.gameId}:${npc.id}:${lastSequence}`;
+  if (npcTurnInFlight === turnKey || npcTurnHandled === turnKey) return;
+  npcTurnInFlight = turnKey;
+  npcTurnHandled = turnKey;
+  const current = session;
+  const run = sessionRun;
+  try {
+    const [dictionary, privateHand] = await Promise.all([
+      ensureNpcWordCache(),
+      call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/hand`, {}, current)
+    ]);
+    if (!session || run !== sessionRun || session.state.currentTurnParticipantId !== npc.id) return;
+    const moves = await findNpcMoves(dictionary, session.state, privateHand.tiles ?? [], npc.npcDifficulty ?? 'easy');
+    let committed = false;
+    for (const move of moves) {
+      const baseAction = {gameId:session.state.gameId,type:'validate_turn',payload:{tiles:move.tiles}};
+      try {
+        await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`, {method:'POST',body:JSON.stringify(baseAction)}, current);
+        const result = await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`, {method:'POST',body:JSON.stringify({...baseAction,type:'end_turn'})}, current);
+        committed = true;
+        await applyRoomState(result, run);
+        break;
+      } catch (error) {
+        if (error.message === 'not_your_turn' || error.message === 'game_not_active' || error.message === 'version_conflict') break;
+      }
+    }
+    if (!committed && session && run === sessionRun && session.state.currentTurnParticipantId === npc.id) {
+      const result = await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`, {
+        method:'POST',body:JSON.stringify({gameId:session.state.gameId,type:'end_turn',payload:{emptyTurn:true}})
+      }, current);
+      await applyRoomState(result, run);
+    }
+  } catch (error) {
+    if (npcTurnHandled === turnKey) npcTurnHandled = null;
+    console.warn('[NPC] Zug konnte nicht ausgeführt werden', error);
+  } finally {
+    if (npcTurnInFlight === turnKey) npcTurnInFlight = null;
+  }
+}
 async function call(path, options = {}, authSession = session) {
   const request = {method:options.method || 'GET', url:base + path};
   const headers = new Headers(authHeaders(authSession));
@@ -810,6 +911,9 @@ function applyGeneratedLanguage() {
   else text($('startRound'), 'Runde starten', 'Start round');
   text($('endGame'), 'Partie beenden', 'End game');
   text($('leaderActions')?.querySelector('h2'), 'Spielführung', 'Game management');
+  text($('addNpc'), 'NPC hinzufügen', 'Add NPC');
+  text(document.querySelector('label[for="npcDifficulty"]'), 'NPC-Stärke', 'NPC strength');
+  if ($('npcDifficulty')) [...$('npcDifficulty').options].forEach((option,index) => { option.textContent = (en ? ['Easy','Medium','Strong'] : ['Leicht','Mittel','Stark'])[index]; });
   if (session?.state?.starter) text($('setStarter'), 'Starterstein ändern', 'Change starter tile');
   else text($('setStarter'), 'Starterstein setzen', 'Set starter tile');
   text($('roomCodeLabel'), 'Raumcode:', 'Room code:');
@@ -905,6 +1009,8 @@ function participantMarkup(p, scoreTarget) {
   const transfer = currentIsLeader && p.role === 'player' && p.online && !p.isLeader && !p.departed
     ? `<button type="button" class="leader-transfer" data-transfer-leader="${escapeHtml(p.id)}">${uiText('Anführer übertragen', 'Make leader')}</button>`
     : '';
+  const removeNpc = currentIsLeader && p.isNpc && session?.state?.gameStatus === 'waiting'
+    ? `<button type="button" class="leader-transfer" data-remove-npc="${escapeHtml(p.id)}">${uiText('NPC entfernen', 'Remove NPC')}</button>` : '';
   const name = escapeHtml(p.displayName);
   const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
   const offline = p.departed || !p.online ? offlinePlayerMarkup() : '';
@@ -913,7 +1019,7 @@ function participantMarkup(p, scoreTarget) {
   const summary = p.role === 'player'
     ? `<span class="participant-summary-content participant-player-summary">${nameLine}<span class="participant-player-status">${avatarSlot}<span class="participant-player-meta"><span class="participant-turn-status">${offline}</span>${spokenLanguage}${points}</span></span></span>`
     : `<span class="participant-summary-content">${avatarSlot}<span class="participant-summary-text"><span class="participant-first-line">${nameLine}${systemBadge}${language}${offline}</span></span></span>`;
-  const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${name}</strong>${profileDetails}${transfer}</div></div>`;
+  const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${name}</strong>${profileDetails}${p.isNpc ? `<span>NPC · ${escapeHtml(p.npcDifficulty || 'easy')}</span>` : ''}${transfer}${removeNpc}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details"><summary>${summary}</summary>${popup}</details></li>`;
 }
 const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];
@@ -1234,13 +1340,32 @@ function ensureLeaderActions() {
   leaderActions.className = 'room-leader-actions';
   leaderActions.hidden = true;
   const en=document.documentElement.lang==='en';
-  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="startLeaderRematch" type="button" hidden></button><button id="editPlayerOrder" type="button"></button><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
+  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="startLeaderRematch" type="button" hidden></button><button id="editPlayerOrder" type="button"></button><div class="npc-controls"><label for="npcDifficulty">${en?'NPC strength':'NPC-Stärke'}</label><select id="npcDifficulty"><option value="easy">${en?'Easy':'Leicht'}</option><option value="medium">${en?'Medium':'Mittel'}</option><option value="strong">${en?'Strong':'Stark'}</option></select><button id="addNpc" type="button">${en?'Add NPC':'NPC hinzufügen'}</button></div><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
   panel.append(leaderActions);
   $('startRound').addEventListener('click', startRound);
   $('startLeaderRematch').addEventListener('click', startRematch);
   $('editPlayerOrder').addEventListener('click', openPlayerOrder);
+  $('addNpc').addEventListener('click', addNpc);
   $('setStarter').addEventListener('click', setStarter);
   $('endGame').addEventListener('click', endGame);
+}
+async function addNpc() {
+  const current = session;
+  const run = sessionRun;
+  if (!current || !canConfigureGame(current.state) || current.state.gameKey !== 'scrabble') return;
+  try {
+    const state = await call(`/api/rooms/${current.roomCode}/npcs`, {method:'POST',body:JSON.stringify({difficulty:$('npcDifficulty').value})}, current);
+    await applyRoomState(state, run);
+  } catch (error) { fail(error, run); }
+}
+async function removeNpc(id) {
+  const current = session;
+  const run = sessionRun;
+  if (!current || !id) return;
+  try {
+    const state = await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(id)}`, {method:'DELETE'}, current);
+    await applyRoomState(state, run);
+  } catch (error) { fail(error, run); }
 }
 function ensureRoomControls() {
   const stage = document.querySelector('.game-stage');
@@ -1800,6 +1925,12 @@ function show(state) {
   const players=roomPlayersInTurnOrder(state); const spectators=state.participants.filter(p=>p.role==='spectator'&&p.online);
   players.push(...(state.departedPlayers ?? []).map(player => ({...player,role:'player',departed:true})));
   const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(player => participantMarkup(player, state.gameKey === 'scrabble' ? state.scoreTargetPoints : null)).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(player => participantMarkup(player)).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
+  document.querySelectorAll('[data-remove-npc]').forEach(button => button.addEventListener('click', () => removeNpc(button.dataset.removeNpc)));
+  $('addNpc').hidden = state.gameKey !== 'scrabble' || state.gameStatus !== 'waiting';
+  $('addNpc').disabled = state.participants.filter(item => item.role === 'player').length >= 6;
+  if (isLeader) ensureNpcWordCache().then(() => maybeRunNpcTurn(state, isLeader)).catch(error => console.warn('[NPC] Wortliste nicht verfügbar', error));
+  else { npcTurnHandled = null; npcWordListCheckedRun = null; }
+  maybeRunNpcTurn(state, isLeader);
   markCurrentTurn(players, state);
   renderFeed(state);
   renderGameResults(state);

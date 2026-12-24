@@ -11,6 +11,8 @@ const wordExceptions = new Set(JSON.parse(await fs.readFile(new URL('../api/data
 const dictionaryPath = path.resolve(fileURLToPath(new URL('../api/data/qawHaq.db', import.meta.url)));
 const dictionaryDb = await (async () => { try { return new DatabaseSync(dictionaryPath, {readOnly:true}); } catch { return null; } })();
 const dictionaryLookup = word => { if (!dictionaryDb) return {known:false,partOfSpeech:null,english:null,german:null,wikiUrlEn:null,wikiUrlDe:null}; const row=dictionaryDb.prepare('SELECT part_of_speech, definition, definition_de FROM mem WHERE entry_name = ? LIMIT 1').get(word); if(!row)return {known:false,partOfSpeech:null,english:null,german:null,wikiUrlEn:null,wikiUrlDe:null}; const pageName=word.replaceAll('q','k').replaceAll('Q','q').replaceAll("'",'-').replaceAll(' ','_').replace(/^[^A-Za-z]*([A-Za-z])/,(_,letter)=>letter.toUpperCase()); const encoded=encodeURIComponent(pageName); return {known:true,partOfSpeech:row.part_of_speech??null,english:row.definition??null,german:row.definition_de??null,wikiUrlEn:`https://klingon.wiki/Word/${encoded}`,wikiUrlDe:`https://klingon.wiki/Wort/${encoded}`}; };
+const dictionaryWords = dictionaryDb?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' ORDER BY entry_name COLLATE BINARY").all().map(row => row.entry_name) ?? [];
+const dictionaryVersion = crypto.createHash('sha256').update(dictionaryWords.join('\n')).digest('hex');
 const rooms = new Map();
 const maxDisplayNameLength = 20;
 const systemParticipant = {
@@ -158,6 +160,7 @@ const validPlacement = (tile, dice) => tile && Number.isInteger(tile.row) && til
 
 // Map iteration preserves the order in which participants joined the room.
 const playersInJoinOrder = room => [...room.participants.values()].filter(player => player.role === 'player');
+const isOnline = player => player.isNpc || now()-player.lastSeen<15000;
 function playersInTurnOrder(room) {
   const positions = new Map((room.playerOrder ?? []).map((id,index) => [id,index]));
   const last = Number.MAX_SAFE_INTEGER;
@@ -350,7 +353,7 @@ function state(room) {
   const scores = wordScores(history);
   const participants = [...room.participants.values()].map(p => ({
     id:p.id, displayName:p.profile.name, role:p.role, isLeader:p.id === room.leaderParticipantId,
-    online:now()-p.lastSeen<15000, isSystem:false, profile:p.profile,
+    online:isOnline(p), isSystem:false, isNpc:Boolean(p.isNpc), npcDifficulty:p.npcDifficulty ?? null, profile:p.profile,
     ...(scores.get(p.id) ?? {totalPoints:0,lastWordPoints:0})
   }));
   participants.push(systemParticipant);
@@ -386,14 +389,23 @@ const hand = p => ({tiles:p.hand ?? [],granted:Boolean(p.handGranted)});
 const session = (room, p) => ({roomCode:room.code,participantId:p.id,sessionToken:p.token,state:state(room),apiVersion:'1.0',backendVersion:'2026.12.15-dev'});
 const auth = (req, room) => { const header=req.headers.authorization||''; if(!header.toLowerCase().startsWith('bearer '))return null; const value=header.slice(7).trim(); return [...room.participants.values()].find(p=>p.token===value)||null; };
 const heartbeat = (room) => ({roomVersion:room.version,roomLifecycle:room.lifecycle,gameStatus:room.gameStatus,gameId:room.gameId,gameKey:room.gameKey,commentSequence:room.comments.length,historySequence:room.history.length,apiVersion:'1.0',backendVersion:'2026.12.15-dev'});
-const roomList = (name = '') => [...rooms.values()].filter(r=>r.lifecycle==='open'&&(!name||r.name.trim().toLowerCase()===name.trim().toLowerCase())).map(r=>({room:r,players:[...r.participants.values()].filter(p=>p.role==='player'&&now()-p.lastSeen<15000).length,spectators:[...r.participants.values()].filter(p=>p.role==='spectator'&&now()-p.lastSeen<15000).length})).filter(x=>x.players+x.spectators>0).slice(0,name?undefined:10).map(x=>({roomCode:x.room.code,roomName:x.room.name,players:x.players,playerSlots:x.room.playerSlots,spectators:x.spectators,roomLifecycle:x.room.lifecycle,gameStatus:x.room.gameStatus}));
-const nameInUse = name => [...rooms.values()].some(room => [...room.participants.values()].some(p => now()-p.lastSeen < 15000 && p.profile.name.trim().toLowerCase() === name.trim().toLowerCase()));
-const roomNameInUse = name => [...rooms.values()].some(room => room.lifecycle==='open' && room.name.trim().toLowerCase() === name.trim().toLowerCase() && [...room.participants.values()].some(p => now()-p.lastSeen < 15000));
+const roomList = (name = '') => [...rooms.values()].filter(r=>r.lifecycle==='open'&&(!name||r.name.trim().toLowerCase()===name.trim().toLowerCase())).map(r=>({room:r,players:[...r.participants.values()].filter(p=>p.role==='player'&&isOnline(p)).length,spectators:[...r.participants.values()].filter(p=>p.role==='spectator'&&isOnline(p)).length})).filter(x=>x.players+x.spectators>0).slice(0,name?undefined:10).map(x=>({roomCode:x.room.code,roomName:x.room.name,players:x.players,playerSlots:x.room.playerSlots,spectators:x.spectators,roomLifecycle:x.room.lifecycle,gameStatus:x.room.gameStatus}));
+const nameInUse = name => [...rooms.values()].some(room => [...room.participants.values()].some(p => isOnline(p) && p.profile.name.trim().toLowerCase() === name.trim().toLowerCase()));
+const roomNameInUse = name => [...rooms.values()].some(room => room.lifecycle==='open' && room.name.trim().toLowerCase() === name.trim().toLowerCase() && [...room.participants.values()].some(isOnline));
 
 const server = http.createServer(async (req,res) => {
-  if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST','access-control-allow-headers':'content-type,authorization'});return res.end();}
+  if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,DELETE','access-control-allow-headers':'content-type,authorization,if-none-match'});return res.end();}
   const u=new URL(req.url,'http://localhost'); const parts=u.pathname.split('/').filter(Boolean);
   try {
+    if (req.method === 'GET' && u.pathname === '/api/dictionary/words') {
+      if (!dictionaryDb || dictionaryWords.length === 0) return error(res,503,'dictionary_unavailable');
+      const etag = `"${dictionaryVersion}"`;
+      res.setHeader('access-control-allow-origin','*');
+      res.setHeader('cache-control','public, max-age=0, must-revalidate');
+      res.setHeader('etag',etag);
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304); return res.end(); }
+      return json(res,200,{version:dictionaryVersion,words:dictionaryWords});
+    }
     if(req.method==='GET' && parts[0]==='signals' && parts.length===2){const room=rooms.get(parts[1].replace(/\.json$/,'').toUpperCase());if(!room)return error(res,404,'room_not_found');res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'});return res.end(String(room.version));}
     if (req.method === 'GET' && (u.pathname === '/' || u.pathname.startsWith('/frontend/'))) {
       const file = (u.pathname === '/' || u.pathname === '/frontend/') ? 'index.html' : u.pathname.slice('/frontend/'.length);
@@ -402,7 +414,7 @@ const server = http.createServer(async (req,res) => {
         throw error;
       });
       const type = file.endsWith('.json') ? 'application/json' : file.endsWith('.css') ? 'text/css' :
-        file.endsWith('.js') ? 'text/javascript' : file.endsWith('.svg') ? 'image/svg+xml' :
+        (file.endsWith('.js') || file.endsWith('.mjs')) ? 'text/javascript' : file.endsWith('.svg') ? 'image/svg+xml' :
         file.endsWith('.png') ? 'image/png' : 'text/html';
       res.writeHead(200,{'content-type':type});
       return res.end(content);
@@ -456,6 +468,37 @@ const server = http.createServer(async (req,res) => {
         return json(res,200,session(room,p));
       }
       const p=auth(req,room); if(!p)return error(res,401,'invalid_session');
+      if (req.method === 'POST' && parts[3] === 'npcs' && parts.length === 4) {
+        if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+        if (room.gameStatus !== 'waiting' || room.roundStarted || room.gameKey !== 'scrabble') return error(res,409,'npc_configuration_locked');
+        const input = await body(req);
+        input.difficulty ??= 'easy';
+        if (!['easy','medium','strong'].includes(input.difficulty)) return error(res,400,'invalid_request');
+        const players = playersInJoinOrder(room);
+        if (players.length >= room.playerSlots) return error(res,409,'player_slots_full');
+        const usedNames = new Set(players.map(player => player.profile.name.toLowerCase()));
+        let number = 1;
+        while (usedNames.has(`npc ${number}`) || nameInUse(`NPC ${number}`)) number++;
+        const npc = {id:`npc-${crypto.randomUUID()}`,profile:{name:`NPC ${number}`,language:'de',avatar:{type:'motif',motif:'bop',font:'normal',background:'steel',initialsColor:'#ffffff'}},role:'player',lastSeen:now(),isNpc:true,npcDifficulty:input.difficulty,hand:[],handGranted:false};
+        room.participants.set(npc.id,npc);
+        room.version++;
+        return json(res,200,state(room));
+      }
+      if (parts[3] === 'npcs' && parts.length === 5 && req.method === 'DELETE') {
+        if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+        if (room.gameStatus !== 'waiting' || room.roundStarted) return error(res,409,'npc_configuration_locked');
+        const npc = room.participants.get(parts[4]);
+        if (!npc?.isNpc) return error(res,404,'npc_not_found');
+        room.participants.delete(npc.id);
+        room.version++;
+        return json(res,200,state(room));
+      }
+      if (parts[3] === 'npcs' && parts.length === 6 && req.method === 'GET' && parts[5] === 'hand') {
+        if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+        const npc = room.participants.get(parts[4]);
+        if (!npc?.isNpc) return error(res,404,'npc_not_found');
+        return json(res,200,room.gameStatus === 'waiting' ? {tiles:[],granted:false} : hand(npc));
+      }
       if (req.method === 'POST' && parts[3] === 'player-order') {
         const input = await body(req);
         if (room.participants.get(p.id) !== p) return error(res,401,'invalid_session');
@@ -479,6 +522,7 @@ const server = http.createServer(async (req,res) => {
         if (gameKey === room.gameKey) return json(res,200,state(room));
         if (room.gameStatus === 'active' || (room.roundStarted && room.gameStatus === 'waiting'))
           return error(res,409,'game_switch_unavailable');
+        if (gameKey === 'dice' && playersInJoinOrder(room).some(player => player.isNpc)) return error(res,409,'npc_configuration_locked');
         resetGame(room);
         room.gameKey = gameKey;
         room.gameStatus = 'waiting';
@@ -523,7 +567,7 @@ const server = http.createServer(async (req,res) => {
         return json(res,200,state(room));
       }
       if(req.method==='POST'&&parts[3]==='comments'){const b=await body(req),text=typeof b.text==='string'?b.text.trim():'';if(!text||text.length>500)return error(res,400,'comment_invalid');const comment={sequence:room.comments.length+1,displayName:p.profile.name,color:p.profile.color||null,text,createdAt:new Date().toISOString()};room.comments.push(comment);room.version++;return json(res,200,comment);}
-      if(req.method==='POST'&&parts[3]==='leader'){if(p.id!==room.leaderParticipantId)return error(res,403,'forbidden');const b=await body(req);const target=room.participants.get(b.participantId);if(!target||target.role!=='player')return error(res,400,'leader_must_be_player');room.leaderParticipantId=target.id;room.version++;return json(res,200,state(room));}
+      if(req.method==='POST'&&parts[3]==='leader'){if(p.id!==room.leaderParticipantId)return error(res,403,'forbidden');const b=await body(req);const target=room.participants.get(b.participantId);if(!target||target.role!=='player'||target.isNpc)return error(res,400,'leader_must_be_player');room.leaderParticipantId=target.id;room.version++;return json(res,200,state(room));}
       if (req.method === 'POST' && ['start','rematch'].includes(parts[3])) {
         const rematch = parts[3] === 'rematch';
         const input = rematch ? await body(req) : null;
@@ -606,26 +650,32 @@ const server = http.createServer(async (req,res) => {
         const diceHand = room.gameStatus === 'waiting' ? null : room.diceHands?.get(p.id);
         return json(res,200,room.gameKey === 'dice' ? {tiles:diceHand ?? [],granted:Boolean(diceHand)} : hand(p));
       }
-      if (req.method === 'POST' && parts[3] === 'actions') {
+      if (req.method === 'POST' && ((parts[3] === 'actions' && parts.length === 4) || (parts[3] === 'npcs' && parts[5] === 'actions' && parts.length === 6))) {
         const b = await body(req);
+        let actor = p;
+        if (parts[3] === 'npcs') {
+          if (p.id !== room.leaderParticipantId) return error(res,403,'forbidden');
+          actor = room.participants.get(parts[4]);
+          if (!actor?.isNpc) return error(res,404,'npc_not_found');
+        }
         const payload = b?.payload;
-        if (room.participants.get(p.id) !== p) return error(res,401,'invalid_session');
-        if (p.role !== 'player') return error(res,403,'forbidden');
+        if (room.participants.get(actor.id) !== actor) return error(res,401,'invalid_session');
+        if (actor.role !== 'player') return error(res,403,'forbidden');
         const dice = room.gameKey === 'dice';
         if (dice && room.diceRound == null) return error(res,409,'game_not_ready');
         if (room.gameStatus !== 'active') return error(res,409,'game_not_active');
         if (b?.gameId && b.gameId !== room.gameId) return error(res,409,'version_conflict');
         if (dice && b?.diceTurn !== room.diceTurn) return error(res,409,'version_conflict');
         if (dice && b?.type === 'reroll_die') {
-          if (room.currentTurnParticipantId !== p.id) return error(res,409,'not_your_turn');
+          if (room.currentTurnParticipantId !== actor.id) return error(res,409,'not_your_turn');
           if (typeof payload?.id !== 'string' || !payload.id) return error(res,400,'invalid_request');
-          const hand = room.diceHands.get(p.id);
+          const hand = room.diceHands.get(actor.id);
           const index = hand?.findIndex(tile => tile.id === payload.id) ?? -1;
           if (index < 0) return error(res,400,'tile_not_in_hand');
           const die = hand[index];
           if (die.vowel != null || !Object.hasOwn(diceSet.dice,die.dieId)) return error(res,400,'die_cannot_reroll');
           hand[index] = rollNormalDie(die.dieId);
-          p.lastSeen = now();
+          actor.lastSeen = now();
           room.version++;
           return json(res,200,{tiles:hand,granted:true});
         }
@@ -636,19 +686,19 @@ const server = http.createServer(async (req,res) => {
         const players = playersInTurnOrder(room);
         let currentIndex = players.findIndex(player => player.id === room.currentTurnParticipantId);
         if (currentIndex < 0 && players.length === 1) currentIndex = 0;
-        if (players[currentIndex]?.id !== p.id) return error(res,409,'not_your_turn');
+        if (players[currentIndex]?.id !== actor.id) return error(res,409,'not_your_turn');
         const nextPlayerId = players[(currentIndex + 1) % players.length].id;
         const round = room.diceRound ?? null;
         const emptyTurn=b.type==='end_turn'&&payload.emptyTurn===true;
         if(emptyTurn){
-          room.history.push({sequence:room.history.length+1,type:'empty_turn',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{reason:'empty_turn',points:0,tiles:[],round}});
+          room.history.push({sequence:room.history.length+1,type:'empty_turn',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:actor.id,displayName:actor.profile.name,createdAt:new Date().toISOString(),data:{reason:'empty_turn',points:0,tiles:[],round}});
           if (dice) {
-            room.dicePassedIds.add(p.id);
-            advanceDiceTurn(room, p.id, players);
+            room.dicePassedIds.add(actor.id);
+            advanceDiceTurn(room, actor.id, players);
             setTurnDeadline(room);
           } else {
             advanceScrabbleTurn(room, nextPlayerId, currentIndex === players.length - 1);
-            room.scrabblePassedIds.add(p.id);
+            room.scrabblePassedIds.add(actor.id);
             if (room.gameStatus === 'ended') room.scrabblePassedIds.clear();
             else if (players.every(player => room.scrabblePassedIds.has(player.id))) {
               room.scrabblePassedIds.clear();
@@ -671,7 +721,7 @@ const server = http.createServer(async (req,res) => {
         const placedPositions = new Set(tiles.map(tilePosition));
         if (placedPositions.size !== tiles.length) return error(res,400,'invalid_request');
         const playedIds = new Set(tiles.map(tile => tile.id));
-        const availableHand = dice ? room.diceHands.get(p.id) : p.hand;
+        const availableHand = dice ? room.diceHands.get(actor.id) : actor.hand;
         const handById = new Map((availableHand ?? []).map(tile => [tile.id, tile]));
         if (playedIds.size !== tiles.length || tiles.some(tile => handById.get(tile.id)?.consonant !== tile.consonant))
           return error(res,400,'tile_not_in_hand');
@@ -709,33 +759,33 @@ const server = http.createServer(async (req,res) => {
         }
         const points = lines.flat().reduce((total, position) => {
           const entry = board.get(position);
-          if (!placedPositions.has(position) && !scoresExistingTile(entry, p.id, options.scoringScope)) return total;
+          if (!placedPositions.has(position) && !scoresExistingTile(entry, actor.id, options.scoringScope)) return total;
           const face = entry.tile.face;
           return total + (Object.hasOwn(tilePoints, face) ? tilePoints[face] : 0);
         }, 0);
         const dictionaries=submittedWords.map(item=>dictionaryLookup(item.word));
         if(b.type==='validate_turn')return json(res,200,{valid:true,word:submittedWords.map(item=>item.word).join(' '),words:submittedWords,points,dictionaries});
-        room.history.push({sequence:room.history.length+1,type:'word',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:p.id,displayName:p.profile.name,createdAt:new Date().toISOString(),data:{word:submittedWords.map(item=>item.word).join(' '),words:submittedWords,points,tiles,dictionary:dictionaries.length===1?dictionaries[0]:null,dictionaries,round}});
+        room.history.push({sequence:room.history.length+1,type:'word',gameKey:room.gameKey||'scrabble',gameId:room.gameId||'temporary',actorId:actor.id,displayName:actor.profile.name,createdAt:new Date().toISOString(),data:{word:submittedWords.map(item=>item.word).join(' '),words:submittedWords,points,tiles,dictionary:dictionaries.length===1?dictionaries[0]:null,dictionaries,round}});
         if (dice) {
           availableHand.filter(tile => playedIds.has(tile.id)).forEach(tile => room.diceUsedIds.add(tile.dieId));
-          room.diceHands.set(p.id, availableHand.filter(tile => !playedIds.has(tile.id)));
+          room.diceHands.set(actor.id, availableHand.filter(tile => !playedIds.has(tile.id)));
           if (diceExhausted(room)) {
             room.diceTurn++;
             finishGame(room, 'dice_exhausted');
-          } else advanceDiceTurn(room, p.id, players);
+          } else advanceDiceTurn(room, actor.id, players);
           room.version++;
           return json(res,200,state(room));
         }
         room.scrabblePassedIds.clear();
-        p.hand = p.hand.filter(tile => !playedIds.has(tile.id));
+        actor.hand = actor.hand.filter(tile => !playedIds.has(tile.id));
         if (options.refillHand) {
           const {handSize} = resolveTileSet(room.rulesCode);
-          p.hand.push(...drawHand(room.bag, handSize - p.hand.length));
+          actor.hand.push(...drawHand(room.bag, handSize - actor.hand.length));
         }
         const target = scoreTargetPoints(room);
-        if (target !== null && (wordScores(gameHistory).get(p.id)?.totalPoints ?? 0) + points >= target) {
+        if (target !== null && (wordScores(gameHistory).get(actor.id)?.totalPoints ?? 0) + points >= target) {
           finishGame(room, 'score_target_reached');
-        } else if (p.hand.length === 0) {
+        } else if (actor.hand.length === 0) {
           finishGame(room, 'hand_emptied');
         } else {
           advanceScrabbleTurn(room, nextPlayerId, currentIndex === players.length - 1);
@@ -756,7 +806,7 @@ const server = http.createServer(async (req,res) => {
         room.participants.delete(p.id);
         room.diceHands?.delete(p.id);
         const players = playersInJoinOrder(room);
-        if (wasLeader) room.leaderParticipantId = players.find(player => now()-player.lastSeen<15000)?.id ?? null;
+        if (wasLeader) room.leaderParticipantId = players.find(player => !player.isNpc && isOnline(player))?.id ?? null;
         if (room.gameKey === 'dice' && room.gameStatus === 'active') {
           if (p.id === room.starterDieParticipantId) room.diceUsedIds.add('00');
           if (diceExhausted(room)) {

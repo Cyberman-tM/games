@@ -326,6 +326,7 @@ main:has(> #setup:not([hidden])) > header,
  .participant-player .participant-summary-avatar{width:2.45rem;height:2.45rem}.participant-popup{width:calc(100% - .25rem);margin:.55rem .25rem 0 0;align-items:flex-start}.participant-popup-avatar{display:flex;flex:0 0 4rem;width:4rem;height:4rem;align-self:flex-start}.participant-popup-details{flex:1}
  .room-leader-actions{border-top:1px solid var(--line);padding-top:.7rem;margin-top:1rem;align-self:start}
 .room-leader-actions h2{display:block;margin:.2rem 0 .6rem;font-size:1rem}
+.npc-controls{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin:.45rem 0}.npc-controls label{font-size:.8rem}.npc-controls select{max-width:7rem}
 .current-turn-badge{display:inline-flex;margin-left:.4rem;padding:.1rem .35rem;border:1px solid var(--gold);border-radius:.2rem;color:var(--gold);font-size:.72rem;font-weight:700;white-space:nowrap}
 .game-room .feed-panel:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0}
 .room-exit-actions{margin-top:auto;padding:.75rem;border-top:1px solid var(--line)}

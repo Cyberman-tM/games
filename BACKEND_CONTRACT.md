@@ -16,8 +16,13 @@ Alle folgenden REST-Pfade beginnen mit `/api`.
 | `GET /rooms/{roomCode}/state` | Liefert den Raumzustand. |
 | `POST /rooms/{roomCode}/heartbeat` | Aktualisiert die Anwesenheit und liefert Versions- und Sequenzstände. |
 | `POST /rooms/{roomCode}/leader` | Der Spielführer übergibt die Rolle mit `{ "participantId": "…" }` an einen Spieler. |
-| `POST /rooms/{roomCode}/game` | Der Spielführer wählt mit `{ "gameKey": "scrabble" }` oder `{ "gameKey": "dice" }` den Spieltyp. Antwort ist der Raumzustand. |
+| `POST /rooms/{roomCode}/game` | Der Spielführer wählt mit `{ "gameKey": "scrabble" }` oder `{ "gameKey": "dice" }` den Spieltyp. Antwort ist der Raumzustand. Für einen Wechsel zu Dice müssen vorher alle NPCs entfernt werden. |
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme und entfernt Spieler aus der Zugfolge. Die öffentliche Ergebnisliste führt ausgeschiedene Spieler der Partie samt Punkten weiter. |
+| `GET /dictionary/words` | Öffentlich und ohne Raum-Token. Liefert `{ version, words }` mit sortierten, eindeutigen Wörterbuchformen. `version` und `ETag` sind der SHA-256-Inhaltshash der mit Zeilenumbruch verbundenen Wortformen; passendes `If-None-Match` liefert `304`. |
+| `POST /rooms/{roomCode}/npcs` | Spielführer fügt vor einem Scrabble-Start einen NPC mit `{ "difficulty": "easy" }`, `medium` oder `strong` hinzu. Antwort ist der Raumzustand. NPCs zählen zu den Spielerplätzen. |
+| `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC, solange noch keine Runde gestartet wurde. Antwort ist der Raumzustand. |
+| `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die private Hand des NPCs. |
+| `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer sendet dieselbe `GameActionRequest`-Form wie an `/actions`, zum Beispiel `validate_turn` oder `end_turn`. Der Server prüft NPC-Identität, aktuelle Zugfolge, Handbesitz, Brett und Wortformen wie beim normalen Spielzug. |
 
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 `state`, `apiVersion` und `backendVersion`. Geschützte Raumaktionen erwarten
@@ -77,7 +82,11 @@ den Starterwürfel. Der Starterentwurf vor dem Start bleibt separat.
 aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
 zuletzt gespeicherten Wortzug dieses Spielers. Passen und Zeitablauf ändern
 diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
-Der Raumzustand enthält den virtuellen Zuschauer `system-beq` mit
+NPCs sind Spieler mit `isNpc: true` und `npcDifficulty`. Sie bleiben unabhängig
+von Client-Heartbeats online. Ihre Hände sind nur über den geschützten NPC-
+Handendpunkt für den Spielführer zugänglich. NPC-Verwaltung ist auf Scrabble
+im Warteraum beschränkt. Der Raumzustand enthält den virtuellen Zuschauer
+`system-beq` mit
 `displayName: "beq"`, `isSystem: true` und einem Profil mit lokalem
 Avatar (`avatar.type: "system"`). Er hat keine
 Sitzung und zählt bei der Raumliste und Platzprüfung nicht mit.
