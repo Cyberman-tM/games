@@ -1026,15 +1026,16 @@ function participantMarkup(p, scoreTarget) {
   const removeNpc = currentIsLeader && p.isNpc && ['waiting','ended'].includes(session?.state?.gameStatus)
     ? `<button type="button" class="leader-transfer" data-remove-npc="${escapeHtml(p.id)}">${uiText('NPC entfernen', 'Remove NPC')}</button>` : '';
   const name = escapeHtml(p.displayName);
+  const npcBadge = p.isNpc ? '<span class="participant-npc-badge">NPC</span>' : '';
   const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
   const offline = p.departed || !p.online ? offlinePlayerMarkup() : '';
-  const nameLine = `<span class="participant-name" title="${name}">${name}</span>`;
+  const nameLine = `<span class="participant-name" title="${name}">${name}</span>${npcBadge}`;
   // Keep the player name full-width; reserve the avatar column only for metadata.
   const summary = p.role === 'player'
     ? `<span class="participant-summary-content participant-player-summary">${nameLine}<span class="participant-player-status">${avatarSlot}<span class="participant-player-meta"><span class="participant-turn-status">${offline}</span>${spokenLanguage}${points}</span></span></span>`
     : `<span class="participant-summary-content">${avatarSlot}<span class="participant-summary-text"><span class="participant-first-line">${nameLine}${systemBadge}${language}${offline}</span></span></span>`;
   const npcDifficulty = {easy:uiText('Anfänger','Beginner'),medium:uiText('Fortschrittlich','Advanced'),strong:uiText('Experte','Expert')}[p.npcDifficulty] || uiText('Anfänger','Beginner');
-  const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${name}</strong>${profileDetails}${p.isNpc ? `<span>NPC · ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${removeNpc}</div></div>`;
+  const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div><div class="participant-popup-details"><strong>${name} ${npcBadge}</strong>${profileDetails}${p.isNpc ? `<span>NPC · ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${removeNpc}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details"><summary>${summary}</summary>${popup}</details></li>`;
 }
 const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];

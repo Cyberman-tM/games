@@ -7,12 +7,17 @@ public sealed record KlingonWordMatch(bool Known, string? PartOfSpeech, string? 
 
 internal static class KlingonDictionary
 {
+    private static readonly string[] AllowedNounSuffixes = ["'a'", "Hom", "qoq", "Hey", "na'", "vam", "vetlh", "Daq", "mo'", "vaD", "vo'", "'e'"];
     private static readonly string DatabasePath = Path.Combine(AppContext.BaseDirectory, "data", "qawHaq.db");
     private static readonly Lazy<HashSet<string>> WordExceptions = new(() =>
         JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "word-exceptions.json")))
         ?? throw new InvalidDataException("Klingon word exceptions are missing."));
 
     public static bool IsException(string word) => WordExceptions.Value.Contains(word);
+
+    public static bool IsKnownNounWithAllowedSuffix(string word) =>
+        NounForms().Any(stem => word.StartsWith(stem, StringComparison.Ordinal) &&
+            AllowedNounSuffixes.Contains(word[stem.Length..], StringComparer.Ordinal));
 
     public static IReadOnlyList<string> WordForms()
     {

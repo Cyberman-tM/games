@@ -443,6 +443,7 @@ main:has(> #setup:not([hidden])) > header,
 .participant-player-meta .participant-points { margin-top: 0; flex-wrap: wrap; white-space: normal; }
 .participant-player .participant-popup { margin-left: 0; }
 .participant-popup-details strong, .participant-popup-details .leader-transfer { overflow-wrap: anywhere; }
+.participant-npc-badge { display:inline-block; padding:.08rem .3rem; border:1px solid var(--gold); border-radius:.25rem; color:var(--gold); font-size:.68rem; font-weight:700; line-height:1.1; vertical-align:middle; white-space:nowrap; }
 .participant-system-badge { padding: .08rem .3rem; border: 1px solid var(--line); border-radius: .25rem; color: var(--gold); font-size: .72rem; }
 .rules-panel #rulesCodeEditor { width: 12ch; font-family: monospace; }
 .initial-hand-notice { margin: .35rem 0; padding: .5rem .65rem; border: 1px solid var(--gold); border-radius: .3rem; }

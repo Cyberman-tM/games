@@ -83,7 +83,9 @@ den Starterwürfel. Der Starterentwurf vor dem Start bleibt separat.
 aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
 zuletzt gespeicherten Wortzug dieses Spielers. Passen und Zeitablauf ändern
 diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
-NPCs sind Spieler mit `isNpc: true`, der Fähigkeit des aktuellen Spiels in `npcDifficulty`, `npcCatalogId` und `npcPreferences`. Sie bleiben unabhängig
+Die Wortprüfung akzeptiert vollständige Wörterbucheinträge, Ausnahmen und
+kontrollierte Nominalableitungen aus bekannten Nomenstämmen. Ein gültiges
+Silbenmuster allein reicht nicht aus. NPCs sind Spieler mit `isNpc: true`, der Fähigkeit des aktuellen Spiels in `npcDifficulty`, `npcCatalogId` und `npcPreferences`. Sie bleiben unabhängig
 von Client-Heartbeats online. Ihre Hände sind nur über den geschützten NPC-
 Handendpunkt für den Spielführer zugänglich. NPC-Verwaltung ist auf Scrabble
 auf den Warteraum und den Zustand nach Spielende beschränkt. NPCs können nicht Spielführer werden. Der Raumzustand

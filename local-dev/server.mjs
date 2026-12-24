@@ -17,6 +17,8 @@ const dictionaryLookup = word => { if (!dictionaryDb) return {known:false,partOf
 const dictionaryWords = dictionaryDb?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' ORDER BY entry_name COLLATE BINARY").all().map(row => row.entry_name) ?? [];
 const dictionaryNounStems = dictionaryDb?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' AND (part_of_speech = 'n' OR part_of_speech LIKE 'n:%' OR part_of_speech LIKE 'n,%') ORDER BY entry_name COLLATE BINARY").all().map(row => row.entry_name) ?? [];
 const dictionaryVerbStems = dictionaryDb?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' AND (part_of_speech = 'v' OR part_of_speech LIKE 'v:%' OR part_of_speech LIKE 'v,%') ORDER BY entry_name COLLATE BINARY").all().map(row => row.entry_name) ?? [];
+const allowedNounSuffixes = ["'a'",'Hom','qoq','Hey',"na'",'vam','vetlh','Daq',"mo'",'vaD',"vo'","'e'"];
+const knownNounWithAllowedSuffix = word => dictionaryNounStems.some(stem => word.startsWith(stem) && allowedNounSuffixes.includes(word.slice(stem.length)));
 const dictionaryVersion = crypto.createHash('sha256').update(`${dictionaryWords.join('\n')}\n--NOUN-STEMS--\n${dictionaryNounStems.join('\n')}\n--VERB-STEMS--\n${dictionaryVerbStems.join('\n')}`).digest('hex');
 const rooms = new Map();
 const maxDisplayNameLength = 20;
@@ -237,6 +239,7 @@ function klingonWordFormError(word) {
   const xifanHol = toXifanHol(word);
   if (xifanHol.length < 2) return 'invalid_word_form';
   if (wordExceptions.has(word)) return null;
+  if (dictionaryLookup(word).known || knownNounWithAllowedSuffix(word)) return null;
   if (xifanHol.length === 2) return dictionaryLookup(word).known ? null : 'invalid_word_form';
   const consonants = 'bcdfghjklmnpqrstvwxyz';
   const vowels = 'aeiou';

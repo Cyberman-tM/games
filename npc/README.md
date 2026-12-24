@@ -45,4 +45,6 @@ mindestens ein gebildetes Kreuzwort keinen exakten Wörterbucheintrag hat. Ein
 unbekanntes Hauptwort ist nur erlaubt, wenn es mit den erlaubten
 Nomensuffixregeln aus einem Wörterbuch-Nomen gebildet wurde. Dadurch spielt der
 NPC konservativer als die allgemeine, auch morphologische Wortformprüfung des
-Servers.
+Servers. Der Server akzeptiert unbekannte Formen inzwischen nur noch als
+erlaubte Nominalableitung eines bekannten Nomenstamms; ein reines Silbenmuster
+genügt nicht.

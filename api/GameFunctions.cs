@@ -1457,8 +1457,10 @@ public sealed class GameFunctions
         var xifanHol = ToXifanHol(word);
         if (xifanHol.Length < 2) return "invalid_word_form";
         if (KlingonDictionary.IsException(word)) return null;
+        if (KlingonDictionary.Lookup(word).Known) return null;
+        if (KlingonDictionary.IsKnownNounWithAllowedSuffix(word)) return null;
         if (xifanHol.Length == 2)
-            return KlingonDictionary.Lookup(word).Known ? null : "invalid_word_form";
+            return "invalid_word_form";
 
         const string consonant = "(?:b|c|d|f|g|h|j|k|l|m|n|p|q|r|s|t|v|w|x|y|z)";
         const string syllableStart = consonant + "[aeiou]";
