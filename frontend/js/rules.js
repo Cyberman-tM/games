@@ -16,26 +16,67 @@ function setRulesCodeError(error) {
   field.classList.add('rules-code-error');
 }
 
-function ruleCodeChecksum(gameId, schemaVersion, payload) {
-  const value = BigInt(payload)
-    ^ (BigInt(payload) >> 8n)
-    ^ (BigInt(payload) >> 16n)
-    ^ (BigInt(payload) >> 24n)
-    ^ (BigInt(payload) >> 32n)
-    ^ BigInt(gameId * 0x5D)
+const ruleSchemaVersion = 1;
+
+// Position and mask of each rule in the payload, see docs/rule-code-format.md.
+const ruleBits = {
+  turnTime: [4, 7],
+  totalTime: [7, 7],
+  scoreTarget: [10, 7],
+  roundCount: [13, 7],
+  allPassEndsGame: [16, 1],
+  refillHand: [17, 1],
+  handSize: [21, 15],
+  multipleWords: [25, 1],
+  scoringScope: [26, 7],
+  boardMultipliers: [29, 7]
+};
+const unusedScrabbleBits = (7n << 18n) | (((1n << 10n) - 1n) << 32n);
+// These profiles take their value from the room.
+const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
+
+// The payload is a BigInt, because >> on numbers only works for the lower 32 bits.
+function ruleValue(payload, rule) {
+  const [shift, mask] = ruleBits[rule];
+  return Number((payload >> BigInt(shift)) & BigInt(mask));
+}
+
+function withRuleValue(payload, rule, value) {
+  const [shift, mask] = ruleBits[rule].map(BigInt);
+  return (payload & ~(mask << shift)) | (BigInt(value) << shift);
+}
+
+function usesCustomValue(decoded, rule) {
+  return decoded !== null && ruleValue(decoded.payload, rule) === customRuleProfiles[rule];
+}
+
+function hasReservedRuleValue(payload) {
+  return (payload & unusedScrabbleBits) !== 0n
+    || ruleValue(payload, 'scoringScope') > 5
+    || ['boardMultipliers', 'scoreTarget', 'roundCount'].some(rule => ruleValue(payload, rule) === 7);
+}
+
+function ruleCodeChecksum(schemaVersion, payload) {
+  const value = payload
+    ^ (payload >> 8n)
+    ^ (payload >> 16n)
+    ^ (payload >> 24n)
+    ^ (payload >> 32n)
+    ^ (payload >> 40n)
     ^ BigInt(schemaVersion * 0xA7);
   return Number(value & 255n);
 }
 
-function encodeRulesCode(gameId, schemaVersion, payload) {
+function encodeRulesCode(schemaVersion, payload) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const body = (BigInt(schemaVersion) << 50n) | (BigInt(payload) << 8n) | BigInt(ruleCodeChecksum(gameId, schemaVersion, payload));
+  const body = (BigInt(schemaVersion) << 50n) | (payload << 8n)
+    | BigInt(ruleCodeChecksum(schemaVersion, payload));
   let code = '';
   for (let shift = 48n; shift >= 0n; shift -= 6n) code += alphabet[Number((body >> shift) & 63n)];
   return code;
 }
 
-const ruleCodeDefault = encodeRulesCode(0, 0, 1 << 12);
+const ruleCodeDefault = encodeRulesCode(ruleSchemaVersion, withRuleValue(0n, 'refillHand', 1));
 
 function wordScopeLabels() {
   return uiText([
@@ -64,65 +105,57 @@ function ruleFields() {
   return [
     [
       'ruleHandSize',
-      4,
-      15,
+      'handSize',
       uiText('Handgröße', 'Hand size'),
       [uiText('Spielstandard (7)', 'Game default (7)'), ...Array.from({length: 15}, (_, i) => String(i + 2))],
       'hand'
     ],
     [
       'ruleMultipleWords',
-      8,
-      1,
+      'multipleWords',
       uiText('Mehrere Wörter pro Zug erlauben', 'Allow multiple words per turn'),
       null,
       'multiple'
     ],
-    ['ruleScoringScope', 9, 7, uiText('Punkteumfang', 'Tiles that score'), wordScopeLabels(), 'scope'],
-    ['ruleRefillHand', 12, 1, uiText('Hand auffüllen', 'Refill hand'), null, 'refill'],
+    ['ruleScoringScope', 'scoringScope', uiText('Punkteumfang', 'Tiles that score'), wordScopeLabels(), 'scope'],
+    ['ruleRefillHand', 'refillHand', uiText('Hand auffüllen', 'Refill hand'), null, 'refill'],
     [
       'ruleTurnTimeLimit',
-      13,
-      7,
+      'turnTime',
       uiText('Zugzeitlimit', 'Turn time limit'),
       [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]
     ],
     [
       'ruleScoreTarget',
-      22,
-      7,
+      'scoreTarget',
       uiText('Punkteziel', 'Score target'),
       [unlimited, ...[50, 100, 150, 250, 500].map(value => `${value} ${uiText('Punkte', 'points')}`), custom]
     ],
     [
       'ruleAllPass',
-      28,
-      1,
+      'allPassEndsGame',
       uiText('Wenn alle Spieler passen', 'When everyone passes'),
       [uiText('Steine neu verteilen', 'Redeal tiles'), uiText('Partie beenden', 'End the game')]
     ],
     [
       'ruleTotalTimeLimit',
-      19,
-      7,
+      'totalTime',
       uiText('Gesamtzeitlimit', 'Total time limit'),
       [unlimited, ...[15, 30, 60, 90, 120, 180].map(minutes), custom]
     ],
     [
       'ruleRoundCount',
-      25,
-      7,
+      'roundCount',
       uiText('Rundenlimit', 'Round limit'),
       [unlimited, ...[5, 10, 15, 20, 30].map(value => `${value} ${uiText('Runden', 'rounds')}`), custom]
     ],
     [
       'ruleBoardMultipliers',
-      16,
-      7,
+      'boardMultipliers',
       uiText('Brettmultiplikatoren', 'Board multipliers'),
       [uiText('Keine', 'None'), ...[1, 2, 3, 4, 5].map(value => `${uiText('Satz', 'Set')} ${value}`), custom]
     ]
-  ].map(([id, shift, mask, label, options, info]) => ({id, shift, mask, label, options, info}));
+  ].map(([id, rule, label, options, info]) => ({id, rule, label, options, info}));
 }
 
 function renderRuleField({id, label, options, info}) {
@@ -157,12 +190,11 @@ function setRuleSelectEditable(select, editable) {
   else select.setAttribute('aria-readonly', 'true');
 }
 
-function updateRuleProfileKey(control, reservedValue) {
+function updateRuleProfileKey(control) {
   const key = control.nextElementSibling;
   if (!key?.classList.contains('rule-profile-key')) return;
-  key.textContent = control.value || (reservedValue ?? '–');
-  control.title = control.selectedOptions[0]?.textContent ??
-    (reservedValue == null ? '' : uiText(`Reservierter Wert ${reservedValue}`, `Reserved value ${reservedValue}`));
+  key.textContent = control.value;
+  control.title = control.selectedOptions[0]?.textContent ?? '';
 }
 
 function updateCustomRuleFields() {
@@ -185,13 +217,13 @@ function previewRulesCode() {
   const input = $('rulesCodeEditor');
   const decoded = decodeRulesCode(input.value.trim());
   if (!decoded || decoded.gameId !== 0) return;
-  for (const {id, shift, mask, options} of ruleFields()) {
+  for (const {id, rule, options} of ruleFields()) {
     const control = $(id);
-    const value = (decoded.payload >> shift) & mask;
+    const value = ruleValue(decoded.payload, rule);
     if (options) {
       control.value = String(value);
       setRuleSelectEditable(control, !input.readOnly);
-      updateRuleProfileKey(control, value);
+      updateRuleProfileKey(control);
     } else {
       control.checked = Boolean(value);
       control.disabled = input.readOnly;
@@ -206,16 +238,12 @@ function ruleCodeFromControls() {
   const current = draft?.gameId === 0
     ? draft
     : decodeRulesCode(savedRules.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
-  let payload = BigInt(current.payload);
-  for (const {id, shift, mask, options} of ruleFields()) {
+  let payload = current.payload;
+  for (const {id, rule, options} of ruleFields()) {
     const control = $(id);
-    // A code can contain a reserved value with no matching dropdown option.
-    if (options && control.value === '') continue;
-    const bitOffset = BigInt(shift);
-    const value = BigInt(options ? control.value : Number(control.checked));
-    payload = (payload & ~(BigInt(mask) << bitOffset)) | (value << bitOffset);
+    payload = withRuleValue(payload, rule, options ? control.value : Number(control.checked));
   }
-  return encodeRulesCode(Number(payload & 15n), current.schemaVersion, payload);
+  return encodeRulesCode(current.schemaVersion, payload);
 }
 
 function updateRulesToggleLabel() {
@@ -242,11 +270,12 @@ function decodeRulesCode(code) {
     body = (body << 6n) | BigInt(digit);
   }
   const schemaVersion = Number((body >> 50n) & 15n);
-  const payload = Number((body >> 8n) & ((1n << 42n) - 1n));
-  const gameId = payload & 15;
-  if (schemaVersion !== 0 || gameId === 15) return null;
+  const payload = (body >> 8n) & ((1n << 42n) - 1n);
+  const gameId = Number(payload & 15n);
+  if (schemaVersion !== ruleSchemaVersion || gameId === 15) return null;
   const checksum = Number(body & 255n);
-  if (checksum !== ruleCodeChecksum(gameId, schemaVersion, payload)) return null;
+  if (checksum !== ruleCodeChecksum(schemaVersion, payload)) return null;
+  if (gameId === 0 && hasReservedRuleValue(payload)) return null;
   return {gameId, schemaVersion, payload};
 }
 
@@ -459,15 +488,15 @@ function updateRulesPanel(state) {
       <ul>${fields.slice(9).map(field => renderRuleField(field)).join('')}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
-  const customMinutes = ((decoded?.payload >> 13) & 7) === 7
+  const customMinutes = usesCustomValue(decoded, 'turnTime')
     ? Math.round((Number(settings.turnTimeLimitSeconds) || 0) / 60)
     : 1;
   $('ruleCustomTurnTime').value = Math.max(1, customMinutes);
-  $('ruleCustomScoreTarget').value = ((decoded?.payload >> 22) & 7) === 6 ? settings.scoreTargetPoints ?? '' : '';
-  $('ruleCustomTotalTime').value = ((decoded?.payload >> 19) & 7) === 7 && settings.totalTimeLimitSeconds != null
+  $('ruleCustomScoreTarget').value = usesCustomValue(decoded, 'scoreTarget') ? settings.scoreTargetPoints ?? '' : '';
+  $('ruleCustomTotalTime').value = usesCustomValue(decoded, 'totalTime') && settings.totalTimeLimitSeconds != null
     ? settings.totalTimeLimitSeconds / 60
     : '';
-  $('ruleCustomRoundLimit').value = ((decoded?.payload >> 25) & 7) === 6 ? settings.roundLimit ?? '' : '';
+  $('ruleCustomRoundLimit').value = usesCustomValue(decoded, 'roundCount') ? settings.roundLimit ?? '' : '';
   previewRulesCode();
 }
 
@@ -488,10 +517,10 @@ async function copyRulesPanel() {
 function readRulesDraft() {
   const rulesCode = $('rulesCodeEditor').value.trim();
   const decoded = decodeRulesCode(rulesCode);
-  const customTime = ((decoded?.payload >> 13) & 7) === 7 ? $('ruleCustomTurnTime') : null;
-  const customTarget = ((decoded?.payload >> 22) & 7) === 6 ? $('ruleCustomScoreTarget') : null;
-  const customTotalTime = ((decoded?.payload >> 19) & 7) === 7 ? $('ruleCustomTotalTime') : null;
-  const customRounds = ((decoded?.payload >> 25) & 7) === 6 ? $('ruleCustomRoundLimit') : null;
+  const customTime = usesCustomValue(decoded, 'turnTime') ? $('ruleCustomTurnTime') : null;
+  const customTarget = usesCustomValue(decoded, 'scoreTarget') ? $('ruleCustomScoreTarget') : null;
+  const customTotalTime = usesCustomValue(decoded, 'totalTime') ? $('ruleCustomTotalTime') : null;
+  const customRounds = usesCustomValue(decoded, 'roundCount') ? $('ruleCustomRoundLimit') : null;
   const optionalNumber = field => field && (field.value !== '' || field.validity.badInput) ? field.valueAsNumber : null;
   return {
     rulesCode, decoded, customTime, customTarget, customTotalTime, customRounds,
@@ -597,12 +626,11 @@ async function copyRulesCode() {
 }
 
 function configuredHandSize() {
-  const payload = currentRulePayload();
-  const additionalTiles = (payload >> 4) & 15;
+  const additionalTiles = ruleValue(currentRulePayload(), 'handSize');
   return Math.min(16, Math.max(2, additionalTiles ? additionalTiles + 1 : 7));
 }
 
-function currentRulePayload() {return decodeRulesCode(session?.state?.rulesCode || ruleCodeDefault)?.payload ?? 0;}
+function currentRulePayload() {return decodeRulesCode(session?.state?.rulesCode || ruleCodeDefault)?.payload ?? 0n;}
 
 async function selectGame(event) {
   if (!session) return;

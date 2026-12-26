@@ -105,7 +105,7 @@ function findNpcMoves(dictionary, boardTiles, hand, difficulty, preferences = nu
 
 // Adds the points each board tile gives this player. The rule for that is the scoring scope in the rules code.
 function npcBoardTiles(state, playerId) {
-  const scope = Number((BigInt(currentRulePayload()) >> 9n) & 7n);
+  const scope = ruleValue(currentRulePayload(), 'scoringScope');
   const owners = new Map((state.history ?? []).map(event => [event.sequence, event.actorId]));
   return (state.boardTiles ?? []).map(tile => {
     const scopes = tile.isStarter ? [1, 2, 4, 5] : owners.get(tile.sequence) === playerId ? [3, 4, 5] : [2, 5];

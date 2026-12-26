@@ -5,7 +5,7 @@ entstanden. Zum Satz gehören zwölf normale Würfel und ein Starterwürfel. Rau
 Reihenfolge und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Derzeit gibt es nur den Standardregelcode `AAAAAAAFc`. Mit ihm lässt sich ein
+Derzeit gibt es nur den Standardregelcode `EAAACAAGk`. Mit ihm lässt sich ein
 Raum auch direkt als Dice-Raum erstellen.
 
 ## Seiten der normalen Würfel

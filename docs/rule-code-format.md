@@ -1,7 +1,7 @@
 # Regelcode-Format
 
 Der Regelcode transportiert die Regelprofile eines Raums. Der
-Scrabble-Standardcode `AAAAAEAAQ` aktiviert die Handauffüllung und verwendet
+Scrabble-Standardcode `EAAACAACl` aktiviert die Handauffüllung und verwendet
 die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
 
 ## Grundformat
@@ -24,33 +24,51 @@ höchstwertigen Bits. Innerhalb des Gesamtwerts gilt:
 
 ## Payload
 
-Die aktuell festgelegten Felder belegen 29 der 42 Payload-Bits. Die übrigen
-13 Bits bleiben für spätere Regeln und Siegbedingungen frei. Die
-Regelprofile in Bits 4–28 beschreiben normales Scrabble. Derzeit
-akzeptiert die API für Scrabble Dice ausschließlich den
-Standardcode `AAAAAAAFc`.
+Die Bits 0–20 haben in jedem Spiel dieselbe Bedeutung. Ab Bit 21 legt jedes
+Spiel seine Felder selbst fest.
+
+### Gemeinsamer Teil
 
 | Payload-Bits | Größe | Bedeutung |
 | --- | ---: | --- |
 | 0–3 | 4 Bit | Spielkennung |
-| 4–7 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
-| 8 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
-| 9–11 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
-| 12 | 1 Bit | Hand nach gültigem Zug auffüllen |
-| 13–15 | 3 Bit | Zugzeitprofil |
-| 16–18 | 3 Bit | Brett-/Punkte-Multiplikatorsatz |
-| 19–21 | 3 Bit | Gesamtzeitprofil |
-| 22–24 | 3 Bit | Punktezielprofil |
-| 25–27 | 3 Bit | Rundenzahlprofil |
-| 28 | 1 Bit | Passrunde beendet die Partie |
-| 29–41 | 13 Bit | Für spätere Regeln reserviert |
+| 4–6 | 3 Bit | Zugzeitprofil |
+| 7–9 | 3 Bit | Gesamtzeitprofil |
+| 10–12 | 3 Bit | Punktezielprofil |
+| 13–15 | 3 Bit | Rundenzahlprofil |
+| 16 | 1 Bit | Passrunde beendet die Partie |
+| 17 | 1 Bit | Hand auffüllen |
+| 18–20 | 3 Bit | Für weitere gemeinsame Regeln frei |
+
+### Scrabble
+
+| Payload-Bits | Größe | Bedeutung |
+| --- | ---: | --- |
+| 21–24 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
+| 25 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
+| 26–28 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
+| 29–31 | 3 Bit | Brett-/Punkte-Multiplikatorsatz |
+| 32–41 | 10 Bit | Frei |
+
+Freie Bits müssen `0` sein. Codes mit gesetzten freien Bits oder reservierten
+Profilwerten sind ungültig.
+
+### Scrabble Dice
+
+Die Bits 21–41 sind frei. Derzeit akzeptiert die API ausschließlich den
+Standardcode `EAAACAAGk`. Darin ist neben der Spielkennung nur **Hand
+auffüllen** gesetzt, denn Dice teilt nach jeder Runde neue Würfel aus. Die
+Wirkung der übrigen gemeinsamen Regeln und des ausgeschalteten Auffüllens
+ist für Dice vorgesehen und noch nicht eingebaut.
+
+### Einzelne Regeln
 
 Der Regelbildschirm speichert das Brettmultiplikator-Profil im Code.
 Die Spielwirkung der Multiplikatoren steht noch aus.
 
-Bei Bit `8 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
+Bei Bit `25 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
 liegen. Weitere waagerechte und senkrechte Wörter, die dabei entstehen,
-werden geprüft und gewertet. Bei `8 = 1` sind auch getrennte Wortgruppen
+werden geprüft und gewertet. Bei `25 = 1` sind auch getrennte Wortgruppen
 in einem Zug möglich. Bei belegtem Brett braucht jede Gruppe ihren eigenen
 orthogonalen Anschluss an bereits liegende Steine. Mehrere Gruppen dürfen
 an verschiedenen Stellen desselben Worts anlegen.
@@ -73,13 +91,12 @@ betreffenden Worts.
 | 3 | alle eigenen Steine |
 | 4 | alle eigenen Steine plus Starterstein |
 | 5 | alle eigenen Steine plus Starterstein und fremde Steine |
-| 6–7 | reserviert, derzeit wie Profil 0 gewertet |
+| 6–7 | reserviert |
 
 ### Spielkennung
 
-- `0`: klingonisches Scrabble mit Standardcode `AAAAAEAAQ`
-- `1`: Scrabble Dice mit Standardcode `AAAAAAAFc`. Im Payload ist
-  nur die Spielkennung gesetzt. Das Regelpanel zeigt den Code an.
+- `0`: klingonisches Scrabble mit Standardcode `EAAACAACl`
+- `1`: Scrabble Dice mit Standardcode `EAAACAAGk`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
@@ -183,7 +200,8 @@ wird nicht separat codiert.
 ## Schema-Version
 
 Die Schema-Version beschreibt die Struktur des Regelcodes. Sie ist unabhängig
-von der Spielkennung. Das aktuelle Format beginnt mit Schema-Version `0`.
+von der Spielkennung. Aktuell gilt Schema-Version `1`. Codes
+mit Version `0` stammen aus der früheren Bitaufteilung und sind ungültig.
 
 Bei einer späteren Änderung der Bitaufteilung wird die Schema-Version erhöht,
 statt alte und neue Bedeutungen derselben Bits zu vermischen.
@@ -194,11 +212,11 @@ Die Prüfsumme belegt acht Bit und wird aus Payload und Schema-Version berechnet
 Sie dient dazu, Tippfehler und beschädigte beziehungsweise unvollständige
 Regelcodes zu erkennen. Ein Code mit falscher Prüfsumme ist ungültig.
 
-Konkret wird zuerst der Payload byteweise gefaltet und anschließend mit den
-Spiel- und Schema-IDs vermischt:
+Konkret wird der Payload byteweise gefaltet und mit der Schema-Version
+vermischt. Damit fällt jedes einzelne falsche Zeichen auf:
 
 ```text
 checksum = (payload xor (payload >> 8) xor (payload >> 16)
             xor (payload >> 24) xor (payload >> 32)
-            xor (gameId * 0x5D) xor (schemaVersion * 0xA7)) & 0xFF
+            xor (payload >> 40) xor (schemaVersion * 0xA7)) & 0xFF
 ```

@@ -202,7 +202,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 | `score_target_reached` | Punkteziel erreicht, Vorrang vor leerer Hand und Rundenlimit |
 | `hand_emptied` | Hand nach einem Wortzug leer, Vorrang vor dem Rundenlimit |
 | `round_limit_reached` | Rundenlimit erreicht, Vorrang vor einer Neuverteilung |
-| `all_passed` | Alle haben gepasst und Bit `28` ist gesetzt |
+| `all_passed` | Alle haben gepasst und Bit `16` ist gesetzt |
 | `total_time_expired` | Gesamtzeit abgelaufen |
 | `manual` | Vom Spielführer beendet |
 | `dice_exhausted` | Alle Würfel verbraucht |
@@ -210,7 +210,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Einziger Regelcode ist `AAAAAAAFc`. `/starter` antwortet mit
+Einziger Regelcode ist `EAAACAAGk`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs geführten Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Ein Zugzeitlimit gibt es nicht.
