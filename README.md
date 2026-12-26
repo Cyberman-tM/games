@@ -54,7 +54,7 @@ Partiehistorie verfügbar.
 
 ## Dokumentation
 
-- [Einstieg für einen neuen Chat](docs/chat-handoff.md) – maßgebliche Quellen, Stand und geprüfte Fälle
+- [Einstieg für einen neuen Chat](docs/chat-handoff.md) – Stand, offene Arbeiten und Wegweiser
 - [REQUIREMENTS.md](REQUIREMENTS.md) – Anforderungen und Abnahmestatus
 - [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
 - [BACKEND_CONTRACT.md](BACKEND_CONTRACT.md) – aktueller REST-Vertrag
