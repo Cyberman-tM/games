@@ -23,6 +23,8 @@ und deren Wartezustand `WaitingRoom`.
   und, während der Entwicklung, die Frontend-Revision.
 - Eine Datenschutzseite nennt gespeicherte und nicht gespeicherte Daten. Dort
   lassen sich die lokalen Daten löschen.
+- Datenschutz und Spielanleitung öffnen sich als Popup, damit niemand dafür den
+  Raum verlässt.
 
 ## Profil
 

@@ -45,10 +45,11 @@
         <p>Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.</p>
         <button id="clearLocalData" type="button">Lokale Daten löschen</button>
       </details>
-      <p><a href="index.html">Zur LandingPage</a></p>
+      <p data-home-link><a href="index.html">Zur LandingPage</a></p>
     </section>
   </main>
   <script>
+    if (new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('embedded');
     const localData = document.getElementById('localData');
     const clearLocalData = document.getElementById('clearLocalData');
     if (localStorage.getItem('klingon-ui-language') === 'en') {

@@ -54,6 +54,7 @@ public sealed partial class GameFunctions
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         if (dice && input.Type == "reroll_die")
             return await RerollDie(req, code, room, participant.RowKey, input.Payload);
+        var round = dice ? diceRound : ScrabbleRound(room);
         if (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
@@ -72,7 +73,7 @@ public sealed partial class GameFunctions
             && emptyTurn.ValueKind == JsonValueKind.True)
         {
             var emptyTurnData = JsonSerializer.SerializeToElement(
-                new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>(), round = diceRound },
+                new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>(), round },
                 JsonOptions);
             (string Type, JsonElement Data)? followUp = null;
             if (dice)
@@ -124,7 +125,7 @@ public sealed partial class GameFunctions
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
             // The comment changes the room, so it has to follow the saved turn.
             if (GameStatus(room) == "active")
-                await AppendNpcEventComment(code, Text(room, "GameId") ?? "temporary", participant, "pass");
+                await AppendNpcEventComment(code, participant, "pass");
             return await Json(req, HttpStatusCode.OK, await State(code, room));
         }
         if (!RuleCode.TryDecode(StoredRulesCode(room), out var activeRules))
@@ -206,7 +207,7 @@ public sealed partial class GameFunctions
                 tiles,
                 dictionary = dictionaries.Length == 1 ? dictionaries[0] : null,
                 dictionaries,
-                round = diceRound
+                round
             },
             JsonOptions);
         if (input.Type == "validate_turn")

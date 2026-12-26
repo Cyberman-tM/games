@@ -47,6 +47,8 @@ public sealed partial class GameFunctions
             ? RuleCode.RoundLimit(RuleCode.Options(rules), room.GetInt32("CustomRoundLimit"))
             : null;
 
+    private static int ScrabbleRound(TableEntity room) => room.GetInt32("ScrabbleRound") ?? 1;
+
     private static bool TotalTimeExpired(TableEntity room, DateTimeOffset now) =>
         RoomGameKey(room) == "scrabble" && TotalTimeLimitSeconds(room) is int seconds &&
         room.GetDateTimeOffset("StartedAt") is { } start && start.AddSeconds(seconds) <= now;
@@ -63,7 +65,7 @@ public sealed partial class GameFunctions
     {
         if (completedRound)
         {
-            var round = room.GetInt32("ScrabbleRound") ?? 1;
+            var round = ScrabbleRound(room);
             if (RoundLimit(room) is int limit && round >= limit) return EndScrabbleGame(room, "round_limit_reached");
             room["ScrabbleRound"] = round + 1;
         }
@@ -107,6 +109,7 @@ public sealed partial class GameFunctions
         var currentIndex = ordered.FindIndex(p => p.RowKey == currentId);
         if (currentIndex < 0 || ordered.Count == 0) return room;
         var next = ordered[(currentIndex + 1) % ordered.Count];
+        var round = ScrabbleRound(room);
         room.Remove("ScrabblePassedIdsJson");
         var followUp = AdvanceScrabbleTurn(room, next.RowKey, currentIndex == ordered.Count - 1);
         var data = JsonSerializer.SerializeToElement(new
@@ -114,7 +117,8 @@ public sealed partial class GameFunctions
             reason = "time_expired",
             skippedParticipantId = currentId,
             skippedDisplayName = Text(ordered[currentIndex], "DisplayName"),
-            timeLimitSeconds = TurnTimeLimitSeconds(room)
+            timeLimitSeconds = TurnTimeLimitSeconds(room),
+            round
         }, JsonOptions);
         var saved = await AppendHistory(
             code,

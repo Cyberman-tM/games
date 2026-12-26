@@ -114,7 +114,7 @@ public sealed partial class GameFunctions
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
-    private async Task AppendNpcWinComments(string code, string gameId, IReadOnlyList<GameStandingDto> standings)
+    private async Task AppendNpcWinComments(string code, IReadOnlyList<GameStandingDto> standings)
     {
         if (comments is null || standings.Count == 0) return;
         var winningScore = standings.Max(standing => standing.TotalPoints);
@@ -123,25 +123,19 @@ public sealed partial class GameFunctions
             && standing.ParticipantId is not null))
         {
             var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), winner.ParticipantId!);
-            if (result.HasValue) await AppendNpcEventComment(code, gameId, result.Value!, "gameWon");
+            if (result.HasValue) await AppendNpcEventComment(code, result.Value!, "gameWon");
         }
     }
 
-    private async Task AppendNpcComment(string code, string gameId, TableEntity npc, string eventName, string text)
+    private async Task AppendNpcComment(string code, TableEntity npc, string text)
     {
         if (comments is null) return;
-        var key = $"{gameId}:{npc.RowKey}:{eventName}";
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = await FindRoom(code);
             if (room is null) return;
-            var sent = JsonSerializer.Deserialize<HashSet<string>>(
-                Text(room, "NpcMessagesSentJson") ?? "[]",
-                JsonOptions) ?? new();
-            if (!sent.Add(key)) return;
             var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
             room["CommentSequence"] = sequence;
-            room["NpcMessagesSentJson"] = JsonSerializer.Serialize(sent, JsonOptions);
             room["Version"] = Version(room) + 1;
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
@@ -160,10 +154,10 @@ public sealed partial class GameFunctions
         }
     }
 
-    private async Task AppendNpcEventComment(string code, string gameId, TableEntity npc, string eventName)
+    private async Task AppendNpcEventComment(string code, TableEntity npc, string eventName)
     {
         if (IsNpc(npc) && NpcMessage(npc, eventName) is { } text)
-            await AppendNpcComment(code, gameId, npc, eventName, text);
+            await AppendNpcComment(code, npc, text);
     }
 
     // An event has one text or a list of texts. One of them is chosen at random.

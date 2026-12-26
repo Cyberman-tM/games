@@ -184,7 +184,8 @@ und die aktuelle `gameId`:
 
 `end_turn` prüft erneut, speichert ein `word`-Ereignis und liefert den
 Raumzustand. Passen ist `end_turn` mit `{ "emptyTurn": true }` als `payload` und
-speichert `empty_turn`.
+speichert `empty_turn`. `word`, `empty_turn` und `timeout` enthalten die Runde in
+`data.round`.
 
 Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 `/heartbeat` und `/actions`. Ein Zugzeitablauf speichert `timeout` mit
@@ -220,8 +221,7 @@ Einziger Regelcode ist `AAAAAAAFc`. `/starter` antwortet mit
 - **`diceTurn`:** Der Client schickt den Wert aus dem Raumzustand bei `/actions`
   mit. Fehlt er oder ist er veraltet, folgt `409 version_conflict`. Er steigt
   mit jedem Zugwechsel und beim Partieende.
-- **`diceRound`:** beginnt bei 1. `word` und `empty_turn` speichern sie in
-  `data.round`.
+- **`diceRound`:** beginnt bei 1.
 - **`reroll_die`:** `payload: { "id": "<Hand-ID>" }` wirft einen eigenen
   Trefoil-Würfel neu und liefert die Hand. Die `dieId` bleibt, die Hand-ID ist
   neu. Für andere Würfel folgt `400 die_cannot_reroll`.

@@ -265,10 +265,10 @@ function participantMarkup(p, scoreTarget) {
   const removeNpc = currentIsLeader && p.isNpc && ['waiting', 'ended'].includes(session?.state?.gameStatus)
     ? `<button type="button" class="leader-transfer" data-remove-npc="${escapeHtml(p.id)}">${uiText('NPC entfernen', 'Remove NPC')}</button>` : '';
   const name = escapeHtml(p.displayName);
-  const npcBadge = p.isNpc ? '<span class="participant-npc-badge">NPC</span>' : '';
+  const labelledName = p.isNpc ? `<span class="participant-npc-label">(NPC)</span> ${name}` : name;
   const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
   const offline = p.departed || !p.online ? offlinePlayerMarkup() : '';
-  const nameLine = `<span class="participant-name" title="${name}">${name}</span>${npcBadge}`;
+  const nameLine = `<span class="participant-name" title="${name}">${labelledName}</span>`;
   // Keep the player name full-width; reserve the avatar column only for metadata.
   const summary = p.role === 'player'
     ? `<span class="participant-summary-content participant-player-summary">${nameLine}`
@@ -284,8 +284,8 @@ function participantMarkup(p, scoreTarget) {
     || uiText('Anfänger', 'Beginner');
   const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div>`
     + `<div class="participant-popup-details">`
-    + `<strong>${name} ${npcBadge}</strong>${profileDetails}`
-    + `${p.isNpc ? `<span>NPC · ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${removeNpc}</div></div>`;
+    + `<strong>${labelledName}</strong>${profileDetails}`
+    + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${removeNpc}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details">`
     + `<summary>${summary}</summary>${popup}</details></li>`;
 }

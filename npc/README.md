@@ -18,8 +18,7 @@ Notizen sind vorläufig.
 | `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Ohne Angabe nie. |
 | `messages` | Chat-Texte je Ereignis, als einzelner Text oder als Liste, aus der zufällig gewählt wird. |
 
-Ereignisse sind derzeit `pass` beim Passen und `gameWon` beim Sieg, jeweils
-höchstens einmal pro NPC und Partie. Ein neues Ereignis braucht zusätzlich einen
+Ereignisse sind derzeit `pass` bei jedem Passen und `gameWon` beim Sieg. Ein neues Ereignis braucht zusätzlich einen
 Aufruf von `AppendNpcEventComment` in der API.
 
 ## Stärke

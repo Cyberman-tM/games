@@ -46,15 +46,21 @@ function renderFeed(state) {
     return `<p${color ? ` style="color:${color}"` : ''}>`
       + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${escapeHtml(item.text || '')}</p>`;
   }).join('') : `<p class="empty">${uiText('Noch keine Chatnachrichten.', 'No chat messages yet.')}</p>`;
-  historyBox.innerHTML = history.length ? history.slice().reverse().map(item => {
+  const rounds = historyRounds(history);
+  historyBox.innerHTML = history.length ? history.map((item, index) => {
     const name = escapeHtml(item.displayName || '');
     const parts = [historyHeading(item), name].filter(Boolean);
     const label = historyLabelMarkup(item);
     const points = historyPointsMarkup(item);
-    return `<p class="history-entry">`
+    // The newest entry is shown first, so the heading goes above the last entry of a round.
+    const startsRound = rounds[index] != null && rounds[index] !== rounds[index + 1];
+    const heading = startsRound
+      ? `<p class="history-round">${uiText('Runde', 'Round')} ${escapeHtml(rounds[index])}</p>`
+      : '';
+    return `${heading}<p class="history-entry">`
       + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
       + `${points ? `<span class="history-entry-points">${points}</span>` : ''}</p>`;
-  }).join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
+  }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
   $('downloadHistory').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
@@ -88,13 +94,18 @@ function positionHistoryPopups() {
   }
 }
 
+// The round of every entry. Entries without one, such as the end of the game, belong to the round before them.
+function historyRounds(history) {
+  let round = null;
+  return history.map(item => {
+    round = item.data?.round ?? round;
+    return round;
+  });
+}
+
 function historyHeading(item) {
   const move = item.data?.move ?? item.move;
-  const round = item.data?.round ?? item.round;
-  const labels = [];
-  if (move != null) labels.push(`${uiText('Zug', 'Turn')} ${escapeHtml(move)}`);
-  if (round != null) labels.push(`${uiText('Runde', 'Round')} ${escapeHtml(round)}`);
-  return labels.length ? `<strong>${labels.join(' · ')}</strong>` : '';
+  return move != null ? `<strong>${uiText('Zug', 'Turn')} ${escapeHtml(move)}</strong>` : '';
 }
 
 function recordedMovePoints(item) {return Number.isFinite(item.data?.points) ? item.data.points : 0;}

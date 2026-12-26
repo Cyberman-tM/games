@@ -19,10 +19,6 @@ function setCheckText(id, text) {
 function updatePageNavigation() {
   const inRoom = !$('room').hidden;
   document.title = inRoom ? 'tlhIngan Quj wIQuj' : 'tlhIngan Quj';
-  const guide = $('howToPlayLink');
-  guide.href = inRoom ? 'how-to-play.html?from=room' : 'how-to-play.html';
-  if (inRoom) guide.target = '_blank';
-  else guide.removeAttribute('target');
 }
 
 function applyStaticLanguage() {

@@ -193,7 +193,7 @@ public sealed partial class GameFunctions
         }
         if (publish) await PublishSignal(code, Version(room));
         if (type == "game_end" || followUp is { Type: "game_end" })
-            await AppendNpcWinComments(code, gameId ?? "temporary", ReadFinalStandings(room) ?? []);
+            await AppendNpcWinComments(code, ReadFinalStandings(room) ?? []);
         return entry;
     }
 }

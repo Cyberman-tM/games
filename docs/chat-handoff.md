@@ -44,6 +44,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [npc.js](../frontend/js/npc.js) | NPCs auswählen und ziehen lassen |
 | [feed.js](../frontend/js/feed.js) | Chat und Historie |
 | [results.js](../frontend/js/results.js) | Endstand und neue Partie |
+| [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |
 | [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
 | [app.js](../frontend/js/app.js) | Start: verbindet die Bedienelemente, wird zuletzt geladen |

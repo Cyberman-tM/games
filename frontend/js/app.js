@@ -69,6 +69,12 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', syncFeedHeight);
 bind('leave', 'click', leaveRoom);
+bind('privacyLink', 'click', openHelpPage);
+bind('howToPlayLink', 'click', openHelpPage);
+// Local data deleted in the privacy dialog must not be saved again when entering a room.
+window.addEventListener('storage', event => {
+  if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
+});
 bind('clearLocalData', 'click', () => {
   if (!window.confirm(uiText(
     'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.',

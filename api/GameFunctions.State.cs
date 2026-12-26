@@ -235,7 +235,7 @@ public sealed partial class GameFunctions
             room.GetInt64("ScrabbleRedealSequence"),
             ScoreTargetPoints(room),
             TotalTimeLimitSeconds(room),
-            gameKey == "scrabble" && gameStatus != "waiting" ? room.GetInt32("ScrabbleRound") ?? 1 : null,
+            gameKey == "scrabble" && gameStatus != "waiting" ? ScrabbleRound(room) : null,
             RoundLimit(room),
             NextRules(room));
     }

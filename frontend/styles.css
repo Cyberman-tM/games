@@ -1087,6 +1087,14 @@ a {
   align-items: baseline;
   min-width: 0;
 }
+.feed-scroll .history-round {
+  margin: .9rem 0 .35rem;
+  padding-top: .35rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .8rem;
+}
+.feed-scroll .history-round:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .history-entry-main {
   min-width: 0;
   overflow: visible;
@@ -1162,7 +1170,6 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 .landing-room-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -1600,18 +1607,7 @@ body>main>header { border-bottom: 0; }
 .participant-player-meta .participant-points { margin-top: 0; flex-wrap: wrap; white-space: normal; }
 .participant-player .participant-popup { margin-left: 0; }
 .participant-popup-details strong, .participant-popup-details .leader-transfer { overflow-wrap: anywhere; }
-.participant-npc-badge {
-  display: inline-block;
-  padding: .08rem .3rem;
-  border: 1px solid var(--gold);
-  border-radius: .25rem;
-  color: var(--gold);
-  font-size: .68rem;
-  font-weight: 700;
-  line-height: 1.1;
-  vertical-align: middle;
-  white-space: nowrap;
-}
+.participant-npc-label { color: var(--muted); font-weight: 400; }
 .participant-system-badge {
   padding: .08rem .3rem;
   border: 1px solid var(--line);
@@ -1621,7 +1617,7 @@ body>main>header { border-bottom: 0; }
 }
 .rules-panel #rulesCodeEditor { width: 12ch; font-family: monospace; }
 .initial-hand-notice { margin: .35rem 0; padding: .5rem .65rem; border: 1px solid var(--gold); border-radius: .3rem; }
-.npc-picker-dialog {
+.npc-picker-dialog, .help-dialog {
   width: min(42rem, calc(100vw - 2rem));
   max-height: min(85vh, 48rem);
   padding: 1rem;
@@ -1630,9 +1626,29 @@ body>main>header { border-bottom: 0; }
   border: 1px solid var(--line);
   border-radius: .6rem;
 }
-.npc-picker-dialog::backdrop { background: rgb(0 0 0 / .68); }
-.npc-picker-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.npc-picker-dialog h2 { margin: 0; }
+.npc-picker-dialog::backdrop, .help-dialog::backdrop { background: rgb(0 0 0 / .68); }
+.npc-picker-dialog > header, .help-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.npc-picker-dialog h2, .help-dialog h2 { margin: 0; }
+.help-dialog h2 { padding: 0; border: 0; }
+.help-dialog iframe {
+  display: block;
+  width: 100%;
+  height: min(65vh, 38rem);
+  margin-top: .8rem;
+  border: 0;
+}
+/* Help pages shown inside the dialog, which already has a title and a close button. */
+.embedded { background: var(--panel); scrollbar-color: var(--line) var(--panel); }
+.embedded body { min-height: 0; background: var(--panel); }
+.embedded main { max-width: none; padding: 0 .5rem 0 0; }
+.embedded main header, .embedded [data-home-link] { display: none; }
+.embedded .card { padding: 0; border: 0; box-shadow: none; }
+.embedded main header + .card { margin-top: 0; }
 .npc-picker-list { display: grid; gap: .6rem; margin-top: .8rem; }
 .npc-picker-card {
   display: grid;

@@ -51,8 +51,7 @@
             würfeln</strong>. Der Würfel bleibt auf seinem Platz.</li>
         </ul>
       </section>
-      <p data-guide-home><a href="index.html">Zur Startseite</a></p>
-      <p data-guide-room hidden>Wechsle zurück zum Spiel-Tab, um weiterzuspielen.</p>
+      <p data-home-link><a href="index.html">Zur Startseite</a></p>
     </div>
     <div id="guide-en" lang="en" hidden>
       <header>
@@ -94,14 +93,11 @@
             stays in place.</li>
         </ul>
       </section>
-      <p data-guide-home><a href="index.html">Back to home</a></p>
-      <p data-guide-room hidden>Switch back to the game tab to keep playing.</p>
+      <p data-home-link><a href="index.html">Back to home</a></p>
     </div>
   </main>
   <script>
-    const fromRoom = new URLSearchParams(location.search).get('from') === 'room';
-    for (const link of document.querySelectorAll('[data-guide-home]')) link.hidden = fromRoom;
-    for (const hint of document.querySelectorAll('[data-guide-room]')) hint.hidden = !fromRoom;
+    if (new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('embedded');
     if (localStorage.getItem('klingon-ui-language') === 'en') {
       document.documentElement.lang = 'en';
       document.title = 'How to play – Klingon Games';

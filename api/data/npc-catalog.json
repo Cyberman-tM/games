@@ -25,7 +25,14 @@
       },
       "messages": {
           "gameWon": ["pItlh."],
-          "pass": ["I pass."]
+          "pass": [
+              "I pass.",
+              "Platzhalter 1",
+              "Platzhalter 2",
+              "Platzhalter 3",
+              "Platzhalter 4",
+              "Platzhalter 5"
+          ]
       }
     },
     {
@@ -104,7 +111,14 @@
       },
       "messages": {
           "gameWon": ["I won? Heh, I won!"],
-          "pass": ["No words. I pass."]
+          "pass": [
+              "No words. I pass.",
+              "Platzhalter 6",
+              "Platzhalter 7",
+              "Platzhalter 8",
+              "Platzhalter 9",
+              "Platzhalter 10"
+          ]
       }
     },
     {
