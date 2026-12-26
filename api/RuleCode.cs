@@ -101,7 +101,8 @@ public static class RuleCode
             (rules.Payload & (1L << 28)) != 0);
     }
 
-    public static int? ScoreTargetPoints(RuleCodeValue rules, int? customPoints) => Options(rules).ScoreTargetProfile switch
+    public static int? ScoreTargetPoints(RuleCodeValue rules, int? customPoints)
+        => Options(rules).ScoreTargetProfile switch
     {
         1 => 50,
         2 => 100,

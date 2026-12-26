@@ -27,7 +27,7 @@ höchstwertigen Bits. Innerhalb des Gesamtwerts gilt:
 Die aktuell festgelegten Felder belegen 29 der 42 Payload-Bits. Die übrigen
 13 Bits bleiben für spätere Regeln und Siegbedingungen frei. Die
 Regelprofile in Bits 4–28 beschreiben normales Scrabble. Derzeit
-akzeptieren beide Backends für Scrabble Dice ausschließlich den
+akzeptiert die API für Scrabble Dice ausschließlich den
 Standardcode `AAAAAAAFc`.
 
 | Payload-Bits | Größe | Bedeutung |

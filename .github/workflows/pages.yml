@@ -30,7 +30,7 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
       - name: Stamp frontend revision
-        run: sed -i "s/__BUILD_REVISION__/${GITHUB_SHA}/g" frontend/config.js
+        run: sed -i "s/__BUILD_REVISION__/${GITHUB_SHA}/g" frontend/config.js frontend/index.html
       - name: Generate the push changelog
         continue-on-error: true
         env:

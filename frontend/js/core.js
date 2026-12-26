@@ -1,0 +1,100 @@
+// Shared basics: settings, session, DOM helpers, API calls.
+
+const base = (window.API_BASE_URL || '').replace(/\/$/, '');
+const signalBase = (window.SIGNAL_BASE_URL || '/signals').replace(/\/$/, '');
+const SIGNAL_INTERVAL_MS = 1000;
+const HEARTBEAT_INTERVAL_MS = 5000;
+const ROOM_LIST_INTERVAL_MS = 10000;
+const PROFILE_KEY = 'klingon-profile';
+const NPC_WORDS_KEY = 'klingon-npc-words';
+const PIQAD_KEY = 'klingon-piqad-decoration';
+const UI_LANGUAGE_KEY = 'klingon-ui-language';
+let session = null;
+let sessionRun = 0;
+const $ = id => document.getElementById(id);
+const bind = (id, event, handler) => $(id)?.addEventListener(event, handler);
+// The page language is the only source for the UI language.
+const isEnglish = () => document.documentElement.lang === 'en';
+const uiText = (de, en) => isEnglish() ? en : de;
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[c]));
+}
+
+function markInvalid(id) {
+  const field = $(id);
+  field.classList.add('invalid');
+  field.setAttribute('aria-invalid', 'true');
+  field.focus();
+}
+
+function clearInvalid(id) {
+  const field = $(id);
+  field.classList.remove('invalid');
+  field.removeAttribute('aria-invalid');
+}
+
+function authHeaders(authSession) {
+  return authSession?.sessionToken ? {authorization: `Bearer ${authSession.sessionToken}`} : {};
+}
+
+async function call(path, options = {}, authSession = session) {
+  const request = {method: options.method || 'GET', url: base + path};
+  const headers = new Headers(authHeaders(authSession));
+  if (options.body != null) headers.set('content-type', 'application/json');
+  for (const [name, value] of new Headers(options.headers)) headers.set(name, value);
+  let response;
+  try {
+    response = await fetch(request.url, {...options, headers});
+  } catch (cause) {
+    console.error('[API-Fehler] Netzwerkfehler', {...request, error: cause?.message || String(cause), cause});
+    throw cause;
+  }
+  const raw = await response.text();
+  let data = {};
+  try {data = raw ? JSON.parse(raw) : {};} catch {data = {};}
+  if (!response.ok) {
+    const responseText = data.error || data.message || data.detail || raw || '(leere Antwort)';
+    console.error('[API-Fehler]', {
+      ...request,
+      status: response.status,
+      statusText: response.statusText,
+      responseText,
+      rawResponse: raw || null
+    });
+    const error = new Error(data.error || `http_${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function setError(message, room = false) {$(room ? 'error' : 'landingError').textContent = message || '';}
+
+function iconifyCopyButton(id, label) {
+  const button = $(id);
+  if (!button) return;
+  button.classList.add('icon-button');
+  button.textContent = '⧉';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+
+function iconifyCopyButtons() {
+  iconifyCopyButton('copyRoomLink', uiText('Raumcode kopieren', 'Copy room code'));
+  iconifyCopyButton('copyRulesPanel', uiText('Regelcode kopieren', 'Copy rules code'));
+  iconifyCopyButton('copyRulesCode', uiText('Regelcode kopieren', 'Copy rules code'));
+}
+
+function showCopySuccess(id) {
+  const button = $(id);
+  if (!button) return;
+  button.textContent = '✓';
+  setTimeout(iconifyCopyButtons, 1600);
+}

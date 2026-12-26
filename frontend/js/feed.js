@@ -1,0 +1,255 @@
+// Chat and game history.
+
+let feedTab = 'chat';
+let feedRoomCode = null;
+let feedUnread = {chat: 0, history: 0};
+let feedSequences = {chat: 0, history: 0};
+
+function feedTabLabel(id, text) {
+  const button = $(id);
+  if (button?.firstChild) button.firstChild.textContent = `${text} `;
+}
+
+function updateFeedTabs() {
+  const chatActive = feedTab === 'chat';
+  $('chatTab').classList.toggle('active', chatActive);
+  $('historyTab').classList.toggle('active', !chatActive);
+  $('chatTab').setAttribute('aria-selected', chatActive ? 'true' : 'false');
+  $('historyTab').setAttribute('aria-selected', chatActive ? 'false' : 'true');
+  $('chatPanel').hidden = !chatActive;
+  $('historyPanel').hidden = chatActive;
+  for (const kind of ['chat', 'history']) {
+    const badge = $(kind === 'chat' ? 'chatUnread' : 'historyUnread');
+    badge.textContent = feedUnread[kind];
+    badge.hidden = feedUnread[kind] === 0;
+  }
+}
+
+function renderFeed(state) {
+  if (feedRoomCode !== state.roomCode) {
+    feedRoomCode = state.roomCode;
+    feedUnread = {chat: 0, history: 0};
+    feedSequences = {chat: 0, history: 0};
+    feedTab = 'chat';
+  }
+  const comments = state.comments ?? [];
+  const history = state.history ?? [];
+  for (const [kind, entries] of [['chat', comments], ['history', history]]) {
+    const newEntries = entries.filter(entry => entry.sequence > feedSequences[kind]);
+    if (feedTab !== kind) feedUnread[kind] += newEntries.length;
+    if (newEntries.length) feedSequences[kind] = Math.max(...newEntries.map(entry => entry.sequence));
+  }
+  const chatBox = $('chatMessages');
+  const historyBox = $('historyEntries');
+  chatBox.innerHTML = comments.length ? comments.slice().reverse().map(item => {
+    const color = /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : '';
+    return `<p${color ? ` style="color:${color}"` : ''}>`
+      + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${escapeHtml(item.text || '')}</p>`;
+  }).join('') : `<p class="empty">${uiText('Noch keine Chatnachrichten.', 'No chat messages yet.')}</p>`;
+  historyBox.innerHTML = history.length ? history.slice().reverse().map(item => {
+    const name = escapeHtml(item.displayName || '');
+    const parts = [historyHeading(item), name].filter(Boolean);
+    const label = historyLabelMarkup(item);
+    const points = historyPointsMarkup(item);
+    return `<p class="history-entry">`
+      + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
+      + `${points ? `<span class="history-entry-points">${points}</span>` : ''}</p>`;
+  }).join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
+  $('downloadHistory').disabled = !history.length;
+  updateFeedTabs();
+  positionHistoryPopups();
+}
+
+function positionHistoryPopups() {
+  const history = $('historyEntries');
+  const links = history.querySelectorAll('.history-word-link:is(:hover, :focus-visible)');
+  if (!links.length) return;
+  const {clientWidth, clientHeight} = document.documentElement;
+  const feed = history.getBoundingClientRect();
+  const margin = 8;
+  const gap = 6;
+
+  for (const link of links) {
+    const popup = link.querySelector('.history-word-popup');
+    if (!popup) continue;
+    const anchor = link.getBoundingClientRect();
+    const visible = anchor.bottom > Math.max(feed.top, 0) &&
+      anchor.top < Math.min(feed.bottom, clientHeight);
+    popup.style.visibility = visible ? 'visible' : 'hidden';
+    if (!visible) continue;
+
+    const {width, height} = popup.getBoundingClientRect();
+    const left = (anchor.left + anchor.right - width) / 2;
+    const below = anchor.bottom + gap;
+    const above = anchor.top - gap - height;
+    const top = below + height > clientHeight - margin && above >= margin ? above : below;
+    popup.style.left = `${Math.max(margin, Math.min(left, clientWidth - width - margin))}px`;
+    popup.style.top = `${Math.max(margin, Math.min(top, clientHeight - height - margin))}px`;
+  }
+}
+
+function historyHeading(item) {
+  const move = item.data?.move ?? item.move;
+  const round = item.data?.round ?? item.round;
+  const labels = [];
+  if (move != null) labels.push(`${uiText('Zug', 'Turn')} ${escapeHtml(move)}`);
+  if (round != null) labels.push(`${uiText('Runde', 'Round')} ${escapeHtml(round)}`);
+  return labels.length ? `<strong>${labels.join(' · ')}</strong>` : '';
+}
+
+function recordedMovePoints(item) {return Number.isFinite(item.data?.points) ? item.data.points : 0;}
+
+function pointsText(points) {return `${points} ${uiText('P', 'pts')}`;}
+
+function historyWordTiles(item) {
+  const tiles = item.type === 'starter' ? item.data?.tiles : item.data?.words?.[0]?.tiles;
+  if (!Array.isArray(tiles)) return [];
+  const newPositions = new Set((item.data?.tiles ?? []).map(boardPosition));
+  return tiles.map(tile => ({...tile, isNew: newPositions.has(boardPosition(tile))}));
+}
+
+function historyWordMarkup(item) {
+  const data = item.data && typeof item.data === 'object' ? item.data : {};
+  const line = historyWordTiles(item);
+  const plainWord = line.length ? line.map(tile => tile.face || '').join('') : String(data.word || item.word || '');
+  const word = line.length
+    ? line
+      .map(tile => `<span class="history-letter${tile.isNew ? '' : ' history-letter-existing'}">${escapeHtml(tile.face || '')}</span>`)
+      .join('')
+    : escapeHtml(plainWord);
+  const dictionary = data.dictionary && typeof data.dictionary === 'object' ? data.dictionary : {};
+  const url = uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn);
+  const translation = uiText(dictionary.german, dictionary.english);
+  const partOfSpeech = typeof dictionary.partOfSpeech === 'string' ? dictionary.partOfSpeech.split(':')[0] : '';
+  const popupText = `${plainWord}${partOfSpeech ? ` (${partOfSpeech})` : ''}${translation ? `: ${translation}` : ''}`;
+  const popup = `<span class="history-word-popup" role="tooltip">${escapeHtml(popupText)}</span>`;
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return word;
+  return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`;
+}
+
+function historyMultipleWordMarkup(item) {
+  const data = item.data && typeof item.data === 'object' ? item.data : {};
+  const words = Array.isArray(data.words)
+    ? data.words.filter(entry => entry && typeof entry.word === 'string' && entry.word)
+    : [];
+  const dictionaries = Array.isArray(data.dictionaries) ? data.dictionaries : [];
+  return words.map((entry, index) => {
+    const dictionary = dictionaries[index] && typeof dictionaries[index] === 'object' ? dictionaries[index] : {};
+    const url = uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn);
+    const translation = uiText(dictionary.german, dictionary.english);
+    const popup = translation
+      ? `<span class="history-word-popup" role="tooltip">${escapeHtml(`${entry.word}: ${translation}`)}</span>`
+      : '';
+    const word = escapeHtml(entry.word);
+    return typeof url === 'string' && /^https:\/\//i.test(url)
+      ? `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`
+      : `${word}${popup}`;
+  }).join(' · ');
+}
+
+function historyLabelMarkup(item) {
+  const data = item.data && typeof item.data === 'object' ? item.data : {};
+  if (Array.isArray(data.words) && data.words.length > 1) return historyMultipleWordMarkup(item);
+  if (item.type === 'starter' || item.word || data.word) return historyWordMarkup(item);
+  return escapeHtml(historyLabel(item));
+}
+
+function historyPointsMarkup(item) {
+  const data = item.data && typeof item.data === 'object' ? item.data : {};
+  if (item.type === 'starter') return uiText('Starterstein', 'Starter tile');
+  if (item.word || data.word) return pointsText(recordedMovePoints(item));
+  return '';
+}
+
+function historyLabel(item) {
+  const data = item.data ?? {};
+  if (item.type === 'word') {
+    const words = Array.isArray(data.words) ? data.words.map(entry => entry.word).filter(Boolean).join(' · ') : '';
+    return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item))}`;
+  }
+  if (item.type === 'starter') return `${uiText('Starterwort', 'Starter word')}: ${data.word ?? ''}`;
+  if (item.type === 'timeout') {
+    const label = uiText('Zeit abgelaufen', 'Time expired');
+    return data.skippedDisplayName ? `${label} (${data.skippedDisplayName})` : label;
+  }
+  if (item.type === 'empty_turn') return uiText('Leerer Zug', 'Empty turn');
+  if (item.type === 'scrabble_redeal')
+    return uiText('Alle haben gepasst. Steine neu verteilt.', 'Everyone passed. Tiles redealt.');
+  if (item.type === 'game_end') {
+    if (data.reason === 'total_time_expired')
+      return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
+    if (data.reason === 'round_limit_reached')
+      return uiText('Partie beendet: Rundenlimit erreicht', 'Game ended: round limit reached');
+    if (data.reason === 'score_target_reached')
+      return uiText('Partie beendet: Punkteziel erreicht', 'Game ended: score target reached');
+    if (data.reason === 'hand_emptied') return uiText('Partie beendet: Hand leer', 'Game ended: hand emptied');
+    if (data.reason === 'all_passed')
+      return uiText('Partie beendet: Alle haben gepasst', 'Game ended: everyone passed');
+    if (data.reason === 'dice_exhausted')
+      return uiText('Partie beendet: Alle Würfel aufgebraucht', 'Game ended: all dice used');
+    if (data.reason === 'no_players')
+      return uiText('Partie beendet: Keine Spieler mehr im Raum', 'Game ended: no players left in the room');
+    if (data.reason === 'manual') return uiText('Partie manuell beendet', 'Game ended manually');
+    return uiText('Partie beendet', 'Game ended');
+  }
+  return item.type || uiText('Ereignis', 'Event');
+}
+
+function selectFeedTab(tab) {
+  feedTab = tab;
+  feedUnread[tab] = 0;
+  updateFeedTabs();
+}
+
+async function submitComment(event) {
+  event.preventDefault();
+  const input = $('chatInput');
+  const text = input.value.trim();
+  if (!text || !session) return;
+  const button = $('chatForm').querySelector('button');
+  input.disabled = true;
+  button.disabled = true;
+  try {
+    const comment = await call(
+      `/api/rooms/${session.roomCode}/comments`,
+      {method: 'POST', body: JSON.stringify({text})},
+      session
+    );
+    session = {...session, state: {...session.state, comments: [...(session.state.comments || []), comment]}};
+    input.value = '';
+    show(session.state);
+  } catch (e) {
+    fail(e);
+  } finally {
+    input.disabled = false;
+    button.disabled = false;
+    input.focus();
+  }
+}
+
+function downloadHistory() {
+  const history = Array.isArray(session?.state?.history) ? session.state.history : [];
+  if (!history.length) return;
+  const rows = [
+    uiText(['Sequenz', 'Absender', 'Ereignis'], ['Sequence', 'Author', 'Event']),
+    ...history.map(item => [item.sequence ?? '', item.displayName ?? '', historyLabel(item)])
+  ];
+  const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], {type: 'text/csv;charset=utf-8'}));
+  link.download = `${session.roomCode}-${uiText('historie', 'history')}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function syncFeedHeight() {
+  const feed = $('roomFeed');
+  const rack = document.querySelector('.tile-rack');
+  if (!feed || !rack) return;
+  if (rack.hidden || window.matchMedia('(max-width: 1050px)').matches) {
+    feed.style.removeProperty('height');
+    return;
+  }
+  const height = rack.getBoundingClientRect().bottom - feed.getBoundingClientRect().top;
+  feed.style.height = `${Math.max(0, height)}px`;
+}

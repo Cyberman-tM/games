@@ -1,0 +1,223 @@
+// Error codes of the API and their texts.
+
+const errorTexts = {
+  comment_invalid: {
+    de: 'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',
+    en: 'The comment must be between 1 and 500 characters.'
+  },
+  comments_unavailable: {
+    de: 'Der Chat ist momentan nicht verfügbar.',
+    en: 'Chat is currently unavailable.'
+  },
+  dice_must_be_used: {
+    de: 'Die Partie endet, sobald alle Würfel aufgebraucht sind.',
+    en: 'The game ends when all dice have been used.'
+  },
+  dice_too_many_players: {
+    de: 'Scrabble Dice hat Würfel für bis zu sechs Spieler.',
+    en: 'Scrabble Dice has dice for up to six players.'
+  },
+  dictionary_unavailable: {
+    de: 'Das Wörterbuch ist gerade nicht verfügbar.',
+    en: 'The dictionary is currently unavailable.'
+  },
+  die_cannot_reroll: {
+    de: 'Nur Würfel mit Trefoil können neu gewürfelt werden.',
+    en: 'Only dice showing a Trefoil can be rerolled.'
+  },
+  display_name_required: {
+    de: 'Bitte gib einen Namen ein.',
+    en: 'Please enter a player name.'
+  },
+  display_name_too_long: {
+    de: 'Der Name darf höchstens 20 Zeichen haben.',
+    en: 'The name can be up to 20 characters.'
+  },
+  forbidden: {
+    de: 'Diese Aktion ist nicht erlaubt.',
+    en: 'This action is not allowed.'
+  },
+  game_limit_required: {
+    de: 'Gib im Regelpanel den freien Wert für Gesamtzeit oder Rundenzahl ein und übernimm die Regeln.',
+    en: 'Enter the custom total time or round limit in the rules panel and apply the rules.'
+  },
+  game_not_active: {
+    de: 'Die Partie ist bereits beendet.',
+    en: 'The game has already ended.'
+  },
+  game_not_ended: {
+    de: 'Eine Revanche ist nach Partieende möglich.',
+    en: 'A rematch is available after the game ends.'
+  },
+  game_not_ready: {
+    de: 'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',
+    en: 'Scrabble Dice gameplay is in development.'
+  },
+  game_switch_unavailable: {
+    de: 'Beende zuerst die laufende Partie.',
+    en: 'End the current game before switching.'
+  },
+  history_unavailable: {
+    de: 'Der Spielverlauf ist nicht verfügbar.',
+    en: 'The game history is unavailable.'
+  },
+  initials_invalid: {
+    de: 'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.',
+    en: 'pIqaD initials must contain up to three valid Klingon letters.'
+  },
+  invalid_request: {
+    de: 'Bitte prüfe deine Eingaben.',
+    en: 'Please check your input.'
+  },
+  invalid_rules_code: {
+    de: 'Der Regelcode ist ungültig.',
+    en: 'The rules code is invalid.'
+  },
+  invalid_session: {
+    de: 'Die Session ist nicht mehr gültig.',
+    en: 'This session is no longer valid.'
+  },
+  invalid_w_coda: {
+    de: "Nach o oder u darf w (auch w') keine klingonische Silbe abschließen. Es kann am Anfang der nächsten Silbe stehen.",
+    en: "After o or u, w (or w') cannot end a Klingon syllable. It can start the next syllable."
+  },
+  invalid_word_form: {
+    de: 'Das gelegte Wort entspricht keinem gültigen klingonischen Silbenmuster.',
+    en: 'The word does not match a valid Klingon syllable pattern.'
+  },
+  leader_must_be_player: {
+    de: 'Der Anführer muss ein Spieler sein.',
+    en: 'The leader must be a player.'
+  },
+  leave_pending: {
+    de: 'Der Austritt wird noch verarbeitet. Bitte klicke erneut auf „Raum verlassen“.',
+    en: 'Your departure is still being processed. Please select “Leave room” again.'
+  },
+  managed_claim_invalid: {
+    de: 'Der Managed-Avatar-Link ist ungültig.',
+    en: 'The managed-avatar link is invalid.'
+  },
+  managed_profile_invalid: {
+    de: 'Das Managed-Profil ist momentan nicht verfügbar.',
+    en: 'The managed profile is currently unavailable.'
+  },
+  multiple_words_not_allowed: {
+    de: 'In diesem Regelset müssen alle neu gelegten Steine zu einem Wort gehören.',
+    en: 'In this ruleset, all newly placed tiles must belong to one word.'
+  },
+  name_blocked: {
+    de: 'Dieser Name ist nicht verfügbar.',
+    en: 'This name is not available.'
+  },
+  name_taken: {
+    de: 'Dieser Name ist bereits aktiv.',
+    en: 'This player name is already active.'
+  },
+  not_found: {
+    de: 'Die angeforderte Seite oder Aktion wurde nicht gefunden.',
+    en: 'The requested page or action was not found.'
+  },
+  not_your_turn: {
+    de: 'Du bist noch nicht an der Reihe.',
+    en: 'It is not your turn yet.'
+  },
+  npc_already_added: {
+    de: 'Dieser NPC ist bereits im Raum.',
+    en: 'This NPC is already in the room.'
+  },
+  npc_configuration_locked: {
+    de: 'NPCs können nur vor dem Start oder nach Spielende geändert werden.',
+    en: 'NPCs can only be changed before a game starts or after it ends.'
+  },
+  npc_game_unsupported: {
+    de: 'NPCs können aktuell nur bei Scrabble mitspielen. Entferne sie vor dem Start eines anderen Spiels.',
+    en: 'NPCs can currently only play Scrabble. Remove them before starting another game.'
+  },
+  npc_not_found: {
+    de: 'Dieser NPC ist nicht mehr im Raum.',
+    en: 'This NPC is no longer in the room.'
+  },
+  payload_too_large: {
+    de: 'Die Eingabe ist zu groß.',
+    en: 'The input is too large.'
+  },
+  player_order_changed: {
+    de: 'Die Spielerliste hat sich geändert. Prüfe die Reihenfolge und speichere erneut.',
+    en: 'The player list changed. Check the order and save again.'
+  },
+  player_order_locked: {
+    de: 'Die Spielerreihenfolge kann vor dem Start oder nach Partieende geändert werden.',
+    en: 'Player order can be changed before or after a game.'
+  },
+  player_slots_full: {
+    de: 'In diesem Raum sind bereits sechs Spieler.',
+    en: 'This room already has six players.'
+  },
+  room_expired: {
+    de: 'Dieser Raum ist nicht mehr verfügbar.',
+    en: 'This room is no longer available.'
+  },
+  room_name_taken: {
+    de: 'Dieser Raumname ist bereits vergeben.',
+    en: 'This room name is already in use.'
+  },
+  room_not_found: {
+    de: 'Dieser Raumcode wurde nicht gefunden.',
+    en: 'This room code was not found.'
+  },
+  room_required: {
+    de: 'Bitte gib einen Raumnamen oder Code ein.',
+    en: 'Please enter a room name or code.'
+  },
+  round_already_started: {
+    de: 'Die Runde wurde bereits gestartet.',
+    en: 'The round has already started.'
+  },
+  score_target_required: {
+    de: 'Gib im Regelpanel ein Punkteziel ein und übernimm die Regeln.',
+    en: 'Enter a score target in the rules panel and apply the rules.'
+  },
+  signal_unavailable: {
+    de: 'Der Raumstatus ist momentan nicht erreichbar.',
+    en: 'The room status is currently unavailable.'
+  },
+  spectator_requires_existing_room: {
+    de: 'Als Zuschauer musst du einen bestehenden Raum angeben.',
+    en: 'Spectators must select an existing room.'
+  },
+  starter_already_set: {
+    de: 'Der Starterstein wurde bereits gesetzt.',
+    en: 'The starter tile has already been set.'
+  },
+  starter_word_too_long: {
+    de: 'Das Starterwort passt nicht in die mittlere Spalte.',
+    en: 'The starter word does not fit the center column.'
+  },
+  tile_must_form_word: {
+    de: 'Jeder neu gelegte Stein muss ein Wort bilden.',
+    en: 'Each newly placed tile must form a word.'
+  },
+  tile_not_in_hand: {
+    de: 'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',
+    en: 'At least one placed tile is not in your current hand.'
+  },
+  unknown_word: {
+    de: 'Dieses Wort steht nicht im Wörterbuch und ist keine erlaubte Ableitung eines bekannten Worts.',
+    en: 'This word is not in the dictionary and is not a valid derivation of a known word.'
+  },
+  version_conflict: {
+    de: 'Der Raumzustand hat sich geändert. Bitte versuche es erneut.',
+    en: 'The room state changed. Please try again.'
+  },
+  word_must_connect: {
+    de: 'Jede neu gelegte Wortgruppe muss waagerecht oder senkrecht an bereits liegende Steine anschließen.',
+    en: 'Each newly placed group must connect horizontally or vertically to existing tiles.'
+  }
+};
+
+function errorText(error) {
+  const text = Object.hasOwn(errorTexts, error?.message) ? errorTexts[error.message] : null;
+  return text
+    ? uiText(text.de, text.en)
+    : uiText('Die Anfrage konnte nicht verarbeitet werden.', 'The request could not be processed.');
+}

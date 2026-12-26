@@ -36,6 +36,3 @@ Anyone who has the link can claim the profile while the row is enabled.
 Setting the row to `disabled` blocks subsequent claims. The current Azure
 room-entry check validates the imported avatar without rechecking the
 row status, so previously imported profiles can still join.
-
-The local test server returns `404 managed_claim_invalid` for the claim
-endpoint. Claiming a profile currently requires the Azure API.

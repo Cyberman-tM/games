@@ -9,12 +9,17 @@ namespace KlingonGames.Api;
 public sealed class DictionaryFunctions
 {
     [Function("GetNpcCatalog")]
-    public async Task<HttpResponseData> GetNpcCatalog([HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "npc-catalog")] HttpRequestData req)
+    public async Task<HttpResponseData> GetNpcCatalog(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "npc-catalog")] HttpRequestData req)
     {
-        var catalogBytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "data", "npc-catalog.json"));
+        var catalogBytes = await File.ReadAllBytesAsync(Path.Combine(
+            AppContext.BaseDirectory,
+            "data",
+            "npc-catalog.json"));
         using var source = JsonDocument.Parse(catalogBytes);
         var profiles = source.RootElement.GetProperty("profiles").EnumerateArray()
-            .Where(profile => profile.TryGetProperty("isPublic", out var isPublic) && isPublic.ValueKind == JsonValueKind.True)
+            .Where(profile => profile.TryGetProperty("isPublic", out var isPublic)
+                && isPublic.ValueKind == JsonValueKind.True)
             .Select(profile => profile.Clone()).ToArray();
         var catalog = JsonSerializer.Serialize(new { profiles });
         var etag = $"\"{Convert.ToHexString(SHA256.HashData(catalogBytes)).ToLowerInvariant()}\"";

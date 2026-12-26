@@ -1,50 +1,49 @@
-# Wort-NPC-Modul
+# NPCs
 
-Der eigenständige Suchalgorithmus liegt in
-[`frontend/npc/word-npc.mjs`](../frontend/npc/word-npc.mjs); der Worker liegt in
-[`frontend/npc/word-npc-worker.mjs`](../frontend/npc/word-npc-worker.mjs).
+NPCs gibt es bisher nur für Scrabble. Ihre Züge sucht der Browser des
+Spielführers, der Server prüft sie wie normale Spielzüge.
 
-Die festen Profile liegen in [`api/data/npc-catalog.json`](../api/data/npc-catalog.json).
-Der Spielführer wählt öffentliche Profile in einem Popup. Namen, spielbezogene
-Fähigkeiten, Avatar, Spezies, Geschlecht, optionale Notizen und Vorlieben liegen
-zentral pro Profil. `abilities` wird nach `gameKey` indiziert und kann beliebige
-Spielschlüssel enthalten; fehlt ein Eintrag, ist das Profil für dieses Spiel
-nicht verfügbar. Die Präferenz `preferredPartsOfSpeech` bevorzugt passende
-Stämme, ohne andere zulässige Stämme auszuschließen. `messages` ist nach
-Ereignisnamen organisiert; `gameWon` wird derzeit automatisch in den Chat
-geschrieben, wenn der NPC ein Spiel gewinnt, und `pass` beim Passen. Die Suche
-liefert je nach Stärke nur einen begrenzten Kandidatenpool: Experten prüfen 20,
-Fortgeschrittene 70 und Anfänger 120 Kandidaten. Anfänger passen zusätzlich
-gelegentlich häufiger als stärkere NPCs.
-Spezies, Geschlecht und Notizen werden derzeit noch nicht angezeigt. Einige
-Stärken und Notizen sind vorläufig. Nur Profile mit `isPublic: true` können
-ausgewählt werden; aktuell ist nur chaqI' freigegeben. `ETag` unterstützt
-die Cache-Revalidierung.
-Vorlieben können die Suche auf Wörterbuch-Nomen oder auf Nomen- und Verbstämme
-einschränken und Nominal-Suffixe erlauben oder ausschließen.
+## Profile
 
-Das Modul erwartet eine Wortliste, Nomen- und Verbstämme, öffentliche Brettsteine und die
-private Hand des NPCs. `findMoves` liefert mögliche Züge, nach Anzahl gelegter
-Steine sortiert. Anfänger verwenden exakte Wörterbucheinträge. Fortschrittliche
-NPCs dürfen ein allgemeines Typ-1-Nomensuffix (`-'a'` oder `-Hom`) anfügen;
-Experten dürfen geordnete Folgen von bis zu zwei nicht kategorienabhängigen
-Nomensuffixen verwenden. Suffixsteine müssen in der NPC-Hand liegen. Die
-Schwierigkeit bestimmt außerdem, aus welchem Bereich der sortierten Kandidaten
-gewählt wird.
+Alle Profile stehen in [npc-catalog.json](../api/data/npc-catalog.json).
+Auswählbar sind nur solche mit `isPublic: true`, derzeit chaqI' und Grobnar.
+Spezies, Geschlecht und Notizen werden noch nicht angezeigt. Einige Stärken und
+Notizen sind vorläufig.
 
-Sobald jemand Spielführer wird, prüft der Client die Wortlisten-Version mit
-`ETag`. Die Liste landet im Browser-`localStorage` und wird nur bei fehlendem
-oder veraltetem Cache neu übertragen. Die Kandidatensuche läuft im Worker,
-damit sie die Oberfläche nicht blockiert. Ist kein Server-validierter Zug
-gefunden, passt der NPC.
+| Feld | Bedeutung |
+| --- | --- |
+| `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium" }`. Fehlt ein Spiel, kann der NPC es nicht. |
+| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. `preferredPartsOfSpeech` bevorzugt eine Wortart, ohne andere auszuschließen. |
+| `preferences.strategy` | `tiles`: Der NPC achtet auf die Zahl der Steine statt auf Punkte. Ohne Angabe zählen Punkte. |
+| `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Ohne Angabe nie. |
+| `messages` | Chat-Texte je Ereignis, als einzelner Text oder als Liste, aus der zufällig gewählt wird. |
 
-Der Suchcode liest keine Datenbank, verwaltet keine Sessions und ruft keine
-externen Dienste auf. Im ersten Schritt unterstützt er das klassische
-Scrabble-Brett. Nach der Serverprüfung verwirft der Client Züge, bei denen
-mindestens ein gebildetes Kreuzwort keinen exakten Wörterbucheintrag hat. Ein
-unbekanntes Hauptwort ist nur erlaubt, wenn es mit den erlaubten
-Nomensuffixregeln aus einem Wörterbuch-Nomen gebildet wurde. Dadurch spielt der
-NPC konservativer als die allgemeine, auch morphologische Wortformprüfung des
-Servers. Der Server akzeptiert unbekannte Formen inzwischen nur noch als
-erlaubte Nominalableitung eines bekannten Nomenstamms; ein reines Silbenmuster
-genügt nicht.
+Ereignisse sind derzeit `pass` beim Passen und `gameWon` beim Sieg, jeweils
+höchstens einmal pro NPC und Partie. Ein neues Ereignis braucht zusätzlich einen
+Aufruf von `AppendNpcEventComment` in der API.
+
+## Stärke
+
+Die Stärke legt fest, wie nahe ein Zug am besten möglichen liegen soll: Anfänger
+zielen auf etwa ein Drittel, Fortgeschrittene auf zwei Drittel, Experten auf den
+besten Zug. Gemessen wird in Punkten nach dem eingestellten
+[Punkteumfang](../docs/rule-code-format.md#punkteumfang), bei `strategy: "tiles"`
+in gelegten Steinen. Unter gleich guten Zügen entscheidet der Zufall. Die Werte
+stehen in `SHARE_OF_BEST` in [word-npc.mjs](../frontend/npc/word-npc.mjs).
+
+Anfänger verwenden nur Wörterbucheinträge. Fortgeschrittene dürfen `-'a'` oder
+`-Hom` an ein Nomen anfügen, Experten bis zu zwei Nomensuffixe.
+
+## Zugsuche
+
+`findMoves` sucht alle möglichen Züge samt Punkten und prüft Kreuzwörter gegen die
+Wortliste. `selectMoves` wählt nach Stärke höchstens 20 davon aus. Der Browser
+schickt sie nacheinander als Zug an den Server, bis dieser einen annimmt.
+Kreuzwörter müssen im Wörterbuch stehen, damit spielt der NPC
+vorsichtiger, als der Server verlangt. Ist kein Zug gültig, passt er. Bei
+Netzfehlern und Konflikten versucht er es alle drei Sekunden erneut und passt
+nach fünf Fehlversuchen, damit die Partie weitergeht.
+
+Die Suche läuft in einem [Worker](../frontend/npc/word-npc-worker.mjs), damit die
+Oberfläche bedienbar bleibt. Die Wortliste liegt im `localStorage` und wird nur
+neu geladen, wenn sie fehlt oder veraltet ist.

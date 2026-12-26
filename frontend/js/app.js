@@ -1,0 +1,160 @@
+// Version: 2026.12.15.10
+// Startup: connects the controls and prepares the page. Loaded last.
+
+localStorage.removeItem('klingon-session');
+bind('joinRoomForm', 'submit', joinRoomFromForm);
+bind('joinRoomCode', 'input', () => clearInvalid('joinRoomCode'));
+bind('createRoomForm', 'submit', event => {
+  event.preventDefault();
+  enter('/api/rooms', 'player', $('roomName').value.trim());
+});
+bind('copyRoomLink', 'click', copyRoomLink);
+bind('chatTab', 'click', () => selectFeedTab('chat'));
+bind('historyTab', 'click', () => selectFeedTab('history'));
+bind('historyEntries', 'pointerover', positionHistoryPopups);
+bind('historyEntries', 'focusin', positionHistoryPopups);
+window.addEventListener('scroll', positionHistoryPopups, {capture: true, passive: true});
+window.addEventListener('resize', positionHistoryPopups);
+bind('downloadHistory', 'click', downloadHistory);
+bind('chatForm', 'submit', submitComment);
+bind('avatarType', 'change', () => {
+  const managed = $('avatarType').value === 'managed';
+  if (!managed) {
+    managedAvatar = null;
+    managedName = null;
+  }
+  $('name').disabled = managed;
+  updateAvatarConfigurationVisibility();
+  updateAvatarPreview();
+});
+bind('name', 'input', updateAvatarPreview);
+bind('initials', 'input', () => {
+  initialsCustomized = true;
+  updateAvatarPreview();
+});
+bind('refreshRooms', 'click', loadRooms);
+bind('roomList', 'click', event => {
+  const button = event.target.closest('[data-join]');
+  if (button) joinRoom(button.dataset.join, button.dataset.role);
+});
+bind('participants', 'click', async event => {
+  const button = event.target.closest('[data-transfer-leader]');
+  if (!button || !session) return;
+  const participant = session.state.participants.find(item => item.id === button.dataset.transferLeader);
+  if (!participant) return;
+  if (!window.confirm(uiText(`Anführerrolle an ${participant.displayName} übertragen?`, `Transfer room leadership to ${participant.displayName}?`)))
+    return;
+  try {
+    session = {
+      ...session,
+      state: await call(
+        `/api/rooms/${session.roomCode}/leader`,
+        {method: 'POST', body: JSON.stringify({participantId: participant.id})},
+        session
+      )
+    };
+    show(session.state);
+  } catch (e) {
+    fail(e);
+  }
+});
+document.addEventListener('click', event => {
+  document.querySelectorAll('.participant-details[open]').forEach(detail => {
+    if (!detail.contains(event.target)) detail.removeAttribute('open');
+  });
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape')
+    document.querySelectorAll('.participant-details[open]').forEach(detail => detail.removeAttribute('open'));
+});
+window.addEventListener('resize', syncFeedHeight);
+bind('leave', 'click', leaveRoom);
+bind('clearLocalData', 'click', () => {
+  if (!window.confirm(uiText(
+    'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.',
+    'Delete this application’s local data? The room on the server will remain.'
+  )))
+    return;
+  stopPolling();
+  for (const key of Object.keys(localStorage)) if (key.startsWith('klingon-')) localStorage.removeItem(key);
+  session = null;
+  savedGravatarHash = null;
+  managedAvatar = null;
+  managedName = null;
+  fillProfile({});
+  $('name').disabled = false;
+  $('rememberProfile').checked = false;
+  $('piqadDecoration').checked = false;
+  renderPiqadDecoration();
+  showLanding();
+});
+bind('rememberProfile', 'change', async () => {
+  if (!$('rememberProfile').checked) {
+    localStorage.removeItem(PROFILE_KEY);
+    return;
+  }
+  saveProfile(await profile());
+});
+$('uiLanguage').value = localStorage.getItem(UI_LANGUAGE_KEY) === 'en' ? 'en' : 'de';
+document.documentElement.lang = $('uiLanguage').value;
+$('uiLanguage').onchange = event => {
+  localStorage.setItem(UI_LANGUAGE_KEY, event.target.value);
+  applyUiLanguage();
+  applyAvatarLanguage();
+  applyCommentColorLanguage();
+  applyAvatarOptions();
+  applyProfileHints();
+  applyAvatarColorLanguage();
+  updateAvatarConfigurationVisibility();
+  loadRooms();
+  if (session) show(session.state);
+};
+$('piqadDecoration').onchange = event => {
+  localStorage.setItem(PIQAD_KEY, event.target.checked ? '1' : '0');
+  renderPiqadDecoration();
+};
+ensureAvatarControls();
+const storedProfile = readStoredProfile();
+if (storedProfile) {
+  fillProfile(storedProfile);
+  $('rememberProfile').checked = true;
+  $('extraProfile').open = false;
+}
+[
+  'initialsFont',
+  'initialsColor',
+  'avatarMotif',
+  'avatarBackground',
+  'avatarDecoration',
+  'avatarDecorationPosition'
+].forEach(id => $(id)?.addEventListener('input', updateAvatarPreview));
+[
+  'initialsFont',
+  'initialsColor',
+  'avatarMotif',
+  'avatarBackground',
+  'avatarDecoration',
+  'avatarDecorationPosition'
+].forEach(id => $(id)?.addEventListener('change', updateAvatarPreview));
+$('gravatarEmail')?.addEventListener('input', async event => {
+  savedGravatarHash = event.target.value.trim() ? await gravatarHash(event.target.value) : null;
+  updateAvatarPreview();
+});
+updateAvatarPreview();
+const storedPiqad = localStorage.getItem(PIQAD_KEY) === '1';
+$('avatarMotif')?.addEventListener('change', updateAvatarPreview);
+$('piqadDecoration').checked = storedPiqad;
+renderPiqadDecoration();
+startRoomListPolling();
+claimManagedAvatar();
+ensureCommentColorPicker();
+applyUiLanguage();
+applyAvatarLanguage();
+applyCommentColorLanguage();
+applyAvatarOptions();
+applyProfileHints();
+applyAvatarColorLanguage();
+updateAvatarConfigurationVisibility();
+loadLandingChangelog();
+prepareRoomLink();
+ensureRoomControls();
