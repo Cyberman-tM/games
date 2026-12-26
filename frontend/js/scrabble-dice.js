@@ -199,6 +199,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     if (state.gameStatus === 'active') gameLabel = currentPlayer
       ? (en ? `Current turn: ${currentPlayer.displayName}` : `Am Zug: ${currentPlayer.displayName}`)
       : (en ? 'Game started' : 'Partie gestartet');
+    if (state.diceLegFinished) gameLabel = en ? 'Leg ended' : 'Durchgang beendet';
     const labels = [gameLabel];
     if (state.diceLeg != null) {
       const players = state.participants.filter(player => player.role === 'player').length;

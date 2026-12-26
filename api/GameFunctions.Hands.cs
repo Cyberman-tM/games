@@ -20,15 +20,16 @@ public sealed partial class GameFunctions
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
-        if (RoomGameKey(room) == "dice")
-        {
-            var diceHand = GameStatus(room) == "waiting"
-                ? null
-                : ReadDiceHands(room).GetValueOrDefault(participant.RowKey);
-            return await Json(req, HttpStatusCode.OK, new PrivateHandDto(diceHand ?? [], diceHand is not null));
-        }
-        var tiles = GameStatus(room) == "waiting" ? null : ScrabbleHand(room, participant, ReadScrabbleHands(room));
-        return await Json(req, HttpStatusCode.OK, new PrivateHandDto(tiles ?? [], tiles is not null));
+        return await Json(req, HttpStatusCode.OK, PrivateHand(room, participant));
+    }
+
+    private static PrivateHandDto PrivateHand(TableEntity room, TableEntity participant)
+    {
+        if (GameStatus(room) == "waiting") return new([], false);
+        var tiles = RoomGameKey(room) == "dice"
+            ? ReadDiceHands(room).GetValueOrDefault(participant.RowKey)
+            : ScrabbleHand(room, participant, ReadScrabbleHands(room));
+        return new(tiles ?? [], tiles is not null);
     }
 
     private static List<string> CreateBag(TileSetDefinition tileSet)

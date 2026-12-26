@@ -399,8 +399,8 @@ function ruleInfoText(key) {
       en: 'When the limit is reached, the current leg is still played to its end.'
     },
     legs: {
-      de: 'Nach jedem Durchgang wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Den nächsten Durchgang beginnt der nächste Spieler.',
-      en: 'After each leg, the board is cleared and all dice are rolled again. The scores continue. The next player starts the next leg.'
+      de: 'Nach jedem Durchgang startet der Spielführer den nächsten. Dabei wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Es beginnt der nächste Spieler.',
+      en: 'After each leg, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
     },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',

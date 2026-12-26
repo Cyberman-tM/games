@@ -7,6 +7,7 @@ const gameCatalog = {
     id: 0,
     name: 'Scrabble',
     hasStarterTile: true,
+    hasLegs: false,
     supportsNpcs: true,
     limits: {
       scoreTarget: [50, 100, 150, 250, 500],
@@ -18,7 +19,8 @@ const gameCatalog = {
     id: 1,
     name: 'Scrabble Dice',
     hasStarterTile: false,
-    supportsNpcs: false,
+    hasLegs: true,
+    supportsNpcs: true,
     limits: {
       scoreTarget: [25, 50, 75, 100, 150],
       totalTime: [5, 10, 15, 20, 30, 45],

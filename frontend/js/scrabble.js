@@ -573,7 +573,7 @@ async function submitTurn() {
     let message = `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0, committedMove?.data?.penalty)}`;
     if (prepared.empty) message = uiText('Leerer Zug beendet', 'Empty turn ended');
     if (redealt) message = redealText(state);
-    if (startsNewLeg(current.state, state)) message = legStartText(state);
+    if (finishesLeg(current.state, state)) message = `${message}. ${legEndText(state)}`;
     setMoveMessage(message);
     session = {...session, state, hand};
     placedTiles.forEach(item => {

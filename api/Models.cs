@@ -108,7 +108,8 @@ public record RoomStateDto(
     int? ScrabbleRound = null,
     int? RoundLimit = null,
     RuleSettingsDto? NextRules = null,
-    int? DiceLeg = null);
+    int? DiceLeg = null,
+    bool DiceLegFinished = false);
 public record CommentRequest(string Text = "");
 public record CommentDto(long Sequence, string DisplayName, string? Color, string Text, DateTimeOffset CreatedAt);
 public record HistoryEventDto(

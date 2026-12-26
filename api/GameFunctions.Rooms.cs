@@ -151,7 +151,7 @@ public sealed partial class GameFunctions
             // Without a human player nobody could continue the game.
             var noPlayersLeft = wasPlayer && status == "active" && players.All(IsNpc);
 
-            // End of the game, or a new leg or redeal in Scrabble Dice.
+            // End of the game, or the end of a leg or a redeal in Scrabble Dice.
             (string Type, JsonElement Data)? gameEvent = null;
             if (RoomGameKey(room) == "dice")
             {
@@ -163,8 +163,11 @@ public sealed partial class GameFunctions
                     if (Text(room, "StarterDieParticipantId") == playerId && usedDice.Add("00"))
                         room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
                     if (noPlayersLeft) gameEvent = EndDiceGame(room, "no_players");
-                    else if (DiceExhausted(usedDice)) gameEvent = FinishDiceLeg(room, players, "dice_exhausted");
-                    else if (wasTurn) gameEvent = AdvanceDiceTurn(room, playerId, players);
+                    else if (!DiceLegFinished(room))
+                    {
+                        if (DiceExhausted(usedDice)) gameEvent = FinishDiceLeg(room, players, "dice_exhausted");
+                        else if (wasTurn) gameEvent = AdvanceDiceTurn(room, playerId, players);
+                    }
                 }
             }
             else

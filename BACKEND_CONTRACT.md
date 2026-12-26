@@ -68,9 +68,10 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer zieht für den NPC. Eingabe und Prüfung wie bei `/actions`. |
 
 Katalog und Wortliste liefern einen `ETag`, passendes `If-None-Match` ergibt
-`304`. Hinzufügen und Entfernen geht nur bei Scrabble und nur im Warteraum oder
-nach Spielende. Für andere Spiele folgt `npc_game_unsupported`. Ein Raum mit
-NPCs kann auf Dice wechseln, sie müssen aber vor dem Start entfernt werden.
+`304`. Hinzufügen und Entfernen geht nur im Warteraum oder nach Spielende. Kann
+ein NPC das Spiel nicht, folgt `npc_game_unsupported`. Das Spiel lässt sich mit
+NPCs im Raum wechseln. Wer das neue Spiel nicht kann, muss vor dem Start entfernt
+werden.
 Den Aufbau der Profile beschreibt [npc/README.md](npc/README.md).
 
 ## Raumzustand und Synchronisation
@@ -93,7 +94,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | `initialHandShortage` | `{ requiredTiles, availableTiles }`, wenn der Vorrat für die Anfangshände nicht reicht, sonst `null`. Zählt auch Offline-Spieler. |
 | `scrabbleRound` | Runde ab 1, nur bei Scrabble. |
 | `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
-| `diceLeg`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
+| `diceLeg`, `diceLegFinished`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
 | `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. |
 | `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. |
 
@@ -160,6 +161,7 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | `GET /rooms/{roomCode}/hand` | Eigene Hand `{ tiles, granted }`. Ein Stein hat `id`, `consonant`, `points`. |
 | `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`) oder Würfel neu werfen (`reroll_die`). |
 | `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
+| `POST /rooms/{roomCode}/next-leg` | Nur Dice: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist inzwischen eine Grenze erreicht, endet die Partie. |
 
 Ein Wortzug nennt jeden neu gelegten Stein einmal, mit der `id` aus `/hand`,
 und die aktuelle `gameId`:
@@ -195,11 +197,12 @@ Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 
 ### Folgeereignisse
 
-Folgen Neuverteilung, neuer Durchgang oder Spielende auf einen Zug, steigt die
-Raumversion nur einmal. `redeal` hat `reason: "all_passed"`. `leg_start` leert bei
-Dice das Brett und nennt `leg`, `round`, den Namen des Startspielers in `starter`
-und in `reason`, warum der vorige Durchgang endete (`round_played`,
-`dice_exhausted` oder `all_passed`). `game_end` enthält die
+Folgen Neuverteilung, Ende des Durchgangs oder Spielende auf einen Zug, steigt die
+Raumversion nur einmal. `redeal` hat `reason: "all_passed"`. `leg_end` nennt bei
+Dice `leg`, `round` und in `reason`, warum der Durchgang endete (`round_played`,
+`dice_exhausted` oder `all_passed`). `leg_start` folgt auf `/next-leg`, leert das
+Brett und nennt `leg`, `round` und den Namen des Startspielers in `starter`.
+`game_end` enthält die
 Rangliste in `data.standings` und einen dieser Gründe:
 
 | `reason` | Auslöser |
@@ -227,9 +230,11 @@ laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
   Konsonanten in `alternateConsonant`. `face` muss zur ausgeteilten Seite passen.
 - **`diceTurn`:** Der Client schickt den Wert aus dem Raumzustand bei `/actions`
   mit. Fehlt er oder ist er veraltet, folgt `409 version_conflict`. Er steigt
-  mit jedem Zugwechsel und beim Partieende.
+  mit jedem Zugwechsel, am Ende eines Durchgangs und beim Partieende.
 - **`diceLeg`, `diceRound`:** Durchgang der Partie und Runde im Durchgang, beide ab
   1. Ändert sich einer der Werte, fragt der Client die Hand neu ab.
+- **`diceLegFinished`:** `true` zwischen zwei Durchgängen. Dann ist niemand am Zug,
+  das Brett bleibt stehen und `/actions` antwortet mit `409 leg_finished`.
 - **`reroll_die`:** `payload: { "id": "<Hand-ID>" }` wirft einen eigenen
   Trefoil-Würfel neu und liefert die Hand. Die `dieId` bleibt, die Hand-ID ist
   neu. Für andere Würfel folgt `400 die_cannot_reroll`.

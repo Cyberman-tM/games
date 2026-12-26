@@ -49,6 +49,7 @@ public sealed partial class GameFunctions
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         if (!string.IsNullOrEmpty(input.GameId) && input.GameId != Text(room, "GameId"))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
+        if (DiceLegFinished(room)) return Error(req, HttpStatusCode.Conflict, "leg_finished");
         if (dice && input.DiceTurn != room.GetInt64("DiceTurn"))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         if (dice && input.Type == "reroll_die")

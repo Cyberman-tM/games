@@ -2,6 +2,7 @@
 
 const NPC_RETRY_MS = 3000;
 const NPC_MAX_ATTEMPTS = 5;
+const NPC_THINK_SECONDS = 2; // Unless the profile sets thinkSeconds.
 let npcDictionary = null;
 let npcWordListPromise = null;
 let npcWordListCheckedRun = null;
@@ -58,7 +59,8 @@ async function ensureNpcWordCache() {
   return npcWordListPromise;
 }
 
-function findNpcMoves(dictionary, boardTiles, hand, difficulty, preferences = null) {
+// search: game, board, hand, rules and the skill of the NPC. The worker picks the search for the game.
+function findNpcMoves(dictionary, search) {
   npcWorker ??= new Worker(new URL('npc/word-npc-worker.mjs', location.href), {type: 'module'});
   const worker = npcWorker;
   const requestId = ++npcWorkerRequest;
@@ -94,10 +96,7 @@ function findNpcMoves(dictionary, boardTiles, hand, difficulty, preferences = nu
       words: known ? null : dictionary.words,
       nounStems: known ? null : dictionary.nounStems,
       verbStems: known ? null : dictionary.verbStems,
-      boardTiles,
-      hand,
-      difficulty,
-      preferences
+      ...search
     });
     npcWorkerVersion = dictionary.version;
   });
@@ -109,8 +108,18 @@ function npcBoardTiles(state, playerId) {
   const owners = new Map((state.history ?? []).map(event => [event.sequence, event.actorId]));
   return (state.boardTiles ?? []).map(tile => {
     const scopes = tile.isStarter ? [1, 2, 4, 5] : owners.get(tile.sequence) === playerId ? [3, 4, 5] : [2, 5];
-    return {...tile, points: scopes.includes(scope) ? tilePointValues[tile.face] ?? 0 : 0};
+    const counts = tile.dieId !== '00' && scopes.includes(scope);
+    return {...tile, points: counts ? tilePointValues[tile.face] ?? 0 : 0};
   });
+}
+
+// The rules that decide which moves of Scrabble Dice are allowed and what they cost.
+function npcDiceRules() {
+  const payload = currentRulePayload();
+  return {
+    minimumTwoDice: ruleValue(payload, 'minimumTwoDice') === 1,
+    enclosedVowelPenalty: [0, 2, 4, null][ruleValue(payload, 'enclosedVowel')]
+  };
 }
 
 async function maybeRunNpcTurn(state, isLeader) {
@@ -146,23 +155,45 @@ async function playNpcTurn(npc, run, giveUp) {
   const current = session;
   const npcPath = `/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}`;
   const stillOnTurn = () => session && run === sessionRun && session.state.currentTurnParticipantId === npc.id;
-  const endTurn = payload => call(
+  const {gameId, diceTurn} = current.state;
+  const act = (type, payload) => call(
     `${npcPath}/actions`,
-    {method: 'POST', body: JSON.stringify({gameId: session.state.gameId, type: 'end_turn', payload})},
+    {method: 'POST', body: JSON.stringify({gameId, diceTurn, type, payload})},
     current
   );
+  const endTurn = payload => act('end_turn', payload);
   const pass = async () => applyRoomState(await endTurn({emptyTurn: true}), run);
 
-  if (giveUp || Math.random() < (npc.npcPreferences?.passChance ?? 0)) return pass();
+  if (giveUp) return pass();
+  // The time to think runs during the search and only delays the turn if the search is faster.
+  const thinkSeconds = npc.npcPreferences?.thinkSeconds ?? NPC_THINK_SECONDS;
+  const thinking = new Promise(resolve => setTimeout(resolve, thinkSeconds * 1000));
+  if (Math.random() < (npc.npcPreferences?.passChance ?? 0)) {
+    await thinking;
+    return stillOnTurn() ? pass() : undefined;
+  }
   const [dictionary, privateHand] = await Promise.all([ensureNpcWordCache(), call(`${npcPath}/hand`, {}, current)]);
   if (!stillOnTurn()) return;
-  const moves = await findNpcMoves(
-    dictionary,
-    npcBoardTiles(session.state, npc.id),
-    privateHand.tiles ?? [],
-    npc.npcDifficulty ?? 'easy',
-    npc.npcPreferences
-  );
+  const dice = current.state.gameKey === 'dice';
+  const search = hand => findNpcMoves(dictionary, {
+    gameKey: current.state.gameKey,
+    boardTiles: npcBoardTiles(session.state, npc.id),
+    hand,
+    difficulty: npc.npcDifficulty ?? 'easy',
+    preferences: npc.npcPreferences,
+    ...(dice && {rules: npcDiceRules()})
+  });
+  let hand = privateHand.tiles ?? [];
+  let moves = await search(hand);
+  // Dice showing the trefoil may be rolled again, as often as they show it.
+  while (dice && !moves.length) {
+    const trefoil = hand.find(die => die.dieId !== '00' && !die.vowel);
+    if (!trefoil) break;
+    hand = (await act('reroll_die', {id: trefoil.id})).tiles;
+    if (!stillOnTurn()) return;
+    moves = await search(hand);
+  }
+  await thinking;
   for (const move of moves) {
     if (!stillOnTurn()) return;
     try {

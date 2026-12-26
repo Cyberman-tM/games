@@ -22,6 +22,18 @@ const leaderToolGroups = [
     ]
   },
   {
+    className: 'leader-tools-leg',
+    tools: [
+      {
+        id: 'nextLeg',
+        label: () => uiText('Nächster Durchgang', 'Next leg'),
+        offered: game => game.hasLegs,
+        enabled: state => state.diceLegFinished && nextLegRun !== sessionRun,
+        run: () => startNextLeg()
+      }
+    ]
+  },
+  {
     className: 'leader-tools-players',
     tools: [
       {

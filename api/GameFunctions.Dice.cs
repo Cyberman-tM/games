@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Azure;
 using Azure.Data.Tables;
+using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 
 namespace KlingonGames.Api;
@@ -37,6 +38,7 @@ public sealed partial class GameFunctions
     private static (string Type, JsonElement Data) EndDiceGame(TableEntity room, string reason)
     {
         room["GameStatus"] = "ended";
+        room.Remove("DiceLegFinished");
         room.Remove("CurrentTurnParticipantId");
         room.Remove("TurnDeadline");
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
@@ -135,7 +137,8 @@ public sealed partial class GameFunctions
     // The first player opens the leg and receives the starter die.
     private static void StartDiceLeg(TableEntity room, IReadOnlyList<string> playerIds)
     {
-        foreach (var field in new[] { "DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount" })
+        foreach (var field in new[] { "DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount",
+                     "DiceLegFinished" })
             room.Remove(field);
         room["DiceLeg"] = (room.GetInt32("DiceLeg") ?? 0) + 1;
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
@@ -143,18 +146,71 @@ public sealed partial class GameFunctions
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
     }
 
-    // Starts the next leg with the next player or ends the game. Returns the event for it.
+    private static bool DiceLegFinished(TableEntity room) => room.GetBoolean("DiceLegFinished") == true;
+
+    // The limit that ends the game after the current leg, if one has been reached.
+    private static string? DiceGameEndReason(TableEntity room, int playerCount)
+    {
+        if (room.GetBoolean("ScoreTargetReached") == true) return "score_target_reached";
+        if (TotalTimeExpired(room, DateTimeOffset.UtcNow)) return "total_time_expired";
+        var leg = room.GetInt32("DiceLeg") ?? 1;
+        return RoundLimit(room) is int startsPerPlayer && leg >= (long)startsPerPlayer * playerCount
+            ? "leg_limit_reached"
+            : null;
+    }
+
+    // Ends the leg or the whole game. The board stays visible and nobody is on turn until the leader goes on.
     private static (string Type, JsonElement Data) FinishDiceLeg(
         TableEntity room,
         IReadOnlyList<TableEntity> players,
         string reason)
     {
-        var leg = room.GetInt32("DiceLeg") ?? 1;
-        if (room.GetBoolean("ScoreTargetReached") == true) return EndDiceGame(room, "score_target_reached");
-        if (TotalTimeExpired(room, DateTimeOffset.UtcNow)) return EndDiceGame(room, "total_time_expired");
-        if (RoundLimit(room) is int startsPerPlayer && leg >= (long)startsPerPlayer * players.Count)
-            return EndDiceGame(room, "leg_limit_reached");
+        if (DiceGameEndReason(room, players.Count) is { } endReason) return EndDiceGame(room, endReason);
+        room["DiceLegFinished"] = true;
+        room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
+        room.Remove("CurrentTurnParticipantId");
+        room.Remove("TurnDeadline");
+        return ("leg_end", JsonSerializer.SerializeToElement(
+            new { reason, leg = room.GetInt32("DiceLeg") ?? 1, round = room.GetInt32("DiceRound") ?? 1 },
+            JsonOptions));
+    }
 
+    [Function("StartNextLeg")]
+    public async Task<HttpResponseData> StartNextLeg(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/next-leg")] HttpRequestData req,
+        string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var leader = await Authenticate(req, code);
+        if (leader is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(room, "OwnerParticipantId") != leader.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
+        if (!DiceLegFinished(room)) return Error(req, HttpStatusCode.Conflict, "leg_not_finished");
+        if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
+        var players = new List<TableEntity>();
+        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
+            && x.GetString("Role") == "player"))
+            players.Add(player);
+        var next = StartNextDiceLeg(room, players);
+        if (await AppendHistory(
+            code,
+            room,
+            next.Type,
+            "dice",
+            Text(room, "GameId"),
+            leader.RowKey,
+            Text(leader, "DisplayName"),
+            next.Data) is null)
+            return Error(req, HttpStatusCode.Conflict, "version_conflict");
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    // Starts the next leg with the next player. Returns the event for it.
+    private static (string Type, JsonElement Data) StartNextDiceLeg(TableEntity room, IReadOnlyList<TableEntity> players)
+    {
+        // Since the last leg ended, the time may have run out or a player may have left.
+        if (DiceGameEndReason(room, players.Count) is { } endReason) return EndDiceGame(room, endReason);
         var order = ReadDiceOrder(room);
         // The player who opened this leg may have left. Then the next one is already first in the order.
         var openerIsFirst = order.FirstOrDefault() == Text(room, "StarterDieParticipantId");
@@ -163,7 +219,7 @@ public sealed partial class GameFunctions
         StartDiceLeg(room, nextOrder);
         var opener = players.First(player => player.RowKey == nextOrder[0]);
         return ("leg_start", JsonSerializer.SerializeToElement(
-            new { reason, leg = leg + 1, round = 1, starter = Text(opener, "DisplayName") },
+            new { leg = room.GetInt32("DiceLeg"), round = 1, starter = Text(opener, "DisplayName") },
             JsonOptions));
     }
 

@@ -60,8 +60,9 @@ Hand, fehlt der Würfel bis zum nächsten Durchgang.
 Dice ist für vier bis sechs Spieler gedacht. Eine Partie besteht aus mehreren
 kurzen Durchgängen. Zu Beginn eines Durchgangs ist das Brett leer und jeder
 Spieler erhält zwei normale Würfel. War jeder einmal dran, endet der Durchgang:
-Das Brett wird geleert, alle Würfel werden neu geworfen und der nächste Spieler
-der Reihenfolge beginnt. Die Punkte laufen über die ganze Partie weiter.
+Das Brett bleibt liegen, bis der Spielführer **Nächster Durchgang** wählt. Dann
+wird es geleert, alle Würfel werden neu geworfen und der nächste Spieler der
+Reihenfolge beginnt. Die Punkte laufen über die ganze Partie weiter.
 
 Passen alle Spieler, gilt die eingestellte
 [Regel für die Passrunde](rule-code-format.md#passrunde). Im Standardfall werden
@@ -80,7 +81,9 @@ bisherigen Seiten. Auch Spieler mit leerer Hand kommen dran und können passen.
 
 Im Standardfall endet die Partie, wenn jeder Spieler zweimal einen Durchgang
 begonnen hat. Zusätzlich sind ein Punkteziel und eine Gesamtzeit einstellbar. Ist
-eine Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt. Die Partie
+eine Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt. Die
+Gesamtzeit läuft auch zwischen den Durchgängen. Ist sie dort abgelaufen, endet die
+Partie, sobald der Spielführer weitermachen will. Die Partie
 endet sofort, wenn der Spielführer sie beendet oder kein menschlicher Spieler
 mehr im Raum ist. Alle Werte stehen im
 [Regelcode-Format](rule-code-format.md).

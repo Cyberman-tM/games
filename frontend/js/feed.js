@@ -108,15 +108,19 @@ function legLabel(leg, round) {
   return round > 1 ? `${label} · ${uiText('Runde', 'Round')} ${round}` : label;
 }
 
-// A new leg clears the board, so the message also names the turn that ended the leg before it.
 function legStartText(state) {
-  const index = state.history?.findLastIndex(item => item.type === 'leg_start') ?? -1;
-  if (index < 0) return '';
-  const last = state.history[index - 1];
-  const lastTurn = last && ['word', 'empty_turn', 'timeout'].includes(last.type)
-    ? ` ${uiText('Letzter Zug', 'Last turn')}: ${last.displayName ?? ''}, ${historyLabel(last)}.`
-    : '';
-  return `${historyLabel(state.history[index])}.${lastTurn}`;
+  const start = state.history?.findLast(item => item.type === 'leg_start');
+  return start ? `${historyLabel(start)}.` : '';
+}
+
+function legEndText(state) {
+  const end = state.history?.findLast(item => item.type === 'leg_end');
+  if (!end) return '';
+  const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
+  const next = isLeader
+    ? uiText('Weiter mit „Nächster Durchgang“.', 'Continue with “Next leg”.')
+    : uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.');
+  return `${historyLabel(end)}. ${next}`;
 }
 
 function historyHeading(item) {
@@ -209,6 +213,12 @@ function historyLabel(item) {
       `Durchgang ${data.leg} beginnt, Startspieler ist ${data.starter}`,
       `Leg ${data.leg} begins, ${data.starter} starts`
     );
+  if (item.type === 'leg_end') {
+    const label = uiText(`Durchgang ${data.leg} beendet`, `Leg ${data.leg} ended`);
+    if (data.reason === 'all_passed') return `${label}: ${uiText('Alle haben gepasst', 'everyone passed')}`;
+    if (data.reason === 'dice_exhausted') return `${label}: ${uiText('Alle Würfel liegen', 'all dice played')}`;
+    return label;
+  }
   if (item.type === 'game_end') {
     if (data.reason === 'leg_limit_reached')
       return uiText('Partie beendet: Alle Durchgänge gespielt', 'Game ended: all legs played');

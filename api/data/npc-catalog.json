@@ -13,6 +13,7 @@
         "url": "assets/avatars/chaqi.jpg"
       },
       "preferences": {
+        "thinkSeconds": 1.5,
         "wordScope": "dictionary",
         "partsOfSpeech": [
           "any"
@@ -96,6 +97,7 @@
       "preferences": {
         "strategy": "tiles",
         "passChance": 0.2,
+        "thinkSeconds": 4,
         "wordScope": "stems",
         "preferredPartsOfSpeech": [
           "noun"
@@ -107,7 +109,8 @@
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": "easy"
       },
       "messages": {
           "gameWon": ["I won? Heh, I won!"],

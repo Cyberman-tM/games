@@ -56,7 +56,7 @@ public sealed partial class GameFunctions
             && x.GetString("Role") == "player"))
             players.Add(participant);
         var ordered = PlayersInTurnOrder(room, players);
-        if (!RoomGame(room).SupportsNpcs && players.Any(IsNpc))
+        if (players.Any(player => IsNpc(player) && !CanNpcPlay(room, player)))
             return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
         if (dice && ordered.Count * 2 > Dice.Value.Dice.Count)
             return Error(req, HttpStatusCode.Conflict, "dice_too_many_players");
@@ -293,7 +293,8 @@ public sealed partial class GameFunctions
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "StarterDieParticipantId",
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
-                     "DiceLeg", "ScoreTargetReached", "AllPassCount", "RedealSequence", "ScrabbleRound", "NextRulesJson" })
+                     "DiceLeg", "DiceLegFinished", "ScoreTargetReached", "AllPassCount", "RedealSequence", "ScrabbleRound",
+                     "NextRulesJson" })
             room.Remove(field);
     }
 

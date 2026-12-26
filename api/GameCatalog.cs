@@ -9,7 +9,7 @@ public static class GameCatalog
         new("scrabble", RuleCode.Default, HasStarterTile: true, SupportsNpcs: true);
 
     public static readonly GameDefinition Dice =
-        new("dice", RuleCode.DiceDefault, HasStarterTile: false, SupportsNpcs: false);
+        new("dice", RuleCode.DiceDefault, HasStarterTile: false, SupportsNpcs: true);
 
     private static readonly GameDefinition[] Games = [Scrabble, Dice];
 

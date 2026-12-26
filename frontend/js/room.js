@@ -3,6 +3,7 @@
 let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
 let startRoundRun = null;
+let nextLegRun = null;
 let connected = null;
 
 async function copyRoomLink() {
@@ -77,6 +78,10 @@ function startsNewLeg(previous, next) {
   return next.diceLeg > 1 && next.gameId === previous.gameId && next.diceLeg !== previous.diceLeg;
 }
 
+function finishesLeg(previous, next) {
+  return next.diceLegFinished && (!previous.diceLegFinished || next.diceLeg !== previous.diceLeg);
+}
+
 async function applyRoomState(next, run) {
   const current = session;
   if (!current || run !== sessionRun || next.version <= current.state.version) return;
@@ -100,7 +105,8 @@ async function applyRoomState(next, run) {
     discardPendingMove();
     setMoveMessage(redealText(next));
   }
-  if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
+  if (finishesLeg(previous, next)) setMoveMessage(legEndText(next));
+  else if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
@@ -409,6 +415,23 @@ async function startRound() {
   } finally {
     if (startRoundRun === run) startRoundRun = null;
     if (run === sessionRun && session) updateStartButtons(session.state);
+  }
+}
+
+// The finished leg stays on the board until the leader goes on.
+async function startNextLeg() {
+  if (!session?.state.diceLegFinished || nextLegRun === sessionRun) return;
+  const run = nextLegRun = sessionRun;
+  updateLeaderTools(session.state);
+  try {
+    const state = await call(`/api/rooms/${session.roomCode}/next-leg`, {method: 'POST'}, session);
+    await applyRoomState(state, run);
+    if (run === sessionRun) setError('', true);
+  } catch (error) {
+    fail(error, run);
+  } finally {
+    if (nextLegRun === run) nextLegRun = null;
+    if (run === sessionRun && session) updateLeaderTools(session.state);
   }
 }
 

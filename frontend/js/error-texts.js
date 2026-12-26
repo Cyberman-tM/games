@@ -109,6 +109,14 @@ const errorTexts = {
     de: 'Dieser Name ist bereits aktiv.',
     en: 'This player name is already active.'
   },
+  leg_finished: {
+    de: 'Der Durchgang ist beendet. Der Spielführer startet den nächsten.',
+    en: 'This leg has ended. The leader starts the next one.'
+  },
+  leg_not_finished: {
+    de: 'Der Durchgang läuft noch oder wurde bereits fortgesetzt.',
+    en: 'The leg is still running or the next one has already started.'
+  },
   not_found: {
     de: 'Die angeforderte Seite oder Aktion wurde nicht gefunden.',
     en: 'The requested page or action was not found.'
@@ -126,8 +134,8 @@ const errorTexts = {
     en: 'NPCs can only be changed before a game starts or after it ends.'
   },
   npc_game_unsupported: {
-    de: 'NPCs können aktuell nur bei Scrabble mitspielen. Entferne sie vor dem Start eines anderen Spiels.',
-    en: 'NPCs can currently only play Scrabble. Remove them before starting another game.'
+    de: 'Mindestens ein NPC kann dieses Spiel nicht. Entferne ihn vor dem Start.',
+    en: 'At least one NPC cannot play this game. Remove it before starting.'
   },
   npc_not_found: {
     de: 'Dieser NPC ist nicht mehr im Raum.',

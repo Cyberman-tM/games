@@ -1,13 +1,17 @@
 import {createWordNpc, selectMoves} from './word-npc.mjs';
+import {createDiceNpc} from './dice-npc.mjs';
 
-let cachedVersion = null;
-let cachedNpc = null;
+const createNpc = {scrabble: createWordNpc, dice: createDiceNpc};
+let dictionary = {version: null, words: []};
+let npcs = {};
 self.addEventListener('message', event => {
-  const {requestId, version, words, nounStems, verbStems, boardTiles, hand, difficulty, preferences} = event.data ?? {};
-  if (!cachedNpc || cachedVersion !== version) {
-    cachedVersion = version;
-    cachedNpc = createWordNpc({words: words ?? [], nounStems: nounStems ?? [], verbStems: verbStems ?? []});
+  const {requestId, version, words, nounStems, verbStems, ...search} = event.data ?? {};
+  const {gameKey, difficulty, preferences} = search;
+  if (dictionary.version !== version) {
+    dictionary = {version, words: words ?? [], nounStems: nounStems ?? [], verbStems: verbStems ?? []};
+    npcs = {};
   }
-  const moves = cachedNpc.findMoves({boardTiles, hand, difficulty, preferences: preferences ?? {}});
+  npcs[gameKey] ??= createNpc[gameKey](dictionary);
+  const moves = npcs[gameKey].findMoves({...search, preferences: preferences ?? {}});
   self.postMessage({requestId, moves: selectMoves(moves, {difficulty, preferences})});
 });

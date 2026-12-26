@@ -180,7 +180,7 @@ public sealed partial class GameFunctions
                 score.Total,
                 score.LastWord,
                 IsNpc: isNpc,
-                NpcDifficulty: Text(p, "NpcDifficulty"),
+                NpcDifficulty: NpcDifficulty(p, gameKey),
                 NpcCatalogId: Text(p, "NpcCatalogId"),
                 NpcPreferences: npcPreferences));
         }
@@ -238,7 +238,8 @@ public sealed partial class GameFunctions
             gameKey == "scrabble" && gameStatus != "waiting" ? ScrabbleRound(room) : null,
             RoundLimit(room),
             NextRules(room),
-            gameKey == "dice" ? room.GetInt32("DiceLeg") : null);
+            gameKey == "dice" ? room.GetInt32("DiceLeg") : null,
+            DiceLegFinished(room));
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

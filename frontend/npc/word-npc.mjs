@@ -1,4 +1,4 @@
-const VOWELS = new Set(['a', 'e', 'I', 'o', 'u']);
+export const VOWELS = new Set(['a', 'e', 'I', 'o', 'u']);
 const CONSONANTS = [
   'tlh',
   'ch',
@@ -73,8 +73,7 @@ export function createWordNpc({words, nounStems = [], verbStems = []}) {
       if (faces?.length >= 2 && lettersAvailable(faces, position))
         candidates.set(word, {word, faces, derived: false, partOfSpeech: partOfSpeech(word)});
     }
-    const suffixes = !preferences.allowNounSuffixes ? [] : suffixCombinations(difficulty)
-      .map(combination => combination.join(''))
+    const suffixes = !preferences.allowNounSuffixes ? [] : nounSuffixes(difficulty)
       .map(text => ({text, faces: tokenize(text)}))
       .filter(suffix => lettersAvailable(suffix.faces, {...position, boardCounts: new Map(), boardSize: 0}));
     for (const stem of suffixes.length ? nouns : []) {
@@ -101,13 +100,16 @@ export function createWordNpc({words, nounStems = [], verbStems = []}) {
   return {findMoves};
 }
 
-function uniqueWords(words) {
+export function uniqueWords(words) {
   return new Set(words.filter(word => typeof word === 'string').map(word => word.trim()).filter(Boolean));
 }
 
-function suffixCombinations(difficulty) {
+// What a player of this skill may append to a noun.
+export function nounSuffixes(difficulty) {
   if (difficulty === 'easy') return [];
-  return difficulty === 'medium' ? GENERAL_NOUN_SUFFIXES.map(suffix => [suffix]) : expertSuffixCombinations();
+  return difficulty === 'medium'
+    ? GENERAL_NOUN_SUFFIXES
+    : expertSuffixCombinations().map(combination => combination.join(''));
 }
 
 // Everything the search needs to know about board and hand, prepared once per turn.
