@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Azure;
 using Azure.Data.Tables;
 using Azure.Storage.Blobs;
@@ -353,7 +352,7 @@ public sealed class GameFunctions
         var input = await JsonSerializer.DeserializeAsync<StarterRequest>(req.Body, JsonOptions) ?? new();
         var word = input.Word.Trim();
         if (word.Length is < 1 or > 200) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        if (KlingonWordFormError(word) is { } wordError) return Error(req, HttpStatusCode.BadRequest, wordError);
+        if (KlingonDictionary.WordError(word) is { } wordError) return Error(req, HttpStatusCode.BadRequest, wordError);
         var tiles = StarterTiles(word);
         if (tiles is null) return Error(req, HttpStatusCode.BadRequest, "invalid_word_form");
         if (tiles.Value.GetArrayLength() > 11) return Error(req, HttpStatusCode.BadRequest, "starter_word_too_long");
@@ -659,7 +658,7 @@ public sealed class GameFunctions
         }).ToArray();
         if (words.Any(item => item.word.Length > 200)) return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
         foreach (var item in words)
-            if (KlingonWordFormError(item.word) is { } wordError) return Error(req, HttpStatusCode.BadRequest, wordError);
+            if (KlingonDictionary.WordError(item.word) is { } wordError) return Error(req, HttpStatusCode.BadRequest, wordError);
         var dictionaries = words.Select(item => KlingonDictionary.Lookup(item.word)).ToArray();
         var points = formedWords.Sum(word => word
             .Where(position => placedPositions.Contains(position) || ScoresExistingTile(board[position], participant.RowKey, options.ScoringScope))
@@ -1481,43 +1480,6 @@ public sealed class GameFunctions
         return result.OrderBy(item => item.Sequence).ToArray();
     }
 
-
-    private static string? KlingonWordFormError(string word)
-    {
-        if (string.IsNullOrWhiteSpace(word)) return "invalid_word_form";
-        var xifanHol = ToXifanHol(word);
-        if (xifanHol.Length < 2) return "invalid_word_form";
-        if (KlingonDictionary.IsException(word)) return null;
-        if (KlingonDictionary.Lookup(word).Known) return null;
-        if (KlingonDictionary.IsKnownNounWithAllowedSuffix(word)) return null;
-        if (xifanHol.Length == 2)
-            return "invalid_word_form";
-
-        const string consonant = "(?:b|c|d|f|g|h|j|k|l|m|n|p|q|r|s|t|v|w|x|y|z)";
-        const string syllableStart = consonant + "[aeiou]";
-        const string coda = "(?:rgh|yz|(?<![ou])wz?|(?!w)" + consonant + ")";
-        if (Regex.IsMatch(xifanHol, $@"\A(?:{syllableStart}{coda}?)+\z", RegexOptions.CultureInvariant))
-            return null;
-
-        const string unrestrictedCoda = "(?:rgh|wz|yz|" + consonant + ")";
-        return Regex.IsMatch(xifanHol, "[ou]w", RegexOptions.CultureInvariant) &&
-            Regex.IsMatch(xifanHol, $@"\A(?:{syllableStart}{unrestrictedCoda}?)+\z", RegexOptions.CultureInvariant)
-            ? "invalid_w_coda" : "invalid_word_form";
-    }
-
-    private static string ToXifanHol(string word)
-    {
-        var converted = word.Replace("tlh", "x", StringComparison.Ordinal)
-            .Replace("ch", "c", StringComparison.Ordinal)
-            .Replace("gh", "g", StringComparison.Ordinal)
-            .Replace("ng", "f", StringComparison.Ordinal);
-        var singles = new Dictionary<char, char>
-        {
-            ['q'] = 'k', ['Q'] = 'q', ['D'] = 'd', ['H'] = 'h', ['I'] = 'i',
-            ['S'] = 's', ['\''] = 'z'
-        };
-        return string.Concat(converted.Select(character => singles.TryGetValue(character, out var replacement) ? replacement : character));
-    }
 
     private static JsonElement? StarterTiles(string word)
     {

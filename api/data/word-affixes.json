@@ -1,0 +1,26 @@
+{
+  "nounSuffixes": [
+    ["'a'", "Hom", "oy"],
+    ["pu'", "Du'", "mey"],
+    ["qoq", "Hey", "na'"],
+    ["wIj", "wI'", "maj", "ma'", "lIj", "lI'", "raj", "ra'", "Daj", "chaj", "vam", "vetlh"],
+    ["Daq", "vo'", "mo'", "vaD", "'e'"]
+  ],
+  "verbPrefixes": [
+    "bI", "bo", "che", "cho", "Da", "DI", "Du", "gho", "HI", "jI", "ju", "lI", "lu", "ma", "mu",
+    "nI", "nu", "pe", "pI", "qa", "re", "Sa", "Su", "tI", "tu", "vI", "wI", "yI"
+  ],
+  "verbSuffixes": [
+    ["'egh", "chuq"],
+    ["nIS", "qang", "rup", "beH", "vIp"],
+    ["choH", "qa'"],
+    ["moH"],
+    ["lu'", "laH", "luH", "la'"],
+    ["chu'", "bej", "ba'", "law'"],
+    ["pu'", "ta'", "taH", "lI'"],
+    ["neS"]
+  ],
+  "verbFinalSuffixes": ["DI'", "chugh", "pa'", "vIS", "mo'", "bogh", "meH", "'a'", "jaj"],
+  "nominalizers": ["wI'", "ghach"],
+  "numberSuffixes": ["DIch", "logh"]
+}

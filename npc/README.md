@@ -44,7 +44,6 @@ Scrabble-Brett. Nach der Serverprüfung verwirft der Client Züge, bei denen
 mindestens ein gebildetes Kreuzwort keinen exakten Wörterbucheintrag hat. Ein
 unbekanntes Hauptwort ist nur erlaubt, wenn es mit den erlaubten
 Nomensuffixregeln aus einem Wörterbuch-Nomen gebildet wurde. Dadurch spielt der
-NPC konservativer als die allgemeine, auch morphologische Wortformprüfung des
-Servers. Der Server akzeptiert unbekannte Formen inzwischen nur noch als
-erlaubte Nominalableitung eines bekannten Nomenstamms; ein reines Silbenmuster
-genügt nicht.
+NPC konservativer als die Wortprüfung des
+Servers. Der Server akzeptiert unbekannte Formen nur als erlaubte Ableitung eines
+bekannten Stamms; ein reines Silbenmuster genügt nicht.

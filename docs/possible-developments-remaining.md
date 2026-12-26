@@ -46,7 +46,6 @@ Wortpool hinzu.
 ## Wörter, Prüfung und Lernen
 
 - Übernahme und Aufbereitung der Wortliste aus dem quja-Projekt.
-- Wortprüfung mit Wortstämmen sowie möglichen Präfixen und Suffixen.
 - Prüfstatus: sicher gültig, regelbasiert ableitbar, unbekannt/manuell zu prüfen oder ungültig.
 - Option „mit boQwI'“: mögliche Wörter anzeigen, immer zusammen mit Übersetzung.
 - Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.

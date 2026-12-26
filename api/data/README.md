@@ -10,9 +10,10 @@ That project documents the upstream source as the boQwI' data repository:
 
 <https://github.com/De7vID/klingon-assistant-data>
 
-Both backends use the database read-only. Exactly two Klingon letters after
-normalization require a dictionary match on the original spelling. Longer
-forms are checked for syntax and may pass without a dictionary match.
+The API uses the database read-only. A word must be an exact entry, a listed
+exception, or a known stem combined with affixes from
+[`word-affixes.json`](word-affixes.json). See the
+[word validation rules](../../docs/klingon-word-validation-proposal.md).
 
 `GET /api/dictionary/words` serves the distinct, binary-sorted `entry_name`
 values and noun and verb stems for the client NPC search. Its `version` is a SHA-256
@@ -34,14 +35,14 @@ or accepted by the NPC add endpoint. Currently only chaqI' is public; the
 other profiles remain private. The endpoint returns an `ETag` so clients can
 revalidate cached catalog data.
 
-[`word-exceptions.json`](word-exceptions.json) is the shared list of
-case-sensitive spelling exceptions for both backends. Listed words
+[`word-exceptions.json`](word-exceptions.json) is the list of
+case-sensitive spelling exceptions. Listed words
 are accepted even if their syllable structure fails validation or the
 dictionary has no exact match. Each entry is one playable word.
 
 ## Scrabble Dice
 
-Both backends read [`scrabble-dice.json`](scrabble-dice.json). The six
+The API reads [`scrabble-dice.json`](scrabble-dice.json). The six
 entries in `vowels` match the six consonant positions for each normal die.
 A `null` vowel represents the Trefoil. Each entry in `starter` is a
 pair of consonants on one of the six faces of die `00`. See the

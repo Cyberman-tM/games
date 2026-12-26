@@ -1,5 +1,6 @@
 # Offene Punkte
 
+- Die Wortprüfung über Wörterbuch und Affixe ist noch nicht getestet.
 - Mehrbrowser-Abnahmetest gegen die veröffentlichte API fehlt.
 - Die Wiederaufnahme der Spielersitzung nach einem Neuladen und der
   Umgang mit länger offline geführten Spielern bleiben zurückgestellt.

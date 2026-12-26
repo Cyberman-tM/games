@@ -90,7 +90,7 @@ aus der vollständigen Partiehistorie. `lastWordPoints` bezeichnet den
 zuletzt gespeicherten Wortzug dieses Spielers. Passen und Zeitablauf ändern
 diesen Wert nicht. Private Hände haben einen eigenen Endpunkt.
 Die Wortprüfung akzeptiert vollständige Wörterbucheinträge, Ausnahmen und
-kontrollierte Nominalableitungen aus bekannten Nomenstämmen. Ein gültiges
+Ableitungen aus bekannten Stämmen mit erlaubten Affixen. Ein gültiges
 Silbenmuster allein reicht nicht aus. NPCs sind Spieler mit `isNpc: true`, der Fähigkeit des aktuellen Spiels in `npcDifficulty`, `npcCatalogId` und `npcPreferences`. Sie bleiben unabhängig
 von Client-Heartbeats online. Ihre Hände sind nur über den geschützten NPC-
 Handendpunkt für den Spielführer zugänglich. NPC-Verwaltung ist auf Scrabble
@@ -336,8 +336,8 @@ Passzug einmal. Ein Wortzug, ein Zeitablauf oder ein Spieleraustritt setzt
 die Passfolge zurück. Manuelles Spielende bei Scrabble speichert
 `game_end` mit `reason: "manual"`.
 
-Die [Wortprüfung](docs/klingon-word-validation-proposal.md) verlangt für
-zwei Lautzeichen einen Wörterbuchtreffer. `dictionaries` liefert je Wort
+Die [Wortprüfung](docs/klingon-word-validation-proposal.md) verlangt ein
+bekanntes Wort oder eine Ableitung davon. Bei Ableitungen ist `known` `false`. `dictionaries` liefert je Wort
 unter anderem `known`, `partOfSpeech`, `english`, `german`,
 `wikiUrlEn` und `wikiUrlDe`. Bei einem Einzelwort kann der Historieneintrag
 den Treffer zusätzlich in `data.dictionary` führen.
@@ -355,8 +355,12 @@ Fehlerantworten verwenden `{ "error": "<code>" }`. Das Frontend übersetzt
 die Codes für die Anzeige. Beispiele sind `invalid_session`, `forbidden`,
 `room_not_found`, `invalid_rules_code`, `round_already_started`,
 `game_not_active`, `not_your_turn`, `word_must_connect`,
-`invalid_word_form`, `invalid_w_coda`, `tile_must_form_word`, `tile_not_in_hand`,
+`unknown_word`, `invalid_word_form`, `invalid_w_coda`, `tile_must_form_word`, `tile_not_in_hand`,
 `history_unavailable` und `multiple_words_not_allowed`.
+
+`unknown_word` kennzeichnet ein Wort mit gültigen Silben, das weder im
+Wörterbuch steht noch eine erlaubte Ableitung ist. `dictionary_unavailable`
+bedeutet, dass der Server die Wortdatenbank nicht lesen kann.
 
 `invalid_w_coda` kennzeichnet ein sonst zerlegbares Wort, dessen
 Silbenstruktur ein `w` oder `w'` nach `o` oder `u` am Silbenende

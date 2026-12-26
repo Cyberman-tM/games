@@ -68,8 +68,8 @@ Object.assign(errorTexts,{dice_too_many_players:'Scrabble Dice hat Würfel für 
 Object.assign(errorTextsEn,{dice_too_many_players:'Scrabble Dice has dice for up to six players.'});
 Object.assign(errorTexts,{die_cannot_reroll:'Nur Würfel mit Trefoil können neu gewürfelt werden.'});
 Object.assign(errorTextsEn,{die_cannot_reroll:'Only dice showing a Trefoil can be rerolled.'});
-Object.assign(errorTexts,{invalid_w_coda:'Nach o oder u darf w (auch w\') keine klingonische Silbe abschließen. Es kann am Anfang der nächsten Silbe stehen.'});
-Object.assign(errorTextsEn,{invalid_w_coda:'After o or u, w (or w\') cannot end a Klingon syllable. It can start the next syllable.'});
+Object.assign(errorTexts,{unknown_word:'Dieses Wort steht nicht im Wörterbuch und ist keine erlaubte Ableitung eines bekannten Worts.',dictionary_unavailable:'Das Wörterbuch ist gerade nicht verfügbar.',invalid_w_coda:'Nach o oder u darf w (auch w\') keine klingonische Silbe abschließen. Es kann am Anfang der nächsten Silbe stehen.'});
+Object.assign(errorTextsEn,{unknown_word:'This word is not in the dictionary and is not a valid derivation of a known word.',dictionary_unavailable:'The dictionary is currently unavailable.',invalid_w_coda:'After o or u, w (or w\') cannot end a Klingon syllable. It can start the next syllable.'});
 Object.assign(errorTexts,{dice_must_be_used:'Die Partie endet, sobald alle Würfel aufgebraucht sind.'});
 Object.assign(errorTextsEn,{dice_must_be_used:'The game ends when all dice have been used.'});
 Object.assign(errorTextsEn,{multiple_words_not_allowed:'In this ruleset, all newly placed tiles must belong to one word.',tile_must_form_word:'Each newly placed tile must form a word.'});
