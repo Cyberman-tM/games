@@ -127,7 +127,7 @@ public sealed partial class GameFunctions
         var types = new[] { "none", "initials", "motif", "gravatar", "managed" };
         var fonts = new[] { "normal", "lexend", "piqad" };
         var motifs = new[] { "trefoil", "bop", "fist", "book", "dice", "batleth" };
-        var backgrounds = new[] { "steel", "crimson", "gold", "void" };
+        var backgrounds = new[] { "steel", "crimson", "gold", "void", "military" };
         var hex = IsHexColor(avatar.InitialsColor);
         return types.Contains(avatar.Type)
             && fonts.Contains(avatar.Font)

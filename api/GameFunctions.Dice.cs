@@ -32,13 +32,15 @@ public sealed partial class GameFunctions
     private static bool DiceExhausted(HashSet<string> usedDice) =>
         usedDice.Contains("00") && Dice.Value.Dice.Keys.All(usedDice.Contains);
 
-    private static (string Type, JsonElement Data) EndDiceGame(TableEntity room)
+    private static (string Type, JsonElement Data) EndDiceGame(
+        TableEntity room,
+        string reason = "dice_exhausted")
     {
         room["GameStatus"] = "ended";
         room.Remove("CurrentTurnParticipantId");
         room.Remove("TurnDeadline");
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
-        return ("game_end", JsonSerializer.SerializeToElement(new { reason = "dice_exhausted" }, JsonOptions));
+        return ("game_end", JsonSerializer.SerializeToElement(new { reason }, JsonOptions));
     }
 
     private async Task<HttpResponseData> RerollDie(

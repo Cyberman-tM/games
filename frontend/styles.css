@@ -615,7 +615,6 @@ label:has(> #avatarDecoration), label:has(> #avatarDecorationPosition) { display
   overflow-y: hidden;
   scrollbar-color: var(--line) var(--panel);
 }
-.game-room-meta>span:has(#version) { display: none; }
 .room-players { grid-area: players; }
 .room-panel { min-width: 0; }
 .game-stage {

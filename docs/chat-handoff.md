@@ -17,6 +17,9 @@ Dokumente und in die Git-Historie. Erledigte Punkte hier löschen.
 
 - Neue Wortprüfung testen: `QIng` muss abgelehnt werden, Ableitungen wie
   `tlhInganpu'`, `jIyaj` und `SuvwI'pu'` müssen gelten.
+- Noch nicht gegen Azure getestet: Passen der NPCs, Übergabe der
+  Spielführung (Raum verlassen und offline), Auflösen von Räumen und Löschen ihrer Inhalte. Beim Löschen
+  auch die Altbestände in Azure prüfen.
 - Lokale Testumgebung mit Azure Functions Core Tools und Azurite einrichten.
   Der frühere JavaScript-Testserver wurde entfernt.
 - Mehrbrowser-Abnahmetest gegen Azure

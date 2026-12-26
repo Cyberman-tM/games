@@ -28,11 +28,14 @@ word-search preferences, and the `isPublic` flag. `abilities` is an object keyed
 by game key, such as `{ "scrabble": "medium", "dice": "strong" }`.
 `preferredPartsOfSpeech` ranks matching candidate moves ahead of other
 allowed candidates and falls back to those when no preferred move is possible.
-`messages` is an optional object keyed by event name; `gameWon` messages are
-currently posted to chat when an NPC is among the winners.
+`messages` is an optional object keyed by event name. Each event holds one text
+or a list of texts, from which one is chosen at random. The API currently
+triggers `pass` (the NPC passes) and `gameWon` (the NPC is among the winners).
+Each event is posted to chat at most once per NPC and game. A new event also
+needs a call to `AppendNpcEventComment` in the API.
 Only profiles with `isPublic: true` are returned by the public catalog endpoint
-or accepted by the NPC add endpoint. Currently only chaqI' is public; the
-other profiles remain private. The endpoint returns an `ETag` so clients can
+or accepted by the NPC add endpoint. Currently chaqI' and Grobnar are
+public; the other profiles remain private. The endpoint returns an `ETag` so clients can
 revalidate cached catalog data.
 
 [`word-exceptions.json`](word-exceptions.json) is the list of

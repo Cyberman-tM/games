@@ -55,12 +55,22 @@ und gelegten Steine oder Würfel bleiben erhalten. Die Spielerliste und
 das Ergebnis zeigen ausgestiegene Spieler als **Offline**. Die Rangfolge
 richtet sich weiterhin nach der Gesamtpunktzahl.
 
+Geht der Spielführer oder ist er offline, übernimmt der nächste
+menschliche Spieler in der Zugreihenfolge. Spieler, die gerade online sind, haben Vorrang. Ist kein
+menschlicher Spieler mehr im Raum, endet eine laufende Partie. Der nächste
+Mensch, der als Spieler beitritt, wird dann Spielführer.
+
+Kommt ein Spielführer zurück, der offline war, bekommt er die Rolle nicht
+automatisch wieder. Ist kein anderer menschlicher Spieler online, behält er sie.
+
 ## Verbindungsabbruch
 
-Nach etwa 15 Sekunden ohne Kontakt gilt ein Spieler als offline. Sein
-Platz bleibt erhalten. Der offene Tab verbindet sich automatisch wieder
-mit derselben Sitzung, sobald das Netz zurück ist. Zug- und Gesamtzeit
-laufen während der Unterbrechung weiter, wenn das jeweilige Limit gesetzt ist.
+Nach etwa 15 Sekunden ohne Kontakt gilt ein Spieler als offline. Er bleibt
+mit seinen Punkten in der Partie, belegt aber keinen der sechs Spielerplätze.
+Der Raum kann dadurch vorübergehend mehr als sechs Spieler führen. Der
+offene Tab verbindet sich automatisch wieder mit derselben Sitzung, sobald
+das Netz zurück ist. Zug- und Gesamtzeit laufen während der Unterbrechung
+weiter, wenn das jeweilige Limit gesetzt ist.
 
 Beim Neuladen oder Schließen des Tabs geht die Sitzung verloren. Der
 gespeicherte Anzeigename reicht für einen neuen Beitritt, sobald der alte
@@ -70,11 +80,13 @@ Zuschauerplatz. Der bisherige Spielerplatz bleibt bestehen.
 Ist kein Mensch mehr online, verschwindet der Raum aus der Raumliste.
 NPCs halten ihn nicht offen. Kehrt innerhalb von 30 Minuten jemand mit
 seiner Sitzung zurück, läuft der Raum weiter. Danach wird er aufgelöst.
+Verlauf und Chat aufgelöster Räume werden gelöscht. Wer den Verlauf behalten
+will, lädt ihn vorher im Raum herunter.
 
 ## Weitere Dokumentation
 
 - [Scrabble-Regeln](scrabble-rules.md) beschreiben den Spielablauf,
-  die Punktewertung, die Steinverteilung und die geplanten Spielenden.
+  die Punktewertung, die Steinverteilung und die Spielenden.
 - [Klingonische Wortprüfung](klingon-word-validation-proposal.md) beschreibt
   die aktive Prüfung. [Phonologie-Notizen](klingon-phonology-notes.md)
   dokumentieren die sprachliche Grundlage.

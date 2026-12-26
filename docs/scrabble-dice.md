@@ -124,7 +124,8 @@ bis zu zwei Würfel. Wenn alle passen, behalten alle ihre Hände. Auch
 Spieler mit leerer Hand kommen dran und können passen. Gesamtpunktestand
 und Zugverlauf bleiben über alle Runden erhalten.
 
-Sobald alle Würfel aufgebraucht sind, endet die Partie automatisch.
+Sobald alle Würfel aufgebraucht sind, endet die Partie automatisch. Sie
+endet auch, wenn alle Spieler den Raum verlassen haben und noch Zuschauer da sind.
 
 Die Buchstaben haben dieselben Punktwerte wie beim
 [normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Vokale

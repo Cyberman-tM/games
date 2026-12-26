@@ -54,7 +54,7 @@ public sealed partial class GameFunctions
         var playerCount = 0;
         await foreach (var item in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code && x.GetString("Role") == "player"))
         {
-            playerCount++;
+            if (IsOnline(item)) playerCount++;
             if (Text(item, "NpcCatalogId") == input.CatalogId)
                 return Error(req, HttpStatusCode.Conflict, "npc_already_added");
         }
@@ -123,24 +123,7 @@ public sealed partial class GameFunctions
             && standing.ParticipantId is not null))
         {
             var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), winner.ParticipantId!);
-            if (!result.HasValue || !IsNpc(result.Value!)) continue;
-            var configured = Text(result.Value!, "NpcMessagesJson");
-            if (string.IsNullOrWhiteSpace(configured)) continue;
-            using var messages = JsonDocument.Parse(configured);
-            if (!messages.RootElement.TryGetProperty("gameWon", out var value)) continue;
-            var choices = value.ValueKind switch
-            {
-                JsonValueKind.String => new[] { value.GetString() ?? "" },
-                JsonValueKind.Array => value
-                    .EnumerateArray()
-                    .Where(item => item.ValueKind == JsonValueKind.String)
-                    .Select(item => item.GetString() ?? "")
-                    .ToArray(),
-                _ => []
-            };
-            choices = choices.Select(text => text.Trim()).Where(text => text.Length is > 0 and <= 500).ToArray();
-            if (choices.Length == 0) continue;
-            await AppendNpcComment(code, gameId, result.Value!, "gameWon", choices[Random.Shared.Next(choices.Length)]);
+            if (result.HasValue) await AppendNpcEventComment(code, gameId, result.Value!, "gameWon");
         }
     }
 
@@ -179,16 +162,23 @@ public sealed partial class GameFunctions
 
     private async Task AppendNpcEventComment(string code, string gameId, TableEntity npc, string eventName)
     {
-        if (!IsNpc(npc) || comments is null || Text(npc, "NpcMessagesJson") is not { } configured) return;
+        if (IsNpc(npc) && NpcMessage(npc, eventName) is { } text)
+            await AppendNpcComment(code, gameId, npc, eventName, text);
+    }
+
+    // An event has one text or a list of texts. One of them is chosen at random.
+    private static string? NpcMessage(TableEntity npc, string eventName)
+    {
+        if (Text(npc, "NpcMessagesJson") is not { Length: > 0 } configured) return null;
         using var messages = JsonDocument.Parse(configured);
-        if (!messages.RootElement.TryGetProperty(eventName, out var value)) return;
-        var text = value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : value.ValueKind == JsonValueKind.Array
-                ? value.EnumerateArray().FirstOrDefault(item => item.ValueKind == JsonValueKind.String).GetString()
-                : null;
-        if (!string.IsNullOrWhiteSpace(text) && text.Trim().Length <= 500)
-            await AppendNpcComment(code, gameId, npc, eventName, text.Trim());
+        if (!messages.RootElement.TryGetProperty(eventName, out var value)) return null;
+        var entries = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [value];
+        var choices = entries
+            .Where(entry => entry.ValueKind == JsonValueKind.String)
+            .Select(entry => entry.GetString()!.Trim())
+            .Where(text => text.Length is > 0 and <= 500)
+            .ToArray();
+        return choices.Length == 0 ? null : choices[Random.Shared.Next(choices.Length)];
     }
 
     private static bool IsNpc(TableEntity participant)

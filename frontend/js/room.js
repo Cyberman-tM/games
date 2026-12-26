@@ -45,7 +45,7 @@ function ensureLeaderActions() {
   leaderActions.className = 'room-leader-actions';
   leaderActions.hidden = true;
   leaderActions.innerHTML = `<h2>${uiText('Spielführung', 'Game management')}</h2>`
-    + `<button id="startRound" type="button">${uiText('Runde starten', 'Start round')}</button>`
+    + `<button id="startRound" type="button">${uiText('Partie starten', 'Start game')}</button>`
     + `<button id="startLeaderRematch" type="button" hidden></button>`
     + `<button id="editPlayerOrder" type="button"></button><div class="npc-controls">`
     + `<button id="addNpc" type="button">${uiText('NPC auswählen…', 'Choose NPC…')}</button></div>`
@@ -191,9 +191,9 @@ function renderInitialHandNotice(state) {
   const message = shortage && (waiting || state.gameStatus === 'active')
     ? uiText(
       `Anfangshände: ${shortage.availableTiles} von ${shortage.requiredTiles} Steinen verfügbar. `
-        + `${waiting ? 'Es wird' : 'Es wurde'} in Beitrittsreihenfolge ausgeteilt, bis der Vorrat leer ${waiting ? 'ist' : 'war'}.`,
+        + `${waiting ? 'Es wird' : 'Es wurde'} in Zugreihenfolge ausgeteilt, bis der Vorrat leer ${waiting ? 'ist' : 'war'}.`,
       `Starting hands: ${shortage.availableTiles} of ${shortage.requiredTiles} tiles available. `
-        + `${waiting ? 'Hands will be dealt' : 'Hands were dealt'} in join order until the bag ${waiting ? 'runs' : 'ran'} out.`
+        + `${waiting ? 'Hands will be dealt' : 'Hands were dealt'} in turn order until the bag ${waiting ? 'runs' : 'ran'} out.`
     )
     : '';
   if (notice.textContent !== message) notice.textContent = message;
@@ -288,7 +288,7 @@ function show(state) {
     .querySelectorAll('[data-remove-npc]')
     .forEach(button => button.addEventListener('click', () => removeNpc(button.dataset.removeNpc)));
   $('addNpc').hidden = state.gameKey !== 'scrabble' || !['waiting', 'ended'].includes(state.gameStatus);
-  $('addNpc').disabled = state.participants.filter(item => item.role === 'player').length >= 6;
+  $('addNpc').disabled = state.participants.filter(item => item.role === 'player' && item.online).length >= 6;
   if (isLeader)
     ensureNpcWordCache()
       .then(() => maybeRunNpcTurn(state, isLeader))

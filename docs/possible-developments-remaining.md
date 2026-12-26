@@ -7,7 +7,7 @@ offene Entscheidungen stehen in den Spielbeschreibungen für
 ## Spiele und Regeln
 
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
-- [Automatische Spielenden und offene Wertungsfragen](scrabble-rules.md#beschlossene-oder-vorbereitete-spielenden).
+- [Offene Wertungsfragen](scrabble-rules.md#offene-entscheidungen).
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
 - Reststeine als optionale Spielhilfe anzeigen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
@@ -158,7 +158,8 @@ Wortpool hinzu.
 
 ## Optionale soziale Funktionen
 
-- Discord-Verknüpfung für Einladungen, Status oder Avatar-Übernahme.
+- Discord-Verknüpfung für Einladungen, Status oder Avatar-Übernahme. Der
+  Discord-Link im Profil wird dafür bereits gespeichert, aber noch nicht angezeigt.
 - beq als Helfer auch in Discord einsetzen. Er könnte Spielergebnisse und
   Ankündigungen in einem dafür vorgesehenen Kanal posten.
 - Private Räume mit Eintrittscode oder öffentliche Räume mit Link.

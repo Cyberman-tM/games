@@ -71,7 +71,6 @@ public sealed partial class GameFunctions
             && input.Payload.TryGetProperty("emptyTurn", out var emptyTurn)
             && emptyTurn.ValueKind == JsonValueKind.True)
         {
-            await AppendNpcEventComment(code, Text(room, "GameId") ?? "temporary", participant, "pass");
             var emptyTurnData = JsonSerializer.SerializeToElement(
                 new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>(), round = diceRound },
                 JsonOptions);
@@ -123,6 +122,9 @@ public sealed partial class GameFunctions
                 emptyTurnData,
                 followUp: followUp) is null)
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
+            // The comment changes the room, so it has to follow the saved turn.
+            if (GameStatus(room) == "active")
+                await AppendNpcEventComment(code, Text(room, "GameId") ?? "temporary", participant, "pass");
             return await Json(req, HttpStatusCode.OK, await State(code, room));
         }
         if (!RuleCode.TryDecode(StoredRulesCode(room), out var activeRules))

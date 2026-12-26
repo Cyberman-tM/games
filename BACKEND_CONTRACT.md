@@ -19,7 +19,7 @@ Alle folgenden REST-Pfade beginnen mit `/api`.
 | `POST /rooms/{roomCode}/game` | Der Spielführer wählt mit `{ "gameKey": "scrabble" }` oder `{ "gameKey": "dice" }` den Spieltyp, solange keine Partie aktiv ist. NPCs blockieren den Spielwechsel nicht. NPCs können derzeit nur Scrabble spielen; vor einem Dice-Start müssen sie entfernt werden. Antwort ist der Raumzustand. |
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme und entfernt Spieler aus der Zugfolge. Wenn danach kein menschlicher Spieler oder Zuschauer online ist, wird der Raum auf `expired` gesetzt und alle Teilnehmerdaten werden entfernt. Die öffentliche Ergebnisliste führt ausgeschiedene Spieler der Partie samt Punkten weiter. |
 | `GET /dictionary/words` | Öffentlich und ohne Raum-Token. Liefert `{ version, words, nounStems, verbStems }` mit sortierten, eindeutigen Wörterbuchformen sowie Nomen- und Verbstämmen. `version` und `ETag` sind der SHA-256-Inhaltshash aller drei Listen; passendes `If-None-Match` liefert `304`. |
-| `GET /npc-catalog` | Öffentlich und ohne Raum-Token. Liefert `{ profiles }` mit Profil-ID, Anzeigenamen, Spezies, Geschlecht, Notiz, Avatar, spielbezogenen Fähigkeiten (`abilities`, Schlüssel sind `gameKey`-Werte), Wortpräferenzen und optionalen Ereignistexten (`messages`), aber nur Profile mit `isPublic: true`. `preferredPartsOfSpeech` priorisiert passende Züge und fällt auf andere zulässige Züge zurück. `messages.gameWon` wird bei einem NPC-Sieg als Chat-Kommentar ausgegeben. `ETag` unterstützt die Cache-Revalidierung. |
+| `GET /npc-catalog` | Öffentlich und ohne Raum-Token. Liefert `{ profiles }` mit Profil-ID, Anzeigenamen, Spezies, Geschlecht, Notiz, Avatar, spielbezogenen Fähigkeiten (`abilities`, Schlüssel sind `gameKey`-Werte), Wortpräferenzen und optionalen Ereignistexten (`messages`), aber nur Profile mit `isPublic: true`. `preferredPartsOfSpeech` priorisiert passende Züge und fällt auf andere zulässige Züge zurück. `messages` enthält je Ereignis einen Text oder eine Liste, aus der zufällig gewählt wird. Ausgelöst werden derzeit `pass` und `gameWon`, je NPC und Partie höchstens einmal als Chat-Kommentar. `ETag` unterstützt die Cache-Revalidierung. |
 | `POST /rooms/{roomCode}/npcs` | Spielführer fügt in einem wartenden oder beendeten Scrabble-Raum ein festes NPC-Profil mit `{ "catalogId": "…" }` hinzu. Die Scrabble-Fähigkeit und Wortpräferenzen kommen aus dem NPC-Katalog. Für andere Spiele wird `npc_game_unsupported` zurückgegeben. Dieselbe Profil-ID darf im Raum nur einmal vorkommen. Antwort ist der Raumzustand. NPCs zählen zu den Spielerplätzen. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC vor dem Start oder nach Spielende. Antwort ist der Raumzustand. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die private Hand des NPCs. |
@@ -40,11 +40,27 @@ gesetzt und alle Teilnehmerdaten werden entfernt. Alte Tokens liefern dann
 `invalid_session`. Azure prüft das ohne eigenen Timer beim Abruf von
 `GET /rooms` und löst pro Anfrage höchstens fünf Räume auf.
 
+Derselbe Abruf löscht pro Anfrage die Inhalte eines aufgelösten Raums:
+Historie, Kommentare, Signal und alle Raumdaten samt Namen. Übrig bleibt eine
+Zeile mit `ContentDeleted`. Ein Beitritt über den alten Code liefert
+`410 room_expired`. Ein gescheitertes Löschen wird beim nächsten Abruf wiederholt.
+
+Verlässt der Spielführer den Raum, übernimmt der nächste menschliche Spieler
+in der Zugreihenfolge, bevorzugt einer, der online ist. Gibt es keinen, bleibt
+die Rolle frei, bis ein Mensch als Spieler beitritt. Eine laufende Partie ohne
+menschliche Spieler endet mit `reason: "no_players"`.
+
+Dasselbe gilt, wenn der Spielführer offline ist, also etwa 15 Sekunden keinen
+Kontakt hatte. Azure prüft das bei `/state` und `/heartbeat` der anderen
+Teilnehmer. Die Rolle wechselt nur zu einem Spieler, der online ist, und geht
+bei der Rückkehr nicht automatisch zurück.
+
 Raum- und Teilnehmernamen sind unter aktiven Räumen bzw. Teilnehmern eindeutig.
 Der Raumname wird bei Bedarf aus dem sechsstelligen Raumcode erzeugt.
 Spielernamen sind auf 20 Zeichen begrenzt. Standardmäßig gibt es sechs
 aktive Spielerplätze. Für die Platzprüfung zählen die als online geltenden
-Spieler. Zuschauer treten bestehenden Räumen bei und belegen keinen Spielerplatz.
+Spieler und die NPCs, beim Beitritt ebenso wie beim Hinzufügen eines NPCs.
+Zuschauer treten bestehenden Räumen bei und belegen keinen Spielerplatz.
 Der Zustand kennzeichnet den Spielführer mit `participants[].isLeader`.
 
 ## Managed Avatars
@@ -91,8 +107,8 @@ Die Wortprüfung akzeptiert vollständige Wörterbucheinträge, Ausnahmen und
 Ableitungen aus bekannten Stämmen mit erlaubten Affixen. Ein gültiges
 Silbenmuster allein reicht nicht aus. NPCs sind Spieler mit `isNpc: true`, der Fähigkeit des aktuellen Spiels in `npcDifficulty`, `npcCatalogId` und `npcPreferences`. Sie bleiben unabhängig
 von Client-Heartbeats online. Ihre Hände sind nur über den geschützten NPC-
-Handendpunkt für den Spielführer zugänglich. NPC-Verwaltung ist auf Scrabble
-auf den Warteraum und den Zustand nach Spielende beschränkt. NPCs können nicht Spielführer werden. Der Raumzustand
+Handendpunkt für den Spielführer zugänglich. NPCs lassen sich nur bei Scrabble
+und nur im Warteraum oder nach Spielende verwalten. NPCs können nicht Spielführer werden. Der Raumzustand
 enthält den virtuellen Zuschauer `system-beq` mit
 `displayName: "beq"`, `isSystem: true` und einem Profil mit lokalem
 Avatar (`avatar.type: "system"`). Er hat keine

@@ -37,6 +37,7 @@ public sealed partial class GameFunctions
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(30);
     private const int MaxRoomsClosedPerRequest = 5;
+    private const int MaxRoomsCleanedPerRequest = 1;
     private const string ApiVersion = "1.0";
     private const string BackendVersion = "2026.12.15-dev";
     private const int MaxDisplayNameLength = 20;
@@ -100,11 +101,13 @@ public sealed partial class GameFunctions
         return response.HasValue ? response.Value : null;
     }
 
-    private async Task<TableEntity> BumpRoom(string code)
+    private async Task<TableEntity> BumpRoom(string code, string? leaderIfNone = null)
     {
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+            if (leaderIfNone is not null && string.IsNullOrEmpty(Text(room, "OwnerParticipantId")))
+                room["OwnerParticipantId"] = leaderIfNone;
             room["Version"] = Version(room) + 1;
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try
@@ -124,6 +127,10 @@ public sealed partial class GameFunctions
         participant["LastSeen"] = DateTimeOffset.UtcNow;
         await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
     }
+
+    private static bool IsOnline(TableEntity participant)
+        => IsNpc(participant)
+            || DateTimeOffset.UtcNow - (participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow;
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 

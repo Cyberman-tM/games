@@ -23,8 +23,16 @@ public sealed partial class GameFunctions
         var list = new List<RoomListItemDto>();
         var requestedName = QueryValue(req.Url, "name");
         var closedRooms = 0;
+        var cleanedRooms = 0;
         await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
         {
+            if (Lifecycle(room) == "expired"
+                && room.GetBoolean("ContentDeleted") != true
+                && cleanedRooms < MaxRoomsCleanedPerRequest)
+            {
+                await DeleteRoomContent(room);
+                cleanedRooms++;
+            }
             if (Lifecycle(room) != "open") continue;
             var roomName = Text(room, "RoomName") ?? $"Raum {room.RowKey}";
             if (requestedName is not null
@@ -117,7 +125,8 @@ public sealed partial class GameFunctions
             var playerId = participant.RowKey;
             var displayName = Text(participant, "DisplayName") ?? "";
             var status = GameStatus(room);
-            if (participant.GetBoolean("WasPlayer") == true && (status == "active" ||
+            var wasPlayer = participant.GetBoolean("WasPlayer") == true;
+            if (wasPlayer && (status == "active" ||
                 (status == "ended" && (Text(participant, "LeftGameId") == Text(room, "GameId") ||
                     ReadFinalStandings(room)?.Any(player => player.ParticipantId == playerId ||
                         (player.ParticipantId is null && player.DisplayName == displayName)) == true))))
@@ -130,19 +139,17 @@ public sealed partial class GameFunctions
             var wasLeader = Text(room, "OwnerParticipantId") == playerId;
             var wasTurn = Text(room, "CurrentTurnParticipantId") == playerId;
             var players = new List<TableEntity>();
-            if (wasLeader || wasTurn)
+            var closeRoom = true;
+            await foreach (var remaining in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
             {
-                await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
-                    && x.GetString("Role") == "player"))
-                    players.Add(player);
-                players = players
-                    .OrderBy(player => player.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue)
-                    .ToList();
+                var role = Text(remaining, "Role");
+                if (remaining.RowKey == playerId || role is not ("player" or "spectator")) continue;
+                if (role == "player") players.Add(remaining);
+                if (!IsNpc(remaining) && IsOnline(remaining)) closeRoom = false;
             }
-            if (wasLeader)
-                room["OwnerParticipantId"] = players.FirstOrDefault(player =>
-                    !IsNpc(player)
-                        && DateTimeOffset.UtcNow - (player.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow)?.RowKey ?? "";
+            if (wasLeader) room["OwnerParticipantId"] = NextLeader(room, playerId, players.Append(participant))?.RowKey ?? "";
+            // Without a human player nobody could continue the game.
+            var noPlayersLeft = wasPlayer && status == "active" && players.All(IsNpc);
 
             (string Type, JsonElement Data)? gameEnd = null;
             if (RoomGameKey(room) == "dice")
@@ -157,7 +164,8 @@ public sealed partial class GameFunctions
                         room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
                         if (DiceExhausted(usedDice)) gameEnd = EndDiceGame(room);
                     }
-                    if (wasTurn && gameEnd is null) AdvanceDiceTurn(room, playerId, players);
+                    if (gameEnd is null && noPlayersLeft) gameEnd = EndDiceGame(room, "no_players");
+                    else if (gameEnd is null && wasTurn) AdvanceDiceTurn(room, playerId, players);
                 }
             }
             else
@@ -165,35 +173,24 @@ public sealed partial class GameFunctions
                 var hands = ReadScrabbleHands(room);
                 if (hands?.Remove(playerId) == true)
                     room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
-                if (status == "active" && participant.GetBoolean("WasPlayer") == true)
-                    room.Remove("ScrabblePassedIdsJson");
-                if (wasTurn && status == "active")
+                if (status == "active" && wasPlayer) room.Remove("ScrabblePassedIdsJson");
+                if (noPlayersLeft) gameEnd = EndScrabbleGame(room, "no_players");
+                else if (wasTurn && status == "active")
                 {
                     var order = PlayersInTurnOrder(room, players.Append(participant));
                     var index = order.FindIndex(player => player.RowKey == playerId);
-                    var next = players.Count == 0 ? null : order[(index + 1) % order.Count];
                     gameEnd = AdvanceScrabbleTurn(
                         room,
-                        next?.RowKey ?? "",
-                        next is not null && index == order.Count - 1);
+                        order[(index + 1) % order.Count].RowKey,
+                        index == order.Count - 1);
                 }
             }
 
-            var hasOnlineHuman = false;
-            await foreach (var remaining in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+            if (closeRoom)
             {
-                if (remaining.RowKey == playerId
-                    || IsNpc(remaining)
-                    || Text(remaining, "Role") is not ("player" or "spectator"))
-                    continue;
-                if (DateTimeOffset.UtcNow - (remaining.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow)
-                {
-                    hasOnlineHuman = true;
-                    break;
-                }
+                gameEnd = null;
+                MarkRoomExpired(room);
             }
-            var closeRoom = !hasOnlineHuman;
-            if (closeRoom) MarkRoomExpired(room);
 
             if (gameEnd is { } end)
             {
@@ -224,10 +221,19 @@ public sealed partial class GameFunctions
                 try { await participants.DeleteEntityAsync(participant.PartitionKey, playerId, ETag.All); }
                 catch (RequestFailedException ex) when (ex.Status == 404) { }
             }
-            await PublishSignal(code, Version(room));
+            if (!closeRoom) await PublishSignal(code, Version(room));
             return await Json(req, HttpStatusCode.OK, new { ok = true });
         }
         return Error(req, HttpStatusCode.Conflict, "leave_pending");
+    }
+
+    // The next human in turn order. Players who are online come first.
+    private static TableEntity? NextLeader(TableEntity room, string leaderId, IEnumerable<TableEntity> players)
+    {
+        var order = PlayersInTurnOrder(room, players);
+        var index = order.FindIndex(player => player.RowKey == leaderId);
+        var candidates = order.Skip(index + 1).Concat(order.Take(index)).Where(player => !IsNpc(player)).ToList();
+        return candidates.Find(IsOnline) ?? candidates.FirstOrDefault();
     }
 
     private static void MarkRoomExpired(TableEntity room)
@@ -266,10 +272,35 @@ public sealed partial class GameFunctions
             // The ETag check keeps the room open if someone joined in the meantime.
             await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace);
             await RemoveAllParticipants(room.RowKey);
-            await PublishSignal(room.RowKey, Version(room));
             return true;
         }
         catch (RequestFailedException) { return false; } // Cleanup must not break the room list.
+    }
+
+    // Deletes history, chat and names of a closed room. The remaining row only marks the room code as expired.
+    private async Task DeleteRoomContent(TableEntity room)
+    {
+        if (signals is null || comments is null || history is null) return;
+        var code = room.RowKey;
+        try
+        {
+            await RemoveAllParticipants(code);
+            foreach (var container in new[] { history, comments })
+                await foreach (var blob in container.GetBlobsAsync(prefix: $"{code}/"))
+                    await container.DeleteBlobIfExistsAsync(blob.Name);
+            await signals.DeleteBlobIfExistsAsync($"{code}.json");
+            await rooms.UpdateEntityAsync(
+                new TableEntity("room", code)
+                {
+                    ["RoomLifecycle"] = "expired",
+                    ["GameStatus"] = "ended",
+                    ["Version"] = Version(room) + 1,
+                    ["ContentDeleted"] = true
+                },
+                room.ETag,
+                TableUpdateMode.Replace);
+        }
+        catch (RequestFailedException) { } // The next request for the room list tries again.
     }
 
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
@@ -337,7 +368,7 @@ public sealed partial class GameFunctions
         if (role == "player" && (await Counts(code)).players >= PlayerSlots(room))
             return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var sessionToken = await AddParticipant(code, participantId, profile, role);
-        room = await BumpRoom(code);
+        room = await BumpRoom(code, leaderIfNone: role == "player" ? participantId : null);
         await PublishSignal(code, Version(room));
         return await Json(
             req,
@@ -376,22 +407,6 @@ public sealed partial class GameFunctions
             catch (RequestFailedException ex) when (ex.Status == 412) { }
         }
         throw new RequestFailedException(409, "Room leader conflict.");
-    }
-
-    private async Task<string?> NextLeader(string code)
-    {
-        var candidates = new List<TableEntity>();
-        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
-        {
-            if (Text(participant, "Role") == "player"
-                && !IsNpc(participant)
-                && DateTimeOffset.UtcNow - (participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow)
-                candidates.Add(participant);
-        }
-        return candidates
-            .OrderBy(p => p.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue)
-            .Select(p => p.RowKey)
-            .FirstOrDefault();
     }
 
     private async Task<(int players, int spectators, bool humanOnline, DateTimeOffset lastHumanSeen)> Counts(string code)

@@ -32,7 +32,28 @@ const EXPERT_SUFFIX_GROUPS = [
   ['Daq', "mo'", 'vaD', "vo'", "'e'"]
 ];
 
-export function createWordNpc({words, nounStems = [], verbStems = [], random = Math.random}) {
+// 0 aims at the fewest placed tiles, 1 at the most.
+const REACH = {easy: 0.25, medium: 0.6, strong: 1};
+// Moves offered for the server check. Usually the first one is accepted.
+const MAX_ATTEMPTS = 20;
+
+// Moves have to be sorted by placed tiles, longest first, as findMoves returns them.
+export function selectMoves(moves, {difficulty = 'easy', preferences = null, random = Math.random} = {}) {
+  const preferredParts = preferences?.preferredPartsOfSpeech ?? [];
+  const preferred = moves.filter(move => preferredParts.includes(move.partOfSpeech));
+  const pool = preferred.length ? preferred : moves;
+  if (!pool.length) return [];
+  const longest = pool[0].tiles.length;
+  const shortest = pool.at(-1).tiles.length;
+  const target = shortest + Math.round((longest - shortest) * (REACH[difficulty] ?? REACH.easy));
+  return pool
+    .map(move => ({move, distance: Math.abs(move.tiles.length - target), order: random()}))
+    .sort((a, b) => a.distance - b.distance || a.order - b.order)
+    .slice(0, MAX_ATTEMPTS)
+    .map(entry => entry.move);
+}
+
+export function createWordNpc({words, nounStems = [], verbStems = []}) {
   if (!Array.isArray(words)) throw new TypeError('words must be an array');
   const lexicon = [...new Set(words.filter(word => typeof word === 'string').map(word => word.trim()).filter(Boolean))];
   const nouns = [...new Set(nounStems
@@ -44,16 +65,10 @@ export function createWordNpc({words, nounStems = [], verbStems = [], random = M
     .map(word => word.trim())
     .filter(Boolean))];
   const stems = [...new Set([...nouns, ...verbs])];
+  const knownWords = new Set(lexicon);
+  const nounSet = new Set(nouns);
+  const verbSet = new Set(verbs);
   return {
-    chooseMove({boardTiles = [], hand = [], difficulty = 'easy'} = {}) {
-      const moves = this.findMoves({boardTiles, hand, difficulty});
-      if (!moves.length) return null;
-      const poolSize = difficulty === 'strong'
-        ? Math.min(20, moves.length)
-        : difficulty === 'medium' ? Math.min(60, moves.length) : moves.length;
-      const choice = difficulty === 'strong' ? moves[0] : moves[Math.floor(random() * poolSize)];
-      return {type: 'end_turn', payload: {tiles: choice.tiles}};
-    },
     findMoves({boardTiles = [], hand = [], difficulty = 'easy', preferences = {}} = {}) {
       const board = new Map(boardTiles.map(tile => [key(tile.row, tile.column), tile]));
       const moves = [];
@@ -63,15 +78,16 @@ export function createWordNpc({words, nounStems = [], verbStems = [], random = M
       const candidates = new Map(sourceWords.map(word =>
         [
           word,
-          {word, derived: false, partOfSpeech: nouns.includes(word) ? 'noun' : verbs.includes(word) ? 'verb' : null}
+          {word, derived: false, partOfSpeech: nounSet.has(word) ? 'noun' : verbSet.has(word) ? 'verb' : null}
         ]));
       const suffixes = !preferences.allowNounSuffixes || difficulty === 'easy' ? [] : difficulty === 'medium'
         ? GENERAL_NOUN_SUFFIXES.map(suffix => [suffix])
         : expertSuffixCombinations();
-      const handCounts = tileCounts(hand);
+      const handCounts = countBy(hand, tile => tile.consonant);
+      const boardCounts = countBy(boardTiles, tile => tile.face);
       const usableSuffixes = suffixes
         .map(combination => ({text: combination.join('')}))
-        .filter(suffix => suffixFitsHand(suffix.text, handCounts));
+        .filter(suffix => lettersAvailable(tokenize(suffix.text), handCounts, hand.length));
       for (const stem of nouns) {
         if (!tokenize(stem)) continue;
         for (const suffix of usableSuffixes) {
@@ -82,15 +98,15 @@ export function createWordNpc({words, nounStems = [], verbStems = [], random = M
       for (const candidate of candidates.values()) {
         const {word} = candidate;
         const faces = tokenize(word);
-        if (!faces || faces.length < 2) continue;
+        if (!faces || faces.length < 2 || !lettersAvailable(faces, handCounts, hand.length, boardCounts)) continue;
         for (const [dr, dc] of DIRECTIONS) {
           for (let row = 0; row <= 11; row++) for (let column = 1; column <= 21; column++) {
             const tiles = placeWord(faces, row, column, dr, dc, board, hand);
-            if (tiles) moves.push({...candidate, tiles});
+            if (tiles && crossWordsKnown(tiles, dr, dc, board, knownWords)) moves.push({...candidate, tiles});
           }
         }
       }
-      moves.sort((a, b) => b.tiles.length - a.tiles.length || a.word.localeCompare(b.word));
+      moves.sort((a, b) => b.tiles.length - a.tiles.length);
       return moves;
     }
   };
@@ -108,19 +124,20 @@ function expertSuffixCombinations() {
   return combinations;
 }
 
-function tileCounts(hand) {
+function countBy(items, letter) {
   const counts = new Map();
-  for (const tile of hand) counts.set(tile.consonant, (counts.get(tile.consonant) ?? 0) + 1);
+  for (const item of items) counts.set(letter(item), (counts.get(letter(item)) ?? 0) + 1);
   return counts;
 }
 
-function suffixFitsHand(suffix, handCounts) {
-  const required = new Map();
-  for (const face of tokenize(suffix) ?? []) {
-    const tile = VOWELS.has(face) ? 'n' : face;
-    required.set(tile, (required.get(tile) ?? 0) + 1);
+// Quick check before trying all positions. Every tile can show a vowel, a consonant needs its own tile.
+function lettersAvailable(faces, handCounts, handSize, boardCounts = new Map()) {
+  for (const [face, count] of countBy(faces, value => value)) {
+    if (VOWELS.has(face)) continue;
+    if (count > (handCounts.get(face) ?? 0) + (boardCounts.get(face) ?? 0)) return false;
   }
-  return [...required].every(([tile, count]) => (handCounts.get(tile) ?? 0) >= count);
+  const boardSize = [...boardCounts.values()].reduce((sum, count) => sum + count, 0);
+  return faces.length <= handSize + boardSize;
 }
 
 function tokenize(word) {
@@ -139,10 +156,11 @@ function tokenize(word) {
   }
   return faces;
 }
+
 function placeWord(faces, row, column, dr, dc, board, hand) {
   if (board.has(key(row - dr, column - dc)) || board.has(key(row + dr * faces.length, column + dc * faces.length)))
     return null;
-  const used = new Set(), tiles = [];
+  const placed = [];
   let attached = board.size === 0;
   for (let index = 0; index < faces.length; index++) {
     const position = {row: row + dr * index, column: column + dc * index};
@@ -156,20 +174,45 @@ function placeWord(faces, row, column, dr, dc, board, hand) {
     attached ||= board.has(key(position.row - dr, position.column - dc))
       || board.has(key(position.row + dr, position.column + dc)) ||
       board.has(key(position.row + dc, position.column - dr)) || board.has(key(position.row - dc, position.column + dr));
-    const tile = hand.find(item =>
-      !used.has(item.id) && (faces[index] === item.consonant || (VOWELS.has(faces[index]) && item.consonant === 'n')));
-    if (!tile) return null;
-    used.add(tile.id);
-    tiles.push({
-      id: tile.id,
-      row: position.row,
-      column: position.column,
-      consonant: tile.consonant,
-      face: faces[index]
-    });
+    placed.push({...position, face: faces[index]});
   }
-  return attached && tiles.length ? tiles : null;
+  return attached && placed.length ? takeTiles(placed, hand) : null;
 }
+
+// The placed tiles can also form words across the main word.
+function crossWordsKnown(tiles, dr, dc, board, knownWords) {
+  return tiles.every(({row, column, face}) => {
+    let word = face;
+    for (let step = 1; board.has(key(row - dc * step, column - dr * step)); step++)
+      word = board.get(key(row - dc * step, column - dr * step)).face + word;
+    for (let step = 1; board.has(key(row + dc * step, column + dr * step)); step++)
+      word += board.get(key(row + dc * step, column + dr * step)).face;
+    return word === face || knownWords.has(word);
+  });
+}
+
+// Consonants first. Any remaining tile can show a vowel, the least valuable one is used.
+function takeTiles(placed, hand) {
+  const rest = [...hand].sort((a, b) => (a.points ?? 0) - (b.points ?? 0));
+  const chosen = new Map();
+  for (const wantsVowel of [false, true]) {
+    for (const position of placed) {
+      if (VOWELS.has(position.face) !== wantsVowel) continue;
+      const index = wantsVowel ? 0 : rest.findIndex(tile => tile.consonant === position.face);
+      const [tile] = index < 0 ? [] : rest.splice(index, 1);
+      if (!tile) return null;
+      chosen.set(position, tile);
+    }
+  }
+  return placed.map(position => ({
+    id: chosen.get(position).id,
+    row: position.row,
+    column: position.column,
+    consonant: chosen.get(position).consonant,
+    face: position.face
+  }));
+}
+
 function playable({row, column}) {
   return row >= 0
     && row <= 11

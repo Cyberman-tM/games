@@ -14,7 +14,11 @@
 - Die Wiederherstellung nach Teilausfällen in Azure ist zurückgestellt.
   Raumzustand und Historie werden getrennt gespeichert. Ältere Partien
   von normalem Scrabble können Hände in Teilnehmerzeilen führen.
-- Verlassene Räume werden beim Abruf der Raumliste aufgelöst. Raumzeilen,
-  Historie, Kommentare und Signale aufgelöster Räume werden noch nicht gelöscht.
+- Auflösen verlassener Räume, Löschen ihrer Inhalte und Übergabe der
+  Spielführung sind noch nicht gegen Azure getestet.
+- Von aufgelösten Räumen bleibt eine leere Zeile zurück, die nur den
+  Raumcode als abgelaufen kennzeichnet.
+- Scrabble Dice startet nicht, wenn mehr als sechs Spieler im Raum geführt
+  werden. Dabei zählen auch Spieler, die offline sind.
 - Rate-Limits und Missbrauchsschutz fehlen.
 - Die Länderflaggen der Profile werden weiterhin von FlagCDN geladen. Die Sprachflaggen werden lokal ausgeliefert.

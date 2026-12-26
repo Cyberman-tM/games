@@ -187,6 +187,8 @@ function historyLabel(item) {
       return uiText('Partie beendet: Alle haben gepasst', 'Game ended: everyone passed');
     if (data.reason === 'dice_exhausted')
       return uiText('Partie beendet: Alle Würfel aufgebraucht', 'Game ended: all dice used');
+    if (data.reason === 'no_players')
+      return uiText('Partie beendet: Keine Spieler mehr im Raum', 'Game ended: no players left in the room');
     if (data.reason === 'manual') return uiText('Partie manuell beendet', 'Game ended manually');
     return uiText('Partie beendet', 'Game ended');
   }

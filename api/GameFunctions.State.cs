@@ -22,6 +22,7 @@ public sealed partial class GameFunctions
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         room = await ExpireTurnIfNeeded(code, room);
         await Touch(participant);
+        room = await ReplaceOfflineLeader(code, room, participant);
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
@@ -36,6 +37,7 @@ public sealed partial class GameFunctions
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         room = await ExpireTurnIfNeeded(code, room);
         await Touch(participant);
+        room = await ReplaceOfflineLeader(code, room, participant);
         return await Json(
             req,
             HttpStatusCode.OK,
@@ -49,6 +51,39 @@ public sealed partial class GameFunctions
                 BackendVersion,
                 room.GetInt64("CommentSequence") ?? 0,
                 room.GetInt64("HistorySequence") ?? 0));
+    }
+
+    // An offline leader loses the role as if they had left. It stays with them while no other human player is online.
+    private async Task<TableEntity> ReplaceOfflineLeader(string code, TableEntity room, TableEntity caller)
+    {
+        var leaderId = Text(room, "OwnerParticipantId") ?? "";
+        if (leaderId == caller.RowKey || Lifecycle(room) != "open") return room;
+        var key = code.ToUpperInvariant();
+        if (leaderId.Length > 0)
+        {
+            var leader = await participants.GetEntityIfExistsAsync<TableEntity>(key, leaderId);
+            if (leader.HasValue && IsOnline(leader.Value!)) return room;
+        }
+        var players = new List<TableEntity>();
+        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == key
+            && x.GetString("Role") == "player"))
+            players.Add(player);
+        if (NextLeader(room, leaderId, players) is not { } next || !IsOnline(next)) return room;
+
+        var current = (await rooms.GetEntityAsync<TableEntity>("room", key)).Value;
+        if ((Text(current, "OwnerParticipantId") ?? "") != leaderId || Lifecycle(current) != "open") return current;
+        current["OwnerParticipantId"] = next.RowKey;
+        current["Version"] = Version(current) + 1;
+        try
+        {
+            await rooms.UpdateEntityAsync(current, current.ETag, TableUpdateMode.Replace);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 412)
+        {
+            return room; // The next heartbeat tries again.
+        }
+        await PublishSignal(code, Version(current));
+        return (await rooms.GetEntityAsync<TableEntity>("room", key)).Value;
     }
 
     private async Task PublishSignal(string code, long version)

@@ -1,7 +1,7 @@
 # Klingonisches Scrabble
 
-Diese Regeln gelten für normales Scrabble. Geplante Regeln und offene
-Entscheidungen stehen in eigenen Abschnitten. Das
+Diese Regeln gelten für normales Scrabble. Offene Entscheidungen stehen in
+einem eigenen Abschnitt. Das
 [Regelcode-Format](rule-code-format.md) beschreibt die Einstellungsmöglichkeiten.
 
 ## Partie und Zugfolge
@@ -134,7 +134,7 @@ jedem Profil das vollständige Wort `cha`. Im Standardprofil bringt
 der Zug null Punkte. Zählt der gewählte Punkteumfang das liegende
 `ch` mit, bringt der Zug drei Punkte.
 
-## Beschlossene oder vorbereitete Spielenden
+## Spielenden
 
 Der Spielführer kann die Partie manuell beenden. Legt ein Spieler seine
 letzten Handsteine, endet die Partie automatisch, wenn seine Hand nach dem
@@ -159,7 +159,8 @@ aktivem Punkteziel stehen in der Spielerliste Gesamtpunkte und Ziel
 nebeneinander. Die Punkte des letzten Wortzugs stehen in den Spielerdetails.
 
 Mit Bit `28` endet die Partie außerdem, wenn alle Spieler der Zugfolge
-nacheinander passen.
+nacheinander passen. Sie endet auch, wenn kein menschlicher Spieler mehr
+im Raum ist.
 
 Bei Partieende gewinnt die höchste Gesamtpunktzahl. Punktgleiche Spieler
 teilen sich den Rang. Der Server speichert den Grund für das Ende und
@@ -171,7 +172,7 @@ Regeln gelten für beide Spieltypen. [Ergebnis und neue Partie](game-rules.md#er
 
 - Minuspunkte für Reststeine.
 - Definition und Wirkung der Multiplikatorsätze.
-- Umgang mit getrennten oder ausgeschiedenen Spielern während der Partie.
+- Umgang mit länger getrennten Spielern während der Partie.
 - Wörterbuchprofile, Wörterbuchversion je Partie und Zulassung weiterer
   abgeleiteter Wortformen.
 - Joker, Bonus für eine geleerte Hand und zusätzliche Wertungssonderfälle.

@@ -16,12 +16,15 @@
       <h2>Was wird gespeichert?</h2>
       <p>Für einen Raum werden Anzeigename, Rolle, optionale Profildaten und die letzte Aktivität benötigt. Diese Daten
         gelten nur für den jeweiligen Raum.</p>
-      <p>Der Spielzustand und spätere Spielhistorien werden serverseitig gespeichert, damit mehrere Browser denselben
-        Raum sehen.</p>
+      <p>Spielzustand, Spielverlauf und Chat werden auf dem Server gespeichert, damit alle im Raum dasselbe sehen.</p>
+      <p>Ein Raum wird aufgelöst, wenn der letzte Mensch ihn verlässt oder 30 Minuten lang niemand online war.
+        Namen, Profile, Spielverlauf und Chat werden danach automatisch gelöscht. Den Spielverlauf kannst du vorher im
+        Raum herunterladen.</p>
       <h2>Was bleibt im Browser?</h2>
       <p>Mit „Profildaten in diesem Browser merken“ speicherst du dein Profil lokal. Wenn du einen Managed Avatar
         erfolgreich über einen privaten Link importierst, speichert der Browser das übernommene Profil sofort und
-        aktiviert diese Option. Die dekorative pIqaD-Einstellung wird lokal gemerkt.</p>
+        aktiviert diese Option. Die dekorative pIqaD-Einstellung, die
+        UI-Sprache und die Wortliste für NPCs werden ebenfalls lokal gespeichert.</p>
       <p>Session-Tokens werden nicht dauerhaft im Browser gespeichert. Beim Neuladen der Seite kann daher ein erneuter
         Beitritt nötig sein.</p>
       <h2>Gravatar</h2>
@@ -29,6 +32,10 @@
         Anwendung speichert und überträgt nicht die E-Mail-Adresse, sondern nur diese Bild-ID.</p>
       <p>Die Vorschau und die Teilnehmerliste laden das Avatarbild direkt von Gravatar. Dadurch erhält Gravatar
         technische Zugriffsdaten wie bei einem normalen Bildabruf. Gravatar ist keine Identitätsprüfung.</p>
+      <h2>Flaggen und pIqaD-Schrift</h2>
+      <p>Hat jemand im Raum ein Land angegeben, lädt der Browser die Flagge von flagcdn.com. Die pIqaD-Schrift lädt er
+        von klingonska.org, sobald Text in dieser Schrift angezeigt wird. Die Anbieter erhalten dabei technische Zugriffsdaten wie bei jedem
+        normalen Abruf.</p>
       <h2>Was wird nicht gespeichert?</h2>
       <p>Es werden keine Benutzerkonten, Passwörter oder Discord-Zugangsdaten angelegt. Ein Discord-Link ist nur ein
         freiwilliges Profilfeld und keine Identitätsprüfung.</p>
@@ -53,16 +60,19 @@
           'What is stored?',
           'What remains in the browser?',
           'Gravatar',
+          'Flags and pIqaD font',
           'What is not stored?'
         ][index]);
       const paragraphs = [...document.querySelectorAll('.card>p')];
       const texts = [
         'A display name, role, optional profile data, and the last activity are required for a room. This data applies only to that room.',
-        'The game state and subsequent game histories are stored on the server so that multiple browsers can see the same room.',
-        'Use “Remember profile data in this browser” to save your profile locally. When you successfully import a managed avatar through a private link, the browser saves the imported profile immediately and enables this option. The decorative pIqaD setting is remembered locally.',
+        'The game state, game history, and chat are stored on the server so that everyone in the room sees the same.',
+        'A room is closed when the last person leaves it or when nobody has been online for 30 minutes. Names, profiles, game history, and chat are then deleted automatically. You can download the game history in the room before that.',
+        'Use “Remember profile data in this browser” to save your profile locally. When you successfully import a managed avatar through a private link, the browser saves the imported profile immediately and enables this option. The decorative pIqaD setting, the UI language, and the word list for NPCs are also stored locally.',
         'Session tokens are not stored permanently in the browser. Reloading the page may therefore require joining again.',
         'When you use Gravatar, the email address is converted to a SHA-256 image ID only in the browser. Our application does not store or transmit the email address, only this image ID.',
         'The preview and the participant list load the avatar image directly from Gravatar. Gravatar therefore receives technical access data as with a normal image request. Gravatar is not an identity check.',
+        'If anyone in the room has entered a country, the browser loads its flag from flagcdn.com. It loads the pIqaD font from klingonska.org as soon as text is shown in that font. These providers receive technical access data as with any normal request.',
         'No user accounts, passwords, or Discord credentials are created. A Discord link is an optional profile field and is not an identity check.',
         'The application does not use a permanent IP assignment to a player for game operation.'
       ];

@@ -121,6 +121,10 @@ const errorTexts = {
     de: 'Du bist noch nicht an der Reihe.',
     en: 'It is not your turn yet.'
   },
+  npc_already_added: {
+    de: 'Dieser NPC ist bereits im Raum.',
+    en: 'This NPC is already in the room.'
+  },
   npc_configuration_locked: {
     de: 'NPCs können nur vor dem Start oder nach Spielende geändert werden.',
     en: 'NPCs can only be changed before a game starts or after it ends.'

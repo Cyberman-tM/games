@@ -46,7 +46,7 @@ Die erzeugte `frontend/changelog.json` wird beim Commit ignoriert.
 
 ## Azure Functions
 
-Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für Azure werden `AzureWebJobsStorage`, `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated` und `AllowedOrigins` benötigt. Secrets gehören ausschließlich in Azure Application Settings oder lokale, nicht versionierte Einstellungen.
+Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für Azure werden `AzureWebJobsStorage` und `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated` benötigt. Secrets gehören ausschließlich in Azure Application Settings oder lokale, nicht versionierte Einstellungen.
 
 Für den Spielbetrieb benötigt Azure zusätzlich `SignalStorageConnection`.
 Darüber sind Signale, Kommentare und die für das Brett benötigte
@@ -59,7 +59,7 @@ Partiehistorie verfügbar.
 - [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
 - [BACKEND_CONTRACT.md](BACKEND_CONTRACT.md) – aktueller REST-Vertrag
 - [Spielregeln](docs/game-rules.md) – Übersicht beider Spieltypen
-- [Scrabble-Regeln](docs/scrabble-rules.md) – Spielablauf, Wertung und geplante Regeln
+- [Scrabble-Regeln](docs/scrabble-rules.md) – Spielablauf, Wertung und offene Entscheidungen
 - [Scrabble Dice](docs/scrabble-dice.md) – Würfelsatz, Zugprüfung und Rundenwechsel
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten

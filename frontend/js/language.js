@@ -84,8 +84,7 @@ function applyGeneratedLanguage() {
   const text = (element, de, english) => {if (element) element.textContent = uiText(de, english);};
   text($('checkTurn'), 'Zug prüfen', 'Check move');
   text($('endTurn'), 'Zug beenden', 'End turn');
-  if (session?.state?.gameKey === 'dice') text($('startRound'), 'Partie starten', 'Start game');
-  else text($('startRound'), 'Runde starten', 'Start round');
+  text($('startRound'), 'Partie starten', 'Start game');
   text($('endGame'), 'Partie beenden', 'End game');
   text($('leaderActions')?.querySelector('h2'), 'Spielführung', 'Game management');
   text($('addNpc'), 'NPC hinzufügen', 'Add NPC');
