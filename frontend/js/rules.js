@@ -207,7 +207,7 @@ function shownRuleFields() {
 }
 
 function isRoomGame(decoded) {
-  return decoded?.gameId === (session?.state?.gameKey === 'dice' ? 1 : 0);
+  return decoded?.gameId === gameOf(session?.state).id;
 }
 
 function updateCustomRuleFields() {
@@ -372,11 +372,14 @@ function ensureRulesPanel() {
   panel.className = 'rules-panel';
   panel.hidden = true;
   panel.setAttribute('aria-label', 'Regeln');
+  const gameChoices = Object.entries(gameCatalog)
+    .map(([key, {name}]) => `<option value="${key}">${name}</option>`)
+    .join('');
   panel.innerHTML = `
     <div class="rules-panel-header"><h2>Regeln</h2></div>
     <div class="rules-game-selection">
       <label id="gameSelectionLabel" for="gameSelection">Spieltyp</label>
-      <select id="gameSelection" disabled><option value="scrabble">Scrabble</option><option value="dice">Scrabble Dice</option></select>
+      <select id="gameSelection" disabled>${gameChoices}</select>
     </div>
     <div id="rulesContent"></div>
     <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
@@ -589,8 +592,7 @@ async function applyRulesCode() {
   clearRulesCodeError();
   rulesSaveRun = run;
   button.disabled = true;
-  updateStartRoundButton(current.state);
-  updateRematchButtons(current.state);
+  updateStartButtons(current.state);
   try {
     const state = await call(
       `/api/rooms/${current.roomCode}/rules`,
@@ -609,8 +611,7 @@ async function applyRulesCode() {
     if (rulesSaveRun === run) rulesSaveRun = null;
     if (run === sessionRun) {
       button.disabled = input.readOnly;
-      updateStartRoundButton(session?.state);
-      if (session) updateRematchButtons(session.state);
+      if (session) updateStartButtons(session.state);
     }
   }
 }

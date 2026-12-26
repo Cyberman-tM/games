@@ -1341,16 +1341,24 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
   margin: .2rem 0 .6rem;
   font-size: 1rem;
 }
-.npc-controls {
-  display: flex;
-  align-items: center;
+.leader-tools {
+  display: grid;
   gap: .4rem;
-  margin: .45rem 0;
+  max-width: 20rem;
+  margin-top: .4rem;
 }
-.npc-controls select {
-  flex: 1;
-  min-width: 0;
-  max-width: 9rem;
+.leader-tools[hidden] { display: none; }
+.leader-tools button { margin: 0; }
+.leader-tools-game { grid-template-columns: 1fr 1fr; }
+.leader-tools-game button {
+  padding-inline: .3rem;
+  font-size: .85rem;
+  white-space: nowrap;
+}
+.leader-tools-special {
+  margin-top: .7rem;
+  padding-top: .7rem;
+  border-top: 1px solid var(--line);
 }
 .current-turn-badge {
   display: inline-flex;

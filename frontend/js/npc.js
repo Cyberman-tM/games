@@ -115,7 +115,7 @@ function npcBoardTiles(state, playerId) {
 
 async function maybeRunNpcTurn(state, isLeader) {
   const npc = state.participants?.find(player => player.id === state.currentTurnParticipantId && player.isNpc);
-  if (!isLeader || !npc || state.gameKey !== 'scrabble' || state.gameStatus !== 'active') return;
+  if (!isLeader || !npc || !gameOf(state).supportsNpcs || state.gameStatus !== 'active') return;
   const lastSequence = state.history?.at(-1)?.sequence ?? 0;
   const turnKey = `${state.gameId}:${npc.id}:${lastSequence}`;
   if (npcTurnInFlight === turnKey || npcTurnHandled === turnKey) return;
@@ -178,7 +178,7 @@ async function playNpcTurn(npc, run, giveUp) {
 async function addNpc() {
   const current = session;
   const run = sessionRun;
-  if (!current || !canConfigureGame(current.state) || current.state.gameKey !== 'scrabble') return;
+  if (!current || !canConfigureGame(current.state) || !gameOf(current.state).supportsNpcs) return;
   try {
     const catalog = await call('/api/npc-catalog', {}, current);
     const existing = new Set(current.state.participants

@@ -125,17 +125,17 @@ function renderGameResults(state) {
   reopen.hidden = !panel.hidden;
 }
 
-function updateRematchButtons(state) {
-  const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
-  const available = state.gameStatus === 'ended' && isLeader;
-  const pending = rematchRequest?.run === sessionRun && rematchRequest.gameId === state.gameId;
-  for (const id of ['startRematch', 'startLeaderRematch']) {
-    const button = $(id);
-    if (!button) continue;
-    button.textContent = uiText('Neue Partie starten', 'Start new game');
-    button.hidden = !available;
-    button.disabled = !available || pending || rulesSaveRun === sessionRun;
-  }
+function rematchPending(state) {
+  return rematchRequest?.run === sessionRun && rematchRequest.gameId === state.gameId;
+}
+
+function updateRematchButton(state) {
+  const button = $('startRematch');
+  if (!button) return;
+  const available = state.gameStatus === 'ended' && canConfigureGame(state);
+  button.textContent = uiText('Neue Partie starten', 'Start new game');
+  button.hidden = !available;
+  button.disabled = !available || startPending(state);
 }
 
 async function startRematch() {
@@ -146,7 +146,7 @@ async function startRematch() {
   const {gameId} = current.state;
   if (rematchRequest?.run === run && rematchRequest.gameId === gameId) return;
   const request = rematchRequest = {run, gameId};
-  updateRematchButtons(current.state);
+  updateStartButtons(current.state);
   if ($('rematchError')) $('rematchError').textContent = '';
   setError('', true);
   try {
@@ -165,6 +165,6 @@ async function startRematch() {
     else setError(errorText(error), true);
   } finally {
     if (rematchRequest === request) rematchRequest = null;
-    if (run === sessionRun && session) updateRematchButtons(session.state);
+    if (run === sessionRun && session) updateStartButtons(session.state);
   }
 }

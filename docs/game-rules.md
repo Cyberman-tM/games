@@ -17,6 +17,19 @@ kann Regeln und Spieltyp vor dem Start und nach Partieende ändern. Mit dem Star
 stehen sie für die Partie fest. Ein Wechsel des Spieltyps lädt dessen
 Standardregeln und leert das Brett. Teilnehmer und Chat bleiben.
 
+## Spielführung
+
+Die Werkzeuge des Spielführers sind für alle Spiele dieselben. Was ein Spiel
+nicht kennt, ist ausgeblendet. Was gerade nicht möglich ist, ist ausgegraut.
+
+| Werkzeug | Scrabble | Dice | Möglich |
+| --- | --- | --- | --- |
+| Partie starten | ja | ja | vor dem Start und nach Partieende |
+| Partie beenden | ja | ja | während der Partie |
+| Spieler-Reihenfolge | ja | ja | vor dem Start und nach Partieende |
+| NPC hinzufügen | ja | noch nicht | vor dem Start und nach Partieende |
+| Starterstein setzen | ja | nein | vor dem Start und nach Partieende |
+
 ## Spieler-Reihenfolge
 
 Der erste Spieler der Reihenfolge eröffnet die Partie. Eine Runde umfasst einen
@@ -33,8 +46,8 @@ Nach Partieende gewinnt die höchste Punktzahl. Punktgleiche Spieler teilen sich
 den Rang. Das Ergebnisfenster lässt sich verschieben, schließen und über
 **Ergebnis anzeigen** wieder öffnen.
 
-Mit **Neue Partie starten** beginnt der Spielführer direkt die nächste Partie
-mit den zuletzt gespeicherten Regeln und Limits. Das Brett ist leer, die Punkte
+Mit **Neue Partie starten** im Ergebnisfenster oder **Partie starten** in der
+Spielführung beginnt der Spielführer direkt die nächste Partie mit den zuletzt gespeicherten Regeln und Limits. Das Brett ist leer, die Punkte
 beginnen bei null und alle erhalten neue Hände. Ein Starterwort gilt nur für
 eine Partie.
 

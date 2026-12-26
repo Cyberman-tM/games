@@ -36,30 +36,6 @@ function renderConnection() {
     $('connection').textContent = connected ? uiText('verbunden', 'connected') : uiText('Fehler', 'Error');
 }
 
-function ensureLeaderActions() {
-  if ($('leaderActions')) return;
-  const panel = document.querySelector('.room-players');
-  if (!panel) return;
-  const leaderActions = document.createElement('div');
-  leaderActions.id = 'leaderActions';
-  leaderActions.className = 'room-leader-actions';
-  leaderActions.hidden = true;
-  leaderActions.innerHTML = `<h2>${uiText('Spielführung', 'Game management')}</h2>`
-    + `<button id="startRound" type="button">${uiText('Partie starten', 'Start game')}</button>`
-    + `<button id="startLeaderRematch" type="button" hidden></button>`
-    + `<button id="editPlayerOrder" type="button"></button><div class="npc-controls">`
-    + `<button id="addNpc" type="button">${uiText('NPC auswählen…', 'Choose NPC…')}</button></div>`
-    + `<button id="setStarter" type="button">${uiText('Starterstein setzen', 'Set starter tile')}</button>`
-    + `<button id="endGame" type="button">${uiText('Partie beenden', 'End game')}</button>`;
-  panel.append(leaderActions);
-  $('startRound').addEventListener('click', startRound);
-  $('startLeaderRematch').addEventListener('click', startRematch);
-  $('editPlayerOrder').addEventListener('click', openPlayerOrder);
-  $('addNpc').addEventListener('click', addNpc);
-  $('setStarter').addEventListener('click', setStarter);
-  $('endGame').addEventListener('click', endGame);
-}
-
 function ensureRoomControls() {
   const stage = document.querySelector('.game-stage');
   if (stage && !$('turnInfo')) {
@@ -214,7 +190,7 @@ function moveLeaveButtonToHeader() {
 
 function show(state) {
   ensureRoomControls();
-  ensureLeaderActions();
+  ensureLeaderTools();
   ensureTurnActions();
   ensureRackControls();
   moveLeaveButtonToHeader();
@@ -223,7 +199,7 @@ function show(state) {
   const dice = state.gameKey === 'dice';
   const player = state.participants.find(participant => participant.id === session?.participantId);
   const gameHeader = document.querySelector('.game-room-header');
-  if (gameHeader) gameHeader.dataset.gameTitle = dice ? 'SCRABBLE DICE' : 'SCRABBLE';
+  if (gameHeader) gameHeader.dataset.gameTitle = gameOf(state).name.toUpperCase();
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('roomCodeDisplay').textContent = state.roomCode || '';
   $('rulesCodeDisplay').textContent = state.rulesCode || '';
@@ -258,21 +234,7 @@ function show(state) {
   updateRulesPanel(state);
   updateRulesToggleLabel();
   iconifyCopyButtons();
-  $('leaderActions').hidden = !isLeader;
-  $('editPlayerOrder').textContent = uiText('Spieler-Reihenfolge', 'Player order');
-  $('editPlayerOrder').disabled = !canConfigureGame(state);
   renderPlayerOrderDialog(state);
-  $('startRound').hidden = state.gameStatus === 'ended';
-  updateStartRoundButton(state);
-  const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
-  $('setStarter').hidden = dice;
-  $('setStarter').textContent = uiText(
-    (state.starter ? 'Starterstein ändern' : 'Starterstein setzen'),
-    (state.starter ? 'Change starter tile' : 'Set starter tile')
-  );
-  $('setStarter').disabled = !['waiting', 'ended'].includes(state.gameStatus)
-    || (state.gameStatus === 'waiting' && starterSet);
-  $('endGame').disabled = state.gameStatus !== 'active';
   updateTurnButton();
   requestAnimationFrame(syncFeedHeight);
   const players = roomPlayersInTurnOrder(state);
@@ -291,8 +253,6 @@ function show(state) {
   document
     .querySelectorAll('[data-remove-npc]')
     .forEach(button => button.addEventListener('click', () => removeNpc(button.dataset.removeNpc)));
-  $('addNpc').hidden = state.gameKey !== 'scrabble' || !['waiting', 'ended'].includes(state.gameStatus);
-  $('addNpc').disabled = state.participants.filter(item => item.role === 'player' && item.online).length >= 6;
   if (isLeader)
     ensureNpcWordCache()
       .then(() => maybeRunNpcTurn(state, isLeader))
@@ -305,7 +265,7 @@ function show(state) {
   markCurrentTurn(players, state);
   renderFeed(state);
   renderGameResults(state);
-  updateRematchButtons(state);
+  updateStartButtons(state);
   applyGeneratedLanguage();
 }
 
@@ -424,12 +384,6 @@ async function enter(path, role, roomName = '') {
   }
 }
 
-function updateStartRoundButton(state) {
-  $('startRound').disabled = state?.gameStatus !== 'waiting'
-    || startRoundRun === sessionRun
-    || rulesSaveRun === sessionRun;
-}
-
 async function startRound() {
   if (!session || $('startRound').disabled) return;
   const current = session;
@@ -438,23 +392,17 @@ async function startRound() {
     session.state.gameStatus === 'waiting' && canConfigureGame(session.state);
   if (!canStart()) return;
   startRoundRun = run;
-  updateStartRoundButton(current.state);
+  updateStartButtons(current.state);
   try {
     if (!await confirmRulesBeforeStart(current.state, canStart) || !canStart()) return;
     const state = await call(`/api/rooms/${current.roomCode}/start`, {method: 'POST'}, session);
     await applyRoomState(state, run);
     if (run === sessionRun) setError('', true);
   } catch (error) {
-    if (run !== sessionRun) return;
-    if (current.state.gameKey === 'dice' && error.message === 'game_not_ready') {
-      setError(uiText('Der Dice-Partiestart ist auf dem verbundenen Server noch nicht verfügbar.',
-        'Starting Scrabble Dice is not available on the connected server yet.'), true);
-      return;
-    }
     fail(error, run);
   } finally {
     if (startRoundRun === run) startRoundRun = null;
-    if (run === sessionRun) updateStartRoundButton(session?.state);
+    if (run === sessionRun && session) updateStartButtons(session.state);
   }
 }
 

@@ -37,7 +37,7 @@ public sealed partial class GameFunctions
             || isPublic.ValueKind != JsonValueKind.True)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var gameKey = RoomGameKey(room);
-        if (gameKey != "scrabble") return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
+        if (!RoomGame(room).SupportsNpcs) return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
         if (!npcProfile.TryGetProperty("abilities", out var abilities)
             || !abilities.TryGetProperty(gameKey, out var gameAbility)
             || gameAbility.GetString() is not ("easy" or "medium" or "strong"))
