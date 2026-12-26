@@ -45,10 +45,27 @@ Nur lesen, was die Aufgabe berührt.
 
 ## Einstieg in den Code
 
-`app.js` und `GameFunctions.cs` sind groß. Gezielt suchen
-statt ganz lesen.
+`GameFunctions.cs` ist groß. Gezielt suchen statt ganz lesen.
 
-- [Frontend](../frontend/app.js), Dice-Brett in
-  [scrabble-dice.js](../frontend/scrabble-dice.js)
+Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
+
+| Datei | Inhalt |
+| --- | --- |
+| [core.js](../frontend/js/core.js) | Einstellungen, Sitzung, Hilfsfunktionen, API-Aufrufe |
+| [error-texts.js](../frontend/js/error-texts.js) | Fehlertexte Deutsch/Englisch |
+| [language.js](../frontend/js/language.js) | Sprachumschaltung bestehender Elemente |
+| [rules.js](../frontend/js/rules.js) | Regelcode, Regelbereich, Spielauswahl |
+| [avatar.js](../frontend/js/avatar.js) | Avatare, Initialen, pIqaD |
+| [profile.js](../frontend/js/profile.js) | Spielerprofil |
+| [players.js](../frontend/js/players.js) | Spielerliste und Reihenfolge |
+| [scrabble.js](../frontend/js/scrabble.js) | Scrabble-Brett, Ablage, Züge (Absenden auch für Dice) |
+| [scrabble-dice.js](../frontend/js/scrabble-dice.js) | Dice-Brett |
+| [npc.js](../frontend/js/npc.js) | NPCs auswählen und ziehen lassen |
+| [feed.js](../frontend/js/feed.js) | Chat und Historie |
+| [results.js](../frontend/js/results.js) | Endstand und neue Partie |
+| [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
+| [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
+| [app.js](../frontend/js/app.js) | Start: verbindet die Bedienelemente, wird zuletzt geladen |
+
 - [Azure-API](../api/GameFunctions.cs), [Regelcode](../api/RuleCode.cs) und
   [Wortprüfung](../api/KlingonDictionary.cs)

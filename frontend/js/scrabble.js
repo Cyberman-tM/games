@@ -1,0 +1,628 @@
+// Scrabble board, tile rack and moves (submitting moves also covers Scrabble Dice).
+
+let turnRequest = null;
+const scrabbleBoardRowWidths = [9, 10.5, 10.5, 10.5, 10.5, 10.5, 9.5, 8.5, 8.5, 7.5, 7.5, 4.5];
+
+function renderScrabbleBoard() {
+  const board = $('result');
+  if (!board || board.querySelector('.board-grid')) return;
+  const grid = document.createElement('div');
+  grid.className = 'board-grid';
+  scrabbleBoardRowWidths.forEach((logicalSideCount, rowIndex) => {
+    const sideCount = Math.floor(logicalSideCount);
+    const centerColumns = rowIndex === 0 ? 3 : 1;
+    const row = document.createElement('div');
+    row.className = 'board-row';
+    const leftStart = 11 - Math.floor(centerColumns / 2) - sideCount;
+    const rightStart = 11 + Math.ceil(centerColumns / 2);
+    for (let column = 0; column < sideCount; column += 1) {
+      const leftCell = document.createElement('span');
+      leftCell.className = 'board-cell';
+      leftCell.style.gridRow = '1';
+      leftCell.style.gridColumn = `${leftStart + column}`;
+      leftCell.dataset.boardRow = rowIndex;
+      leftCell.dataset.boardColumn = leftStart + column;
+      leftCell.setAttribute('aria-hidden', 'true');
+      row.append(leftCell);
+      const rightCell = document.createElement('span');
+      rightCell.className = 'board-cell';
+      rightCell.style.gridRow = '1';
+      rightCell.style.gridColumn = `${rightStart + column}`;
+      rightCell.dataset.boardRow = rowIndex;
+      rightCell.dataset.boardColumn = rightStart + column;
+      rightCell.setAttribute('aria-hidden', 'true');
+      row.append(rightCell);
+    }
+    if (centerColumns === 1) {
+      const center = document.createElement('span');
+      center.className = 'board-cell board-center-cell';
+      center.style.gridRow = '1';
+      center.style.gridColumn = '11';
+      center.dataset.boardRow = rowIndex;
+      center.dataset.boardColumn = 11;
+      center.setAttribute('aria-hidden', 'true');
+      row.append(center);
+    } else {
+      const round = document.createElement('span');
+      round.id = 'scrabbleRoundInfo';
+      round.hidden = true;
+      row.append(round);
+    }
+    grid.append(row);
+  });
+  const remaining = document.createElement('span');
+  remaining.id = 'remainingTiles';
+  remaining.className = 'remaining-tiles';
+  remaining.hidden = true;
+  remaining.setAttribute('aria-live', 'polite');
+  board.replaceChildren(grid, remaining);
+}
+
+function renderRemainingTiles(state) {
+  const counter = $('remainingTiles');
+  if (!counter) return;
+  const count = state?.remainingTiles;
+  const available = Number.isInteger(count) && count >= 0;
+  counter.hidden = !available;
+  if (available) counter.textContent = `${uiText('Verbleibende Steine', 'Tiles remaining')}: ${count}`;
+}
+
+function boardPosition({row, column}) {return `${row}:${column}`;}
+
+function renderBoardState({boardTiles = [], starter}) {
+  const board = new Map(boardTiles.map(tile => [boardPosition(tile), tile]));
+  if (starter && !boardTiles.some(tile => tile.isStarter)) {
+    for (const tile of starter.tiles) board.set(boardPosition(tile), {...tile, sequence: 0, isStarter: true});
+  }
+  if (placedTiles.some(tile => board.has(boardPosition(tile)))) discardPendingMove();
+  const latestSequence = Math.max(0, ...boardTiles.map(tile => tile.sequence));
+  for (const cell of document.querySelectorAll('.board-cell')) {
+    const data = board.get(`${cell.dataset.boardRow}:${cell.dataset.boardColumn}`);
+    let tile = cell.querySelector('.committed-tile');
+    if (!data) {
+      tile?.remove();
+      continue;
+    }
+    const faceIndex = Math.max(0, [data.consonant, ...tileVowels].indexOf(data.face));
+    if (tile && (tile.dataset.consonant !== data.consonant || Number(tile.dataset.faceIndex) !== faceIndex)) {
+      tile.remove();
+      tile = null;
+    }
+    if (!tile) {
+      tile = createRackTile({id: `board-${data.row}-${data.column}`, consonant: data.consonant});
+      tile.dataset.faceIndex = String(faceIndex);
+      updateTileFace(tile);
+      tile.classList.add('placed-tile', 'committed-tile');
+      tile.draggable = false;
+      cell.append(tile);
+    }
+    tile.classList.toggle('starter-tile', data.isStarter);
+    tile.classList.toggle('history-tile', data.sequence !== latestSequence);
+  }
+}
+
+const tileVowels = ['a', 'e', 'I', 'o', 'u'];
+const tilePointValues = {
+  n: 1,
+  H: 1,
+  "'": 1,
+  r: 2,
+  q: 2,
+  m: 2,
+  p: 2,
+  j: 2,
+  S: 2,
+  D: 2,
+  l: 2,
+  gh: 2,
+  b: 3,
+  tlh: 3,
+  ch: 3,
+  Q: 3,
+  v: 3,
+  ng: 3,
+  y: 3,
+  w: 3,
+  t: 3
+};
+let rackTiles = [];
+let selectedTile = null;
+let hoveredTile = null;
+let placedTiles = [];
+
+function tilePoints(tile) {return tilePointValues[tile.consonant] ?? 0;}
+
+function setTileVowel(tile, vowel) {
+  if (!tile || tile.classList.contains('committed-tile')) return;
+  tile.dataset.faceIndex = String(tileVowels.indexOf(vowel) + 1);
+  updateTileFace(tile);
+}
+
+function updateTileFace(element) {
+  const faceIndex = Number(element.dataset.faceIndex) % (tileVowels.length + 1);
+  const face = faceIndex === 0 ? element.dataset.consonant : tileVowels[faceIndex - 1];
+  const points = faceIndex === 0 ? String(tilePoints({consonant: element.dataset.consonant})) : '';
+  element.querySelector('.tile-face').textContent = face;
+  element.querySelector('.tile-points').textContent = points;
+  updateTileLabel(element);
+}
+
+function updateTileLabel(element) {
+  const face = element.querySelector('.tile-face').textContent;
+  const points = element.querySelector('.tile-points').textContent;
+  const label = uiText(`Spielstein: ${face}`, `Tile: ${face}`);
+  const unit = points === '1' ? uiText('Punkt', 'point') : uiText('Punkte', 'points');
+  element.setAttribute('aria-label', points ? `${label}, ${points} ${unit}` : label);
+}
+
+function clearTileSelection() {
+  selectedTile?.classList.remove('selected');
+  selectedTile = null;
+  document
+    .querySelectorAll('.board-cell.board-target,.board-cell.board-hover')
+    .forEach(cell => cell.classList.remove('board-target', 'board-hover'));
+}
+
+function selectTile(tile) {
+  if (session?.state?.gameStatus === 'ended') return;
+  if (tile.classList.contains('committed-tile')) return;
+  const players = session?.state?.participants?.filter(player => player.role === 'player' && player.online) ?? [];
+  const storedTurn = session?.state?.currentTurnParticipantId;
+  const currentTurn = storedTurn && players.some(player => player.id === storedTurn)
+    ? storedTurn
+    : (session?.state?.gameStatus === 'active' && players.length === 1 ? players[0].id : null);
+  if (currentTurn && currentTurn !== session?.participantId) return;
+  if (selectedTile === tile) {
+    clearTileSelection();
+    return;
+  }
+  clearTileSelection();
+  selectedTile = tile;
+  tile.classList.add('selected');
+  document.querySelectorAll('.board-cell').forEach(cell => cell.classList.add('board-target'));
+}
+
+function placeTile(cell) {
+  if (!selectedTile) return;
+  const tile = selectedTile;
+  if (cell.querySelector('.rack-tile')) return;
+  placedTiles = placedTiles.filter(item => item.tile !== tile);
+  cell.replaceChildren(tile);
+  tile.classList.add('placed-tile');
+  placedTiles.push({tile, row: Number(cell.dataset.boardRow), column: Number(cell.dataset.boardColumn)});
+  rackTiles = rackTiles.filter(item => item !== tile._tileData);
+  clearTileSelection();
+  updateTurnButton();
+}
+
+function returnTileToRack(tile, targetSlot = null) {
+  if (!tile.classList.contains('placed-tile') || tile.classList.contains('committed-tile')) return;
+  placedTiles = placedTiles.filter(item => item.tile !== tile);
+  tile.classList.remove('placed-tile');
+  const tileId = tile._tileData?.id;
+  rackTiles = rackTiles.filter(item => item !== tile._tileData && (!tileId || item.id !== tileId));
+  const slots = [...document.querySelectorAll('.rack-slot')];
+  const targetIndex = targetSlot ? slots.indexOf(targetSlot) : -1;
+  rackTiles.splice(targetIndex >= 0 ? Math.min(targetIndex, rackTiles.length) : rackTiles.length, 0, tile._tileData);
+  tile.remove();
+  clearTileSelection();
+  renderRack(rackTiles);
+  setMoveMessage('');
+  updateTurnButton();
+}
+
+function createRackTile(tileData) {
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = 'rack-tile';
+  tile.draggable = session?.state?.gameStatus !== 'ended';
+  tile._tileData = tileData;
+  tile.dataset.consonant = tileData.consonant;
+  tile.dataset.faceIndex = '0';
+  tile.innerHTML = '<span class="tile-face"></span><span class="tile-points"></span>';
+  updateTileFace(tile);
+  tile.addEventListener('wheel', event => {
+    if (tile.classList.contains('committed-tile')) return;
+    event.preventDefault();
+    tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + (event.deltaY > 0
+      ? 1
+      : -1) + tileVowels.length + 1) % (tileVowels.length + 1));
+    updateTileFace(tile);
+  }, {passive: false});
+  tile.addEventListener('pointerenter', () => {hoveredTile = tile;});
+  tile.addEventListener('pointerleave', () => {if (hoveredTile === tile) hoveredTile = null;});
+  tile.addEventListener('click', () => selectTile(tile));
+  tile.addEventListener('dragstart', event => {
+    if (tile.classList.contains('committed-tile')) {
+      event.preventDefault();
+      return;
+    }
+    selectTile(tile);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setDragImage(tile, tile.offsetWidth / 2, -8);
+  });
+  tile.addEventListener('dragend', () => {if (selectedTile === tile) clearTileSelection();});
+  return tile;
+}
+
+function ensureRackControls() {
+  if ($('rackSort')) return;
+  const rack = document.querySelector('.tile-rack');
+  const slots = rack?.querySelector('.rack-slots');
+  if (!rack || !slots) return;
+  const tools = document.createElement('div');
+  tools.className = 'rack-tools';
+  tools.innerHTML = `<label for="rackSort">${uiText('Hand sortieren', 'Sort hand')}</label><select id="rackSort">`
+    + `<option value="manual">${uiText('Eigene Reihenfolge', 'Original order')}</option>`
+    + `<option value="points">${uiText('Nach Punktewert', 'By point value')}</option>`
+    + `<option value="alphabetical">${uiText('Alphabetisch', 'Alphabetically')}</select>`
+    + `<input id="moveMessage" type="text" readonly aria-live="polite" placeholder="${uiText('Zugmeldung', 'Move message')}">`;
+  rack.insertBefore(tools, slots);
+  $('rackSort').addEventListener('change', event => sortRack(event.target.value));
+}
+
+function setMoveMessage(message) {
+  const field = $('moveMessage');
+  if (field) field.value = message || '';
+}
+
+function sortRack(mode) {
+  if (mode === 'points')
+    rackTiles.sort((a, b) => tilePoints(b) - tilePoints(a) || a.consonant.localeCompare(b.consonant));
+  if (mode === 'alphabetical') rackTiles.sort((a, b) => a.consonant.localeCompare(b.consonant));
+  renderRack(rackTiles);
+}
+
+function ensureRackSlots(count) {
+  const rack = document.querySelector('.rack-slots');
+  if (!rack) return;
+  while (rack.children.length < count) {
+    const slot = document.createElement('span');
+    slot.className = 'rack-slot';
+    slot.setAttribute('aria-hidden', 'true');
+    rack.append(slot);
+  }
+  while (rack.children.length > count) rack.lastElementChild.remove();
+  rack.dataset.handSize = String(count);
+  rack.style.setProperty('--rack-columns', String(count));
+  rack.style.setProperty('--rack-tile-size', `${Math.min(2, Math.max(.72, 13 / count))}rem`);
+  rack.style.maxWidth = `${count * 4}rem`;
+}
+
+function renderRack(tiles) {
+  rackTiles = tiles
+    .map((tile, index) => typeof tile === 'string' ? {id: `tile-${index}`, consonant: tile} : tile)
+    .filter(tile => tile?.consonant);
+  ensureRackControls();
+  ensureRackSlots(configuredHandSize());
+  document.querySelectorAll('.rack-slot').forEach((slot, index) => {
+    slot.replaceChildren();
+    if (rackTiles[index]) slot.append(createRackTile(rackTiles[index]));
+  });
+}
+
+function bindRackInteraction() {
+  const rack = document.querySelector('.rack-slots');
+  if (!rack || rack.dataset.interactionBound) return;
+  rack.dataset.interactionBound = 'true';
+  rack.addEventListener('dragover', event => {
+    if (event.target.closest('.rack-slot') && selectedTile) event.preventDefault();
+  });
+  rack.addEventListener('drop', event => {
+    const slot = event.target.closest('.rack-slot');
+    if (!slot || !selectedTile) return;
+    event.preventDefault();
+    if (selectedTile.classList.contains('placed-tile')) {
+      returnTileToRack(selectedTile, slot);
+      return;
+    }
+    const source = rackTiles.indexOf(selectedTile._tileData);
+    const target = [...rack.querySelectorAll('.rack-slot')].indexOf(slot);
+    if (source < 0 || target < 0) return;
+    const [tile] = rackTiles.splice(source, 1);
+    rackTiles.splice(Math.min(target, rackTiles.length), 0, tile);
+    clearTileSelection();
+    renderRack(rackTiles);
+  });
+}
+
+function bindBoardInteraction() {
+  const board = $('result');
+  if (!board || board.dataset.interactionBound) return;
+  board.dataset.interactionBound = 'true';
+  board.addEventListener('click', event => {
+    const tile = event.target.closest('.rack-tile');
+    if (event.detail === 0 && tile?.classList.contains('placed-tile')) returnTileToRack(tile);
+    const cell = event.target.closest('.board-cell');
+    if (cell && !tile) placeTile(cell);
+  });
+  board.addEventListener('dblclick', event => {
+    const tile = event.target.closest('.placed-tile:not(.committed-tile)');
+    if (tile) returnTileToRack(tile);
+  });
+  board.addEventListener('dragover', event => {
+    const cell = event.target.closest('.board-cell');
+    if (!cell || !selectedTile) return;
+    event.preventDefault();
+    document.querySelectorAll('.board-cell.board-hover').forEach(item => item.classList.remove('board-hover'));
+    cell.classList.add('board-hover');
+  });
+  board.addEventListener('dragleave', event => {
+    const cell = event.target.closest('.board-cell');
+    if (cell && (!event.relatedTarget || !cell.contains(event.relatedTarget))) cell.classList.remove('board-hover');
+  });
+  board.addEventListener('drop', event => {
+    const cell = event.target.closest('.board-cell');
+    if (!cell) return;
+    event.preventDefault();
+    placeTile(cell);
+  });
+  board.addEventListener('pointerover', event => {
+    const cell = event.target.closest('.board-cell');
+    if (!cell) return;
+    document.querySelectorAll('.board-cell.board-hover').forEach(item => item.classList.remove('board-hover'));
+    cell.classList.add('board-hover');
+  });
+  board.addEventListener('pointerout', event => {
+    const cell = event.target.closest('.board-cell');
+    if (!cell || (event.relatedTarget instanceof Node && cell.contains(event.relatedTarget))) return;
+    cell.classList.remove('board-hover');
+  });
+  board.addEventListener('pointerleave', () => {
+    document.querySelectorAll('.board-cell.board-hover').forEach(item => item.classList.remove('board-hover'));
+  });
+}
+
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName))
+    return;
+  const vowels = {a: 'a', e: 'e', i: 'I', o: 'o', u: 'u', '1': 'a', '2': 'e', '3': 'I', '4': 'o', '5': 'u'};
+  const vowel = vowels[event.key.toLowerCase()];
+  if (!vowel || !hoveredTile || hoveredTile.classList.contains('committed-tile')) return;
+  event.preventDefault();
+  setTileVowel(hoveredTile, vowel);
+});
+
+function discardPendingMove() {
+  clearTileSelection();
+  placedTiles.forEach(item => item.tile.remove());
+  placedTiles = [];
+  rackTiles = [];
+  hoveredTile = null;
+}
+
+async function setStarter() {
+  if (!session) return;
+  const word = window.prompt(
+    uiText(
+      'Starterwort (gültiges klingonisches Wort, höchstens 11 Lautzeichen):',
+      'Starter word (valid Klingon word, max. 11 letters):'
+    ),
+    session.state.starter?.word || ''
+  );
+  if (word === null || !word.trim()) return;
+  try {
+    const state = await call(
+      `/api/rooms/${session.roomCode}/starter`,
+      {method: 'POST', body: JSON.stringify({word: word.trim()})},
+      session
+    );
+    session = {...session, state};
+    show(state);
+  } catch (error) {
+    console.error('[Starterstein-Fehler]', {word, status: error.status ?? null, message: error.message, error});
+    fail(error);
+  }
+}
+
+function ensureTurnActions() {
+  if ($('endTurn')) return;
+  const actions = document.querySelector('.game-actions');
+  if (!actions) return;
+  const checkButton = document.createElement('button');
+  checkButton.id = 'checkTurn';
+  checkButton.type = 'button';
+  checkButton.textContent = 'Zug prüfen';
+  checkButton.disabled = true;
+  checkButton.addEventListener('click', checkTurn);
+  actions.append(checkButton);
+  const button = document.createElement('button');
+  button.id = 'endTurn';
+  button.type = 'button';
+  button.textContent = 'Zug beenden';
+  button.disabled = true;
+  button.addEventListener('click', submitTurn);
+  actions.append(button);
+}
+
+function updateTurnButton() {
+  const button = $('endTurn');
+  const state = session?.state;
+  const dice = state?.gameKey === 'dice';
+  const players = session?.state?.participants?.filter(player => player.role === 'player') ?? [];
+  const storedTurn = state?.currentTurnParticipantId;
+  const currentTurn = players.some(player => player.id === storedTurn)
+    ? storedTurn
+    : (!dice && players.length === 1 ? players[0].id : null);
+  const pending = turnRequest?.run === sessionRun;
+  const ready = state?.gameStatus === 'active' && currentTurn === session?.participantId &&
+    (!dice || (state.diceTurn != null && session.hand?.granted)) && !pending;
+  dicePreviews.get($('result'))?.setBusy(!ready);
+  if (button) button.disabled = !ready;
+  const checkButton = $('checkTurn');
+  if (checkButton) checkButton.disabled = !ready || turnPayload().empty;
+}
+
+function turnPayload() {
+  if (session?.state?.gameKey === 'dice') {
+    const tiles = dicePreviews.get($('result'))?.placements() ?? [];
+    return {payload: {tiles}, empty: tiles.length === 0};
+  }
+  const tiles = placedTiles.map(item => ({
+    id: item.tile._tileData?.id,
+    row: item.row,
+    column: item.column,
+    consonant: item.tile.dataset.consonant,
+    face: item.tile.querySelector('.tile-face').textContent
+  }));
+  return {payload: {tiles}, empty: tiles.length === 0};
+}
+
+function logTurnCheck(boardTiles, tiles) {
+  const board = new Map([...boardTiles, ...tiles].map(tile => [boardPosition(tile), tile.face]));
+  const words = [];
+  const seen = new Set();
+  for (const tile of tiles) {
+    for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      let {row, column} = tile;
+      while (board.has(boardPosition({row: row - dr, column: column - dc}))) {
+        row -= dr;
+        column -= dc;
+      }
+      const start = `${boardPosition({row, column})}:${dr}`;
+      if (seen.has(start)) continue;
+      seen.add(start);
+      const letters = [];
+      while (board.has(boardPosition({row, column}))) {
+        letters.push(board.get(boardPosition({row, column})));
+        row += dr;
+        column += dc;
+      }
+      if (letters.length > 1) words.push(letters.join(''));
+    }
+  }
+  console.info(`[Zugprüfung] ${words.join(' · ') || 'Keine Wortfolge'}`, {
+    words, tiles: tiles.map(({row, column, face}) => ({row, column, face}))
+  });
+}
+
+async function checkTurn() {
+  if (!session || $('checkTurn')?.disabled) return;
+  const current = session;
+  const run = sessionRun;
+  const prepared = turnPayload();
+  if (prepared.empty) {
+    updateTurnButton();
+    return;
+  }
+  const payload = prepared.payload;
+  const {gameId, diceTurn} = current.state;
+  const matchesMove = () => run === sessionRun && session?.state.gameStatus === 'active' &&
+    session.state.gameId === gameId && session.state.diceTurn === diceTurn &&
+    JSON.stringify(turnPayload().payload) === JSON.stringify(payload);
+  const request = turnRequest = {run};
+  updateTurnButton();
+  setMoveMessage(uiText('Zug wird geprüft …', 'Checking move …'));
+  try {
+    logTurnCheck(current.state.boardTiles ?? [], payload.tiles);
+    const result = await call(`/api/rooms/${current.roomCode}/actions`, {
+      method: 'POST', body: JSON.stringify({
+        gameId, diceTurn, type: 'validate_turn', payload
+      })
+    }, current);
+    if (matchesMove())
+      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
+  } catch (error) {
+    if (run !== sessionRun) return;
+    if (error.status === 401 || error.status === 410) {
+      fail(error, run);
+      return;
+    }
+    if (!matchesMove()) return;
+    const message = `${uiText('Ungültiger Zug', 'Invalid move')}: ${errorText(error)}`;
+    const dice = current.state.gameKey === 'dice';
+    if (!dice) setMoveMessage(message);
+    fail(error, run, {moveMessage: dice ? message : null});
+  } finally {
+    if (turnRequest === request) turnRequest = null;
+    updateTurnButton();
+  }
+}
+
+async function submitTurn() {
+  if (!session || $('endTurn')?.disabled) return;
+  const current = session;
+  const run = sessionRun;
+  const prepared = turnPayload();
+  let payload = prepared.payload;
+  if (prepared.empty) {
+    if (!window.confirm(uiText('Diesen Zug ohne gelegte Steine beenden?', 'End this turn without placing a tile?'))) {
+      updateTurnButton();
+      return;
+    }
+    payload = {emptyTurn: true};
+  }
+  setError('', true);
+  const request = turnRequest = {run};
+  updateTurnButton();
+  try {
+    const state = await call(`/api/rooms/${current.roomCode}/actions`, {
+      method: 'POST', body: JSON.stringify({
+        gameId: current.state.gameId, diceTurn: current.state.diceTurn, type: 'end_turn', payload
+      })
+    }, current);
+    if (run !== sessionRun || state.gameId !== session?.state?.gameId || state.version < session.state.version) return;
+    const hand = await call(`/api/rooms/${current.roomCode}/hand`, {}, current);
+    if (run !== sessionRun || state.gameId !== session?.state?.gameId || state.version < session.state.version) return;
+    const committedMove = (state.history || [])
+      .slice()
+      .reverse()
+      .find(item => item.type === 'word' && item.actorId === session.participantId);
+    const committedPoints = committedMove?.data?.points;
+    const redealt = state.scrabbleRedealSequence != null
+      && state.scrabbleRedealSequence !== current.state.scrabbleRedealSequence;
+    setMoveMessage(redealt ? uiText('Steine neu verteilt', 'Tiles redealt') : prepared.empty
+      ? uiText('Leerer Zug beendet', 'Empty turn ended')
+      : `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0)}`);
+    session = {...session, state, hand};
+    placedTiles.forEach(item => {
+      item.tile.classList.add('committed-tile');
+      item.tile.draggable = false;
+    });
+    placedTiles = [];
+    setError('', true);
+    show(state);
+  } catch (error) {
+    if (run !== sessionRun) return;
+    fail(error, run, {moveMessage: current.state.gameKey === 'dice' ? errorText(error) : null});
+  } finally {
+    if (turnRequest === request) turnRequest = null;
+    updateTurnButton();
+  }
+}
+
+async function rerollDice(id) {
+  const current = session;
+  const run = sessionRun;
+  if (!current || turnRequest?.run === run) return;
+  const {gameId, diceTurn} = current.state;
+  const matchesTurn = () => run === sessionRun && session?.state.gameId === gameId &&
+    session.state.gameStatus === 'active' && session.state.diceTurn === diceTurn;
+  const request = turnRequest = {run};
+  updateTurnButton();
+  try {
+    const hand = await call(`/api/rooms/${current.roomCode}/actions`, {
+      method: 'POST', body: JSON.stringify({
+        gameId, diceTurn, type: 'reroll_die', payload: {id}
+      })
+    }, current);
+    if (!matchesTurn()) return;
+    session = {...session, hand};
+    show(session.state);
+    setMoveMessage(uiText('Würfel neu gewürfelt', 'Die rerolled'));
+  } catch (error) {
+    if (!matchesTurn()) return;
+    fail(error, run, {moveMessage: errorText(error)});
+    if (matchesTurn()) {
+      // The server may have applied the roll before the response was lost.
+      const hand = await call(`/api/rooms/${current.roomCode}/hand`, {}, current).catch(() => null);
+      if (hand?.granted && matchesTurn()) {
+        session = {...session, hand};
+        show(session.state);
+      }
+    }
+  } finally {
+    if (turnRequest === request) turnRequest = null;
+    updateTurnButton();
+  }
+}

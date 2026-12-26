@@ -1,0 +1,378 @@
+// Avatars, initials and pIqaD lettering.
+
+let initialsCustomized = false;
+let savedGravatarHash = null;
+let managedAvatar = null;
+let managedName = null;
+let avatarColorTarget = 'background';
+const avatarColorPresets = {
+  steel: {background: '#536572', text: '#ffffff'},
+  crimson: {background: '#9f263d', text: '#ffffff'},
+  gold: {background: '#a87918', text: '#101820'},
+  void: {background: '#101820', text: '#f5ead0'},
+  military: {background: '#30452f', text: '#f1ead0'}
+};
+
+function toXifanHol(text) {
+  let converted = text;
+  for (const [source, replacement] of [['tlh', 'x'], ['ch', 'c'], ['gh', 'g'], ['ng', 'f']])
+    converted = converted.split(source).join(replacement);
+  const singles = {
+    q: 'k',
+    u: 'u',
+    j: 'j',
+    a: 'a',
+    "'": 'z',
+    Q: 'q',
+    m: 'm',
+    I: 'i',
+    o: 'o',
+    e: 'e',
+    H: 'h',
+    D: 'd',
+    v: 'v',
+    l: 'l',
+    t: 't',
+    b: 'b',
+    S: 's',
+    p: 'p',
+    y: 'y',
+    r: 'r',
+    w: 'w',
+    n: 'n'
+  };
+  return [...converted].map(character => singles[character] ?? character).join('');
+}
+
+function klingonToPiqad(text) {return toXifanHol(text);}
+
+const klingonInitialLetters = new Set("quja'QmIoeHDvltbSpyrwn");
+const klingonInitialDigraphs = ['tlh', 'ch', 'gh', 'ng'];
+
+function validKlingonInitials(value) {
+  let rest = value;
+  let count = 0;
+  while (rest) {
+    const letter = klingonInitialDigraphs.find(item => rest.startsWith(item)) ??
+      (klingonInitialLetters.has(rest[0]) ? rest[0] : null);
+    if (!letter || ++count > 3) return false;
+    rest = rest.slice(letter.length);
+  }
+  return count > 0;
+}
+
+function suggestAvatarInitials(name, font) {
+  const words = name.normalize('NFC').trim().split(/\s+/);
+  if (font === 'piqad') {
+    return words.flatMap(word => {
+      const start = /[\p{L}']/u.exec(word);
+      if (!start) return [];
+      const first = start[0];
+      const tail = word.slice(start.index).toLowerCase();
+      const letter = klingonInitialDigraphs.find(item => tail.startsWith(item)) ??
+        [first, first.toLowerCase(), first.toUpperCase()].find(item => klingonInitialLetters.has(item));
+      return letter ? [letter] : [];
+    }).slice(0, 3).join('');
+  }
+  let initials = '';
+  for (const word of words) {
+    const letter = /\p{L}\p{M}*/u.exec(word)?.[0];
+    if (!letter) continue;
+    const initial = letter === 'ß' ? 'ẞ' : letter.toUpperCase();
+    if (initials.length + initial.length > 12) break;
+    initials += initial;
+  }
+  return initials;
+}
+
+function updateAvatarInitials() {
+  if (initialsCustomized || $('avatarType').value !== 'initials') return;
+  $('initials').value = suggestAvatarInitials($('name').value, $('initialsFont').value);
+}
+
+function renderPiqadDecoration() {
+  const enabled = $('piqadDecoration').checked;
+  const title = $('pageTitle');
+  const motto = $('klingonMotto');
+  title.textContent = enabled ? klingonToPiqad('tlhIngan Quj') : 'tlhIngan Quj';
+  motto.textContent = enabled ? klingonToPiqad("Qapla'") : "Qapla'";
+  title.classList.toggle('piqad', enabled);
+  motto.classList.toggle('piqad', enabled);
+}
+
+async function gravatarHash(email) {
+  const data = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email.trim().toLowerCase()));
+  return [...new Uint8Array(data)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function updateAvatarColorControls() {
+  const picker = $('avatarColorPicker');
+  if (!picker) return;
+  const value = avatarColorTarget === 'background' ? $('avatarBackground').value : $('initialsColor').value;
+  picker.value = /^#[0-9a-f]{6}$/i.test(value)
+    ? value
+    : (avatarColorPresets[value]?.[avatarColorTarget === 'background' ? 'background' : 'text'] || '#ffffff');
+  $('avatarColorText').textContent = avatarColorTarget === 'background'
+    ? uiText('Hintergrund', 'Background')
+    : uiText('Vordergrund', 'Foreground');
+  $('avatarColorBackgroundPreview').style.background = $('avatarBackground').value.startsWith('#')
+    ? $('avatarBackground').value
+    : (avatarColorPresets[$('avatarBackground').value]?.background || avatarColorPresets.steel.background);
+  $('avatarColorTextPreview').style.background = $('initialsColor').value.startsWith('#')
+    ? $('initialsColor').value
+    : (avatarColorPresets[$('avatarBackground').value]?.text || avatarColorPresets.steel.text);
+}
+
+function setAvatarColorTarget(target) {
+  avatarColorTarget = target;
+  document.querySelectorAll('[data-avatar-color-target]').forEach(button => {
+    const selected = button.dataset.avatarColorTarget === target;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+  });
+  updateAvatarColorControls();
+}
+
+function setAvatarPreset(name) {
+  const preset = avatarColorPresets[name];
+  if (!preset) return;
+  if (avatarColorTarget === 'background') {
+    $('avatarBackground').value = name;
+  } else $('initialsColor').value = preset.background;
+  updateAvatarPreview();
+  updateAvatarColorControls();
+}
+
+function ensureAvatarColorControls() {
+  if ($('avatarColorPicker')) return;
+  const panel = document.createElement('div');
+  panel.className = 'avatar-colors';
+  panel.innerHTML = '<span class="avatar-color-label">Avatar-Farben</span><div class="avatar-color-presets">'
+    + '<button type="button" data-avatar-preset="steel">Stahl</button>'
+    + '<button type="button" data-avatar-preset="crimson">Karmesin</button>'
+    + '<button type="button" data-avatar-preset="gold">Gold</button>'
+    + '<button type="button" data-avatar-preset="void">Dunkel</button></div><div class="avatar-color-editor">'
+    + '<button type="button" data-avatar-color-target="background">Hintergrund ändern</button>'
+    + '<button type="button" data-avatar-color-target="foreground">Vordergrund ändern</button>'
+    + '<input id="avatarColorPicker" type="color" value="#536572"><span id="avatarColorText">Hintergrund</span>'
+    + '<button type="button" class="avatar-color-preview" id="avatarColorBackgroundPreview" data-avatar-color-target="background" aria-label="Hintergrundfarbe"></button>'
+    + '<button type="button" class="avatar-color-preview" id="avatarColorTextPreview" data-avatar-color-target="foreground" aria-label="Vordergrundfarbe"></button></div>';
+  const background = $('avatarBackground')?.closest('label');
+  const text = $('initialsColor')?.closest('label');
+  const grid = $('avatarBackground')?.closest('.grid');
+  const state = document.createElement('div');
+  state.className = 'avatar-color-state';
+  state.hidden = true;
+  document.body.append(state);
+  if (background) state.append(background);
+  if (text) state.append(text);
+  grid?.after(panel);
+  panel.querySelectorAll('[data-avatar-preset]').forEach(button => button.addEventListener('click', event => {
+    event.preventDefault();
+    setAvatarPreset(button.dataset.avatarPreset);
+  }));
+  panel.querySelectorAll('[data-avatar-color-target]').forEach(button => button.addEventListener('click', event => {
+    event.preventDefault();
+    setAvatarColorTarget(button.dataset.avatarColorTarget);
+  }));
+  $('avatarColorPicker').addEventListener('input', event => {
+    const value = event.target.value;
+    if (avatarColorTarget === 'background') {
+      $('avatarBackground').value = value;
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = uiText('Eigene Farbe', 'Custom color');
+      option.hidden = true;
+      $('avatarBackground').append(option);
+      $('avatarBackground').value = value;
+    } else $('initialsColor').value = value;
+    updateAvatarPreview();
+    updateAvatarColorControls();
+  });
+  setAvatarColorTarget('background');
+}
+
+function updateAvatarConfigurationVisibility() {
+  const type = $('avatarType')?.value;
+  const detail = $('avatarCustomize');
+  if (!detail) return;
+  const ids = ['initials', 'initialsFont', 'initialsColor', 'avatarMotif', 'gravatarEmail'];
+  const labels = Object.fromEntries(ids.map(id => [id, $(id)?.closest('label')]));
+  const colorPanel = $('avatarColorPicker')?.closest('.avatar-colors');
+  ids.forEach(id => {
+    if (labels[id]) labels[id].hidden = true;
+  });
+  if (colorPanel) colorPanel.hidden = true;
+  detail.hidden = type === 'none';
+  detail.open = type !== 'none';
+  const visible = {
+    initials: ['initials', 'initialsFont', 'initialsColor'],
+    motif: ['avatarMotif'],
+    gravatar: ['gravatarEmail']
+  }[type]
+    || [];
+  visible.forEach(id => {
+    if (labels[id]) labels[id].hidden = false;
+  });
+  if (type === 'initials' || type === 'motif') if (colorPanel) colorPanel.hidden = false;
+  if (type === 'managed') {
+    let status = $('managedAvatarStatus');
+    if (!status) {
+      status = document.createElement('p');
+      status.id = 'managedAvatarStatus';
+      status.className = 'hint';
+      detail.append(status);
+    }
+    status.textContent = managedAvatar
+      ? uiText('Managed Avatar geladen.', 'Managed avatar loaded.')
+      : uiText('Kein Managed Avatar verfügbar.', 'No managed avatar is available.');
+    status.hidden = false;
+  }
+}
+
+function ensureAvatarControls() {
+  const initials = $('initials');
+  if (initials) {
+    initials.maxLength = 12;
+    initials.placeholder = 'z.B. tlhngch';
+  }
+  const font = $('initialsFont');
+  if (font && !$('initialsColor')) {
+    const label = document.createElement('label');
+    label.append(document.createTextNode('Schriftfarbe '));
+    const input = document.createElement('input');
+    input.id = 'initialsColor';
+    input.type = 'color';
+    input.value = '#ffffff';
+    input.title = 'Farbe der Initialen';
+    label.append(input);
+    font.closest('label')?.after(label);
+  }
+  const grid = $('avatarBackground')?.closest('.grid');
+  const motif = $('avatarMotif')?.closest('label');
+  const background = $('avatarBackground')?.closest('label');
+  if (grid && motif && background) {
+    grid.classList.add('avatar-settings-grid');
+    grid.insertBefore(background, motif);
+  }
+  ensureAvatarColorControls();
+  updateAvatarConfigurationVisibility();
+}
+
+function avatarMarkup(profile) {
+  const avatar = profile?.avatar || {};
+  if (avatar.type === 'system' && avatar.url === 'assets/avatar-beq.png')
+    return '<img class="avatar" src="assets/avatar-beq.png" alt="">';
+  if (avatar.type === 'image' && /^assets\/avatars\/[a-z0-9._-]+$/i.test(avatar.url || ''))
+    return `<img class="avatar" src="${escapeHtml(avatar.url)}" alt="">`;
+  if ((avatar.type === 'gravatar' && /^[a-f0-9]{64}$/.test(avatar.gravatarHash || ''))
+    || (avatar.type === 'managed' && /^https:\/\//.test(avatar.url || '')))
+    return `<img class="avatar" src="${escapeHtml(avatar.type === 'managed' ? avatar.url : `https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`;
+  if (!['initials', 'motif'].includes(avatar.type)) return '';
+  const backgrounds = ['steel', 'crimson', 'gold', 'void'];
+  const fonts = ['normal', 'lexend', 'piqad'];
+  const preset = avatarColorPresets[avatar.background];
+  const background = backgrounds.includes(avatar.background) ? avatar.background : 'custom';
+  const backgroundColor = /^#[0-9a-f]{6}$/i.test(avatar.background || '')
+    ? avatar.background
+    : (preset?.background || avatarColorPresets.steel.background);
+  const font = fonts.includes(avatar.font) ? avatar.font : 'normal';
+  const color = /^#[0-9a-f]{6}$/i.test(avatar.initialsColor || '')
+    ? avatar.initialsColor
+    : (preset?.text || avatarColorPresets.steel.text);
+  const motifFiles = {fist: 'avatar-fist.png', book: 'avatar-book.png', dice: 'avatar-dice.png'};
+  const svgMotif = ['trefoil', 'bop', 'batleth'].includes(avatar.motif)
+    ? `<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`
+    : '';
+  const motifFile = motifFiles[avatar.motif] || motifFiles.fist;
+  const content = avatar.type === 'motif'
+    ? (svgMotif || `<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`)
+    : escapeHtml(font === 'piqad' ? klingonToPiqad(avatar.initials || '') : avatar.initials || '');
+  return `<span class="avatar-badge ${backgrounds.includes(background) ? `avatar-bg-${background}` : ''}`
+    + ` ${avatar.type === 'motif' ? 'avatar-motif' : ''} avatar-font-${font}"`
+    + ` style="color:${color};background:${backgroundColor}">${content}</span>`;
+}
+
+function ensureMilitaryPreset() {
+  const panel = $('avatarColorPicker')?.closest('.avatar-colors');
+  if (!panel) return;
+  let button = panel.querySelector('[data-avatar-preset="military"]');
+  if (button) {
+    button.textContent = uiText('Militärgrün', 'Military green');
+    return;
+  }
+  button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.avatarPreset = 'military';
+  button.textContent = uiText('Militärgrün', 'Military green');
+  button.addEventListener('click', event => {
+    event.preventDefault();
+    setAvatarPreset('military');
+  });
+  panel.querySelector('.avatar-color-presets')?.append(button);
+}
+
+function currentAvatarPreview() {
+  const type = $('avatarType')?.value || 'none';
+  return type === 'managed' && managedAvatar
+    ? managedAvatar
+    : {
+      type,
+      initials: $('initials')?.value.trim().slice(0, 12),
+      motif: type === 'motif' ? $('avatarMotif')?.value : 'trefoil',
+      font: $('initialsFont')?.value || 'normal',
+      initialsColor: $('initialsColor')?.value || '#ffffff',
+      background: $('avatarBackground')?.value || 'steel',
+      gravatarHash: savedGravatarHash
+    };
+}
+
+function ensureLandingAvatarPreview() {
+  const nameLabel = $('name')?.closest('label');
+  if (!nameLabel || $('landingAvatarPreview')) return;
+  const preview = document.createElement('div');
+  preview.id = 'landingAvatarPreview';
+  preview.className = 'landing-avatar-preview';
+  preview.setAttribute('aria-label', 'Avatar-Vorschau');
+  nameLabel.after(preview);
+}
+
+function updateLandingAvatarPreview() {
+  ensureLandingAvatarPreview();
+  const target = $('landingAvatarPreview');
+  if (!target) return;
+  const markup = avatarMarkup({avatar: currentAvatarPreview()});
+  target.hidden = !markup;
+  target.innerHTML = markup;
+}
+
+function updateAvatarPreview() {
+  updateAvatarInitials();
+  const target = $('avatarPreview');
+  if (!target) return;
+  target.innerHTML = avatarMarkup({avatar: currentAvatarPreview()})
+    || '<span class="avatar-preview-placeholder" aria-hidden="true"></span>';
+  updateLandingAvatarPreview();
+}
+
+async function claimManagedAvatar() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const id = params.get('managed');
+  const claim = params.get('claim');
+  if (!id || !claim) return;
+  try {
+    const result = await call(
+      `/api/managed/${encodeURIComponent(id)}/claim`,
+      {method: 'POST', body: JSON.stringify({claimCode: claim})},
+      null
+    );
+    fillProfile(result.profile);
+    $('rememberProfile').checked = true;
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(result.profile));
+    $('extraProfile').open = false;
+    history.replaceState(null, '', location.pathname + location.search);
+    setError(uiText('Managed-Avatar wurde übernommen.', 'Managed avatar imported.'));
+  } catch (e) {
+    setError(errorText(e));
+  }
+}
