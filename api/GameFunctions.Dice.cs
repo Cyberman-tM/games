@@ -91,7 +91,7 @@ public sealed partial class GameFunctions
         return new(
             Guid.NewGuid().ToString("N"),
             side[0],
-            TilePoints[side[0]],
+            Points: 0,
             DieId: "00",
             AlternateConsonant: side[1]);
     }

@@ -108,8 +108,10 @@ public sealed partial class GameFunctions
             : scope is ScoringScope.NewOwnTilesStarterAndForeign or ScoringScope.AllOwnTilesStarterAndForeign;
     }
 
+    // The starter die never scores, it only helps to form the first word.
     private static int ScoreTile(JsonElement tile)
     {
+        if (tile.TryGetProperty("dieId", out var dieId) && dieId.GetString() == "00") return 0;
         var face = tile.GetProperty("face").GetString();
         return face is not null && TilePoints.TryGetValue(face, out var points) ? points : 0;
     }

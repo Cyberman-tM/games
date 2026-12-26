@@ -154,7 +154,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     const {consonant, alternate} = die.dataset;
     const en = language === 'en';
     const top = topFace(die);
-    const points = tilePoints({consonant: top});
+    const points = 'starter' in die.dataset ? 0 : tilePoints({consonant: top});
     die.parentElement.dataset.dicePoints = en ? `${points} pts` : `${points} P`;
     const pointsLabel = en ? (points === 1 ? 'point' : 'points') : (points === 1 ? 'Punkt' : 'Punkte');
     let label = 'starter' in die.dataset ? (en ? 'Starter die' : 'Starterwürfel') : (en ? 'Die' : 'Würfel');

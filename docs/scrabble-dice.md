@@ -40,7 +40,8 @@ Würfel erneut werfen.
 Wer beginnt, erhält den Starterwürfel `00` einmalig beim Partiestart
 zusätzlich zu den normalen Würfeln. Damit stehen beim ersten Zug drei Würfel zur Verfügung,
 weil ein klingonisches Wort üblicherweise drei Lautzeichen braucht.
-Jede Seite des Starterwürfels trägt zwei Konsonanten.
+Jede Seite des Starterwürfels trägt zwei Konsonanten. Punkte bringt er nie, er
+soll nur das erste Wort ermöglichen.
 
 Solange der Starterwürfel ungespielt ist, behält ihn der erste Spieler
 auch beim Rundenwechsel. Wird er gelegt, bleibt er bis zum Partieende
@@ -78,7 +79,8 @@ Sie endet auch, sobald alle Würfel aufgebraucht sind, wenn der Spielführer sie
 beendet oder wenn kein menschlicher Spieler mehr im Raum ist.
 
 Gewertet werden nur die neu gelegten Buchstaben, mit denselben Werten wie beim
-[normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Alle neu
+[normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Der
+Starterwürfel zählt null Punkte. Alle neu
 gebildeten Wörter müssen gültig sein. Ein leerer Zug zählt als Passen.
 
 ## Brett und Bedienung
