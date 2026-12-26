@@ -1,33 +1,11 @@
 # Einstieg für einen neuen Chat
 
-Diese Datei hält nur fest, wo etwas steht und was gerade offen ist.
-Spielregeln, Verhalten und erledigte Arbeiten gehören in die verlinkten
-Dokumente und in die Git-Historie. Erledigte Punkte hier löschen.
+Klingonisches Scrabble und Scrabble Dice sind spielbar. Was offen ist, steht in
+[OPEN_ISSUES.md](../OPEN_ISSUES.md). Eine nächste Aufgabe ist nicht festgelegt.
 
-## Stand
-
-- Klingonisches Scrabble und Scrabble Dice sind spielbar. NPCs gibt es
-  bisher nur für Scrabble.
-- Es ist keine nächste Implementierungsaufgabe festgelegt.
-- Jeder Push auf `main` startet das Deployment nach Azure und GitHub Pages.
-  Den [Status der Workflows](https://github.com/Cyberman-tM/games/actions)
-  getrennt vom Git-Stand prüfen.
-
-## Offen
-
-- Neue Wortprüfung testen: `QIng` muss abgelehnt werden, Ableitungen wie
-  `tlhInganpu'`, `jIyaj` und `SuvwI'pu'` müssen gelten.
-- Noch nicht gegen Azure getestet: Passen der NPCs, Übergabe der
-  Spielführung (Raum verlassen und offline), Auflösen von Räumen und Löschen ihrer Inhalte. Beim Löschen
-  auch die Altbestände in Azure prüfen.
-- Lokale Testumgebung mit Azure Functions Core Tools und Azurite einrichten.
-  Der frühere JavaScript-Testserver wurde entfernt.
-- Mehrbrowser-Abnahmetest gegen Azure
-- Praktischer Importtest für [Managed Avatars](managed-avatars.md)
-- Browsertest für das Layout der Spielerübersicht
-- Wirkung der Brettmultiplikatoren und weitere
-  [offene Regelentscheidungen](scrabble-rules.md#offene-entscheidungen)
-- Technische Lücken und bewusst Zurückgestelltes: [Offene Punkte](../OPEN_ISSUES.md)
+Jeder Push auf `main` startet das Deployment nach Azure und GitHub Pages. Den
+[Status der Workflows](https://github.com/Cyberman-tM/games/actions) getrennt vom
+Git-Stand prüfen.
 
 ## Was wo steht
 
@@ -40,10 +18,12 @@ Nur lesen, was die Aufgabe berührt.
 | Scrabble | [scrabble-rules.md](scrabble-rules.md) |
 | Scrabble Dice | [scrabble-dice.md](scrabble-dice.md) |
 | NPCs | [npc/README.md](../npc/README.md) |
-| Wortprüfung | [klingon-word-validation-proposal.md](klingon-word-validation-proposal.md) |
+| Wortprüfung | [word-validation.md](word-validation.md) |
 | Regelcode und Profilwerte | [rule-code-format.md](rule-code-format.md) |
 | REST-Schnittstelle | [BACKEND_CONTRACT.md](../BACKEND_CONTRACT.md) |
 | Technische Entscheidungen | [DECISIONS.md](../DECISIONS.md) |
+| Offene Tests und Lücken | [OPEN_ISSUES.md](../OPEN_ISSUES.md) |
+| Ideen für später | [possible-developments.md](possible-developments.md) |
 | Startseite, Profile, Avatare | [REQUIREMENTS.md](../REQUIREMENTS.md) |
 
 ## Einstieg in den Code

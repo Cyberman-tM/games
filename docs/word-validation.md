@@ -6,9 +6,7 @@ mindestens einem dieser Wörter gehören. Die Wortprüfung verwendet das
 vollständige Wort und ist unabhängig vom
 [Punkteumfang](rule-code-format.md#punkteumfang). Die Prüfung gilt für
 Wortzüge in Scrabble und Scrabble Dice sowie für das Starterwort
-in normalem Scrabble. Die
-[Phonologie-Notizen](klingon-phonology-notes.md) liefern die sprachliche
-Grundlage.
+in normalem Scrabble.
 
 ## Normalisierung
 
@@ -76,5 +74,22 @@ Wenn nur das verbotene Silbenende die Prüfung
 scheitern lässt, meldet der Server `invalid_w_coda`. Für das
 Liebkosungssuffix `-oy` gibt es keine besondere Ausnahme im Parser.
 
-Grammatik über die Affixfolge hinaus und Bedeutung bewertet die Prüfung nicht.
-Ein versioniertes Spielwörterbuch ist eine weiterführende Aufgabe.
+## Sprachliche Grundlage
+
+Klingonisch hat 21 Konsonanten und fünf Vokale. `ch`, `gh`, `ng` und `tlh` sind
+je ein Laut:
+
+```text
+b ch D gh H j l m n ng p q Q r S t tlh v w y '
+a e I o u
+```
+
+Silben beginnen mit genau einem Konsonanten, gefolgt von einem Vokal. Einzige
+Ausnahme ist das Liebkosungssuffix `-oy`. Cluster aus mehreren Konsonanten gibt
+es nur am Silbenende: `rgh`, `w'` und `y'`. Treffen Konsonanten an einer
+Silbengrenze aufeinander, wie in `maHpIn`, ist das kein Cluster.
+
+Quellen: [Konsonanten](https://klingon.wiki/bin/view/De/Konsonant),
+[Vokale](https://klingon.wiki/bin/view/De/Vokal) und
+[Phonologie](https://klingon.wiki/bin/view/De/Phonologie) im Klingon-Wiki sowie
+die [Wortliste des Klingon Language Institute](https://www.kli.org/about-klingon/new-klingon-words/y/).

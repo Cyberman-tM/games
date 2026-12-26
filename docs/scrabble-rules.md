@@ -1,22 +1,10 @@
 # Klingonisches Scrabble
 
-Diese Regeln gelten für normales Scrabble. Offene Entscheidungen stehen in
-einem eigenen Abschnitt. Das
-[Regelcode-Format](rule-code-format.md) beschreibt die Einstellungsmöglichkeiten.
+Raum, Reihenfolge und Verbindungsabbruch stehen in den gemeinsamen
+[Spielregeln](game-rules.md). Alle Einstellungen beschreibt das
+[Regelcode-Format](rule-code-format.md).
 
-## Partie und Zugfolge
-
-Der Raumersteller ist Spieler und Spielführer. Ein Raum bietet standardmäßig
-sechs aktive Spielerplätze. Zuschauer treten bestehenden Räumen bei und belegen
-keinen Spielerplatz. Wer beim Start oder während einer aktiven Partie als
-Spieler beitritt, wird automatisch Zuschauer.
-
-Der Spielführer startet das aktuell gewählte Scrabble-Spiel. Der erste
-Zug gehört dem ersten Spieler der festgelegten Reihenfolge. Die Züge
-rotieren in dieser Reihenfolge. Standard ist die Beitrittsreihenfolge.
-[Spieler-Reihenfolge](game-rules.md#spieler-reihenfolge)
-Eine vollständige Runde umfasst einen Zug jedes teilnehmenden Spielers.
-Der Rundenzähler beginnt beim Partiestart bei 1.
+## Zugfolge
 
 Ein Spieler kann Steine legen oder passen. Bei einem einzelnen Pass behält
 er seine Hand und der nächste Spieler ist an der Reihe. Ein optionales
@@ -47,27 +35,20 @@ den fünf Vokalen `a`, `e`, `I`, `o`, `u`. Der Apostroph ist ein Konsonant.
 
 Spieler erhalten zufällige Steine aus dem gemeinsamen Vorrat von 85 Steinen. Die Handgröße
 beträgt standardmäßig sieben, per Regelcode sind zwei bis sechzehn möglich.
-Vor dem Start zeigt der Raum einen Hinweis, wenn der Vorrat für die
-eingestellten Anfangshände nicht reicht. Der Server prüft den Bedarf
-beim Start erneut und teilt in Zugreihenfolge aus. Die Hand jedes
-Spielers wird bis zur eingestellten Größe aufgefüllt, solange Steine
-vorhanden sind. Später an der Reihe stehende Spieler können dadurch eine
-kleinere oder leere Anfangshand erhalten. Bei sechs Spielern mit Handgröße
-16 braucht man zum Beispiel 96 Steine. Die ersten fünf Spieler erhalten
-je 16 Steine, der sechste erhält die verbleibenden fünf.
+Reicht der Vorrat für die Anfangshände nicht, zeigt der Raum vor dem Start
+einen Hinweis. Ausgeteilt wird dann in Zugreihenfolge, solange Steine da sind.
+Spätere Spieler können eine kleinere oder leere Hand erhalten. Bei sechs
+Spielern mit Handgröße 16 fehlen zum Beispiel elf Steine: Fünf erhalten je 16,
+der sechste die restlichen fünf.
 
 Bit `12` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
 Vorrat reicht. Die Neuverteilung nach einer Passfolge gilt unabhängig
 von Bit `12`.
 
-Die eigene Ablage, die Zugmeldung und die Schaltflächen **Zug prüfen**
-und **Zug beenden** liegen unter dem Brett. In der Ablage steht der
-Punktwert unten rechts auf dem Stein. Ein Mausradschritt über
-einem unbestätigten Stein wechselt zwischen seinem Konsonanten und den
-fünf Vokalen. In der Ablage lassen sich Steine per Ziehen umsortieren,
-nach Punktewert ordnen oder alphabetisch sortieren.
-Ein Doppelklick auf einen unbestätigten Stein auf dem Brett legt ihn
-zurück in die eigene Ablage.
+Das Mausrad wechselt über einem unbestätigten Stein zwischen Konsonant und
+Vokalen. In der Ablage lassen sich Steine ziehen und nach Punktwert oder
+Alphabet sortieren. Ein Doppelklick auf einen unbestätigten Stein auf dem Brett
+legt ihn zurück.
 
 ## Spielfeld und Starterwort
 
@@ -78,7 +59,6 @@ Die erste Reihe hat in der Mitte eine Lücke von drei Feldbreiten.
 
 Der Spielführer kann vor dem Start ein Starterwort setzen oder ändern.
 Es unterliegt der Wortprüfung und darf höchstens elf Lautzeichen umfassen.
-Für die Mindestlänge gilt die normale Wortprüfung ab zwei Lautzeichen.
 Der Server zentriert es vertikal in den elf belegbaren Feldern der mittleren
 Spalte. Der Starter verbraucht keine Steine aus dem gemeinsamen Vorrat.
 Das Auslegen des Starters bringt null Punkte. In späteren Zügen zählen
@@ -111,9 +91,7 @@ Bit `8` sind `QI` und `cha` im selben Zug möglich. Beide Gruppen
 berühren einen Starterstein. Eine zusätzliche Wortgruppe frei an einer
 anderen Stelle des Bretts wäre in diesem Zug ungültig.
 
-Für die Zulassung gilt die [klingonische Wortprüfung](klingon-word-validation-proposal.md).
-`Do` und `cha` bestehen jeweils aus zwei Lautzeichen und sind in der
-Wortdatenbank enthalten.
+Welche Wörter gelten, regelt die [Wortprüfung](word-validation.md).
 
 | Punkte | Sichtbare Würfelseite |
 | ---: | --- |
@@ -149,24 +127,13 @@ dem Start ein.
 Beim [Gesamtzeitlimit](rule-code-format.md#gesamtzeitprofil) endet die
 Partie nach Ablauf der eingestellten Zeit seit Partiestart. Mit einem
 [Rundenlimit](rule-code-format.md#rundenzahlprofil) endet sie nach der
-letzten vollständigen Runde. Die Brettmitte zeigt die aktuelle Runde
-und ein gegebenenfalls eingestelltes Rundenlimit an.
-
-Die linke Brettschulter zeigt den aktuellen Spieler und bei aktivem
-Zugzeitlimit seine Restzeit. Die rechte Brettschulter zeigt die
-verstrichene Spielzeit und, sofern gesetzt, das Gesamtzeitlimit. Bei
-aktivem Punkteziel stehen in der Spielerliste Gesamtpunkte und Ziel
-nebeneinander. Die Punkte des letzten Wortzugs stehen in den Spielerdetails.
+letzten vollständigen Runde.
 
 Mit Bit `28` endet die Partie außerdem, wenn alle Spieler der Zugfolge
 nacheinander passen. Sie endet auch, wenn kein menschlicher Spieler mehr
 im Raum ist.
 
-Bei Partieende gewinnt die höchste Gesamtpunktzahl. Punktgleiche Spieler
-teilen sich den Rang. Der Server speichert den Grund für das Ende und
-die Rangliste der zu diesem Zeitpunkt im Raum geführten Spieler.
-Das verschiebbare Ergebnisfenster und der Neustart mit denselben
-Regeln gelten für beide Spieltypen. [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie)
+Rangliste und Neustart beschreibt [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie).
 
 ## Offene Entscheidungen
 

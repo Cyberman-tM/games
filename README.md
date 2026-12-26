@@ -21,13 +21,6 @@ Die [Frontend-Konfiguration](frontend/config.js) verweist auf Azure. Für
 einen lokalen Test müssen `API_BASE_URL` und `SIGNAL_BASE_URL` auf die
 lokale API und den lokalen Blob-Speicher zeigen. Diese Änderung nicht committen.
 
-## Startseite
-
-Die Startseite bietet getrennte Bereiche zum Beitreten und Erstellen.
-Offene Räume lassen sich direkt aus der Liste oder über ihren Namen bzw.
-den sechsstelligen Raumcode betreten. Beim Erstellen sind Name und
-Regelcode optional.
-
 ## Änderungshistorie
 
 Die Landing Page zeigt zur veröffentlichten `main`-Historie pro Push den
@@ -55,16 +48,18 @@ Partiehistorie verfügbar.
 ## Dokumentation
 
 - [Einstieg für einen neuen Chat](docs/chat-handoff.md) – Stand, offene Arbeiten und Wegweiser
-- [REQUIREMENTS.md](REQUIREMENTS.md) – Anforderungen und Abnahmestatus
+- [REQUIREMENTS.md](REQUIREMENTS.md) – Startseite, Profile und Avatare
 - [DECISIONS.md](DECISIONS.md) – technische Entscheidungen
 - [BACKEND_CONTRACT.md](BACKEND_CONTRACT.md) – aktueller REST-Vertrag
-- [Spielregeln](docs/game-rules.md) – Übersicht beider Spieltypen
+- [Spielregeln](docs/game-rules.md) – was für beide Spiele gilt
 - [Scrabble-Regeln](docs/scrabble-rules.md) – Spielablauf, Wertung und offene Entscheidungen
 - [Scrabble Dice](docs/scrabble-dice.md) – Würfelsatz, Zugprüfung und Rundenwechsel
+- [Wortprüfung](docs/word-validation.md) – zulässige Wörter und Ableitungen
+- [NPCs](npc/README.md) – Profile, Stärken und Zugsuche
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten
 - [Managed Avatars](docs/managed-avatars.md) – Bereitstellung, Import und aktuelles Verhalten
 - [docs/name-moderation.md](docs/name-moderation.md) – gesperrte Namen und Wortlisten
 - [AGENTS.md](AGENTS.md) – Arbeitsanweisungen
-- [OPEN_ISSUES.md](OPEN_ISSUES.md) – offene Punkte
-- [Mögliche Entwicklungen](docs/possible-developments-remaining.md) – Ideen für spätere Ausbaustufen
+- [OPEN_ISSUES.md](OPEN_ISSUES.md) – offene Tests und Lücken
+- [Mögliche Entwicklungen](docs/possible-developments.md) – Ideen für spätere Ausbaustufen
