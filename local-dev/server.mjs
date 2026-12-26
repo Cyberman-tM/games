@@ -506,7 +506,7 @@ const server = http.createServer(async (req,res) => {
         if (isSystemName(participantProfile.name)) return error(res,409,'name_blocked');
         if (nameInUse(participantProfile.name)) return error(res,409,'name_taken');
         const role = room.roundStarted && room.gameStatus !== 'ended' ? 'spectator' : requestedRole;
-        const activePlayers = playersInJoinOrder(room).filter(player => now()-player.lastSeen < 15000);
+        const activePlayers = playersInJoinOrder(room).filter(isOnline);
         if (role === 'player' && activePlayers.length >= room.playerSlots) return error(res,409,'player_slots_full');
         const p = {id:crypto.randomUUID(),token:token(),profile:participantProfile,role,lastSeen:now()};
         room.participants.set(p.id,p);
