@@ -45,8 +45,6 @@ Nur lesen, was die Aufgabe berührt.
 
 ## Einstieg in den Code
 
-`GameFunctions.cs` ist groß. Gezielt suchen statt ganz lesen.
-
 Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 
 | Datei | Inhalt |
@@ -67,5 +65,22 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
 | [app.js](../frontend/js/app.js) | Start: verbindet die Bedienelemente, wird zuletzt geladen |
 
-- [Azure-API](../api/GameFunctions.cs), [Regelcode](../api/RuleCode.cs) und
-  [Wortprüfung](../api/KlingonDictionary.cs)
+Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien verteilt:
+
+| Datei | Inhalt |
+| --- | --- |
+| [GameFunctions.cs](../api/GameFunctions.cs) | Speicherzugriff, Einstellungen, kleine Hilfsfunktionen |
+| [GameFunctions.Rooms.cs](../api/GameFunctions.Rooms.cs) | Räume anlegen, auflisten, betreten, verlassen, auflösen |
+| [GameFunctions.State.cs](../api/GameFunctions.State.cs) | Raumzustand für die Clients, Heartbeat, Änderungssignal |
+| [GameFunctions.Profiles.cs](../api/GameFunctions.Profiles.cs) | Namen, Profile, Managed Avatare |
+| [GameFunctions.Npc.cs](../api/GameFunctions.Npc.cs) | NPCs und ihre Kommentare |
+| [GameFunctions.Game.cs](../api/GameFunctions.Game.cs) | Partie starten, beenden, Regeln, Spielauswahl |
+| [GameFunctions.Moves.cs](../api/GameFunctions.Moves.cs) | Züge prüfen und annehmen |
+| [GameFunctions.Turns.cs](../api/GameFunctions.Turns.cs) | Zugwechsel, Zeitlimits, Ende bei Scrabble |
+| [GameFunctions.Hands.cs](../api/GameFunctions.Hands.cs) | Steinvorrat und Hände |
+| [GameFunctions.Dice.cs](../api/GameFunctions.Dice.cs) | Runden und Würfel bei Scrabble Dice |
+| [GameFunctions.Board.cs](../api/GameFunctions.Board.cs) | Spielfeld, gebildete Wörter, Punkte je Stein |
+| [GameFunctions.History.cs](../api/GameFunctions.History.cs) | Chat, Historie, Punktestände |
+
+Daneben: [Regelcode](../api/RuleCode.cs), [Wortprüfung](../api/KlingonDictionary.cs),
+[Steinsätze](../api/TileSets.cs) und [Datentypen](../api/Models.cs).
