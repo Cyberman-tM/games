@@ -5,8 +5,9 @@ entstanden. Zum Satz gehören zwölf normale Würfel und ein Starterwürfel. Rau
 Reihenfolge und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Derzeit gibt es nur den Standardregelcode `EAAACAAGk`. Mit ihm lässt sich ein
-Raum auch direkt als Dice-Raum erstellen.
+Der Standardregelcode ist `EAAAGAAGg`. Mit ihm lässt sich ein Raum auch direkt
+als Dice-Raum erstellen. Einstellbar ist bisher nur, was passiert, wenn alle
+passen.
 
 ## Seiten der normalen Würfel
 
@@ -66,9 +67,15 @@ erhält reihum bis zu zwei neue aus dem Rest. Wer gepasst hat, behält seine Wü
 mit den bisherigen Seiten. Auch Spieler mit leerer Hand kommen dran und können
 passen.
 
-Die Partie endet, sobald alle Würfel aufgebraucht sind, oder wenn alle Spieler
-den Raum verlassen haben und noch Zuschauer da sind. Von Hand beenden lässt sie
-sich nicht.
+Passen alle Spieler in derselben Runde, gilt die eingestellte
+[Regel für die Passrunde](rule-code-format.md#passrunde). Im Standardfall
+werden alle nicht gelegten Würfel neu geworfen und verteilt, auch an Spieler
+mit leerer Hand. Der erste Spieler behält dabei den Starterwürfel und wirft ihn
+neu. Passen danach wieder alle, ohne dass jemand ein Wort gelegt hat, endet die
+Partie.
+
+Sie endet auch, sobald alle Würfel aufgebraucht sind, wenn der Spielführer sie
+beendet oder wenn kein menschlicher Spieler mehr im Raum ist.
 
 Gewertet werden nur die neu gelegten Buchstaben, mit denselben Werten wie beim
 [normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Alle neu

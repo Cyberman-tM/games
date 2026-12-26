@@ -91,7 +91,8 @@ Spieltyp, `gameId` die einzelne Partie.
 | `starter` | Starterentwurf vor dem Start. |
 | `remainingTiles` | Steine im Vorrat, bei Dice freie normale Würfel (vor dem Start `null`). |
 | `initialHandShortage` | `{ requiredTiles, availableTiles }`, wenn der Vorrat für die Anfangshände nicht reicht, sonst `null`. Zählt auch Offline-Spieler. |
-| `scrabbleRound`, `scrabbleRedealSequence` | Runde ab 1 und Ereignisnummer der letzten Neuverteilung. Ändert sich diese, fragt der Client die Hand neu ab. |
+| `scrabbleRound` | Runde ab 1, nur bei Scrabble. |
+| `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
 | `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
 | `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. |
 | `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. |
@@ -158,7 +159,7 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | --- | --- |
 | `GET /rooms/{roomCode}/hand` | Eigene Hand `{ tiles, granted }`. Ein Stein hat `id`, `consonant`, `points`. |
 | `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`) oder Würfel neu werfen (`reroll_die`). |
-| `POST /rooms/{roomCode}/end` | Spielführer beendet eine Scrabble-Partie. Bei Dice `409 dice_must_be_used`. |
+| `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
 
 Ein Wortzug nennt jeden neu gelegten Stein einmal, mit der `id` aus `/hand`,
 und die aktuelle `gameId`:
@@ -194,7 +195,7 @@ Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 ### Folgeereignisse
 
 Folgen Neuverteilung oder Spielende auf einen Zug, steigt die Raumversion nur
-einmal. `scrabble_redeal` hat `reason: "all_passed"`. `game_end` enthält die
+einmal. `redeal` hat `reason: "all_passed"`. `game_end` enthält die
 Rangliste in `data.standings` und einen dieser Gründe:
 
 | `reason` | Auslöser |
@@ -202,7 +203,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 | `score_target_reached` | Punkteziel erreicht, Vorrang vor leerer Hand und Rundenlimit |
 | `hand_emptied` | Hand nach einem Wortzug leer, Vorrang vor dem Rundenlimit |
 | `round_limit_reached` | Rundenlimit erreicht, Vorrang vor einer Neuverteilung |
-| `all_passed` | Alle haben gepasst und Bit `16` ist gesetzt |
+| `all_passed` | Alle haben gepasst und die [Regel für die Passrunde](docs/rule-code-format.md#passrunde) beendet die Partie |
 | `total_time_expired` | Gesamtzeit abgelaufen |
 | `manual` | Vom Spielführer beendet |
 | `dice_exhausted` | Alle Würfel verbraucht |
@@ -210,7 +211,8 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Einziger Regelcode ist `EAAACAAGk`. `/starter` antwortet mit
+Standardregelcode ist `EAAAGAAGg`, einstellbar ist nur die Passrunde.
+`/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs geführten Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Ein Zugzeitlimit gibt es nicht.

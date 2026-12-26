@@ -33,7 +33,16 @@ public readonly record struct RuleOptions(
     int TotalTimeProfile,
     int ScoreTargetProfile,
     int RoundCountProfile,
-    bool AllPassEndsGame);
+    AllPassRule AllPassRule);
+
+// What happens when every player has passed.
+public enum AllPassRule
+{
+    Redeal = 0,
+    EndGame = 1,
+    EndGameOnSecondInARow = 2,
+    EndGameOnSecondInTotal = 3
+}
 
 public static class RuleCode
 {
@@ -41,29 +50,34 @@ public static class RuleCode
     private const long MaxPayload = (1L << 42) - 1;
 
     // Position of each rule in the payload. The first group has the same place in every game,
-    // bits 18-20 are kept free for it. Each game uses the bits from 21 on for its own rules.
+    // bits 19-20 are kept free for it. Each game uses the bits from 21 on for its own rules.
     private const int TurnTimeShift = 4;
     private const int TotalTimeShift = 7;
     private const int ScoreTargetShift = 10;
     private const int RoundCountShift = 13;
-    private const int AllPassEndsGameShift = 16;
-    private const int RefillHandShift = 17;
+    private const int AllPassShift = 16;
+    private const int RefillHandShift = 18;
     private const int HandSizeShift = 21;
     private const int MultipleWordsShift = 25;
     private const int ScoringScopeShift = 26;
     private const int BoardMultiplierShift = 29;
-    private const long UnusedScrabbleBits = (7L << 18) | (MaxPayload & ~((1L << 32) - 1));
+    private const long UnusedScrabbleBits = (3L << 19) | (MaxPayload & ~((1L << 32) - 1));
 
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 1;
     public static string Default => Encode(0, CurrentSchemaVersion, 1L << RefillHandShift);
-    public static string DiceDefault => Encode(1, CurrentSchemaVersion, DiceDefaultPayload);
-    private const long DiceDefaultPayload = 1 | (1L << RefillHandShift);
+    public static string DiceDefault => Encode(
+        1,
+        CurrentSchemaVersion,
+        DiceBasePayload | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift));
+
+    // Dice only supports the rule for passing so far. All other bits have to match this payload.
+    private const long DiceBasePayload = 1 | (1L << RefillHandShift);
 
     public static string? GameKey(RuleCodeValue rules) => rules.GameId switch
     {
         0 => "scrabble",
-        1 when rules.Payload == DiceDefaultPayload => "dice",
+        1 when (rules.Payload & ~(3L << AllPassShift)) == DiceBasePayload => "dice",
         _ => null
     };
 
@@ -126,7 +140,7 @@ public static class RuleCode
             Profile(TotalTimeShift),
             Profile(ScoreTargetShift),
             Profile(RoundCountShift),
-            IsSet(AllPassEndsGameShift));
+            (AllPassRule)((rules.Payload >> AllPassShift) & 3));
     }
 
     public static int? ScoreTargetPoints(RuleCodeValue rules, int? customPoints)

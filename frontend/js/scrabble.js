@@ -569,9 +569,8 @@ async function submitTurn() {
       .reverse()
       .find(item => item.type === 'word' && item.actorId === session.participantId);
     const committedPoints = committedMove?.data?.points;
-    const redealt = state.scrabbleRedealSequence != null
-      && state.scrabbleRedealSequence !== current.state.scrabbleRedealSequence;
-    setMoveMessage(redealt ? uiText('Steine neu verteilt', 'Tiles redealt') : prepared.empty
+    const redealt = state.redealSequence != null && state.redealSequence !== current.state.redealSequence;
+    setMoveMessage(redealt ? redealText(state) : prepared.empty
       ? uiText('Leerer Zug beendet', 'Empty turn ended')
       : `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0)}`);
     session = {...session, state, hand};

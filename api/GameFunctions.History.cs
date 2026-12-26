@@ -129,7 +129,7 @@ public sealed partial class GameFunctions
 
     private static HistoryEventDto WithSystemAuthor(HistoryEventDto entry)
     {
-        if (entry.Type is not ("starter" or "timeout" or "scrabble_redeal" or "game_end")) return entry;
+        if (entry.Type is not ("starter" or "timeout" or "redeal" or "game_end")) return entry;
         if (entry.Type == "timeout"
             && entry.ActorId != SystemParticipant.Id
             && entry.Data.ValueKind == JsonValueKind.Object &&

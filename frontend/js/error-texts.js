@@ -9,10 +9,6 @@ const errorTexts = {
     de: 'Der Chat ist momentan nicht verfügbar.',
     en: 'Chat is currently unavailable.'
   },
-  dice_must_be_used: {
-    de: 'Die Partie endet, sobald alle Würfel aufgebraucht sind.',
-    en: 'The game ends when all dice have been used.'
-  },
   dice_too_many_players: {
     de: 'Scrabble Dice hat Würfel für bis zu sechs Spieler.',
     en: 'Scrabble Dice has dice for up to six players.'

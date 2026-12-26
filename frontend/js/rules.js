@@ -24,14 +24,14 @@ const ruleBits = {
   totalTime: [7, 7],
   scoreTarget: [10, 7],
   roundCount: [13, 7],
-  allPassEndsGame: [16, 1],
-  refillHand: [17, 1],
+  allPass: [16, 3],
+  refillHand: [18, 1],
   handSize: [21, 15],
   multipleWords: [25, 1],
   scoringScope: [26, 7],
   boardMultipliers: [29, 7]
 };
-const unusedScrabbleBits = (7n << 18n) | (((1n << 10n) - 1n) << 32n);
+const unusedScrabbleBits = (3n << 19n) | (((1n << 10n) - 1n) << 32n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
 
@@ -133,9 +133,13 @@ function ruleFields() {
     ],
     [
       'ruleAllPass',
-      'allPassEndsGame',
+      'allPass',
       uiText('Wenn alle Spieler passen', 'When everyone passes'),
-      [uiText('Steine neu verteilen', 'Redeal tiles'), uiText('Partie beenden', 'End the game')]
+      uiText(
+        ['Immer neu verteilen', 'Partie endet', 'Ende beim 2. Mal hintereinander', 'Ende beim 2. Mal insgesamt'],
+        ['Always redeal', 'Game ends', 'Ends on the 2nd time in a row', 'Ends on the 2nd time in total']
+      ),
+      'allPass'
     ],
     [
       'ruleTotalTimeLimit',
@@ -197,6 +201,15 @@ function updateRuleProfileKey(control) {
   control.title = control.selectedOptions[0]?.textContent ?? '';
 }
 
+// Not every game shows all rules. Fields missing in the panel keep their value from the code.
+function shownRuleFields() {
+  return ruleFields().filter(({id}) => $(id));
+}
+
+function isRoomGame(decoded) {
+  return decoded?.gameId === (session?.state?.gameKey === 'dice' ? 1 : 0);
+}
+
 function updateCustomRuleFields() {
   const readOnly = $('rulesCodeEditor').readOnly;
   for (const [selectId, fieldId, profile] of [
@@ -206,6 +219,7 @@ function updateCustomRuleFields() {
     ['ruleRoundCount', 'ruleCustomRoundLimit', '6']
   ]) {
     const field = $(fieldId);
+    if (!field) continue;
     const enabled = $(selectId).value === profile;
     field.closest('[data-custom-rule-field]').hidden = !enabled;
     field.disabled = !enabled || readOnly;
@@ -216,8 +230,8 @@ function previewRulesCode() {
   clearRulesCodeError();
   const input = $('rulesCodeEditor');
   const decoded = decodeRulesCode(input.value.trim());
-  if (!decoded || decoded.gameId !== 0) return;
-  for (const {id, rule, options} of ruleFields()) {
+  if (!isRoomGame(decoded)) return;
+  for (const {id, rule, options} of shownRuleFields()) {
     const control = $(id);
     const value = ruleValue(decoded.payload, rule);
     if (options) {
@@ -235,11 +249,11 @@ function previewRulesCode() {
 function ruleCodeFromControls() {
   const draft = decodeRulesCode($('rulesCodeEditor').value.trim());
   const savedRules = session.state.nextRules ?? session.state;
-  const current = draft?.gameId === 0
+  const current = isRoomGame(draft)
     ? draft
     : decodeRulesCode(savedRules.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
   let payload = current.payload;
-  for (const {id, rule, options} of ruleFields()) {
+  for (const {id, rule, options} of shownRuleFields()) {
     const control = $(id);
     payload = withRuleValue(payload, rule, options ? control.value : Number(control.checked));
   }
@@ -308,6 +322,10 @@ function ruleInfoText(key) {
     diagonal: {
       de: 'Standardmäßig sind diagonale Berührungen erlaubt. Ist diese Option aktiviert, wird ein Zug abgelehnt, wenn dadurch diagonal benachbarte Buchstabenfolgen entstehen.',
       en: 'Diagonal contacts are allowed by default. When enabled, a move is rejected if it creates diagonally adjacent letter sequences.'
+    },
+    allPass: {
+      de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen. Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben. „Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
+      en: 'Sets what happens when all players pass one after another. For a redeal, all hands go back into the supply and are dealt again. “In a row” means that nobody placed a word in between.'
     },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',
@@ -422,7 +440,7 @@ function updateRulesPanel(state) {
   const en = isEnglish();
   const dice = state.gameKey === 'dice';
   const ended = state.gameStatus === 'ended';
-  const editable = !dice && canConfigureGame(state);
+  const editable = canConfigureGame(state);
   const settings = state.nextRules ?? state;
   const code = settings.rulesCode || ruleCodeDefault;
   const content = $('rulesContent');
@@ -447,18 +465,24 @@ function updateRulesPanel(state) {
   input.readOnly = !editable;
   $('applyRulesCode').disabled = !editable || rulesSaveRun === sessionRun;
   $('applyRulesCode').textContent = uiText('Übernehmen', 'Apply');
+  const fields = ruleFields();
+  const nextGameHint = ended
+    ? `<p class="hint">${uiText('Regeln für die nächste Partie', 'Rules for the next game')}</p>`
+    : '';
   if (dice) {
-    content.innerHTML = `<p class="hint">${uiText(
+    content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
       'Bis zu zwei Würfel pro Spieler. Der erste Spieler erhält den Starterwürfel einmalig. Gelegte Würfel bleiben beim Rundenwechsel liegen. Wer passt, behält seine Würfel.',
       'Up to two dice per player. The first player receives the starter die once. Placed dice stay on the board between rounds. Players who pass keep their dice.'
-    )}</p>`;
-    clearRulesCodeError();
+    )}</p>
+    <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
+      <ul>${renderRuleField(fields.find(({rule}) => rule === 'allPass'))}</ul>
+    </div>`;
+    previewRulesCode();
     return;
   }
 
-  const fields = ruleFields();
   content.innerHTML = `
-    ${ended ? `<p class="hint">${uiText('Regeln für die nächste Partie', 'Rules for the next game')}</p>` : ''}
+    ${nextGameHint}
     <div class="rules-group"><h3>${uiText('Globale Regeln', 'Global rules')}</h3>
       <ul>
         <li>${uiText(
@@ -556,7 +580,7 @@ async function applyRulesCode() {
     rulesCode, decoded, customTime, customTarget, customTotalTime, customRounds,
     turnTimeLimitMinutes, scoreTargetPoints, totalTimeLimitMinutes, roundLimit
   } = readRulesDraft();
-  if (!decoded || decoded.gameId !== 0) {
+  if (!isRoomGame(decoded)) {
     setRulesCodeError(new Error('invalid_rules_code'));
     return false;
   }

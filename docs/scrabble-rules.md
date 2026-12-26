@@ -16,9 +16,10 @@ Zugreihenfolge neue Hände bis zur eingestellten Handgröße, solange der Vorrat
 reicht. Im Verlauf meldet der System-Zuschauer **beq** die Neuverteilung.
 Der nächste Spieler ist wie üblich an der Reihe. Brett und Punkte
 bleiben erhalten. Ein Wortzug, ein Zeitablauf oder der Austritt eines
-Spielers unterbricht die Passfolge. Mit Bit `16` endet die Partie nach
-einer vollständigen Passfolge. Ist das Rundenlimit erreicht, entfällt
-die Neuverteilung.
+Spielers unterbricht die Passfolge. Die
+[Regel für die Passrunde](rule-code-format.md#passrunde) kann die Partie
+stattdessen sofort oder beim zweiten Mal beenden. Ist das Rundenlimit
+erreicht, entfällt die Neuverteilung.
 
 ## Steine, Vorrat und Hand
 
@@ -41,9 +42,9 @@ Spätere Spieler können eine kleinere oder leere Hand erhalten. Bei sechs
 Spielern mit Handgröße 16 fehlen zum Beispiel elf Steine: Fünf erhalten je 16,
 der sechste die restlichen fünf.
 
-Bit `17` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
+Bit `18` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
 Vorrat reicht. Die Neuverteilung nach einer Passfolge gilt unabhängig
-von Bit `17`.
+von Bit `18`.
 
 Das Mausrad wechselt über einem unbestätigten Stein zwischen Konsonant und
 Vokalen. In der Ablage lassen sich Steine ziehen und nach Punktwert oder
@@ -129,9 +130,9 @@ Partie nach Ablauf der eingestellten Zeit seit Partiestart. Mit einem
 [Rundenlimit](rule-code-format.md#rundenzahlprofil) endet sie nach der
 letzten vollständigen Runde.
 
-Mit Bit `16` endet die Partie außerdem, wenn alle Spieler der Zugfolge
-nacheinander passen. Sie endet auch, wenn kein menschlicher Spieler mehr
-im Raum ist.
+Je nach [Regel für die Passrunde](rule-code-format.md#passrunde) endet die
+Partie außerdem, wenn alle Spieler der Zugfolge nacheinander passen. Sie endet
+auch, wenn kein menschlicher Spieler mehr im Raum ist.
 
 Rangliste und Neustart beschreibt [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie).
 

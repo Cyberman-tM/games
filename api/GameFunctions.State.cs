@@ -232,7 +232,7 @@ public sealed partial class GameFunctions
             ReadFinalStandings(room),
             departed,
             playerOrder,
-            room.GetInt64("ScrabbleRedealSequence"),
+            room.GetInt64("RedealSequence"),
             ScoreTargetPoints(room),
             TotalTimeLimitSeconds(room),
             gameKey == "scrabble" && gameStatus != "waiting" ? ScrabbleRound(room) : null,

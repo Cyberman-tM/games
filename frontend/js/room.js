@@ -91,14 +91,19 @@ function formatDuration(seconds) {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 }
 
+function redealText({gameKey}) {
+  return gameKey === 'dice'
+    ? uiText('Würfel neu verteilt', 'Dice redealt')
+    : uiText('Steine neu verteilt', 'Tiles redealt');
+}
+
 async function applyRoomState(next, run) {
   const current = session;
   if (!current || run !== sessionRun || next.version <= current.state.version) return;
   const isPlayer = next.participants.some(player => player.id === current.participantId && player.role === 'player');
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
   const newDiceRound = next.gameKey === 'dice' && next.diceRound !== current.state.diceRound;
-  const redealt = next.scrabbleRedealSequence != null
-    && next.scrabbleRedealSequence !== current.state.scrabbleRedealSequence;
+  const redealt = next.redealSequence != null && next.redealSequence !== current.state.redealSequence;
   const initialHand = !current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null);
   const hand = isPlayer && (redealt || (next.gameStatus === 'active' && (newGame || newDiceRound || initialHand)))
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
@@ -110,9 +115,9 @@ async function applyRoomState(next, run) {
     setMoveMessage('');
     feedUnread.history = 0;
   }
-  if (redealt && isPlayer && next.scrabbleRedealSequence !== previous.scrabbleRedealSequence) {
+  if (redealt && isPlayer && next.redealSequence !== previous.redealSequence) {
     discardPendingMove();
-    setMoveMessage(uiText('Steine neu verteilt', 'Tiles redealt'));
+    setMoveMessage(redealText(next));
   }
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
@@ -267,8 +272,7 @@ function show(state) {
   );
   $('setStarter').disabled = !['waiting', 'ended'].includes(state.gameStatus)
     || (state.gameStatus === 'waiting' && starterSet);
-  $('endGame').hidden = dice;
-  $('endGame').disabled = dice || state.gameStatus !== 'active';
+  $('endGame').disabled = state.gameStatus !== 'active';
   updateTurnButton();
   requestAnimationFrame(syncFeedHeight);
   const players = roomPlayersInTurnOrder(state);

@@ -74,6 +74,48 @@ public sealed partial class GameFunctions
         return null;
     }
 
+    // Saves a pass and returns the event that follows it, if any.
+    private static (string Type, JsonElement Data)? PassScrabbleTurn(
+        TableEntity room,
+        string playerId,
+        List<TableEntity> ordered,
+        AllPassRule rule,
+        int handSize)
+    {
+        var index = ordered.FindIndex(player => player.RowKey == playerId);
+        var nextPlayerId = ordered[(index + 1) % ordered.Count].RowKey;
+        var roundLimitEnd = AdvanceScrabbleTurn(room, nextPlayerId, index == ordered.Count - 1);
+        var passed = JsonSerializer.Deserialize<HashSet<string>>(
+            Text(room, "ScrabblePassedIdsJson") ?? "[]",
+            JsonOptions) ?? new();
+        passed.Add(playerId);
+        room.Remove("ScrabblePassedIdsJson");
+        if (roundLimitEnd is not null) return roundLimitEnd;
+        if (!ordered.All(player => passed.Contains(player.RowKey)))
+        {
+            room["ScrabblePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
+            return null;
+        }
+        if (AllPassEndsGame(room, rule)) return EndScrabbleGame(room, "all_passed");
+        RedealScrabbleHands(room, ordered, handSize);
+        return RedealEvent(room);
+    }
+
+    // Counts how often everyone has passed. A word resets the count if only passes in a row matter.
+    private static bool AllPassEndsGame(TableEntity room, AllPassRule rule)
+    {
+        var count = (room.GetInt32("AllPassCount") ?? 0) + 1;
+        room["AllPassCount"] = count;
+        return rule == AllPassRule.EndGame || (rule != AllPassRule.Redeal && count >= 2);
+    }
+
+    // The event follows the pass in the history, so its sequence is two after the current one.
+    private static (string Type, JsonElement Data) RedealEvent(TableEntity room)
+    {
+        room["RedealSequence"] = (room.GetInt64("HistorySequence") ?? 0) + 2;
+        return ("redeal", JsonSerializer.SerializeToElement(new { reason = "all_passed" }, JsonOptions));
+    }
+
     private async Task<TableEntity> ExpireTurnIfNeeded(string code, TableEntity room)
     {
         if (GameStatus(room) != "active" || history is null) return room;

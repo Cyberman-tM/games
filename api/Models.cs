@@ -102,7 +102,7 @@ public record RoomStateDto(
     IReadOnlyList<GameStandingDto>? FinalStandings = null,
     IReadOnlyList<DepartedPlayerDto>? DepartedPlayers = null,
     IReadOnlyList<string>? PlayerOrder = null,
-    long? ScrabbleRedealSequence = null,
+    long? RedealSequence = null,
     int? ScoreTargetPoints = null,
     int? TotalTimeLimitSeconds = null,
     int? ScrabbleRound = null,

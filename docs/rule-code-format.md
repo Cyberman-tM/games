@@ -1,7 +1,7 @@
 # Regelcode-Format
 
 Der Regelcode transportiert die Regelprofile eines Raums. Der
-Scrabble-Standardcode `EAAACAACl` aktiviert die Handauffüllung und verwendet
+Scrabble-Standardcode `EAAAEAACj` aktiviert die Handauffüllung und verwendet
 die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
 
 ## Grundformat
@@ -36,9 +36,9 @@ Spiel seine Felder selbst fest.
 | 7–9 | 3 Bit | Gesamtzeitprofil |
 | 10–12 | 3 Bit | Punktezielprofil |
 | 13–15 | 3 Bit | Rundenzahlprofil |
-| 16 | 1 Bit | Passrunde beendet die Partie |
-| 17 | 1 Bit | Hand auffüllen |
-| 18–20 | 3 Bit | Für weitere gemeinsame Regeln frei |
+| 16–17 | 2 Bit | Regel für die Passrunde |
+| 18 | 1 Bit | Hand auffüllen |
+| 19–20 | 2 Bit | Für weitere gemeinsame Regeln frei |
 
 ### Scrabble
 
@@ -55,11 +55,12 @@ Profilwerten sind ungültig.
 
 ### Scrabble Dice
 
-Die Bits 21–41 sind frei. Derzeit akzeptiert die API ausschließlich den
-Standardcode `EAAACAAGk`. Darin ist neben der Spielkennung nur **Hand
-auffüllen** gesetzt, denn Dice teilt nach jeder Runde neue Würfel aus. Die
-Wirkung der übrigen gemeinsamen Regeln und des ausgeschalteten Auffüllens
-ist für Dice vorgesehen und noch nicht eingebaut.
+Die Bits 21–41 sind frei. Einstellbar ist derzeit nur die
+[Passrunde](#passrunde), im Standardcode `EAAAGAAGg` hat sie den Wert `2`.
+**Hand auffüllen** ist immer gesetzt, denn Dice teilt nach jeder Runde neue
+Würfel aus. Codes mit anderen Werten lehnt die API ab. Die Wirkung der
+übrigen gemeinsamen Regeln und des ausgeschalteten Auffüllens ist für Dice
+vorgesehen und noch nicht eingebaut.
 
 ### Einzelne Regeln
 
@@ -95,8 +96,8 @@ betreffenden Worts.
 
 ### Spielkennung
 
-- `0`: klingonisches Scrabble mit Standardcode `EAAACAACl`
-- `1`: Scrabble Dice mit Standardcode `EAAACAAGk`. Das Regelpanel zeigt den Code an.
+- `0`: klingonisches Scrabble mit Standardcode `EAAAEAACj`
+- `1`: Scrabble Dice mit Standardcode `EAAAGAAGg`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
@@ -181,9 +182,19 @@ noch Spieler im Raum sind.
 ### Passrunde
 
 Eine Passrunde liegt vor, wenn alle Spieler der Zugfolge nacheinander
-passen. Bei Bitwert `0` kommen die Handsteine zurück in den Vorrat und
-werden daraus neu verteilt. Bei Bitwert `1` endet die Partie. Ein Wortzug,
-ein Zeitablauf oder ein Spieleraustritt setzt die Passfolge zurück.
+passen. Bei Dice müssen dafür alle in derselben Runde passen.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Jedes Mal neu verteilen |
+| 1 | Partie endet |
+| 2 | Neu verteilen, bei der zweiten Passrunde hintereinander endet die Partie |
+| 3 | Neu verteilen, bei der zweiten Passrunde insgesamt endet die Partie |
+
+Beim Neuverteilen kommen die Hände zurück in den Vorrat und werden daraus neu
+ausgegeben. „Hintereinander“ heißt, dass zwischen den Passrunden niemand ein
+Wort gelegt hat. Bei Scrabble unterbrechen ein Wortzug, ein Zeitablauf oder
+ein Spieleraustritt eine angefangene Passrunde.
 
 ### Multiplikatorbereich
 

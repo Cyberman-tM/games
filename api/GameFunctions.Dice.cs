@@ -84,11 +84,24 @@ public sealed partial class GameFunctions
         return new(Guid.NewGuid().ToString("N"), consonant, TilePoints[consonant], set.Vowels[side], dieId);
     }
 
-    private static void DealDiceRound(TableEntity room, IReadOnlyList<string> playerIds)
+    private static TileDto RollStarterDie()
+    {
+        var starter = Dice.Value.Starter;
+        var side = starter[Random.Shared.Next(starter.Length)];
+        return new(
+            Guid.NewGuid().ToString("N"),
+            side[0],
+            TilePoints[side[0]],
+            DieId: "00",
+            AlternateConsonant: side[1]);
+    }
+
+    // Players who passed keep their dice. A redeal rolls all dice in the hands again.
+    private static void DealDiceRound(TableEntity room, IReadOnlyList<string> playerIds, bool redeal = false)
     {
         var set = Dice.Value;
         var previousHands = ReadDiceHands(room);
-        var passed = ReadPassedDicePlayers(room);
+        var passed = redeal ? [] : ReadPassedDicePlayers(room);
         var hands = playerIds.ToDictionary(id => id, id => passed.Contains(id)
             ? previousHands.GetValueOrDefault(id) ?? []
             : new List<TileDto>());
@@ -103,20 +116,14 @@ public sealed partial class GameFunctions
         var round = room.GetInt32("DiceRound") ?? 0;
         if (round == 0 && playerIds.FirstOrDefault() is { } opener)
         {
-            var side = set.Starter[Random.Shared.Next(set.Starter.Length)];
-            hands[opener].Add(new(
-                Guid.NewGuid().ToString("N"),
-                side[0],
-                TilePoints[side[0]],
-                DieId: "00",
-                AlternateConsonant: side[1]));
+            hands[opener].Add(RollStarterDie());
             room["StarterDieParticipantId"] = opener;
         }
         else if (!unavailable.Contains("00") && Text(room, "StarterDieParticipantId") is { } starterId &&
                  hands.TryGetValue(starterId, out var starterHand) &&
                  previousHands.GetValueOrDefault(starterId)?.Find(tile => tile.DieId == "00") is { } starter)
         {
-            starterHand.Add(starter);
+            starterHand.Add(redeal ? RollStarterDie() : starter);
         }
         room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
         room.Remove("DicePassedIdsJson");
@@ -125,13 +132,34 @@ public sealed partial class GameFunctions
         room["CurrentTurnParticipantId"] = playerIds.FirstOrDefault() ?? "";
     }
 
-    private static void AdvanceDiceTurn(TableEntity room, string currentId, IReadOnlyList<TableEntity> players)
+    // Saves a pass and returns the event that follows it, if any.
+    private static (string Type, JsonElement Data)? PassDiceTurn(
+        TableEntity room,
+        string playerId,
+        IReadOnlyList<TableEntity> ordered,
+        AllPassRule rule)
+    {
+        var passed = ReadPassedDicePlayers(room);
+        passed.Add(playerId);
+        room["DicePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
+        var allPassed = ordered.All(player => passed.Contains(player.RowKey));
+        if (allPassed && AllPassEndsGame(room, rule)) return EndDiceGame(room, "all_passed");
+        AdvanceDiceTurn(room, playerId, ordered, redeal: allPassed);
+        SetTurnDeadline(room, DateTimeOffset.UtcNow);
+        return allPassed ? RedealEvent(room) : null;
+    }
+
+    private static void AdvanceDiceTurn(
+        TableEntity room,
+        string currentId,
+        IReadOnlyList<TableEntity> players,
+        bool redeal = false)
     {
         var order = JsonSerializer.Deserialize<string[]>(Text(room, "DiceOrderJson") ?? "[]", JsonOptions) ?? [];
         var present = players.Select(player => player.RowKey).ToHashSet(StringComparer.Ordinal);
         var next = order.Skip(Array.IndexOf(order, currentId) + 1).FirstOrDefault(present.Contains);
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
-        if (next is null) DealDiceRound(room, order.Where(present.Contains).ToArray());
+        if (next is null) DealDiceRound(room, order.Where(present.Contains).ToArray(), redeal);
         else room["CurrentTurnParticipantId"] = next;
     }
 }

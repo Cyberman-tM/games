@@ -42,17 +42,15 @@ public sealed partial class GameFunctions
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         var dice = RoomGameKey(room) == "dice";
         var tileSet = ResolveTileSet(room);
-        if (dice ? StoredRulesCode(room) != RuleCode.DiceDefault : tileSet is null)
+        if (!RuleCode.TryDecode(StoredRulesCode(room), out var startRules)
+            || RuleCode.GameKey(startRules) != RoomGameKey(room))
             return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
-        if (!dice && RuleCode.TryDecode(StoredRulesCode(room), out var startRules))
-        {
-            var options = RuleCode.Options(startRules);
-            if (options.ScoreTargetProfile == 6 && ScoreTargetPoints(room) is null)
-                return Error(req, HttpStatusCode.BadRequest, "score_target_required");
-            if ((options.TotalTimeProfile == 7 && TotalTimeLimitSeconds(room) is null) ||
-                (options.RoundCountProfile == 6 && RoundLimit(room) is null))
-                return Error(req, HttpStatusCode.BadRequest, "game_limit_required");
-        }
+        var options = RuleCode.Options(startRules);
+        if (options.ScoreTargetProfile == 6 && ScoreTargetPoints(room) is null)
+            return Error(req, HttpStatusCode.BadRequest, "score_target_required");
+        if ((options.TotalTimeProfile == 7 && TotalTimeLimitSeconds(room) is null) ||
+            (options.RoundCountProfile == 6 && RoundLimit(room) is null))
+            return Error(req, HttpStatusCode.BadRequest, "game_limit_required");
         var players = new List<TableEntity>();
         await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("Role") == "player"))
@@ -141,25 +139,21 @@ public sealed partial class GameFunctions
         if (Text(room, "OwnerParticipantId") != current.RowKey)
             return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
-        if (RoomGameKey(room) == "dice") return Error(req, HttpStatusCode.Conflict, "dice_must_be_used");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         room = await ExpireTurnIfNeeded(code, room);
         if (GameStatus(room) == "ended") return await Json(req, HttpStatusCode.OK, await State(code, room));
         if (TotalTimeExpired(room, DateTimeOffset.UtcNow))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
-        room["GameStatus"] = "ended";
-        room.Remove("CurrentTurnParticipantId");
-        room.Remove("TurnDeadline");
-        var data = JsonSerializer.SerializeToElement(new { reason = "manual" }, JsonOptions);
+        var end = RoomGameKey(room) == "dice" ? EndDiceGame(room, "manual") : EndScrabbleGame(room, "manual");
         if (await AppendHistory(
             code,
             room,
-            "game_end",
-            Text(room, "GameKey") ?? "scrabble",
+            end.Type,
+            RoomGameKey(room),
             Text(room, "GameId") ?? "temporary",
             current.RowKey,
             Text(current, "DisplayName"),
-            data) is null)
+            end.Data) is null)
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
@@ -301,7 +295,7 @@ public sealed partial class GameFunctions
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "StarterDieParticipantId",
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
-                     "ScrabbleRedealSequence", "ScrabbleRound", "NextRulesJson" })
+                     "AllPassCount", "RedealSequence", "ScrabbleRound", "NextRulesJson" })
             room.Remove(field);
     }
 

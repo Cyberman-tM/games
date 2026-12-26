@@ -75,43 +75,14 @@ public sealed partial class GameFunctions
             var emptyTurnData = JsonSerializer.SerializeToElement(
                 new { reason = "empty_turn", points = 0, tiles = Array.Empty<object>(), round },
                 JsonOptions);
-            (string Type, JsonElement Data)? followUp = null;
-            if (dice)
-            {
-                var passed = ReadPassedDicePlayers(room);
-                passed.Add(participant.RowKey);
-                room["DicePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
-                AdvanceDiceTurn(room, participant.RowKey, ordered);
-                SetTurnDeadline(room, DateTimeOffset.UtcNow);
-            }
-            else
-            {
-                if (!RuleCode.TryDecode(StoredRulesCode(room), out var passRules)
-                    || GameRuleCatalog.Resolve(passRules) is not { } tileSet)
-                    return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
-                followUp = AdvanceScrabbleTurn(room, nextPlayerId, currentIndex == ordered.Count - 1);
-                var passed = JsonSerializer.Deserialize<HashSet<string>>(
-                    Text(room, "ScrabblePassedIdsJson") ?? "[]",
-                    JsonOptions) ?? new();
-                passed.Add(participant.RowKey);
-                if (followUp is not null) room.Remove("ScrabblePassedIdsJson");
-                else if (ordered.All(player => passed.Contains(player.RowKey)))
-                {
-                    room.Remove("ScrabblePassedIdsJson");
-                    var allPassed = JsonSerializer.SerializeToElement(new { reason = "all_passed" }, JsonOptions);
-                    if (RuleCode.Options(passRules).AllPassEndsGame)
-                    {
-                        followUp = EndScrabbleGame(room, "all_passed");
-                    }
-                    else
-                    {
-                        RedealScrabbleHands(room, ordered, tileSet.HandSize);
-                        room["ScrabbleRedealSequence"] = (room.GetInt64("HistorySequence") ?? 0) + 2;
-                        followUp = ("scrabble_redeal", allPassed);
-                    }
-                }
-                else room["ScrabblePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
-            }
+            if (!RuleCode.TryDecode(StoredRulesCode(room), out var passRules))
+                return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+            var allPassRule = RuleCode.Options(passRules).AllPassRule;
+            (string Type, JsonElement Data)? followUp;
+            if (dice) followUp = PassDiceTurn(room, participant.RowKey, ordered, allPassRule);
+            else if (GameRuleCatalog.Resolve(passRules) is { } tileSet)
+                followUp = PassScrabbleTurn(room, participant.RowKey, ordered, allPassRule, tileSet.HandSize);
+            else return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
             if (await AppendHistory(
                 code,
                 room,
@@ -216,6 +187,7 @@ public sealed partial class GameFunctions
                 HttpStatusCode.OK,
                 new { valid = true, word = data.GetProperty("word"), words, points, dictionaries });
 
+        if (options.AllPassRule == AllPassRule.EndGameOnSecondInARow) room.Remove("AllPassCount");
         if (dice)
         {
             var usedDice = ReadUsedDice(room);

@@ -184,8 +184,7 @@ function historyLabel(item) {
     return data.skippedDisplayName ? `${label} (${data.skippedDisplayName})` : label;
   }
   if (item.type === 'empty_turn') return uiText('Leerer Zug', 'Empty turn');
-  if (item.type === 'scrabble_redeal')
-    return uiText('Alle haben gepasst. Steine neu verteilt.', 'Everyone passed. Tiles redealt.');
+  if (item.type === 'redeal') return `${uiText('Alle haben gepasst', 'Everyone passed')}. ${redealText(item)}.`;
   if (item.type === 'game_end') {
     if (data.reason === 'total_time_expired')
       return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
