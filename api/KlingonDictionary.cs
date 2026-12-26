@@ -5,7 +5,13 @@ using System.Text.RegularExpressions;
 
 namespace KlingonGames.Api;
 
-public sealed record KlingonWordMatch(bool Known, string? PartOfSpeech, string? English, string? German, string? WikiUrlEn, string? WikiUrlDe);
+public sealed record KlingonWordMatch(
+    bool Known,
+    string? PartOfSpeech,
+    string? English,
+    string? German,
+    string? WikiUrlEn,
+    string? WikiUrlDe);
 
 internal static class KlingonDictionary
 {
@@ -16,10 +22,19 @@ internal static class KlingonDictionary
     private const string NumberCondition = "part_of_speech LIKE 'n:%num%'";
     private static readonly string DatabasePath = Path.Combine(AppContext.BaseDirectory, "data", "qawHaq.db");
     private static readonly Lazy<HashSet<string>> WordExceptions = new(() =>
-        JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "word-exceptions.json")))
+        JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory,
+            "data",
+            "word-exceptions.json")))
         ?? throw new InvalidDataException("Klingon word exceptions are missing."));
 
-    private sealed record WordAffixes(string[][] NounSuffixes, string[] VerbPrefixes, string[][] VerbSuffixes, string[] VerbFinalSuffixes, string[] Nominalizers, string[] NumberSuffixes);
+    private sealed record WordAffixes(
+        string[][] NounSuffixes,
+        string[] VerbPrefixes,
+        string[][] VerbSuffixes,
+        string[] VerbFinalSuffixes,
+        string[] Nominalizers,
+        string[] NumberSuffixes);
     private sealed record WordEndings(string[] VerbPrefixes, Regex Noun, Regex Verb, Regex Number);
     private static readonly Lazy<WordEndings> Endings = new(LoadEndings);
     private static readonly ConcurrentDictionary<string, HashSet<string>> StemCache = new();
@@ -59,7 +74,9 @@ internal static class KlingonDictionary
 
     private static WordEndings LoadEndings()
     {
-        var affixes = JsonSerializer.Deserialize<WordAffixes>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "word-affixes.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        var affixes = JsonSerializer.Deserialize<WordAffixes>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "word-affixes.json")),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))
             ?? throw new InvalidDataException("Klingon word affixes are missing.");
         static string Any(string[] values) => $"(?:{string.Join('|', values)})";
         static Regex Ending(string pattern) => new($@"\A(?:{pattern})\z", RegexOptions.CultureInvariant);
@@ -69,7 +86,11 @@ internal static class KlingonDictionary
             $"(?:{Any(affixes.VerbFinalSuffixes)}|{Any(affixes.Nominalizers)}{noun})?";
         // A verb used as an adjective can carry the last noun suffix.
         var adjective = $"(?:Ha')?{rover}{Any(affixes.NounSuffixes[^1])}";
-        return new(affixes.VerbPrefixes, Ending(noun), Ending($"{verb}|{adjective}"), Ending(Any(affixes.NumberSuffixes)));
+        return new(
+            affixes.VerbPrefixes,
+            Ending(noun),
+            Ending($"{verb}|{adjective}"),
+            Ending(Any(affixes.NumberSuffixes)));
     }
 
     private static bool HasStemWithEnding(string word, string stemCondition, Regex ending)
@@ -83,7 +104,8 @@ internal static class KlingonDictionary
     private static bool IsDerivedWord(string word)
     {
         var endings = Endings.Value;
-        return HasStemWithEnding(word, NounCondition, endings.Noun) || HasStemWithEnding(word, NumberCondition, endings.Number) ||
+        return HasStemWithEnding(word, NounCondition, endings.Noun)
+            || HasStemWithEnding(word, NumberCondition, endings.Number) ||
             HasStemWithEnding(word, VerbCondition, endings.Verb) || HasStemWithEnding(word, PronounCondition, endings.Verb) ||
             endings.VerbPrefixes.Any(prefix => word.StartsWith(prefix, StringComparison.Ordinal) &&
                 HasStemWithEnding(word[prefix.Length..], VerbCondition, endings.Verb));
@@ -122,7 +144,9 @@ internal static class KlingonDictionary
             ['q'] = 'k', ['Q'] = 'q', ['D'] = 'd', ['H'] = 'h', ['I'] = 'i',
             ['S'] = 's', ['\''] = 'z'
         };
-        return string.Concat(converted.Select(character => singles.TryGetValue(character, out var replacement) ? replacement : character));
+        return string.Concat(converted.Select(character => singles.TryGetValue(character, out var replacement)
+            ? replacement
+            : character));
     }
 
     public static KlingonWordMatch Lookup(string word)
@@ -139,7 +163,13 @@ internal static class KlingonDictionary
             using var reader = command.ExecuteReader();
             if (!reader.Read()) return new(false, null, null, null, null, null);
             var pageName = WikiPageName(word);
-            return new(true, reader.IsDBNull(0) ? null : reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), WikiUrl("Word", pageName), WikiUrl("Wort", pageName));
+            return new(
+                true,
+                reader.IsDBNull(0) ? null : reader.GetString(0),
+                reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2),
+                WikiUrl("Word", pageName),
+                WikiUrl("Wort", pageName));
         }
         catch (Exception)
         {
@@ -149,15 +179,23 @@ internal static class KlingonDictionary
 
     private static string WikiPageName(string word)
     {
-        var pageName = word.Replace("q", "k", StringComparison.Ordinal).Replace("Q", "q", StringComparison.Ordinal).Replace("'", "-", StringComparison.Ordinal).Replace(' ', '_');
+        var pageName = word
+            .Replace("q", "k", StringComparison.Ordinal)
+            .Replace("Q", "q", StringComparison.Ordinal)
+            .Replace("'", "-", StringComparison.Ordinal)
+            .Replace(' ', '_');
         for (var index = 0; index < pageName.Length; index++)
         {
             if (!char.IsLetter(pageName[index])) continue;
-            pageName = string.Concat(pageName[..index], char.ToUpperInvariant(pageName[index]), pageName[(index + 1)..]);
+            pageName = string.Concat(
+                pageName[..index],
+                char.ToUpperInvariant(pageName[index]),
+                pageName[(index + 1)..]);
             break;
         }
         return pageName;
     }
 
-    private static string WikiUrl(string section, string pageName) => $"https://klingon.wiki/{section}/{Uri.EscapeDataString(pageName)}";
+    private static string WikiUrl(string section, string pageName)
+        => $"https://klingon.wiki/{section}/{Uri.EscapeDataString(pageName)}";
 }

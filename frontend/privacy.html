@@ -1,14 +1,87 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Datenschutz – Klingon Games</title><link rel="icon" type="image/png" href="assets/avatar-dice.png"><link rel="stylesheet" href="styles.css"></head>
-<body><main><header><h1>Datenschutz</h1></header><section class="card"><h2>Was wird gespeichert?</h2><p>Für einen Raum werden Anzeigename, Rolle, optionale Profildaten und die letzte Aktivität benötigt. Diese Daten gelten nur für den jeweiligen Raum.</p><p>Der Spielzustand und spätere Spielhistorien werden serverseitig gespeichert, damit mehrere Browser denselben Raum sehen.</p><h2>Was bleibt im Browser?</h2><p>Mit „Profildaten in diesem Browser merken“ speicherst du dein Profil lokal. Wenn du einen Managed Avatar erfolgreich über einen privaten Link importierst, speichert der Browser das übernommene Profil sofort und aktiviert diese Option. Die dekorative pIqaD-Einstellung wird lokal gemerkt.</p><p>Session-Tokens werden nicht dauerhaft im Browser gespeichert. Beim Neuladen der Seite kann daher ein erneuter Beitritt nötig sein.</p><h2>Gravatar</h2><p>Wenn du Gravatar verwendest, wird die E-Mail-Adresse nur im Browser in eine SHA-256-Bild-ID umgewandelt. Unsere Anwendung speichert und überträgt nicht die E-Mail-Adresse, sondern nur diese Bild-ID.</p><p>Die Vorschau und die Teilnehmerliste laden das Avatarbild direkt von Gravatar. Dadurch erhält Gravatar technische Zugriffsdaten wie bei einem normalen Bildabruf. Gravatar ist keine Identitätsprüfung.</p><h2>Was wird nicht gespeichert?</h2><p>Es werden keine Benutzerkonten, Passwörter oder Discord-Zugangsdaten angelegt. Ein Discord-Link ist nur ein freiwilliges Profilfeld und keine Identitätsprüfung.</p><p>Die Anwendung verwendet für den Spielbetrieb keine dauerhafte IP-Zuordnung zu einem Spieler.</p><details id="localData"><summary>Lokale Daten</summary><p>Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.</p><button id="clearLocalData" type="button">Lokale Daten löschen</button></details><p><a href="index.html">Zur LandingPage</a></p></section></main><script>
-const localData=document.getElementById('localData');
-const clearLocalData=document.getElementById('clearLocalData');
-if(localStorage.getItem('klingon-ui-language')==='en'){
-  document.documentElement.lang='en';document.title='Privacy – Klingon Games';
-  document.querySelector('h1').textContent='Privacy';
-  [...document.querySelectorAll('h2')].forEach((heading,index)=>heading.textContent=['What is stored?','What remains in the browser?','Gravatar','What is not stored?'][index]);
-  const paragraphs=[...document.querySelectorAll('.card>p')];
-  const texts=['A display name, role, optional profile data, and the last activity are required for a room. This data applies only to that room.','The game state and subsequent game histories are stored on the server so that multiple browsers can see the same room.','Use “Remember profile data in this browser” to save your profile locally. When you successfully import a managed avatar through a private link, the browser saves the imported profile immediately and enables this option. The decorative pIqaD setting is remembered locally.','Session tokens are not stored permanently in the browser. Reloading the page may therefore require joining again.','When you use Gravatar, the email address is converted to a SHA-256 image ID only in the browser. Our application does not store or transmit the email address, only this image ID.','The preview and the participant list load the avatar image directly from Gravatar. Gravatar therefore receives technical access data as with a normal image request. Gravatar is not an identity check.','No user accounts, passwords, or Discord credentials are created. A Discord link is an optional profile field and is not an identity check.','The application does not use a permanent IP assignment to a player for game operation.'];paragraphs.forEach((paragraph,index)=>{if(texts[index])paragraph.textContent=texts[index];});localData.querySelector('summary').textContent='Local data';localData.querySelector('p').textContent='Only this application’s local data is deleted. Rooms on the server remain.';clearLocalData.textContent='Delete local data';document.querySelector('a').textContent='Back to landing page';
-}
-clearLocalData.addEventListener('click',()=>{if(!window.confirm(document.documentElement.lang==='en'?'Delete this application’s local data? The room on the server will remain.':'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);window.location.reload();});
-</script></body></html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Datenschutz – Klingon Games</title>
+  <link rel="icon" type="image/png" href="assets/avatar-dice.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Datenschutz</h1>
+    </header>
+    <section class="card">
+      <h2>Was wird gespeichert?</h2>
+      <p>Für einen Raum werden Anzeigename, Rolle, optionale Profildaten und die letzte Aktivität benötigt. Diese Daten
+        gelten nur für den jeweiligen Raum.</p>
+      <p>Der Spielzustand und spätere Spielhistorien werden serverseitig gespeichert, damit mehrere Browser denselben
+        Raum sehen.</p>
+      <h2>Was bleibt im Browser?</h2>
+      <p>Mit „Profildaten in diesem Browser merken“ speicherst du dein Profil lokal. Wenn du einen Managed Avatar
+        erfolgreich über einen privaten Link importierst, speichert der Browser das übernommene Profil sofort und
+        aktiviert diese Option. Die dekorative pIqaD-Einstellung wird lokal gemerkt.</p>
+      <p>Session-Tokens werden nicht dauerhaft im Browser gespeichert. Beim Neuladen der Seite kann daher ein erneuter
+        Beitritt nötig sein.</p>
+      <h2>Gravatar</h2>
+      <p>Wenn du Gravatar verwendest, wird die E-Mail-Adresse nur im Browser in eine SHA-256-Bild-ID umgewandelt. Unsere
+        Anwendung speichert und überträgt nicht die E-Mail-Adresse, sondern nur diese Bild-ID.</p>
+      <p>Die Vorschau und die Teilnehmerliste laden das Avatarbild direkt von Gravatar. Dadurch erhält Gravatar
+        technische Zugriffsdaten wie bei einem normalen Bildabruf. Gravatar ist keine Identitätsprüfung.</p>
+      <h2>Was wird nicht gespeichert?</h2>
+      <p>Es werden keine Benutzerkonten, Passwörter oder Discord-Zugangsdaten angelegt. Ein Discord-Link ist nur ein
+        freiwilliges Profilfeld und keine Identitätsprüfung.</p>
+      <p>Die Anwendung verwendet für den Spielbetrieb keine dauerhafte IP-Zuordnung zu einem Spieler.</p>
+      <details id="localData">
+        <summary>Lokale Daten</summary>
+        <p>Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.</p>
+        <button id="clearLocalData" type="button">Lokale Daten löschen</button>
+      </details>
+      <p><a href="index.html">Zur LandingPage</a></p>
+    </section>
+  </main>
+  <script>
+    const localData = document.getElementById('localData');
+    const clearLocalData = document.getElementById('clearLocalData');
+    if (localStorage.getItem('klingon-ui-language') === 'en') {
+      document.documentElement.lang = 'en';
+      document.title = 'Privacy – Klingon Games';
+      document.querySelector('h1').textContent = 'Privacy';
+      [...document.querySelectorAll('h2')].forEach((heading, index) =>
+        heading.textContent = [
+          'What is stored?',
+          'What remains in the browser?',
+          'Gravatar',
+          'What is not stored?'
+        ][index]);
+      const paragraphs = [...document.querySelectorAll('.card>p')];
+      const texts = [
+        'A display name, role, optional profile data, and the last activity are required for a room. This data applies only to that room.',
+        'The game state and subsequent game histories are stored on the server so that multiple browsers can see the same room.',
+        'Use “Remember profile data in this browser” to save your profile locally. When you successfully import a managed avatar through a private link, the browser saves the imported profile immediately and enables this option. The decorative pIqaD setting is remembered locally.',
+        'Session tokens are not stored permanently in the browser. Reloading the page may therefore require joining again.',
+        'When you use Gravatar, the email address is converted to a SHA-256 image ID only in the browser. Our application does not store or transmit the email address, only this image ID.',
+        'The preview and the participant list load the avatar image directly from Gravatar. Gravatar therefore receives technical access data as with a normal image request. Gravatar is not an identity check.',
+        'No user accounts, passwords, or Discord credentials are created. A Discord link is an optional profile field and is not an identity check.',
+        'The application does not use a permanent IP assignment to a player for game operation.'
+      ];
+      paragraphs.forEach((paragraph, index) => {
+        if (texts[index]) paragraph.textContent = texts[index];
+      });
+      localData.querySelector('summary').textContent = 'Local data';
+      localData.querySelector('p').textContent = 'Only this application’s local data is deleted. Rooms on the server remain.';
+      clearLocalData.textContent = 'Delete local data';
+      document.querySelector('a').textContent = 'Back to landing page';
+    }
+    clearLocalData.addEventListener('click', () => {
+      if (!window.confirm(document.documentElement.lang === 'en'
+        ? 'Delete this application’s local data? The room on the server will remain.'
+        : 'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))
+        return;
+      for (const key of Object.keys(localStorage)) if (key.startsWith('klingon-')) localStorage.removeItem(key);
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>
