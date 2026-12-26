@@ -38,7 +38,7 @@
 
 ## Teststatus
 
-Lokal implementiert und gegen Azure deploybar. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
+Implementiert und nach Azure deploybar. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
 Die [Übersicht der Spielregeln](docs/game-rules.md) führt zu beiden
 Spieltypen und ihren offenen Regeldetails.
@@ -90,6 +90,6 @@ Ein aktiver Raumname ist eine serverweit eindeutige Anzeigeinformation. Räume o
   Spielernamens vor, zum Beispiel `M` für „Mara“ und `ML` für „Mara Lehmann“.
   Eigene und gespeicherte Initialen bleiben erhalten.
 - Die sechs Motive stammen aus dem Projekt. Trefoil, Bird of Prey und Bat’leth übernehmen als SVG-Masken die Vordergrundfarbe. Faust, Buch und Würfel sind PNGs mit festen Motivfarben.
-- Initialen und Motive haben eine gemeinsame Farbauswahl für Hintergrund und Vordergrund. Die beiden Farbvorschauen sind anklickbar. Die Oberfläche bietet Militärgrün als Vorgabe an. Beide Backends lehnen den Vorgabewert `military` als Hintergrund ab und akzeptieren denselben Farbwert `#30452f` als freie Farbe.
+- Initialen und Motive haben eine gemeinsame Farbauswahl für Hintergrund und Vordergrund. Die beiden Farbvorschauen sind anklickbar. Die Oberfläche bietet Militärgrün als Vorgabe an. Die API lehnt den Vorgabewert `military` als Hintergrund ab und akzeptiert denselben Farbwert `#30452f` als freie Farbe.
 - Die Vorschau wird im Browser aufgebaut. Gravatar und Managed Avatars erscheinen darin als Bilder, die der Browser von der jeweiligen Bildadresse lädt. Bei Gravatar wandelt der Browser die E-Mail in eine Bild-ID um. Ein gespeichertes Profil kann diese ID wiederverwenden.
 - Der Import und der aktuelle Stand der [Managed Avatars](docs/managed-avatars.md) sind separat beschrieben.

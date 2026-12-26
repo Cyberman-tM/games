@@ -22,8 +22,7 @@ ihre Ausnahmen existiert.
 ## Serverzustand und Polling
 
 Azure Functions verwaltet Räume und Teilnehmer in Table Storage. Azure
-speichert Ereignisse und Kommentare getrennt in Blob Storage. Der
-lokale Testserver nutzt für den Spielzustand den Arbeitsspeicher.
+speichert Ereignisse und Kommentare getrennt in Blob Storage.
 Azure nutzt ETags für konkurrierende Aktualisierungen. Bei neuen Partien
 liegen die privaten Hände gemeinsam mit dem Spielzustand in der
 Raumzeile. Dadurch wird der Beginn einer Folgepartie in einem Schritt
@@ -55,6 +54,13 @@ ausdrücklichen Austritt bleiben für die Partie die Teilnehmerkennung,
 der Anzeigename und die aus der Historie ermittelbaren Punkte erhalten.
 Spätere Beitritte ändern die gespeicherte Rangliste nicht.
 
+## Eine Spiellogik
+
+Die Serverlogik liegt nur in der Azure-API. Der frühere lokale Testserver
+bildete sie in JavaScript nach. Jede Regel musste dadurch doppelt gepflegt
+werden, und beide Fassungen liefen auseinander. Lokale Tests sollen künftig
+die echte API verwenden.
+
 ## Identität und Profile
 
 Teilnehmer erhalten pro Beitritt eine Kennung und ein Session-Token.
@@ -70,5 +76,5 @@ das übernommene Profil direkt. Die Avatar-Vorschau wird im Client aufgebaut.
 Bis auf Widerruf dürfen REST-Payloads, Regelcodes und gespeicherte Spielzustände
 während der internen Testphase direkt geändert werden. Vor Veröffentlichung
 wird die Entscheidung zur Abwärtskompatibilität erneut bewertet. Änderungen
-am Vertrag werden in Frontend, Azure-API, lokalem Testserver und
+am Vertrag werden in Frontend, Azure-API und
 Formatbeschreibung gemeinsam nachvollzogen.

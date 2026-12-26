@@ -1,6 +1,6 @@
 # Backend-Vertrag
 
-Die Schnittstelle gilt für Azure Functions und den lokalen Testserver.
+Die Schnittstelle gilt für Azure Functions.
 [Spielregeln](docs/scrabble-rules.md) und [Regelcode](docs/rule-code-format.md)
 sind separat beschrieben.
 
@@ -28,7 +28,7 @@ Alle folgenden REST-Pfade beginnen mit `/api`.
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 `state`, `apiVersion` und `backendVersion`. Geschützte Raumaktionen erwarten
 `Authorization: Bearer <sessionToken>`. Azure speichert einen Token-Hash.
-Der lokale Testserver hält die Session-Daten im Arbeitsspeicher. Das Frontend
+Das Frontend
 hält das Token im Arbeitsspeicher des Tabs. Ein Verbindungsabbruch
 entfernt die serverseitige Sitzung nicht. Der nächste erfolgreiche
 Heartbeat mit demselben Token aktualisiert die Anwesenheit. Bei einem
@@ -38,8 +38,7 @@ Ein bestätigter Austritt macht das alte Token ungültig.
 War 30 Minuten lang kein Mensch im Raum online, wird der Raum auf `expired`
 gesetzt und alle Teilnehmerdaten werden entfernt. Alte Tokens liefern dann
 `invalid_session`. Azure prüft das ohne eigenen Timer beim Abruf von
-`GET /rooms` und löst pro Anfrage höchstens fünf Räume auf. Der lokale
-Testserver prüft es im Sekundentakt.
+`GET /rooms` und löst pro Anfrage höchstens fünf Räume auf.
 
 Raum- und Teilnehmernamen sind unter aktiven Räumen bzw. Teilnehmern eindeutig.
 Der Raumname wird bei Bedarf aus dem sechsstelligen Raumcode erzeugt.
@@ -54,8 +53,7 @@ Der Zustand kennzeichnet den Spielführer mit `participants[].isLeader`.
 bei einem gültigen Claim mit `{ "profile": { … } }`. Das Profil enthält
 den Managed Avatar für den späteren Raumbeitritt. Ein deaktivierter Eintrag
 blockiert neue Claims. Mit einem bereits importierten Profil ist der Beitritt
-weiterhin möglich. Der lokale Testserver antwortet für diesen Endpunkt mit
-`404 managed_claim_invalid`.
+weiterhin möglich.
 Der [Import- und Bereitstellungsablauf](docs/managed-avatars.md) steht separat.
 
 ## Raumzustand und Synchronisation
@@ -140,8 +138,7 @@ comments/{roomCode}/{sequence}.json
 
 Der Signal-Blob enthält die Raumversion. Historienereignisse verwenden
 `sequence`, `type`, `gameKey`, `gameId`, `actorId`, `createdAt` und
-das ereignisspezifische Objekt `data`. Der lokale Testserver führt diese
-Daten im Arbeitsspeicher.
+das ereignisspezifische Objekt `data`.
 
 ## Spielaktionen
 
@@ -211,8 +208,7 @@ bestimmt die Dauer. Bei Profil `7` nimmt das Regelupdate einen separaten
 Wert von einer bis sechzig Minuten an. Bei Raumerstellung, fehlendem Wert
 oder dem API-Wert `0` gilt für dieses Profil eine Minute.
 
-Bei Scrabble prüft der lokale Testserver abgelaufene Deadlines unter anderem im
-Sekundentakt. Azure prüft sie bei einer authentifizierten Anfrage an
+Bei Scrabble prüft Azure abgelaufene Deadlines bei einer authentifizierten Anfrage an
 `/state`, `/heartbeat` oder `/actions`. Beim Verarbeiten des Ablaufs
 wird der Zug weitergegeben und ein `timeout`-Ereignis mit
 `reason: "time_expired"`, `skippedParticipantId` und `skippedDisplayName`
@@ -284,7 +280,7 @@ Ein Wortzug sendet `type: "validate_turn"` oder `type: "end_turn"` mit
 vorhanden. Der Server weist eine mitgesendete Kennung aus einer anderen
 Partie mit `409 version_conflict` zurück. Die Liste enthält jeden neu gelegten Stein einmal mit
 `id`, `row`, `column`, `face` und `consonant`. Die `id` stammt aus
-`/hand`. Beide Backends prüfen Steinbesitz, eindeutige Stein-IDs und
+`/hand`. Der Server prüft Steinbesitz, eindeutige Stein-IDs und
 belegbare Brettfelder. Das Backend rekonstruiert das
 Brett aus der Partiehistorie und ermittelt darauf die vollständigen neu
 gebildeten Wörter. Jeder neue Stein muss zu mindestens einem Wort gehören.

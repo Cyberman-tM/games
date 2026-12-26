@@ -8,29 +8,25 @@ neue Partie mit den zuletzt gespeicherten Regeln starten.
 
 ## Status
 
-Die PoC-Implementierung ist lokal testbar und nach Azure deploybar. Die Azure-Functions-API nutzt Azure Table Storage; der lokale Node-Testserver verwendet bewusst nur den Arbeitsspeicher. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
+Die PoC-Implementierung ist nach Azure deploybar. Die Azure-Functions-API nutzt Azure Table Storage und Blob Storage. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
-## Schnellstart lokal
+## Lokal testen
 
-Voraussetzung ist Node.js mit `node:sqlite`. Der lokale Server wurde mit
-Node.js `26.13.1` geprüft.
+Derzeit gibt es keinen lokalen Server. Der frühere Nachbau der API in
+JavaScript wurde entfernt, damit die Spiellogik nur noch in `api/` liegt.
+Vorgesehen ist, die echte API lokal mit den Azure Functions Core Tools und
+dem Speicher-Emulator Azurite zu starten.
 
-```powershell
-node local-dev/server.mjs
-```
+Die [Frontend-Konfiguration](frontend/config.js) verweist auf Azure. Für
+einen lokalen Test müssen `API_BASE_URL` und `SIGNAL_BASE_URL` auf die
+lokale API und den lokalen Blob-Speicher zeigen. Diese Änderung nicht committen.
 
-Der lokale Server stellt seine REST-API unter `http://localhost:7071/api/`
-bereit. Die HTML-Seite liegt unter `http://localhost:7071/frontend/`.
-Für einen vollständig lokalen Browser-Test braucht das Frontend eine lokale
-Konfiguration mit `API_BASE_URL = ""` und `SIGNAL_BASE_URL = "/signals"`.
-Die versionierte [Frontend-Konfiguration](frontend/config.js) verweist auf
-Azure. Auch eine über localhost ausgelieferte Seite nutzt diese Ziele,
-solange die Konfiguration nicht lokal überschrieben wird.
+## Startseite
 
 Die Startseite bietet getrennte Bereiche zum Beitreten und Erstellen.
 Offene Räume lassen sich direkt aus der Liste oder über ihren Namen bzw.
 den sechsstelligen Raumcode betreten. Beim Erstellen sind Name und
-Regelcode optional. Die Daten des lokalen Servers gehen beim Neustart verloren.
+Regelcode optional.
 
 ## Änderungshistorie
 

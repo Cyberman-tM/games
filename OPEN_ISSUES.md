@@ -1,5 +1,7 @@
 # Offene Punkte
 
+- Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
+  Functions Core Tools und Azurite.
 - Die Wortprüfung über Wörterbuch und Affixe ist noch nicht getestet.
 - Mehrbrowser-Abnahmetest gegen die veröffentlichte API fehlt.
 - Die Wiederaufnahme der Spielersitzung nach einem Neuladen und der
