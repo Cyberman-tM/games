@@ -87,6 +87,8 @@
         "url": "assets/avatars/grobnar.jpg"
       },
       "preferences": {
+        "strategy": "tiles",
+        "passChance": 0.2,
         "wordScope": "stems",
         "preferredPartsOfSpeech": [
           "noun"
@@ -118,6 +120,7 @@
         "url": "assets/avatars/qalon.jpg"
       },
       "preferences": {
+        "passChance": 0.1,
         "wordScope": "dictionary",
         "partsOfSpeech": [
           "any"
@@ -141,6 +144,7 @@
         "url": "assets/avatars/tilaq.jpg"
       },
       "preferences": {
+        "passChance": 0.1,
         "wordScope": "dictionary",
         "partsOfSpeech": [
           "any"
@@ -164,6 +168,7 @@
         "url": "assets/avatars/tivar.jpg"
       },
       "preferences": {
+        "passChance": 0.1,
         "wordScope": "dictionary",
         "partsOfSpeech": [
           "any"

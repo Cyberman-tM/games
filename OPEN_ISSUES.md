@@ -6,8 +6,9 @@ Erledigte Punkte hier löschen.
 
 - Wortprüfung: `QIng` muss abgelehnt werden, Ableitungen wie `tlhInganpu'`,
   `jIyaj` und `SuvwI'pu'` müssen gelten.
-- Gegen Azure: Passen der NPCs, Übergabe der Spielführung (Raum verlassen und
-  offline), Auflösen von Räumen und Löschen ihrer Inhalte samt Altbeständen.
+- Gegen Azure: Züge und Passen der NPCs, Übergabe der Spielführung (Raum
+  verlassen und offline), Auflösen von Räumen und Löschen ihrer Inhalte samt
+  Altbeständen.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Import eines [Managed Avatars](docs/managed-avatars.md).
 - Layout der Spielerübersicht im Browser.

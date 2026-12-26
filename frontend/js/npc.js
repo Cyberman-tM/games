@@ -1,5 +1,8 @@
 // Computer players.
 
+const NPC_RETRY_MS = 3000;
+const NPC_MAX_ATTEMPTS = 5;
+let npcDictionary = null;
 let npcWordListPromise = null;
 let npcWordListCheckedRun = null;
 let npcWorker = null;
@@ -7,6 +10,7 @@ let npcWorkerVersion = null;
 let npcWorkerRequest = 0;
 let npcTurnInFlight = null;
 let npcTurnHandled = null;
+let npcFailedTurn = {key: null, attempts: 0};
 
 function readNpcWordCache() {
   try {
@@ -19,11 +23,11 @@ function readNpcWordCache() {
 }
 
 async function ensureNpcWordCache() {
-  if (npcWordListCheckedRun === sessionRun) return readNpcWordCache();
+  if (npcDictionary && npcWordListCheckedRun === sessionRun) return npcDictionary;
   if (npcWordListPromise) return npcWordListPromise;
   const requestRun = sessionRun;
   npcWordListPromise = (async () => {
-    const cached = readNpcWordCache();
+    const cached = npcDictionary ?? readNpcWordCache();
     const headers = cached ? {'if-none-match': `"${cached.version}"`} : {};
     try {
       const response = await fetch(`${base}/api/dictionary/words`, {headers});
@@ -36,43 +40,76 @@ async function ensureNpcWordCache() {
         !Array.isArray(data.nounStems) || data.nounStems.some(word => typeof word !== 'string') ||
         !Array.isArray(data.verbStems) || data.verbStems.some(word => typeof word !== 'string'))
         throw new Error('dictionary_response_invalid');
-      localStorage.setItem(NPC_WORDS_KEY, JSON.stringify(data));
+      try {
+        localStorage.setItem(NPC_WORDS_KEY, JSON.stringify(data));
+      } catch (error) {
+        console.warn('[NPC] Wortliste konnte nicht im Browser gespeichert werden', error);
+      }
       return data;
     } catch (error) {
       if (cached) return cached;
       throw error;
     }
-  })().finally(() => {
-    npcWordListPromise = null;
+  })().then(dictionary => {
+    npcDictionary = dictionary;
     if (sessionRun === requestRun) npcWordListCheckedRun = requestRun;
-  });
+    return dictionary;
+  }).finally(() => {npcWordListPromise = null;});
   return npcWordListPromise;
 }
 
-function findNpcMoves(dictionary, state, hand, difficulty, preferences = null) {
+function findNpcMoves(dictionary, boardTiles, hand, difficulty, preferences = null) {
   npcWorker ??= new Worker(new URL('npc/word-npc-worker.mjs', location.href), {type: 'module'});
+  const worker = npcWorker;
   const requestId = ++npcWorkerRequest;
+  const known = npcWorkerVersion === dictionary.version;
   return new Promise((resolve, reject) => {
+    const finish = () => {
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      clearTimeout(timeout);
+    };
+    // A broken worker is replaced on the next attempt.
+    const fail = message => {
+      finish();
+      worker.terminate();
+      if (npcWorker === worker) {
+        npcWorker = null;
+        npcWorkerVersion = null;
+      }
+      reject(new Error(message));
+    };
     const onMessage = event => {
       if (event.data?.requestId !== requestId) return;
-      npcWorker.removeEventListener('message', onMessage);
-      clearTimeout(timeout);
+      finish();
       resolve(event.data.moves ?? []);
     };
-    npcWorker.addEventListener('message', onMessage);
-    npcWorker.postMessage({
-      requestId, version: dictionary.version, words: npcWorkerVersion === dictionary.version ? null : dictionary.words,
-      nounStems: npcWorkerVersion === dictionary.version
-        ? null
-        : dictionary.nounStems, verbStems: npcWorkerVersion === dictionary.version
-          ? null
-          : dictionary.verbStems, boardTiles: state.boardTiles ?? [], hand, difficulty, preferences
+    const onError = () => fail('npc_search_failed');
+    const timeout = setTimeout(() => fail('npc_search_timeout'), 30000);
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({
+      requestId,
+      version: dictionary.version,
+      words: known ? null : dictionary.words,
+      nounStems: known ? null : dictionary.nounStems,
+      verbStems: known ? null : dictionary.verbStems,
+      boardTiles,
+      hand,
+      difficulty,
+      preferences
     });
     npcWorkerVersion = dictionary.version;
-    const timeout = setTimeout(() => {
-      npcWorker.removeEventListener('message', onMessage);
-      reject(new Error('npc_search_timeout'));
-    }, 30000);
+  });
+}
+
+// Adds the points each board tile gives this player. The rule for that is the scoring scope in the rules code.
+function npcBoardTiles(state, playerId) {
+  const scope = Number((BigInt(currentRulePayload()) >> 9n) & 7n);
+  const owners = new Map((state.history ?? []).map(event => [event.sequence, event.actorId]));
+  return (state.boardTiles ?? []).map(tile => {
+    const scopes = tile.isStarter ? [1, 2, 4, 5] : owners.get(tile.sequence) === playerId ? [3, 4, 5] : [2, 5];
+    return {...tile, points: scopes.includes(scope) ? tilePointValues[tile.face] ?? 0 : 0};
   });
 }
 
@@ -84,81 +121,58 @@ async function maybeRunNpcTurn(state, isLeader) {
   if (npcTurnInFlight === turnKey || npcTurnHandled === turnKey) return;
   npcTurnInFlight = turnKey;
   npcTurnHandled = turnKey;
-  const current = session;
   const run = sessionRun;
   try {
-    const [dictionary, privateHand] = await Promise.all([
-      ensureNpcWordCache(),
-      call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/hand`, {}, current)
-    ]);
-    if (!session || run !== sessionRun || session.state.currentTurnParticipantId !== npc.id) return;
-    const difficulty = npc.npcDifficulty ?? 'easy';
-    const passChance = difficulty === 'strong' ? 0.03 : difficulty === 'medium' ? 0.10 : 0.22;
-    if (Math.random() < passChance) {
-      const result = await call(
-        `/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`,
-        {
-          method: 'POST',
-          body: JSON.stringify({gameId: session.state.gameId, type: 'end_turn', payload: {emptyTurn: true}})
-        },
-        current
-      );
-      await applyRoomState(result, run);
-      return;
-    }
-    const moves = await findNpcMoves(
-      dictionary,
-      session.state,
-      privateHand.tiles ?? [],
-      npc.npcDifficulty ?? 'easy',
-      npc.npcPreferences
-    );
-    let committed = false;
-    for (const move of moves) {
-      const baseAction = {gameId: session.state.gameId, type: 'validate_turn', payload: {tiles: move.tiles}};
-      try {
-        const validation = await call(
-          `/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`,
-          {method: 'POST', body: JSON.stringify(baseAction)},
-          current
-        );
-        if (!Array.isArray(validation.words)
-          || !Array.isArray(validation.dictionaries)
-          || validation.words.length !== validation.dictionaries.length)
-          continue;
-        const unknownWords = validation.words.filter((word, index) => validation.dictionaries[index]?.known !== true);
-        if (unknownWords.some(word => !move.derived || word.word !== move.word)) continue;
-        const result = await call(
-          `/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`,
-          {method: 'POST', body: JSON.stringify({...baseAction, type: 'end_turn'})},
-          current
-        );
-        committed = true;
-        await applyRoomState(result, run);
-        break;
-      } catch (error) {
-        if (error.message === 'not_your_turn'
-          || error.message === 'game_not_active'
-          || error.message === 'version_conflict')
-          break;
-      }
-    }
-    if (!committed && session && run === sessionRun && session.state.currentTurnParticipantId === npc.id) {
-      const result = await call(`/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}/actions`, {
-        method: 'POST', body: JSON.stringify({
-          gameId: session.state.gameId,
-          type: 'end_turn',
-          payload: {emptyTurn: true}
-        })
-      }, current);
-      await applyRoomState(result, run);
-    }
+    const attempts = npcFailedTurn.key === turnKey ? npcFailedTurn.attempts : 0;
+    await playNpcTurn(npc, run, attempts >= NPC_MAX_ATTEMPTS);
   } catch (error) {
     if (npcTurnHandled === turnKey) npcTurnHandled = null;
-    console.warn('[NPC] Zug konnte nicht ausgeführt werden', error);
+    npcFailedTurn = {key: turnKey, attempts: npcFailedTurn.key === turnKey ? npcFailedTurn.attempts + 1 : 1};
+    console.warn('[NPC] Zug konnte nicht ausgeführt werden, neuer Versuch folgt', error);
+    setTimeout(() => retryNpcTurn(run), NPC_RETRY_MS);
   } finally {
     if (npcTurnInFlight === turnKey) npcTurnInFlight = null;
   }
+}
+
+function retryNpcTurn(run) {
+  if (!session || run !== sessionRun) return;
+  const isLeader = session.state.participants.some(player => player.id === session.participantId && player.isLeader);
+  maybeRunNpcTurn(session.state, isLeader);
+}
+
+// giveUp: earlier attempts failed, so the NPC passes to keep the game going.
+async function playNpcTurn(npc, run, giveUp) {
+  const current = session;
+  const npcPath = `/api/rooms/${current.roomCode}/npcs/${encodeURIComponent(npc.id)}`;
+  const stillOnTurn = () => session && run === sessionRun && session.state.currentTurnParticipantId === npc.id;
+  const endTurn = payload => call(
+    `${npcPath}/actions`,
+    {method: 'POST', body: JSON.stringify({gameId: session.state.gameId, type: 'end_turn', payload})},
+    current
+  );
+  const pass = async () => applyRoomState(await endTurn({emptyTurn: true}), run);
+
+  if (giveUp || Math.random() < (npc.npcPreferences?.passChance ?? 0)) return pass();
+  const [dictionary, privateHand] = await Promise.all([ensureNpcWordCache(), call(`${npcPath}/hand`, {}, current)]);
+  if (!stillOnTurn()) return;
+  const moves = await findNpcMoves(
+    dictionary,
+    npcBoardTiles(session.state, npc.id),
+    privateHand.tiles ?? [],
+    npc.npcDifficulty ?? 'easy',
+    npc.npcPreferences
+  );
+  for (const move of moves) {
+    if (!stillOnTurn()) return;
+    try {
+      return await applyRoomState(await endTurn({tiles: move.tiles}), run);
+    } catch (error) {
+      // 400 rejects only this move, so the next one is tried. Any other error leads to a new attempt at the turn.
+      if (error.status !== 400) throw error;
+    }
+  }
+  if (stillOnTurn()) await pass();
 }
 
 async function addNpc() {
