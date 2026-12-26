@@ -332,7 +332,6 @@ main:has(> #setup:not([hidden])) > header,
 .room-exit-actions{margin-top:auto;padding:.75rem;border-top:1px solid var(--line)}
 .room-exit-actions button{margin:0;width:100%}
 @media(max-width:1050px){.game-room #roomFeed{height:auto}.game-room .feed-panel:not([hidden]){display:block}.game-room .feed-scroll{height:12rem;min-height:0}}
-#roll{display:none!important}
 .game-room-meta #leave{margin:0;white-space:nowrap;background:transparent;border-color:#bb686e;color:#ffbbb7}
 .game-room-meta #leave:hover:not(:disabled){background:#492b32}
  .icon-button{width:1.85rem;min-width:1.85rem;padding:.25rem .25rem;margin-right:.15rem;font-size:1.15rem;line-height:1}

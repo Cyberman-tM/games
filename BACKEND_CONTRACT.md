@@ -221,8 +221,8 @@ Entwurf als Ereignis `starter` mit null Punkten gespeichert.
 ### Scrabble Dice
 
 Spielkennung `1` und der einzige derzeit verfügbare Regelcode `AAAAAAAFc`
-gehören zu Scrabble Dice. Die Endpunkte für Starterwort und `/roll`
-antworten mit `409 game_not_ready`. Für Dice gilt
+gehören zu Scrabble Dice. Der Endpunkt für das Starterwort
+antwortet mit `409 game_not_ready`. Für Dice gilt
 `turnTimeLimitSeconds: 0`. `turnDeadline` ist `null`.
 `remainingTiles` ist vor dem ersten Austeilen `null` und gibt danach
 die Anzahl freier normaler Würfel im Vorrat an. Belegte Würfel und

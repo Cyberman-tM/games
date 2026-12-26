@@ -32,6 +32,7 @@ let savedGravatarHash = null;
 let managedAvatar = null;
 let managedName = null;
 let avatarColorTarget = 'background';
+let connected = null;
 let feedTab = 'chat';
 let feedRoomCode = null;
 let feedUnread = {chat:0,history:0};
@@ -39,58 +40,225 @@ let feedSequences = {chat:0,history:0};
 const avatarColorPresets = {steel:{background:'#536572',text:'#ffffff'},crimson:{background:'#9f263d',text:'#ffffff'},gold:{background:'#a87918',text:'#101820'},void:{background:'#101820',text:'#f5ead0'},military:{background:'#30452f',text:'#f1ead0'}};
 const $ = id => document.getElementById(id);
 const bind = (id, event, handler) => $(id)?.addEventListener(event, handler);
-const uiText = (de, en) => document.documentElement.lang === 'en' ? en : de;
+// The page language is the only source for the UI language.
+const isEnglish = () => document.documentElement.lang === 'en';
+const uiText = (de, en) => isEnglish() ? en : de;
 
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-const errorTexts = {invalid_request:'Bitte prüfe deine Eingaben.',display_name_required:'Bitte gib einen Namen ein.',display_name_too_long:'Der Name darf höchstens 20 Zeichen haben.',room_required:'Bitte gib einen Raumnamen oder Code ein.',room_name_taken:'Dieser Raumname ist bereits vergeben.',name_taken:'Dieser Name ist bereits aktiv.',name_blocked:'Dieser Name ist nicht verfügbar.',room_not_found:'Dieser Raumcode wurde nicht gefunden.',player_slots_full:'In diesem Raum sind bereits sechs Spieler.',invalid_session:'Die Session ist nicht mehr gültig.',forbidden:'Diese Aktion ist nicht erlaubt.',signal_unavailable:'Der Raumstatus ist momentan nicht erreichbar.',managed_claim_invalid:'Der Managed-Avatar-Link ist ungültig.',managed_profile_invalid:'Das Managed-Profil ist momentan nicht verfügbar.',initials_invalid:'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.'};
-const errorTextsEn = {invalid_request:'Please check your input.',display_name_required:'Please enter a player name.',display_name_too_long:'The name can be up to 20 characters.',room_required:'Please enter a room name or code.',room_name_taken:'This room name is already in use.',name_taken:'This player name is already active.',name_blocked:'This name is not available.',room_not_found:'This room code was not found.',player_slots_full:'This room already has six players.',invalid_session:'This session is no longer valid.',forbidden:'This action is not allowed.',signal_unavailable:'The room status is currently unavailable.',managed_claim_invalid:'The managed-avatar link is invalid.',managed_profile_invalid:'The managed profile is currently unavailable.',initials_invalid:'pIqaD initials must contain up to three valid Klingon letters.'};
-Object.assign(errorTexts,{spectator_requires_existing_room:'Als Zuschauer musst du einen bestehenden Raum angeben.',leader_must_be_player:'Der Anführer muss ein Spieler sein.',round_already_started:'Die Runde wurde bereits gestartet.',starter_already_set:'Der Starterstein wurde bereits gesetzt.',starter_word_too_long:'Das Starterwort passt nicht in die mittlere Spalte.',not_your_turn:'Du bist noch nicht an der Reihe.',invalid_word_form:'Das gelegte Wort entspricht keinem gültigen klingonischen Silbenmuster.',word_must_connect:'Der Zug muss an bereits liegende Steine anschließen.',comment_invalid:'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',comments_unavailable:'Der Chat ist momentan nicht verfügbar.'});
-Object.assign(errorTexts,{invalid_rules_code:'Der Regelcode ist ungültig.',score_target_required:'Gib im Regelpanel ein Punkteziel ein und übernimm die Regeln.'});
-Object.assign(errorTexts,{game_not_active:'Die Partie ist bereits beendet.'});
-Object.assign(errorTexts,{multiple_words_not_allowed:'In diesem Regelset müssen alle neu gelegten Steine zu einem Wort gehören.',tile_must_form_word:'Jeder neu gelegte Stein muss ein Wort bilden.'});
-Object.assign(errorTextsEn,{spectator_requires_existing_room:'Spectators must select an existing room.',leader_must_be_player:'The leader must be a player.',round_already_started:'The round has already started.',starter_already_set:'The starter tile has already been set.',starter_word_too_long:'The starter word does not fit the center column.',not_your_turn:'It is not your turn yet.',invalid_word_form:'The word does not match a valid Klingon syllable pattern.',word_must_connect:'The move must connect to tiles already on the board.',comment_invalid:'The comment must be between 1 and 500 characters.',comments_unavailable:'Chat is currently unavailable.'});
-Object.assign(errorTextsEn,{invalid_rules_code:'The rules code is invalid.',score_target_required:'Enter a score target in the rules panel and apply the rules.'});
-Object.assign(errorTexts,{game_limit_required:'Gib im Regelpanel den freien Wert für Gesamtzeit oder Rundenzahl ein und übernimm die Regeln.'});
-Object.assign(errorTextsEn,{game_limit_required:'Enter the custom total time or round limit in the rules panel and apply the rules.'});
-Object.assign(errorTextsEn,{game_not_active:'The game has already ended.'});
-Object.assign(errorTexts,{game_not_ended:'Eine Revanche ist nach Partieende möglich.'});
-Object.assign(errorTextsEn,{game_not_ended:'A rematch is available after the game ends.'});
-Object.assign(errorTexts,{leave_pending:'Der Austritt wird noch verarbeitet. Bitte klicke erneut auf „Raum verlassen“.'});
-Object.assign(errorTexts,{npc_configuration_locked:'NPCs können nur vor dem Start oder nach Spielende geändert werden.',npc_not_found:'Dieser NPC ist nicht mehr im Raum.'});
-Object.assign(errorTexts,{npc_game_unsupported:'NPCs können aktuell nur bei Scrabble mitspielen. Entferne sie vor dem Start eines anderen Spiels.'});
-Object.assign(errorTextsEn,{npc_configuration_locked:'NPCs can only be changed before a game starts or after it ends.',npc_not_found:'This NPC is no longer in the room.',npc_game_unsupported:'NPCs can currently only play Scrabble. Remove them before starting another game.'});
-Object.assign(errorTextsEn,{leave_pending:'Your departure is still being processed. Please select “Leave room” again.'});
-Object.assign(errorTexts,{player_order_locked:'Die Spielerreihenfolge kann vor dem Start oder nach Partieende geändert werden.',player_order_changed:'Die Spielerliste hat sich geändert. Prüfe die Reihenfolge und speichere erneut.'});
-Object.assign(errorTextsEn,{player_order_locked:'Player order can be changed before or after a game.',player_order_changed:'The player list changed. Check the order and save again.'});
-Object.assign(errorTexts,{game_not_ready:'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',game_switch_unavailable:'Beende zuerst die laufende Partie.'});
-Object.assign(errorTextsEn,{game_not_ready:'Scrabble Dice gameplay is in development.',game_switch_unavailable:'End the current game before switching.'});
-Object.assign(errorTexts,{dice_too_many_players:'Scrabble Dice hat Würfel für bis zu sechs Spieler.'});
-Object.assign(errorTextsEn,{dice_too_many_players:'Scrabble Dice has dice for up to six players.'});
-Object.assign(errorTexts,{die_cannot_reroll:'Nur Würfel mit Trefoil können neu gewürfelt werden.'});
-Object.assign(errorTextsEn,{die_cannot_reroll:'Only dice showing a Trefoil can be rerolled.'});
-Object.assign(errorTexts,{unknown_word:'Dieses Wort steht nicht im Wörterbuch und ist keine erlaubte Ableitung eines bekannten Worts.',dictionary_unavailable:'Das Wörterbuch ist gerade nicht verfügbar.',invalid_w_coda:'Nach o oder u darf w (auch w\') keine klingonische Silbe abschließen. Es kann am Anfang der nächsten Silbe stehen.'});
-Object.assign(errorTextsEn,{unknown_word:'This word is not in the dictionary and is not a valid derivation of a known word.',dictionary_unavailable:'The dictionary is currently unavailable.',invalid_w_coda:'After o or u, w (or w\') cannot end a Klingon syllable. It can start the next syllable.'});
-Object.assign(errorTexts,{dice_must_be_used:'Die Partie endet, sobald alle Würfel aufgebraucht sind.'});
-Object.assign(errorTextsEn,{dice_must_be_used:'The game ends when all dice have been used.'});
-Object.assign(errorTextsEn,{multiple_words_not_allowed:'In this ruleset, all newly placed tiles must belong to one word.',tile_must_form_word:'Each newly placed tile must form a word.'});
-Object.assign(errorTexts,{tile_not_in_hand:'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',history_unavailable:'Der Spielverlauf ist nicht verfügbar.',version_conflict:'Der Raumzustand hat sich geändert. Bitte versuche es erneut.'});
-Object.assign(errorTextsEn,{tile_not_in_hand:'At least one placed tile is not in your current hand.',history_unavailable:'The game history is unavailable.',version_conflict:'The room state changed. Please try again.'});
-Object.assign(errorTexts,{word_must_connect:'Jede neu gelegte Wortgruppe muss waagerecht oder senkrecht an bereits liegende Steine anschließen.'});
-Object.assign(errorTextsEn,{word_must_connect:'Each newly placed group must connect horizontally or vertically to existing tiles.'});
-Object.assign(errorTexts, {
-  room_expired:'Dieser Raum ist nicht mehr verfügbar.',
-  payload_too_large:'Die Eingabe ist zu groß.',
-  not_found:'Die angeforderte Seite oder Aktion wurde nicht gefunden.'
-});
-Object.assign(errorTextsEn, {
-  room_expired:'This room is no longer available.',
-  payload_too_large:'The input is too large.',
-  not_found:'The requested page or action was not found.'
-});
+const errorTexts = {
+  comment_invalid: {
+    de: 'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',
+    en: 'The comment must be between 1 and 500 characters.'
+  },
+  comments_unavailable: {
+    de: 'Der Chat ist momentan nicht verfügbar.',
+    en: 'Chat is currently unavailable.'
+  },
+  dice_must_be_used: {
+    de: 'Die Partie endet, sobald alle Würfel aufgebraucht sind.',
+    en: 'The game ends when all dice have been used.'
+  },
+  dice_too_many_players: {
+    de: 'Scrabble Dice hat Würfel für bis zu sechs Spieler.',
+    en: 'Scrabble Dice has dice for up to six players.'
+  },
+  dictionary_unavailable: {
+    de: 'Das Wörterbuch ist gerade nicht verfügbar.',
+    en: 'The dictionary is currently unavailable.'
+  },
+  die_cannot_reroll: {
+    de: 'Nur Würfel mit Trefoil können neu gewürfelt werden.',
+    en: 'Only dice showing a Trefoil can be rerolled.'
+  },
+  display_name_required: {
+    de: 'Bitte gib einen Namen ein.',
+    en: 'Please enter a player name.'
+  },
+  display_name_too_long: {
+    de: 'Der Name darf höchstens 20 Zeichen haben.',
+    en: 'The name can be up to 20 characters.'
+  },
+  forbidden: {
+    de: 'Diese Aktion ist nicht erlaubt.',
+    en: 'This action is not allowed.'
+  },
+  game_limit_required: {
+    de: 'Gib im Regelpanel den freien Wert für Gesamtzeit oder Rundenzahl ein und übernimm die Regeln.',
+    en: 'Enter the custom total time or round limit in the rules panel and apply the rules.'
+  },
+  game_not_active: {
+    de: 'Die Partie ist bereits beendet.',
+    en: 'The game has already ended.'
+  },
+  game_not_ended: {
+    de: 'Eine Revanche ist nach Partieende möglich.',
+    en: 'A rematch is available after the game ends.'
+  },
+  game_not_ready: {
+    de: 'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',
+    en: 'Scrabble Dice gameplay is in development.'
+  },
+  game_switch_unavailable: {
+    de: 'Beende zuerst die laufende Partie.',
+    en: 'End the current game before switching.'
+  },
+  history_unavailable: {
+    de: 'Der Spielverlauf ist nicht verfügbar.',
+    en: 'The game history is unavailable.'
+  },
+  initials_invalid: {
+    de: 'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.',
+    en: 'pIqaD initials must contain up to three valid Klingon letters.'
+  },
+  invalid_request: {
+    de: 'Bitte prüfe deine Eingaben.',
+    en: 'Please check your input.'
+  },
+  invalid_rules_code: {
+    de: 'Der Regelcode ist ungültig.',
+    en: 'The rules code is invalid.'
+  },
+  invalid_session: {
+    de: 'Die Session ist nicht mehr gültig.',
+    en: 'This session is no longer valid.'
+  },
+  invalid_w_coda: {
+    de: "Nach o oder u darf w (auch w') keine klingonische Silbe abschließen. Es kann am Anfang der nächsten Silbe stehen.",
+    en: "After o or u, w (or w') cannot end a Klingon syllable. It can start the next syllable."
+  },
+  invalid_word_form: {
+    de: 'Das gelegte Wort entspricht keinem gültigen klingonischen Silbenmuster.',
+    en: 'The word does not match a valid Klingon syllable pattern.'
+  },
+  leader_must_be_player: {
+    de: 'Der Anführer muss ein Spieler sein.',
+    en: 'The leader must be a player.'
+  },
+  leave_pending: {
+    de: 'Der Austritt wird noch verarbeitet. Bitte klicke erneut auf „Raum verlassen“.',
+    en: 'Your departure is still being processed. Please select “Leave room” again.'
+  },
+  managed_claim_invalid: {
+    de: 'Der Managed-Avatar-Link ist ungültig.',
+    en: 'The managed-avatar link is invalid.'
+  },
+  managed_profile_invalid: {
+    de: 'Das Managed-Profil ist momentan nicht verfügbar.',
+    en: 'The managed profile is currently unavailable.'
+  },
+  multiple_words_not_allowed: {
+    de: 'In diesem Regelset müssen alle neu gelegten Steine zu einem Wort gehören.',
+    en: 'In this ruleset, all newly placed tiles must belong to one word.'
+  },
+  name_blocked: {
+    de: 'Dieser Name ist nicht verfügbar.',
+    en: 'This name is not available.'
+  },
+  name_taken: {
+    de: 'Dieser Name ist bereits aktiv.',
+    en: 'This player name is already active.'
+  },
+  not_found: {
+    de: 'Die angeforderte Seite oder Aktion wurde nicht gefunden.',
+    en: 'The requested page or action was not found.'
+  },
+  not_your_turn: {
+    de: 'Du bist noch nicht an der Reihe.',
+    en: 'It is not your turn yet.'
+  },
+  npc_configuration_locked: {
+    de: 'NPCs können nur vor dem Start oder nach Spielende geändert werden.',
+    en: 'NPCs can only be changed before a game starts or after it ends.'
+  },
+  npc_game_unsupported: {
+    de: 'NPCs können aktuell nur bei Scrabble mitspielen. Entferne sie vor dem Start eines anderen Spiels.',
+    en: 'NPCs can currently only play Scrabble. Remove them before starting another game.'
+  },
+  npc_not_found: {
+    de: 'Dieser NPC ist nicht mehr im Raum.',
+    en: 'This NPC is no longer in the room.'
+  },
+  payload_too_large: {
+    de: 'Die Eingabe ist zu groß.',
+    en: 'The input is too large.'
+  },
+  player_order_changed: {
+    de: 'Die Spielerliste hat sich geändert. Prüfe die Reihenfolge und speichere erneut.',
+    en: 'The player list changed. Check the order and save again.'
+  },
+  player_order_locked: {
+    de: 'Die Spielerreihenfolge kann vor dem Start oder nach Partieende geändert werden.',
+    en: 'Player order can be changed before or after a game.'
+  },
+  player_slots_full: {
+    de: 'In diesem Raum sind bereits sechs Spieler.',
+    en: 'This room already has six players.'
+  },
+  room_expired: {
+    de: 'Dieser Raum ist nicht mehr verfügbar.',
+    en: 'This room is no longer available.'
+  },
+  room_name_taken: {
+    de: 'Dieser Raumname ist bereits vergeben.',
+    en: 'This room name is already in use.'
+  },
+  room_not_found: {
+    de: 'Dieser Raumcode wurde nicht gefunden.',
+    en: 'This room code was not found.'
+  },
+  room_required: {
+    de: 'Bitte gib einen Raumnamen oder Code ein.',
+    en: 'Please enter a room name or code.'
+  },
+  round_already_started: {
+    de: 'Die Runde wurde bereits gestartet.',
+    en: 'The round has already started.'
+  },
+  score_target_required: {
+    de: 'Gib im Regelpanel ein Punkteziel ein und übernimm die Regeln.',
+    en: 'Enter a score target in the rules panel and apply the rules.'
+  },
+  signal_unavailable: {
+    de: 'Der Raumstatus ist momentan nicht erreichbar.',
+    en: 'The room status is currently unavailable.'
+  },
+  spectator_requires_existing_room: {
+    de: 'Als Zuschauer musst du einen bestehenden Raum angeben.',
+    en: 'Spectators must select an existing room.'
+  },
+  starter_already_set: {
+    de: 'Der Starterstein wurde bereits gesetzt.',
+    en: 'The starter tile has already been set.'
+  },
+  starter_word_too_long: {
+    de: 'Das Starterwort passt nicht in die mittlere Spalte.',
+    en: 'The starter word does not fit the center column.'
+  },
+  tile_must_form_word: {
+    de: 'Jeder neu gelegte Stein muss ein Wort bilden.',
+    en: 'Each newly placed tile must form a word.'
+  },
+  tile_not_in_hand: {
+    de: 'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',
+    en: 'At least one placed tile is not in your current hand.'
+  },
+  unknown_word: {
+    de: 'Dieses Wort steht nicht im Wörterbuch und ist keine erlaubte Ableitung eines bekannten Worts.',
+    en: 'This word is not in the dictionary and is not a valid derivation of a known word.'
+  },
+  version_conflict: {
+    de: 'Der Raumzustand hat sich geändert. Bitte versuche es erneut.',
+    en: 'The room state changed. Please try again.'
+  },
+  word_must_connect: {
+    de: 'Jede neu gelegte Wortgruppe muss waagerecht oder senkrecht an bereits liegende Steine anschließen.',
+    en: 'Each newly placed group must connect horizontally or vertically to existing tiles.'
+  }
+};
 function errorText(error) {
-  const texts = document.documentElement.lang === 'en' ? errorTextsEn : errorTexts;
-  return Object.hasOwn(texts, error?.message)
-    ? texts[error.message]
+  const text = Object.hasOwn(errorTexts, error?.message) ? errorTexts[error.message] : null;
+  return text
+    ? uiText(text.de, text.en)
     : uiText('Die Anfrage konnte nicht verarbeitet werden.', 'The request could not be processed.');
 }
 function clearRulesCodeError() { const field=$('rulesEditHint'); if(!field)return; field.textContent=''; field.classList.remove('rules-code-error'); }
@@ -98,27 +266,27 @@ function setRulesCodeError(error) { const field=$('rulesEditHint'); if(!field)re
 function ruleCodeChecksum(gameId, schemaVersion, payload) { const value=BigInt(payload)^ (BigInt(payload)>>8n) ^ (BigInt(payload)>>16n) ^ (BigInt(payload)>>24n) ^ (BigInt(payload)>>32n) ^ BigInt(gameId*0x5D) ^ BigInt(schemaVersion*0xA7); return Number(value&255n); }
 function encodeRulesCode(gameId, schemaVersion, payload) { const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; const body=(BigInt(schemaVersion)<<50n)|(BigInt(payload)<<8n)|BigInt(ruleCodeChecksum(gameId,schemaVersion,payload)); let code=''; for(let shift=48n;shift>=0n;shift-=6n)code+=alphabet[Number((body>>shift)&63n)]; return code; }
 const ruleCodeDefault = encodeRulesCode(0,0,1<<12);
-function wordScopeLabels(en) { return en?['newly placed tiles','newly placed tiles + starter','newly placed tiles + starter + foreign tiles','all own tiles','all own tiles + starter','all own tiles + starter + foreign tiles']:['neu gelegte Steine','neu gelegte Steine + Starterstein','neu gelegte Steine + Starterstein + fremde Steine','alle eigenen Steine','alle eigenen Steine + Starterstein','alle eigenen Steine + Starterstein + fremde Steine']; }
+function wordScopeLabels() { return uiText(['neu gelegte Steine','neu gelegte Steine + Starterstein','neu gelegte Steine + Starterstein + fremde Steine','alle eigenen Steine','alle eigenen Steine + Starterstein','alle eigenen Steine + Starterstein + fremde Steine'], ['newly placed tiles','newly placed tiles + starter','newly placed tiles + starter + foreign tiles','all own tiles','all own tiles + starter','all own tiles + starter + foreign tiles']); }
 const turnTimeProfiles = [0, 1, 2, 5, 10, 15, 30];
-function ruleFields(en) {
-  const unlimited = en ? 'Unlimited' : 'Unbegrenzt';
-  const custom = en ? 'Leader-defined' : 'Freie Eingabe';
+function ruleFields() {
+  const unlimited = uiText('Unbegrenzt', 'Unlimited');
+  const custom = uiText('Freie Eingabe', 'Leader-defined');
   const minutes = value => `${value} min`;
   return [
-    ['ruleHandSize', 4, 15, en?'Hand size':'Handgröße', [en?'Game default (7)':'Spielstandard (7)', ...Array.from({length:15}, (_, i) => String(i+2))], 'hand'],
-    ['ruleMultipleWords', 8, 1, en?'Allow multiple words per turn':'Mehrere Wörter pro Zug erlauben', null, 'multiple'],
-    ['ruleScoringScope', 9, 7, en?'Tiles that score':'Punkteumfang', wordScopeLabels(en), 'scope'],
-    ['ruleRefillHand', 12, 1, en?'Refill hand':'Hand auffüllen', null, 'refill'],
-    ['ruleTurnTimeLimit', 13, 7, en?'Turn time limit':'Zugzeitlimit', [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]],
-    ['ruleScoreTarget', 22, 7, en?'Score target':'Punkteziel', [unlimited, ...[50,100,150,250,500].map(value => `${value} ${en?'points':'Punkte'}`), custom]],
-    ['ruleAllPass', 28, 1, en?'When everyone passes':'Wenn alle Spieler passen', [en?'Redeal tiles':'Steine neu verteilen', en?'End the game':'Partie beenden']],
-    ['ruleTotalTimeLimit', 19, 7, en?'Total time limit':'Gesamtzeitlimit', [unlimited, ...[15,30,60,90,120,180].map(minutes), custom]],
-    ['ruleRoundCount', 25, 7, en?'Round limit':'Rundenlimit', [unlimited, ...[5,10,15,20,30].map(value => `${value} ${en?'rounds':'Runden'}`), custom]],
-    ['ruleBoardMultipliers', 16, 7, en?'Board multipliers':'Brettmultiplikatoren', [en?'None':'Keine', ...[1,2,3,4,5].map(value => `${en?'Set':'Satz'} ${value}`), custom]]
+    ['ruleHandSize', 4, 15, uiText('Handgröße', 'Hand size'), [uiText('Spielstandard (7)', 'Game default (7)'), ...Array.from({length:15}, (_, i) => String(i+2))], 'hand'],
+    ['ruleMultipleWords', 8, 1, uiText('Mehrere Wörter pro Zug erlauben', 'Allow multiple words per turn'), null, 'multiple'],
+    ['ruleScoringScope', 9, 7, uiText('Punkteumfang', 'Tiles that score'), wordScopeLabels(), 'scope'],
+    ['ruleRefillHand', 12, 1, uiText('Hand auffüllen', 'Refill hand'), null, 'refill'],
+    ['ruleTurnTimeLimit', 13, 7, uiText('Zugzeitlimit', 'Turn time limit'), [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]],
+    ['ruleScoreTarget', 22, 7, uiText('Punkteziel', 'Score target'), [unlimited, ...[50,100,150,250,500].map(value => `${value} ${uiText('Punkte', 'points')}`), custom]],
+    ['ruleAllPass', 28, 1, uiText('Wenn alle Spieler passen', 'When everyone passes'), [uiText('Steine neu verteilen', 'Redeal tiles'), uiText('Partie beenden', 'End the game')]],
+    ['ruleTotalTimeLimit', 19, 7, uiText('Gesamtzeitlimit', 'Total time limit'), [unlimited, ...[15,30,60,90,120,180].map(minutes), custom]],
+    ['ruleRoundCount', 25, 7, uiText('Rundenlimit', 'Round limit'), [unlimited, ...[5,10,15,20,30].map(value => `${value} ${uiText('Runden', 'rounds')}`), custom]],
+    ['ruleBoardMultipliers', 16, 7, uiText('Brettmultiplikatoren', 'Board multipliers'), [uiText('Keine', 'None'), ...[1,2,3,4,5].map(value => `${uiText('Satz', 'Set')} ${value}`), custom]]
   ].map(([id, shift, mask, label, options, info]) => ({id, shift, mask, label, options, info}));
 }
-function renderRuleField({id, label, options, info}, en) {
-  const help = info ? ruleInfoButton(info, en ? `Explain ${label}` : `${label} erklären`) : '';
+function renderRuleField({id, label, options, info}) {
+  const help = info ? ruleInfoButton(info, uiText(`${label} erklären`, `Explain ${label}`)) : '';
   if (!options) return `<li class="rule-field"><label class="inline-rule-control"><input id="${id}" type="checkbox"> ${label}</label>${help}</li>`;
   const labelMarkup = `<span class="rule-field-label"><label for="${id}">${label}</label>${help}</span>`;
   if (id === 'ruleHandSize') {
@@ -127,9 +295,9 @@ function renderRuleField({id, label, options, info}, en) {
   }
   const choices = options.map((name, value) => `<option value="${value}">${value} – ${escapeHtml(name)}</option>`).join('');
   const custom = {
-    ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, en?'Target points':'Punktzahl'],
-    ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, en?'Total time in minutes':'Gesamtzeit in Minuten'],
-    ruleRoundCount: ['ruleCustomRoundLimit', 2147483647, en?'Number of rounds':'Anzahl Runden']
+    ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, uiText('Punktzahl', 'Target points')],
+    ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, uiText('Gesamtzeit in Minuten', 'Total time in minutes')],
+    ruleRoundCount: ['ruleCustomRoundLimit', 2147483647, uiText('Anzahl Runden', 'Number of rounds')]
   }[id];
   const customInput = custom
     ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
@@ -167,7 +335,7 @@ function previewRulesCode() {
   const input = $('rulesCodeEditor');
   const decoded = decodeRulesCode(input.value.trim());
   if (!decoded || decoded.gameId !== 0) return;
-  for (const {id, shift, mask, options} of ruleFields($('uiLanguage').value === 'en')) {
+  for (const {id, shift, mask, options} of ruleFields()) {
     const control = $(id);
     const value = (decoded.payload >> shift) & mask;
     if (options) {
@@ -186,7 +354,7 @@ function ruleCodeFromControls() {
   const savedRules = session.state.nextRules ?? session.state;
   const current = draft?.gameId === 0 ? draft : decodeRulesCode(savedRules.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
   let payload = BigInt(current.payload);
-  for (const {id, shift, mask, options} of ruleFields($('uiLanguage').value === 'en')) {
+  for (const {id, shift, mask, options} of ruleFields()) {
     const control = $(id);
     // A code can contain a reserved value with no matching dropdown option.
     if (options && control.value === '') continue;
@@ -405,17 +573,16 @@ function fillProfile(profile) { ensureCommentColorPicker();
 async function gravatarHash(email) { const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase())); return [...new Uint8Array(data)].map(byte=>byte.toString(16).padStart(2,'0')).join(''); }
 async function profile() { updateAvatarInitials(); const type=$('avatarType').value; const email=$('gravatarEmail').value.trim(); const hash=type==='gravatar'?(email?await gravatarHash(email):savedGravatarHash):null; const avatar=type==='managed'&&managedAvatar?managedAvatar:{type,gravatarHash:hash||null,initials:type==='initials'?$('initials').value.trim().slice(0,12):null,motif:type==='motif'?$('avatarMotif').value:null,font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground').value}; return {name:type==='managed'&&managedName?managedName:$('name').value.trim(),avatar,discord:$('discord').value.trim()||null,color:$('colorEnabled')?.checked?$('color').value:null,language:$('playerLanguage').value,country:$('country').value.trim()||null}; }
 function prepareRoomLink() { const linkedRoom=new URLSearchParams(location.search).get('room')?.trim(); if(linkedRoom) $('joinRoomCode').value=linkedRoom; }
-function roomUrl(code) { const url=new URL(location.href);url.searchParams.set('room',code);return url.toString(); }
 function iconifyCopyButton(id, label) { const button=$(id); if (!button) return; button.classList.add('icon-button'); button.textContent='⧉'; button.setAttribute('aria-label',label); button.title=label; }
-function iconifyCopyButtons() { const en=$('uiLanguage')?.value==='en'; iconifyCopyButton('copyRoomLink',en?'Copy room code':'Raumcode kopieren'); iconifyCopyButton('copyRulesPanel',en?'Copy rules code':'Regelcode kopieren'); iconifyCopyButton('copyRulesCode',en?'Copy rules code':'Regelcode kopieren'); }
+function iconifyCopyButtons() { iconifyCopyButton('copyRoomLink',uiText('Raumcode kopieren', 'Copy room code')); iconifyCopyButton('copyRulesPanel',uiText('Regelcode kopieren', 'Copy rules code')); iconifyCopyButton('copyRulesCode',uiText('Regelcode kopieren', 'Copy rules code')); }
 function showCopySuccess(id) { const button=$(id); if (!button) return; button.textContent='✓'; setTimeout(iconifyCopyButtons,1600); }
-function updateRulesToggleLabel() { const button=$('rulesButton'); if(!button)return; const en=$('uiLanguage')?.value==='en'; button.textContent=$('rulesPanel')?.hidden?(en?'Show rules':'Regeln anzeigen'):(en?'Hide rules':'Regeln ausblenden'); }
+function updateRulesToggleLabel() { const button=$('rulesButton'); if(!button)return; button.textContent=$('rulesPanel')?.hidden?uiText('Regeln anzeigen', 'Show rules'):uiText('Regeln ausblenden', 'Hide rules'); }
 document.addEventListener('click', event => { const popup=$('rulesInfoPopup'); if (!popup || popup.hidden || event.target.closest('.rules-info-popup, [data-rule-info]')) return; hideRulesInfo(); });
-async function copyRoomLink() { if(!session)return; const button=$('copyRoomLink');const en=$('uiLanguage').value==='en';try { const value=session.roomCode;if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else {const field=document.createElement('textarea');field.value=value;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();}showCopySuccess('copyRoomLink');} catch { setError(en?'The room code could not be copied.':'Der Raumcode konnte nicht kopiert werden.',true); } }
+async function copyRoomLink() { if(!session)return; const button=$('copyRoomLink');try { const value=session.roomCode;if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else {const field=document.createElement('textarea');field.value=value;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();}showCopySuccess('copyRoomLink');} catch { setError(uiText('Der Raumcode konnte nicht kopiert werden.', 'The room code could not be copied.'),true); } }
 function decodeRulesCode(code) { if(typeof code!=='string'||!/^[A-Za-z0-9_-]{9}$/.test(code))return null;const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';let body=0n;for(const character of code){const digit=alphabet.indexOf(character);if(digit<0)return null;body=(body<<6n)|BigInt(digit);}const schemaVersion=Number((body>>50n)&15n);const payload=Number((body>>8n)&((1n<<42n)-1n));const gameId=payload&15;if(schemaVersion!==0||gameId===15)return null;const checksum=Number(body&255n);if(checksum!==ruleCodeChecksum(gameId,schemaVersion,payload))return null;return {gameId,schemaVersion,payload}; }
 function ruleInfoButton(key,label) { return `<button type="button" class="rule-info-button" data-rule-info="${key}" aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`; }
-function ruleInfoText(key,en) { const texts={global:{de:'Diese Regeln legen fest, wie Wörter auf dem Spielfeld gebildet und geprüft werden. Horizontale und vertikale Reihen können Wörter bilden; diagonale Reihen gelten nicht als Wörter.',en:'These rules define how words are formed and checked on the board. Horizontal and vertical rows can form words; diagonal rows do not count as words.'},game:{de:'Der Spieltyp bestimmt die grundlegenden Abläufe und den verfügbaren Regelsatz. Weitere Spieltypen können später eigene Optionen erhalten.',en:'The game type determines the basic flow and the available rule set. Additional game types may receive their own options later.'},hand:{de:'Legt fest, wie viele Spielsteine ein Spieler höchstens auf der Hand haben darf. Spielstandard verwendet die für diesen Spieltyp vorgesehene Größe.',en:'Sets the maximum number of tiles a player may hold. Game default uses the hand size defined for this game type.'},multiple:{de:'Bei ausgeschalteter Option müssen alle neu gelegten Steine zu einem Wort gehören. Weitere Wörter, die dabei senkrecht oder waagerecht entstehen, zählen ebenfalls.',en:'When disabled, all newly placed tiles must belong to one word. Additional words formed horizontally or vertically still count.'},scope:{de:'Legt fest, welche Steine bei der Wortprüfung berücksichtigt werden. Damit kann zwischen einer Prüfung der neu gelegten Steine und einer umfassenderen Prüfung gewählt werden.',en:'Defines which tiles are considered during word validation. This can range from checking only newly placed tiles to checking a more comprehensive word area.'},diagonal:{de:'Standardmäßig sind diagonale Berührungen erlaubt. Ist diese Option aktiviert, wird ein Zug abgelehnt, wenn dadurch diagonal benachbarte Buchstabenfolgen entstehen.',en:'Diagonal contacts are allowed by default. When enabled, a move is rejected if it creates diagonally adjacent letter sequences.'},refill:{de:'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',en:'When enabled, new tiles are drawn automatically after a valid turn until the hand size is reached or the bag is empty.'}}; return texts[key]?.[en?'en':'de']||''; }
-function showRulesInfo(key,source) { const popup=$('rulesInfoPopup');if(!popup)return;const en=$('uiLanguage')?.value==='en';popup.dataset.ruleInfo=key;$('rulesInfoTitle').textContent=en?'Rule information':'Regelhinweis';$('rulesInfoText').textContent=key==='scope'?(en?'Sets which tiles in a word earn points. Every word is checked in full.':'Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.') : ruleInfoText(key,en);popup.hidden=false;document.querySelectorAll('.rule-info-button').forEach(button=>button.setAttribute('aria-expanded',button===source?'true':'false'));source?.focus(); }
+function ruleInfoText(key) { const texts={global:{de:'Diese Regeln legen fest, wie Wörter auf dem Spielfeld gebildet und geprüft werden. Horizontale und vertikale Reihen können Wörter bilden; diagonale Reihen gelten nicht als Wörter.',en:'These rules define how words are formed and checked on the board. Horizontal and vertical rows can form words; diagonal rows do not count as words.'},game:{de:'Der Spieltyp bestimmt die grundlegenden Abläufe und den verfügbaren Regelsatz. Weitere Spieltypen können später eigene Optionen erhalten.',en:'The game type determines the basic flow and the available rule set. Additional game types may receive their own options later.'},hand:{de:'Legt fest, wie viele Spielsteine ein Spieler höchstens auf der Hand haben darf. Spielstandard verwendet die für diesen Spieltyp vorgesehene Größe.',en:'Sets the maximum number of tiles a player may hold. Game default uses the hand size defined for this game type.'},multiple:{de:'Bei ausgeschalteter Option müssen alle neu gelegten Steine zu einem Wort gehören. Weitere Wörter, die dabei senkrecht oder waagerecht entstehen, zählen ebenfalls.',en:'When disabled, all newly placed tiles must belong to one word. Additional words formed horizontally or vertically still count.'},scope:{de:'Legt fest, welche Steine bei der Wortprüfung berücksichtigt werden. Damit kann zwischen einer Prüfung der neu gelegten Steine und einer umfassenderen Prüfung gewählt werden.',en:'Defines which tiles are considered during word validation. This can range from checking only newly placed tiles to checking a more comprehensive word area.'},diagonal:{de:'Standardmäßig sind diagonale Berührungen erlaubt. Ist diese Option aktiviert, wird ein Zug abgelehnt, wenn dadurch diagonal benachbarte Buchstabenfolgen entstehen.',en:'Diagonal contacts are allowed by default. When enabled, a move is rejected if it creates diagonally adjacent letter sequences.'},refill:{de:'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',en:'When enabled, new tiles are drawn automatically after a valid turn until the hand size is reached or the bag is empty.'}}; return texts[key]?.[uiText('de', 'en')]||''; }
+function showRulesInfo(key,source) { const popup=$('rulesInfoPopup');if(!popup)return;popup.dataset.ruleInfo=key;$('rulesInfoTitle').textContent=uiText('Regelhinweis', 'Rule information');$('rulesInfoText').textContent=key==='scope'?uiText('Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.', 'Sets which tiles in a word earn points. Every word is checked in full.') : ruleInfoText(key);popup.hidden=false;document.querySelectorAll('.rule-info-button').forEach(button=>button.setAttribute('aria-expanded',button===source?'true':'false'));source?.focus(); }
 function hideRulesInfo() { const popup=$('rulesInfoPopup');if(!popup)return;popup.hidden=true;document.querySelectorAll('.rule-info-button').forEach(button=>button.setAttribute('aria-expanded','false')); }
 function ensureRulesPanel() {
   if ($('rulesPanel')) return;
@@ -671,7 +838,7 @@ function updateGameSelection(state) {
 function updateRulesPanel(state) {
   ensureRulesPanel();
   updateGameSelection(state);
-  const en = $('uiLanguage').value === 'en';
+  const en = isEnglish();
   const dice = state.gameKey === 'dice';
   const ended = state.gameStatus === 'ended';
   const editable = !dice && canConfigureGame(state);
@@ -686,34 +853,34 @@ function updateRulesPanel(state) {
   input.value = code;
   input.readOnly = !editable;
   $('applyRulesCode').disabled = !editable || rulesSaveRun === sessionRun;
-  $('applyRulesCode').textContent = en ? 'Apply' : 'Übernehmen';
+  $('applyRulesCode').textContent = uiText('Übernehmen', 'Apply');
   if (dice) {
-    content.innerHTML = `<p class="hint">${en?'Up to two dice per player. The first player receives the starter die once. Placed dice stay on the board between rounds. Players who pass keep their dice.':'Bis zu zwei Würfel pro Spieler. Der erste Spieler erhält den Starterwürfel einmalig. Gelegte Würfel bleiben beim Rundenwechsel liegen. Wer passt, behält seine Würfel.'}</p>`;
+    content.innerHTML = `<p class="hint">${uiText('Bis zu zwei Würfel pro Spieler. Der erste Spieler erhält den Starterwürfel einmalig. Gelegte Würfel bleiben beim Rundenwechsel liegen. Wer passt, behält seine Würfel.', 'Up to two dice per player. The first player receives the starter die once. Placed dice stay on the board between rounds. Players who pass keep their dice.')}</p>`;
     clearRulesCodeError();
     return;
   }
 
-  const fields = ruleFields(en);
+  const fields = ruleFields();
   content.innerHTML = `
-    ${ended ? `<p class="hint">${en?'Rules for the next game':'Regeln für die nächste Partie'}</p>` : ''}
-    <div class="rules-group"><h3>${en?'Global rules':'Globale Regeln'}</h3>
+    ${ended ? `<p class="hint">${uiText('Regeln für die nächste Partie', 'Rules for the next game')}</p>` : ''}
+    <div class="rules-group"><h3>${uiText('Globale Regeln', 'Global rules')}</h3>
       <ul>
-        <li>${en?'Words run horizontally or vertically. Diagonal contact is allowed.':'Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.'}</li>
-        <li>${en?'Each tile has one consonant and all five vowels (a, e, I, o, u). Rotate the tile to choose which letter faces up.':'Jeder Stein hat einen Konsonanten und alle fünf Vokale (a, e, I, o, u). Durch Drehen wählst du den sichtbaren Buchstaben.'}</li>
+        <li>${uiText('Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.', 'Words run horizontally or vertically. Diagonal contact is allowed.')}</li>
+        <li>${uiText('Jeder Stein hat einen Konsonanten und alle fünf Vokale (a, e, I, o, u). Durch Drehen wählst du den sichtbaren Buchstaben.', 'Each tile has one consonant and all five vowels (a, e, I, o, u). Rotate the tile to choose which letter faces up.')}</li>
       </ul>
     </div>
-    <div class="rules-group"><h3>${en?'Turn rules':'Zugregeln'}</h3>
-      <ul>${fields.slice(0, 5).map(field => renderRuleField(field, en)).join('')}
-        <li class="rule-field" data-custom-rule-field hidden><label class="rule-field-label" for="ruleCustomTurnTime">${en?'Minutes per turn':'Minuten pro Zug'}</label>
+    <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
+      <ul>${fields.slice(0, 5).map(field => renderRuleField(field)).join('')}
+        <li class="rule-field" data-custom-rule-field hidden><label class="rule-field-label" for="ruleCustomTurnTime">${uiText('Minuten pro Zug', 'Minutes per turn')}</label>
           <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>
       </ul>
     </div>
-    <div class="rules-group"><h3>${en?'Game rules':'Partieregeln'}</h3>
-      <ul>${fields.slice(5, 9).map(field => renderRuleField(field, en)).join('')}</ul>
+    <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
+      <ul>${fields.slice(5, 9).map(field => renderRuleField(field)).join('')}</ul>
     </div>
-    <div class="rules-group planned-rules"><h3>${en?'Prepared rules':'Vorbereitete Regeln'}</h3>
-      <p class="hint">${en?'These profiles are saved in the code. Their effects and custom values are pending.':'Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.'}</p>
-      <ul>${fields.slice(9).map(field => renderRuleField(field, en)).join('')}</ul>
+    <div class="rules-group planned-rules"><h3>${uiText('Vorbereitete Regeln', 'Prepared rules')}</h3>
+      <p class="hint">${uiText('Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.', 'These profiles are saved in the code. Their effects and custom values are pending.')}</p>
+      <ul>${fields.slice(9).map(field => renderRuleField(field)).join('')}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
   const customMinutes = ((decoded?.payload >> 13) & 7) === 7 ? Math.round((Number(settings.turnTimeLimitSeconds) || 0)/60) : 1;
@@ -723,7 +890,7 @@ function updateRulesPanel(state) {
   $('ruleCustomRoundLimit').value = ((decoded?.payload >> 25) & 7) === 6 ? settings.roundLimit ?? '' : '';
   previewRulesCode();
 }
-async function copyRulesPanel() { const input=$('rulesCodeEditor');if(!input?.value)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else {input.select();document.execCommand('copy');}showCopySuccess('copyRulesPanel');}catch {setError($('uiLanguage').value==='en'?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
+async function copyRulesPanel() { const input=$('rulesCodeEditor');if(!input?.value)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else {input.select();document.execCommand('copy');}showCopySuccess('copyRulesPanel');}catch {setError(uiText('Der Regelcode konnte nicht kopiert werden.', 'The rules code could not be copied.'),true);}}
 function readRulesDraft() {
   const rulesCode = $('rulesCodeEditor').value.trim();
   const decoded = decodeRulesCode(rulesCode);
@@ -785,7 +952,7 @@ async function applyRulesCode() {
   }
 }
 function ensureRulesCodeDisplay() { if($('rulesCodeDisplay'))return; const heading=document.querySelector('.room-heading');if(!heading)return;const roomButton=$('copyRoomLink');const row=document.createElement('span');row.className='room-codes';row.innerHTML='<span><span id="roomCodeLabel">Raumcode:</span> <code id="roomCodeDisplay"></code></span><span><span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code> <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';heading.append(row);if(roomButton)row.firstElementChild.append(roomButton);$('copyRulesCode').addEventListener('click',copyRulesCode); }
-async function copyRulesCode() { const code=session?.state?.rulesCode;if(!code)return;const en=$('uiLanguage').value==='en';try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(code);else {const field=document.createElement('textarea');field.value=code;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();}showCopySuccess('copyRulesCode');}catch {setError(en?'The rules code could not be copied.':'Der Regelcode konnte nicht kopiert werden.',true);}}
+async function copyRulesCode() { const code=session?.state?.rulesCode;if(!code)return;try {if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(code);else {const field=document.createElement('textarea');field.value=code;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();document.execCommand('copy');field.remove();}showCopySuccess('copyRulesCode');}catch {setError(uiText('Der Regelcode konnte nicht kopiert werden.', 'The rules code could not be copied.'),true);}}
 function feedTabLabel(id,text) { const button=$(id);if(button?.firstChild)button.firstChild.textContent=`${text} `; }
 function updateFeedTabs() { const chatActive=feedTab==='chat';$('chatTab').classList.toggle('active',chatActive);$('historyTab').classList.toggle('active',!chatActive);$('chatTab').setAttribute('aria-selected',chatActive?'true':'false');$('historyTab').setAttribute('aria-selected',chatActive?'false':'true');$('chatPanel').hidden=!chatActive;$('historyPanel').hidden=chatActive;for(const kind of ['chat','history']){const badge=$(kind==='chat'?'chatUnread':'historyUnread');badge.textContent=feedUnread[kind];badge.hidden=feedUnread[kind]===0;}}
 function renderFeed(state) {
@@ -848,36 +1015,34 @@ function historyWordTiles(item) {
   const newPositions = new Set((item.data?.tiles ?? []).map(boardPosition));
   return tiles.map(tile => ({...tile, isNew:newPositions.has(boardPosition(tile))}));
 }
-function historyWordMarkup(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; const line=historyWordTiles(item); const plainWord=line.length?line.map(tile=>tile.face||'').join(''):String(data.word||item.word||''); const word=line.length?line.map(tile=>`<span class="history-letter${tile.isNew?'':' history-letter-existing'}">${escapeHtml(tile.face||'')}</span>`).join(''):escapeHtml(plainWord); const dictionary=data.dictionary&&typeof data.dictionary==='object'?data.dictionary:{}; const url=document.documentElement.lang==='en'?dictionary.wikiUrlEn:dictionary.wikiUrlDe; const translation=document.documentElement.lang==='en'?dictionary.english:dictionary.german; const partOfSpeech=typeof dictionary.partOfSpeech==='string'?dictionary.partOfSpeech.split(':')[0]:''; const popupText=`${plainWord}${partOfSpeech?` (${partOfSpeech})`:''}${translation?`: ${translation}`:''}`; const popup=`<span class="history-word-popup" role="tooltip">${escapeHtml(popupText)}</span>`; if(typeof url!=='string'||!/^https:\/\//i.test(url))return word; return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`; }
-function historyMultipleWordMarkup(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; const words=Array.isArray(data.words)?data.words.filter(entry=>entry&&typeof entry.word==='string'&&entry.word):[]; const dictionaries=Array.isArray(data.dictionaries)?data.dictionaries:[]; const en=document.documentElement.lang==='en'; return words.map((entry,index)=>{const dictionary=dictionaries[index]&&typeof dictionaries[index]==='object'?dictionaries[index]:{};const url=en?dictionary.wikiUrlEn:dictionary.wikiUrlDe;const translation=en?dictionary.english:dictionary.german;const popup=translation?`<span class="history-word-popup" role="tooltip">${escapeHtml(`${entry.word}: ${translation}`)}</span>`:'';const word=escapeHtml(entry.word);return typeof url==='string'&&/^https:\/\//i.test(url)?`<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`:`${word}${popup}`;}).join(' · '); }
+function historyWordMarkup(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; const line=historyWordTiles(item); const plainWord=line.length?line.map(tile=>tile.face||'').join(''):String(data.word||item.word||''); const word=line.length?line.map(tile=>`<span class="history-letter${tile.isNew?'':' history-letter-existing'}">${escapeHtml(tile.face||'')}</span>`).join(''):escapeHtml(plainWord); const dictionary=data.dictionary&&typeof data.dictionary==='object'?data.dictionary:{}; const url=uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn); const translation=uiText(dictionary.german, dictionary.english); const partOfSpeech=typeof dictionary.partOfSpeech==='string'?dictionary.partOfSpeech.split(':')[0]:''; const popupText=`${plainWord}${partOfSpeech?` (${partOfSpeech})`:''}${translation?`: ${translation}`:''}`; const popup=`<span class="history-word-popup" role="tooltip">${escapeHtml(popupText)}</span>`; if(typeof url!=='string'||!/^https:\/\//i.test(url))return word; return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`; }
+function historyMultipleWordMarkup(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; const words=Array.isArray(data.words)?data.words.filter(entry=>entry&&typeof entry.word==='string'&&entry.word):[]; const dictionaries=Array.isArray(data.dictionaries)?data.dictionaries:[]; return words.map((entry,index)=>{const dictionary=dictionaries[index]&&typeof dictionaries[index]==='object'?dictionaries[index]:{};const url=uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn);const translation=uiText(dictionary.german, dictionary.english);const popup=translation?`<span class="history-word-popup" role="tooltip">${escapeHtml(`${entry.word}: ${translation}`)}</span>`:'';const word=escapeHtml(entry.word);return typeof url==='string'&&/^https:\/\//i.test(url)?`<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`:`${word}${popup}`;}).join(' · '); }
 function historyLabelMarkup(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(Array.isArray(data.words)&&data.words.length>1)return historyMultipleWordMarkup(item); if(item.type==='starter'||item.word||data.word)return historyWordMarkup(item);return escapeHtml(historyLabel(item)); }
-function historyPointsMarkup(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; const en=document.documentElement.lang==='en'; if(item.type==='starter')return en?'Starter tile':'Starterstein';if(item.word||data.word)return pointsText(recordedMovePoints(item));return ''; }
+function historyPointsMarkup(item) { const data=item.data&&typeof item.data==='object'?item.data:{}; if(item.type==='starter')return uiText('Starterstein', 'Starter tile');if(item.word||data.word)return pointsText(recordedMovePoints(item));return ''; }
 function historyLabel(item) {
   const data = item.data ?? {};
-  const en = document.documentElement.lang === 'en';
   if (item.type === 'word') {
     const words = Array.isArray(data.words) ? data.words.map(entry => entry.word).filter(Boolean).join(' · ') : '';
-    return `${words || data.word || item.word || (en?'Word turn':'Wortzug')} · ${pointsText(recordedMovePoints(item))}`;
+    return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item))}`;
   }
-  if (item.type === 'starter') return `${en?'Starter word':'Starterwort'}: ${data.word ?? ''}`;
-  if (item.type === 'roll') return `${en?'Roll':'Wurf'}: ${data.value ?? ''}`;
+  if (item.type === 'starter') return `${uiText('Starterwort', 'Starter word')}: ${data.word ?? ''}`;
   if (item.type === 'timeout') {
-    const label = en ? 'Time expired' : 'Zeit abgelaufen';
+    const label = uiText('Zeit abgelaufen', 'Time expired');
     return data.skippedDisplayName ? `${label} (${data.skippedDisplayName})` : label;
   }
-  if (item.type === 'empty_turn') return en?'Empty turn':'Leerer Zug';
-  if (item.type === 'scrabble_redeal') return en?'Everyone passed. Tiles redealt.':'Alle haben gepasst. Steine neu verteilt.';
+  if (item.type === 'empty_turn') return uiText('Leerer Zug', 'Empty turn');
+  if (item.type === 'scrabble_redeal') return uiText('Alle haben gepasst. Steine neu verteilt.', 'Everyone passed. Tiles redealt.');
   if (item.type === 'game_end') {
-    if (data.reason === 'total_time_expired') return en?'Game ended: total time expired':'Partie beendet: Gesamtzeit abgelaufen';
-    if (data.reason === 'round_limit_reached') return en?'Game ended: round limit reached':'Partie beendet: Rundenlimit erreicht';
-    if (data.reason === 'score_target_reached') return en?'Game ended: score target reached':'Partie beendet: Punkteziel erreicht';
-    if (data.reason === 'hand_emptied') return en?'Game ended: hand emptied':'Partie beendet: Hand leer';
-    if (data.reason === 'all_passed') return en?'Game ended: everyone passed':'Partie beendet: Alle haben gepasst';
-    if (data.reason === 'dice_exhausted') return en?'Game ended: all dice used':'Partie beendet: Alle Würfel aufgebraucht';
-    if (data.reason === 'manual') return en?'Game ended manually':'Partie manuell beendet';
-    return en?'Game ended':'Partie beendet';
+    if (data.reason === 'total_time_expired') return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
+    if (data.reason === 'round_limit_reached') return uiText('Partie beendet: Rundenlimit erreicht', 'Game ended: round limit reached');
+    if (data.reason === 'score_target_reached') return uiText('Partie beendet: Punkteziel erreicht', 'Game ended: score target reached');
+    if (data.reason === 'hand_emptied') return uiText('Partie beendet: Hand leer', 'Game ended: hand emptied');
+    if (data.reason === 'all_passed') return uiText('Partie beendet: Alle haben gepasst', 'Game ended: everyone passed');
+    if (data.reason === 'dice_exhausted') return uiText('Partie beendet: Alle Würfel aufgebraucht', 'Game ended: all dice used');
+    if (data.reason === 'manual') return uiText('Partie manuell beendet', 'Game ended manually');
+    return uiText('Partie beendet', 'Game ended');
   }
-  return item.type || (en?'Event':'Ereignis');
+  return item.type || uiText('Ereignis', 'Event');
 }
 function selectFeedTab(tab) { feedTab=tab;feedUnread[tab]=0;updateFeedTabs(); }
 async function submitComment(event) { event.preventDefault(); const input=$('chatInput');const text=input.value.trim();if(!text||!session)return;const button=$('chatForm').querySelector('button');input.disabled=true;button.disabled=true;try { const comment=await call(`/api/rooms/${session.roomCode}/comments`,{method:'POST',body:JSON.stringify({text})},session);session={...session,state:{...session.state,comments:[...(session.state.comments||[]),comment]}};input.value='';show(session.state); } catch(e) { fail(e); } finally { input.disabled=false;button.disabled=false;input.focus(); } }
@@ -885,11 +1050,11 @@ function downloadHistory() { const history=Array.isArray(session?.state?.history
 function saveProfile(profileValue) { if ($('rememberProfile').checked) localStorage.setItem(PROFILE_KEY, JSON.stringify(profileValue)); else localStorage.removeItem(PROFILE_KEY); }
 function setLabelText(id, text) { const field=$(id); const label=field?.closest('label'); const node=[...(label?.childNodes||[])].find(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim()); if(node)node.textContent=`${text} `; }
 function setCheckText(id, text) { const input=$(id); const label=input?.closest('label'); const node=[...(label?.childNodes||[])].find(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim()); if(node)node.textContent=` ${text} `; }
-function updateAvatarColorControls() { const picker=$('avatarColorPicker');if(!picker)return;const value=avatarColorTarget==='background'?$('avatarBackground').value:$('initialsColor').value;picker.value=/^#[0-9a-f]{6}$/i.test(value)?value:(avatarColorPresets[value]?.[avatarColorTarget==='background'?'background':'text']||'#ffffff');$('avatarColorText').textContent=avatarColorTarget==='background'?(document.documentElement.lang==='en'?'Background':'Hintergrund'):(document.documentElement.lang==='en'?'Foreground':'Vordergrund');$('avatarColorBackgroundPreview').style.background=$('avatarBackground').value.startsWith('#')?$('avatarBackground').value:(avatarColorPresets[$('avatarBackground').value]?.background||avatarColorPresets.steel.background);$('avatarColorTextPreview').style.background=$('initialsColor').value.startsWith('#')?$('initialsColor').value:(avatarColorPresets[$('avatarBackground').value]?.text||avatarColorPresets.steel.text); }
+function updateAvatarColorControls() { const picker=$('avatarColorPicker');if(!picker)return;const value=avatarColorTarget==='background'?$('avatarBackground').value:$('initialsColor').value;picker.value=/^#[0-9a-f]{6}$/i.test(value)?value:(avatarColorPresets[value]?.[avatarColorTarget==='background'?'background':'text']||'#ffffff');$('avatarColorText').textContent=avatarColorTarget==='background'?uiText('Hintergrund', 'Background'):uiText('Vordergrund', 'Foreground');$('avatarColorBackgroundPreview').style.background=$('avatarBackground').value.startsWith('#')?$('avatarBackground').value:(avatarColorPresets[$('avatarBackground').value]?.background||avatarColorPresets.steel.background);$('avatarColorTextPreview').style.background=$('initialsColor').value.startsWith('#')?$('initialsColor').value:(avatarColorPresets[$('avatarBackground').value]?.text||avatarColorPresets.steel.text); }
 function setAvatarColorTarget(target) { avatarColorTarget=target;document.querySelectorAll('[data-avatar-color-target]').forEach(button=>{const selected=button.dataset.avatarColorTarget===target;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',selected?'true':'false');});updateAvatarColorControls(); }
 function setAvatarPreset(name) { const preset=avatarColorPresets[name];if(!preset)return;if(avatarColorTarget==='background'){$('avatarBackground').value=name;}else $('initialsColor').value=preset.background;updateAvatarPreview();updateAvatarColorControls(); }
 function ensureAvatarColorControls() { if($('avatarColorPicker'))return;const panel=document.createElement('div');panel.className='avatar-colors';panel.innerHTML='<span class="avatar-color-label">Avatar-Farben</span><div class="avatar-color-presets"><button type="button" data-avatar-preset="steel">Stahl</button><button type="button" data-avatar-preset="crimson">Karmesin</button><button type="button" data-avatar-preset="gold">Gold</button><button type="button" data-avatar-preset="void">Dunkel</button></div><div class="avatar-color-editor"><button type="button" data-avatar-color-target="background">Hintergrund ändern</button><button type="button" data-avatar-color-target="foreground">Vordergrund ändern</button><input id="avatarColorPicker" type="color" value="#536572"><span id="avatarColorText">Hintergrund</span><button type="button" class="avatar-color-preview" id="avatarColorBackgroundPreview" data-avatar-color-target="background" aria-label="Hintergrundfarbe"></button><button type="button" class="avatar-color-preview" id="avatarColorTextPreview" data-avatar-color-target="foreground" aria-label="Vordergrundfarbe"></button></div>';const background=$('avatarBackground')?.closest('label');const text=$('initialsColor')?.closest('label');const grid=$('avatarBackground')?.closest('.grid');const state=document.createElement('div');state.className='avatar-color-state';state.hidden=true;document.body.append(state);if(background)state.append(background);if(text)state.append(text);grid?.after(panel);panel.querySelectorAll('[data-avatar-preset]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset(button.dataset.avatarPreset);}));panel.querySelectorAll('[data-avatar-color-target]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();setAvatarColorTarget(button.dataset.avatarColorTarget);}));$('avatarColorPicker').addEventListener('input',event=>{const value=event.target.value;if(avatarColorTarget==='background'){$('avatarBackground').value=value;const option=document.createElement('option');option.value=value;option.textContent=uiText('Eigene Farbe', 'Custom color');option.hidden=true;$('avatarBackground').append(option);$('avatarBackground').value=value;}else $('initialsColor').value=value;updateAvatarPreview();updateAvatarColorControls();});setAvatarColorTarget('background'); }
-function updateAvatarConfigurationVisibility() { const type=$('avatarType')?.value;const detail=$('avatarCustomize');if(!detail)return;const ids=['initials','initialsFont','initialsColor','avatarMotif','gravatarEmail'];const labels=Object.fromEntries(ids.map(id=>[id,$(id)?.closest('label')]));const colorPanel=$('avatarColorPicker')?.closest('.avatar-colors');ids.forEach(id=>{if(labels[id])labels[id].hidden=true;});if(colorPanel)colorPanel.hidden=true;detail.hidden=type==='none';detail.open=type!=='none';const visible={initials:['initials','initialsFont','initialsColor'],motif:['avatarMotif'],gravatar:['gravatarEmail']}[type]||[];visible.forEach(id=>{if(labels[id])labels[id].hidden=false;});if(type==='initials'||type==='motif')if(colorPanel)colorPanel.hidden=false;if(type==='managed'){let status=$('managedAvatarStatus');if(!status){status=document.createElement('p');status.id='managedAvatarStatus';status.className='hint';detail.append(status);}status.textContent=managedAvatar?(document.documentElement.lang==='en'?'Managed avatar loaded.':'Managed Avatar geladen.'):(document.documentElement.lang==='en'?'No managed avatar is available.':'Kein Managed Avatar verfügbar.');status.hidden=false;} }
+function updateAvatarConfigurationVisibility() { const type=$('avatarType')?.value;const detail=$('avatarCustomize');if(!detail)return;const ids=['initials','initialsFont','initialsColor','avatarMotif','gravatarEmail'];const labels=Object.fromEntries(ids.map(id=>[id,$(id)?.closest('label')]));const colorPanel=$('avatarColorPicker')?.closest('.avatar-colors');ids.forEach(id=>{if(labels[id])labels[id].hidden=true;});if(colorPanel)colorPanel.hidden=true;detail.hidden=type==='none';detail.open=type!=='none';const visible={initials:['initials','initialsFont','initialsColor'],motif:['avatarMotif'],gravatar:['gravatarEmail']}[type]||[];visible.forEach(id=>{if(labels[id])labels[id].hidden=false;});if(type==='initials'||type==='motif')if(colorPanel)colorPanel.hidden=false;if(type==='managed'){let status=$('managedAvatarStatus');if(!status){status=document.createElement('p');status.id='managedAvatarStatus';status.className='hint';detail.append(status);}status.textContent=managedAvatar?uiText('Managed Avatar geladen.', 'Managed avatar loaded.'):uiText('Kein Managed Avatar verfügbar.', 'No managed avatar is available.');status.hidden=false;} }
 function ensureAvatarControls() { const initials=$('initials');if(initials){initials.maxLength=12;initials.placeholder='z.B. tlhngch';} const font=$('initialsFont'); if(font&&!$('initialsColor')){const label=document.createElement('label');label.append(document.createTextNode('Schriftfarbe '));const input=document.createElement('input');input.id='initialsColor';input.type='color';input.value='#ffffff';input.title='Farbe der Initialen';label.append(input);font.closest('label')?.after(label);} const grid=$('avatarBackground')?.closest('.grid');const motif=$('avatarMotif')?.closest('label');const background=$('avatarBackground')?.closest('label');if(grid&&motif&&background){grid.classList.add('avatar-settings-grid');grid.insertBefore(background,motif);} ensureAvatarColorControls();updateAvatarConfigurationVisibility(); }
 function updatePageNavigation() {
   const inRoom = !$('room').hidden;
@@ -899,25 +1064,28 @@ function updatePageNavigation() {
   if (inRoom) guide.target = '_blank';
   else guide.removeAttribute('target');
 }
-function applyStaticLanguage() { const en=$('uiLanguage').value==='en'; const subtitle=document.querySelector('.subtitle'); if(subtitle)subtitle.firstChild.textContent=en?'Play together. ':'Gemeinsam spielen. '; const revision=document.querySelector('.revision'); if(revision)revision.firstChild.textContent=en?'Revision: ':'Revision: '; const local=document.querySelector('main>details'); if(local){local.querySelector('summary').textContent=en?'Local data':'Lokale Daten';local.querySelector('p').textContent=en?'Only this application’s local data is deleted. Rooms on the server remain.':'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.';local.querySelector('button').textContent=en?'Delete local data':'Lokale Daten löschen';} $('privacyLink').textContent=en?'Privacy and stored data':'Datenschutz und gespeicherte Daten';$('howToPlayLink').textContent=en?'How to play':'Spielanleitung';updatePageNavigation();}
-function applyUiLanguage() { const en=$('uiLanguage').value==='en'; document.documentElement.lang=en?'en':'de'; applyStaticLanguage(); setLabelText('name',en?'Player name':'Spielername'); setLabelText('uiLanguage',en?'UI language':'UI-Sprache'); setLabelText('playerLanguage',en?'Communication language':'Kommunikationssprache'); applyRoomEntryLanguage(en); $('roll').textContent=en?'Roll':'Würfeln'; $('leave').textContent=en?'Leave room':'Raum verlassen'; $('copyRoomLink').textContent=en?'Copy room code':'Raumcode kopieren'; feedTabLabel('chatTab',en?'Chat':'Chat'); feedTabLabel('historyTab',en?'History':'Historie'); $('downloadHistory').textContent=en?'Download history':'Historie herunterladen'; $('chatInput').placeholder=en?'Enter message':'Nachricht eingeben'; const extraSummary=$('extraProfile')?.querySelector('summary'); if(extraSummary)extraSummary.textContent=en?'Additional profile data':'Weitere Profildaten'; applyGeneratedLanguage(); renderLandingChangelog(); }
-function applyRoomEntryLanguage(en) {
-  $('joinRoomHeading').textContent = en ? 'Join an existing room' : 'Bestehendem Raum beitreten';
-  $('createRoomHeading').textContent = en ? 'Create a new room' : 'Neuen Raum erstellen';
-  setLabelText('joinRoomCode', en ? 'Room code or name' : 'Raumcode oder Name');
-  setLabelText('joinRoomRole', en ? 'Role' : 'Rolle');
-  setLabelText('roomName', en ? 'Room name (optional)' : 'Raumname (optional)');
-  setLabelText('rulesCode', en ? 'Rules code' : 'Regelcode');
-  $('joinRoomRole').options[0].textContent = en ? 'Player' : 'Spieler';
-  $('joinRoomRole').options[1].textContent = en ? 'Spectator' : 'Zuschauer';
-  $('joinRoomCode').placeholder = en ? 'e.g. 75QBA5' : 'z. B. 75QBA5';
-  $('roomName').placeholder = en ? 'e.g. Game night' : 'z. B. Abendrunde';
-  $('joinRoomButton').textContent = en ? 'Join' : 'Beitreten';
-  $('createRoomButton').textContent = en ? 'Create room' : 'Raum erstellen';
-  $('refreshRooms').textContent = en ? 'Refresh' : 'Aktualisieren';
+function applyStaticLanguage() { const subtitle=document.querySelector('.subtitle'); if(subtitle)subtitle.firstChild.textContent=uiText('Gemeinsam spielen. ', 'Play together. '); const revision=document.querySelector('.revision'); if(revision)revision.firstChild.textContent=uiText('Revision: ', 'Revision: '); const local=document.querySelector('main>details'); if(local){local.querySelector('summary').textContent=uiText('Lokale Daten', 'Local data');local.querySelector('p').textContent=uiText('Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.', 'Only this application’s local data is deleted. Rooms on the server remain.');local.querySelector('button').textContent=uiText('Lokale Daten löschen', 'Delete local data');} $('privacyLink').textContent=uiText('Datenschutz und gespeicherte Daten', 'Privacy and stored data');$('howToPlayLink').textContent=uiText('Spielanleitung', 'How to play');updatePageNavigation();}
+function setConnected(value) { connected = value; renderConnection(); }
+function renderConnection() {
+  if (connected !== null) $('connection').textContent = connected ? uiText('verbunden', 'connected') : uiText('Fehler', 'Error');
+}
+function applyUiLanguage() { document.documentElement.lang=$('uiLanguage').value; applyStaticLanguage(); setLabelText('name',uiText('Spielername', 'Player name')); setLabelText('uiLanguage',uiText('UI-Sprache', 'UI language')); setLabelText('playerLanguage',uiText('Kommunikationssprache', 'Communication language')); applyRoomEntryLanguage(); $('leave').textContent=uiText('Raum verlassen', 'Leave room'); $('copyRoomLink').textContent=uiText('Raumcode kopieren', 'Copy room code'); feedTabLabel('chatTab',uiText('Chat', 'Chat')); feedTabLabel('historyTab',uiText('Historie', 'History')); $('downloadHistory').textContent=uiText('Historie herunterladen', 'Download history'); $('chatInput').placeholder=uiText('Nachricht eingeben', 'Enter message'); const extraSummary=$('extraProfile')?.querySelector('summary'); if(extraSummary)extraSummary.textContent=uiText('Weitere Profildaten', 'Additional profile data'); applyGeneratedLanguage(); renderConnection(); renderLandingChangelog(); }
+function applyRoomEntryLanguage() {
+  $('joinRoomHeading').textContent = uiText('Bestehendem Raum beitreten', 'Join an existing room');
+  $('createRoomHeading').textContent = uiText('Neuen Raum erstellen', 'Create a new room');
+  setLabelText('joinRoomCode', uiText('Raumcode oder Name', 'Room code or name'));
+  setLabelText('joinRoomRole', uiText('Rolle', 'Role'));
+  setLabelText('roomName', uiText('Raumname (optional)', 'Room name (optional)'));
+  setLabelText('rulesCode', uiText('Regelcode', 'Rules code'));
+  $('joinRoomRole').options[0].textContent = uiText('Spieler', 'Player');
+  $('joinRoomRole').options[1].textContent = uiText('Zuschauer', 'Spectator');
+  $('joinRoomCode').placeholder = uiText('z. B. 75QBA5', 'e.g. 75QBA5');
+  $('roomName').placeholder = uiText('z. B. Abendrunde', 'e.g. Game night');
+  $('joinRoomButton').textContent = uiText('Beitreten', 'Join');
+  $('createRoomButton').textContent = uiText('Raum erstellen', 'Create room');
+  $('refreshRooms').textContent = uiText('Aktualisieren', 'Refresh');
 }
 function applyGeneratedLanguage() {
-  const en = document.documentElement.lang === 'en';
   const text = (element, de, english) => { if (element) element.textContent = uiText(de, english); };
   text($('checkTurn'), 'Zug prüfen', 'Check move');
   text($('endTurn'), 'Zug beenden', 'End turn');
@@ -937,7 +1105,7 @@ function applyGeneratedLanguage() {
   text(document.querySelector('label[for="rackSort"]'), 'Hand sortieren', 'Sort hand');
   const rack = $('rackSort');
   if (rack) {
-    const labels = en ? ['Original order','By point value','Alphabetically'] : ['Eigene Reihenfolge','Nach Punktewert','Alphabetisch'];
+    const labels = uiText(['Eigene Reihenfolge','Nach Punktewert','Alphabetisch'], ['Original order','By point value','Alphabetically']);
     [...rack.options].forEach((option,index) => { option.textContent = labels[index]; });
   }
   const move = $('moveMessage');
@@ -959,11 +1127,11 @@ function applyGeneratedLanguage() {
   text(rulesPanel?.querySelector('label[for="rulesCodeEditor"]'), 'Regelcode', 'Rules code');
   text($('applyRulesCode'), 'Übernehmen', 'Apply');
 }
-function applyAvatarLanguage() { const en=$('uiLanguage').value==='en'; $('initials').placeholder=uiText('z. B. tlhngch', 'e.g. tlhngch'); $('gravatarEmail').placeholder=uiText('wird nicht gespeichert', 'not stored'); if($('initialsColor'))$('initialsColor').title=uiText('Farbe der Initialen', 'Initials color'); $('landingAvatarPreview')?.setAttribute('aria-label', uiText('Avatar-Vorschau', 'Avatar preview')); const summary=$('avatarCustomize')?.querySelector('summary'); if(summary)summary.textContent=en?'Customize avatar':'Avatar anpassen'; setLabelText('avatarType',en?'Avatar':'Avatar'); setLabelText('initials',en?'Initials':'Initialen'); setLabelText('initialsFont',en?'Font':'Schrift'); setLabelText('initialsColor',en?'Text color':'Schriftfarbe'); setLabelText('avatarMotif',en?'Motif':'Motiv'); setLabelText('avatarBackground',en?'Background color':'Hintergrundfarbe'); setLabelText('avatarDecoration',en?'Decoration':'Dekoration'); setLabelText('avatarDecorationPosition',en?'Decoration position':'Deko-Position'); setLabelText('gravatarEmail',en?'Gravatar email':'Gravatar-E-Mail'); setLabelText('discord',en?'Discord link':'Discord-Link'); setLabelText('color',en?'Comment color':'Kommentarfarbe'); setLabelText('country',en?'Country':'Land'); setCheckText('rememberProfile',en?'Remember profile data in this browser':'Profildaten in diesem Browser merken'); setCheckText('piqadDecoration',en?'Use decorative pIqaD font':'Dekorative pIqaD-Schrift verwenden'); const hint=$('extraProfile')?.querySelector('p.hint'); if(hint)hint.textContent=en?'Gravatar email is converted to an image ID only in this browser. Initials and decoration use controlled components. Managed avatars are imported through a private claim link.':'Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Dekoration werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.'; }
-function applyAvatarOptions() { const en=$('uiLanguage').value==='en'; const options={avatarType:en?['No avatar','Initials','Motif','Gravatar','Managed avatar']:['Kein Avatar','Initialen','Motiv','Gravatar','Managed Avatar'],initialsFont:['Normal','Lexend','pIqaD'],avatarMotif:en?['Trefoil','Bird of Prey','Fist','Book','Dice','Bat’leth']:['Trefoil','Bird of Prey','Faust','Buch','Würfel','Bat’leth'],avatarBackground:en?['Steel','Crimson','Gold','Dark']:['Stahl','Karmesin','Gold','Dunkel']}; for(const [id,texts] of Object.entries(options)){const select=$(id);if(!select)continue;const values=id==='avatarMotif'?['trefoil','bop','fist','book','dice','batleth']:null;const current=select.value;select.replaceChildren(...texts.map((text,index)=>{const option=document.createElement('option');option.value=values?values[index]:select.options[index]?.value||'';option.textContent=text;return option;}));if(id==='avatarBackground'&&/^#[0-9a-f]{6}$/i.test(current)){const option=document.createElement('option');option.value=current;option.textContent=uiText('Eigene Farbe', 'Custom color');option.hidden=true;select.append(option);}if([...select.options].some(option=>option.value===current))select.value=current;}const select=$('avatarBackground');if(select&&!select.querySelector('option[value="military"]')){const option=new Option(document.documentElement.lang==='en'?'Military green':'Militärgrün','military');select.append(option);}ensureMilitaryPreset(); }
-function applyProfileHints() { const en=$('uiLanguage').value==='en'; const hint=$('rememberProfile')?.closest('label')?.querySelector('.hint'); if(hint)hint.textContent=en?'(Room access is not saved permanently)':'(Der Raumzugang wird nicht dauerhaft gespeichert)'; }
-function applyCommentColorLanguage() { setCheckText('colorEnabled',$('uiLanguage').value==='en'?'Use comment color':'Kommentarfarbe verwenden'); }
-function applyAvatarColorLanguage() { const en=$('uiLanguage').value==='en';const panel=$('avatarColorPicker')?.closest('.avatar-colors');if(!panel)return;panel.querySelector('.avatar-color-label').textContent=en?'Avatar colors':'Avatar-Farben';panel.querySelector('[data-avatar-preset="steel"]').textContent=en?'Steel':'Stahl';panel.querySelector('[data-avatar-preset="crimson"]').textContent=en?'Crimson':'Karmesin';panel.querySelector('[data-avatar-preset="gold"]').textContent=en?'Gold':'Gold';panel.querySelector('[data-avatar-preset="void"]').textContent=en?'Dark':'Dunkel';panel.querySelector('[data-avatar-color-target="background"]').textContent=en?'Change background':'Hintergrund ändern';panel.querySelector('[data-avatar-color-target="foreground"]').textContent=en?'Change foreground':'Vordergrund ändern';$('avatarColorBackgroundPreview')?.setAttribute('aria-label', uiText('Hintergrundfarbe', 'Background color')); $('avatarColorTextPreview')?.setAttribute('aria-label', uiText('Vordergrundfarbe', 'Foreground color')); $('avatarColorPicker').setAttribute('aria-label', uiText('Avatarfarbe wählen', 'Choose avatar color')); updateAvatarColorControls(); }
+function applyAvatarLanguage() { $('initials').placeholder=uiText('z. B. tlhngch', 'e.g. tlhngch'); $('gravatarEmail').placeholder=uiText('wird nicht gespeichert', 'not stored'); if($('initialsColor'))$('initialsColor').title=uiText('Farbe der Initialen', 'Initials color'); $('landingAvatarPreview')?.setAttribute('aria-label', uiText('Avatar-Vorschau', 'Avatar preview')); const summary=$('avatarCustomize')?.querySelector('summary'); if(summary)summary.textContent=uiText('Avatar anpassen', 'Customize avatar'); setLabelText('avatarType',uiText('Avatar', 'Avatar')); setLabelText('initials',uiText('Initialen', 'Initials')); setLabelText('initialsFont',uiText('Schrift', 'Font')); setLabelText('initialsColor',uiText('Schriftfarbe', 'Text color')); setLabelText('avatarMotif',uiText('Motiv', 'Motif')); setLabelText('avatarBackground',uiText('Hintergrundfarbe', 'Background color')); setLabelText('avatarDecoration',uiText('Dekoration', 'Decoration')); setLabelText('avatarDecorationPosition',uiText('Deko-Position', 'Decoration position')); setLabelText('gravatarEmail',uiText('Gravatar-E-Mail', 'Gravatar email')); setLabelText('discord',uiText('Discord-Link', 'Discord link')); setLabelText('color',uiText('Kommentarfarbe', 'Comment color')); setLabelText('country',uiText('Land', 'Country')); setCheckText('rememberProfile',uiText('Profildaten in diesem Browser merken', 'Remember profile data in this browser')); setCheckText('piqadDecoration',uiText('Dekorative pIqaD-Schrift verwenden', 'Use decorative pIqaD font')); const hint=$('extraProfile')?.querySelector('p.hint'); if(hint)hint.textContent=uiText('Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Dekoration werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.', 'Gravatar email is converted to an image ID only in this browser. Initials and decoration use controlled components. Managed avatars are imported through a private claim link.'); }
+function applyAvatarOptions() { const options={avatarType:uiText(['Kein Avatar','Initialen','Motiv','Gravatar','Managed Avatar'], ['No avatar','Initials','Motif','Gravatar','Managed avatar']),initialsFont:['Normal','Lexend','pIqaD'],avatarMotif:uiText(['Trefoil','Bird of Prey','Faust','Buch','Würfel','Bat’leth'], ['Trefoil','Bird of Prey','Fist','Book','Dice','Bat’leth']),avatarBackground:uiText(['Stahl','Karmesin','Gold','Dunkel'], ['Steel','Crimson','Gold','Dark'])}; for(const [id,texts] of Object.entries(options)){const select=$(id);if(!select)continue;const values=id==='avatarMotif'?['trefoil','bop','fist','book','dice','batleth']:null;const current=select.value;select.replaceChildren(...texts.map((text,index)=>{const option=document.createElement('option');option.value=values?values[index]:select.options[index]?.value||'';option.textContent=text;return option;}));if(id==='avatarBackground'&&/^#[0-9a-f]{6}$/i.test(current)){const option=document.createElement('option');option.value=current;option.textContent=uiText('Eigene Farbe', 'Custom color');option.hidden=true;select.append(option);}if([...select.options].some(option=>option.value===current))select.value=current;}const select=$('avatarBackground');if(select&&!select.querySelector('option[value="military"]')){const option=new Option(uiText('Militärgrün', 'Military green'),'military');select.append(option);}ensureMilitaryPreset(); }
+function applyProfileHints() { const hint=$('rememberProfile')?.closest('label')?.querySelector('.hint'); if(hint)hint.textContent=uiText('(Der Raumzugang wird nicht dauerhaft gespeichert)', '(Room access is not saved permanently)'); }
+function applyCommentColorLanguage() { setCheckText('colorEnabled',uiText('Kommentarfarbe verwenden', 'Use comment color')); }
+function applyAvatarColorLanguage() { const panel=$('avatarColorPicker')?.closest('.avatar-colors');if(!panel)return;panel.querySelector('.avatar-color-label').textContent=uiText('Avatar-Farben', 'Avatar colors');panel.querySelector('[data-avatar-preset="steel"]').textContent=uiText('Stahl', 'Steel');panel.querySelector('[data-avatar-preset="crimson"]').textContent=uiText('Karmesin', 'Crimson');panel.querySelector('[data-avatar-preset="gold"]').textContent=uiText('Gold', 'Gold');panel.querySelector('[data-avatar-preset="void"]').textContent=uiText('Dunkel', 'Dark');panel.querySelector('[data-avatar-color-target="background"]').textContent=uiText('Hintergrund ändern', 'Change background');panel.querySelector('[data-avatar-color-target="foreground"]').textContent=uiText('Vordergrund ändern', 'Change foreground');$('avatarColorBackgroundPreview')?.setAttribute('aria-label', uiText('Hintergrundfarbe', 'Background color')); $('avatarColorTextPreview')?.setAttribute('aria-label', uiText('Vordergrundfarbe', 'Foreground color')); $('avatarColorPicker').setAttribute('aria-label', uiText('Avatarfarbe wählen', 'Choose avatar color')); updateAvatarColorControls(); }
 function avatarMarkup(profile) {
   const avatar = profile?.avatar || {};
   if (avatar.type === 'system' && avatar.url === 'assets/avatar-beq.png')
@@ -971,7 +1139,7 @@ function avatarMarkup(profile) {
   if (avatar.type === 'image' && /^assets\/avatars\/[a-z0-9._-]+$/i.test(avatar.url || ''))
     return `<img class="avatar" src="${escapeHtml(avatar.url)}" alt="">`;
   if((avatar.type==='gravatar'&&/^[a-f0-9]{64}$/.test(avatar.gravatarHash||''))||(avatar.type==='managed'&&/^https:\/\//.test(avatar.url||'')))return `<img class="avatar" src="${escapeHtml(avatar.type==='managed'?avatar.url:`https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`; if(!['initials','motif'].includes(avatar.type))return ''; const backgrounds=['steel','crimson','gold','void'];const fonts=['normal','lexend','piqad'];const preset=avatarColorPresets[avatar.background];const background=backgrounds.includes(avatar.background)?avatar.background:'custom';const backgroundColor=/^#[0-9a-f]{6}$/i.test(avatar.background||'')?avatar.background:(preset?.background||avatarColorPresets.steel.background);const font=fonts.includes(avatar.font)?avatar.font:'normal';const color=/^#[0-9a-f]{6}$/i.test(avatar.initialsColor||'')?avatar.initialsColor:(preset?.text||avatarColorPresets.steel.text);const motifFiles={fist:'avatar-fist.png',book:'avatar-book.png',dice:'avatar-dice.png'};const svgMotif=['trefoil','bop','batleth'].includes(avatar.motif)?`<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`:'';const motifFile=motifFiles[avatar.motif]||motifFiles.fist;const content=avatar.type==='motif'?(svgMotif||`<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`):escapeHtml(font==='piqad'?klingonToPiqad(avatar.initials||''):avatar.initials||'');return `<span class="avatar-badge ${backgrounds.includes(background)?`avatar-bg-${background}`:''} ${avatar.type==='motif'?'avatar-motif':''} avatar-font-${font}" style="color:${color};background:${backgroundColor}">${content}</span>`; }
-function ensureMilitaryPreset() { const panel=$('avatarColorPicker')?.closest('.avatar-colors'); if(!panel)return; let button=panel.querySelector('[data-avatar-preset="military"]'); if(button){button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';return;} button=document.createElement('button');button.type='button';button.dataset.avatarPreset='military';button.textContent=document.documentElement.lang==='en'?'Military green':'Militärgrün';button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset('military');});panel.querySelector('.avatar-color-presets')?.append(button); }
+function ensureMilitaryPreset() { const panel=$('avatarColorPicker')?.closest('.avatar-colors'); if(!panel)return; let button=panel.querySelector('[data-avatar-preset="military"]'); if(button){button.textContent=uiText('Militärgrün', 'Military green');return;} button=document.createElement('button');button.type='button';button.dataset.avatarPreset='military';button.textContent=uiText('Militärgrün', 'Military green');button.addEventListener('click',event=>{event.preventDefault();setAvatarPreset('military');});panel.querySelector('.avatar-color-presets')?.append(button); }
 function currentAvatarPreview() { const type=$('avatarType')?.value||'none'; return type==='managed'&&managedAvatar?managedAvatar:{type,initials:$('initials')?.value.trim().slice(0,12),motif:type==='motif'?$('avatarMotif')?.value:'trefoil',font:$('initialsFont')?.value||'normal',initialsColor:$('initialsColor')?.value||'#ffffff',background:$('avatarBackground')?.value||'steel',gravatarHash:savedGravatarHash}; }
 function ensureLandingAvatarPreview() { const nameLabel=$('name')?.closest('label'); if(!nameLabel||$('landingAvatarPreview'))return; const preview=document.createElement('div'); preview.id='landingAvatarPreview'; preview.className='landing-avatar-preview'; preview.setAttribute('aria-label','Avatar-Vorschau'); nameLabel.after(preview); }
 function updateLandingAvatarPreview() { ensureLandingAvatarPreview(); const target=$('landingAvatarPreview'); if(!target)return; const markup=avatarMarkup({avatar:currentAvatarPreview()}); target.hidden=!markup; target.innerHTML=markup; }
@@ -1099,7 +1267,7 @@ function renderRemainingTiles(state) {
   const count = state?.remainingTiles;
   const available = Number.isInteger(count) && count >= 0;
   counter.hidden = !available;
-  if (available) counter.textContent = `${document.documentElement.lang === 'en' ? 'Tiles remaining' : 'Verbleibende Steine'}: ${count}`;
+  if (available) counter.textContent = `${uiText('Verbleibende Steine', 'Tiles remaining')}: ${count}`;
 }
 function boardPosition({row, column}) { return `${row}:${column}`; }
 function renderBoardState({boardTiles = [], starter}) {
@@ -1246,8 +1414,7 @@ function ensureRackControls() {
   if (!rack || !slots) return;
   const tools = document.createElement('div');
   tools.className = 'rack-tools';
-  const en=document.documentElement.lang==='en';
-  tools.innerHTML = `<label for="rackSort">${en?'Sort hand':'Hand sortieren'}</label><select id="rackSort"><option value="manual">${en?'Original order':'Eigene Reihenfolge'}</option><option value="points">${en?'By point value':'Nach Punktewert'}</option><option value="alphabetical">${en?'Alphabetically':'Alphabetisch'}</select><input id="moveMessage" type="text" readonly aria-live="polite" placeholder="${en?'Move message':'Zugmeldung'}">`;
+  tools.innerHTML = `<label for="rackSort">${uiText('Hand sortieren', 'Sort hand')}</label><select id="rackSort"><option value="manual">${uiText('Eigene Reihenfolge', 'Original order')}</option><option value="points">${uiText('Nach Punktewert', 'By point value')}</option><option value="alphabetical">${uiText('Alphabetisch', 'Alphabetically')}</select><input id="moveMessage" type="text" readonly aria-live="polite" placeholder="${uiText('Zugmeldung', 'Move message')}">`;
   rack.insertBefore(tools, slots);
   $('rackSort').addEventListener('change', event => sortRack(event.target.value));
 }
@@ -1355,8 +1522,7 @@ function ensureLeaderActions() {
   leaderActions.id = 'leaderActions';
   leaderActions.className = 'room-leader-actions';
   leaderActions.hidden = true;
-  const en=document.documentElement.lang==='en';
-  leaderActions.innerHTML = `<h2>${en?'Game management':'Spielführung'}</h2><button id="startRound" type="button">${en?'Start round':'Runde starten'}</button><button id="startLeaderRematch" type="button" hidden></button><button id="editPlayerOrder" type="button"></button><div class="npc-controls"><button id="addNpc" type="button">${en?'Choose NPC…':'NPC auswählen…'}</button></div><button id="setStarter" type="button">${en?'Set starter tile':'Starterstein setzen'}</button><button id="endGame" type="button">${en?'End game':'Partie beenden'}</button>`;
+  leaderActions.innerHTML = `<h2>${uiText('Spielführung', 'Game management')}</h2><button id="startRound" type="button">${uiText('Runde starten', 'Start round')}</button><button id="startLeaderRematch" type="button" hidden></button><button id="editPlayerOrder" type="button"></button><div class="npc-controls"><button id="addNpc" type="button">${uiText('NPC auswählen…', 'Choose NPC…')}</button></div><button id="setStarter" type="button">${uiText('Starterstein setzen', 'Set starter tile')}</button><button id="endGame" type="button">${uiText('Partie beenden', 'End game')}</button>`;
   panel.append(leaderActions);
   $('startRound').addEventListener('click', startRound);
   $('startLeaderRematch').addEventListener('click', startRematch);
@@ -1372,20 +1538,19 @@ async function addNpc() {
   try {
     const catalog = await call('/api/npc-catalog', {}, current);
     const existing = new Set(current.state.participants.filter(player=>player.isNpc).map(player=>player.npcCatalogId));
-    const en = $('uiLanguage').value === 'en';
     const dialog = document.createElement('dialog');
     dialog.className = 'npc-picker-dialog';
     const cards = catalog.profiles.map(profile=>{
       const pref=profile.preferences||{};
       const ability=profile.abilities?.[current.state.gameKey];
-      const scope=pref.wordScope==='stems'?(en?'Word stems only':'Nur Wortstämme'):pref.partsOfSpeech?.includes('noun')?(en?'Nouns only':'Nur Nomen'):(en?'All dictionary words':'Alle Wörterbuchwörter');
-      const preference=pref.preferredPartsOfSpeech?.includes('noun')?(en?' · prefers nouns':' · bevorzugt Nomen'):'';
+      const scope=pref.wordScope==='stems'?uiText('Nur Wortstämme', 'Word stems only'):pref.partsOfSpeech?.includes('noun')?uiText('Nur Nomen', 'Nouns only'):uiText('Alle Wörterbuchwörter', 'All dictionary words');
+      const preference=pref.preferredPartsOfSpeech?.includes('noun')?uiText(' · bevorzugt Nomen', ' · prefers nouns'):'';
       const summary=scope+preference;
-      const abilityLabel={easy:en?'Beginner':'Anfänger',medium:en?'Advanced':'Fortschrittlich',strong:en?'Expert':'Experte'}[ability]||(en?'Unavailable for this game':'Für dieses Spiel nicht verfügbar');
+      const abilityLabel={easy:uiText('Anfänger', 'Beginner'),medium:uiText('Fortschrittlich', 'Advanced'),strong:uiText('Experte', 'Expert')}[ability]||uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
       const disabled=existing.has(profile.id)||!ability;
-      return `<article class="npc-picker-card"><div class="npc-picker-avatar">${avatarMarkup({avatar:profile.avatar})}</div><div class="npc-picker-info"><strong>${escapeHtml(en?profile.nameEn||profile.name:profile.name)}</strong><span>${abilityLabel}</span><small>${summary}${pref.allowNounSuffixes?(en?' · noun suffixes':' · Nominal-Suffixe'):''}</small></div><button type="button" data-catalog-id="${escapeHtml(profile.id)}" ${disabled?'disabled':''}>${existing.has(profile.id)?(en?'Added':'Hinzugefügt'):(en?'Add':'Hinzufügen')}</button></article>`;
+      return `<article class="npc-picker-card"><div class="npc-picker-avatar">${avatarMarkup({avatar:profile.avatar})}</div><div class="npc-picker-info"><strong>${escapeHtml(uiText(profile.name, profile.nameEn||profile.name))}</strong><span>${abilityLabel}</span><small>${summary}${pref.allowNounSuffixes?uiText(' · Nominal-Suffixe', ' · noun suffixes'):''}</small></div><button type="button" data-catalog-id="${escapeHtml(profile.id)}" ${disabled?'disabled':''}>${existing.has(profile.id)?uiText('Hinzugefügt', 'Added'):uiText('Hinzufügen', 'Add')}</button></article>`;
     }).join('');
-    dialog.innerHTML = `<header><h2>${en?'Choose an NPC':'NPC auswählen'}</h2><button type="button" class="npc-picker-close">${en?'Close':'Schließen'}</button></header><div class="npc-picker-list">${cards||`<p>${en?'No NPCs are currently available.':'Aktuell sind keine NPCs freigegeben.'}</p>`}</div>`;
+    dialog.innerHTML = `<header><h2>${uiText('NPC auswählen', 'Choose an NPC')}</h2><button type="button" class="npc-picker-close">${uiText('Schließen', 'Close')}</button></header><div class="npc-picker-list">${cards||`<p>${uiText('Aktuell sind keine NPCs freigegeben.', 'No NPCs are currently available.')}</p>`}</div>`;
     document.body.append(dialog);
     dialog.querySelector('.npc-picker-close').addEventListener('click',()=>dialog.close());
     dialog.addEventListener('close',()=>dialog.remove());
@@ -1459,10 +1624,9 @@ function renderRoomInfo(state) {
   if (!visible) { if (roomClockTimer) { clearInterval(roomClockTimer); roomClockTimer = null; } return; }
   const players = state.participants?.filter(item => item.role === 'player') || [];
   const current = players.find(item => item.id === state.currentTurnParticipantId);
-  const en=document.documentElement.lang==='en';
   const ended = state.gameStatus === 'ended';
   const endEvent = ended ? state.history?.findLast(item => item.type === 'game_end') : null;
-  const name = current?.displayName || (state.gameStatus === 'active' ? (en?'nobody yet':'noch niemand') : (en?'Round has not started':'Runde noch nicht gestartet'));
+  const name = current?.displayName || (state.gameStatus === 'active' ? uiText('noch niemand', 'nobody yet') : uiText('Runde noch nicht gestartet', 'Round has not started'));
   const totalDeadline = state.startedAt && state.totalTimeLimitSeconds
     ? new Date(state.startedAt).getTime() + state.totalTimeLimitSeconds * 1000 : 0;
   const render = () => {
@@ -1481,12 +1645,12 @@ function renderRoomInfo(state) {
       : '';
     left.innerHTML = ended
       ? `<strong class="turn-ended">${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
-      : `<span class="room-info-label">${en?'Current turn':'Am Zug'}</span><div class="turn-player"><strong>${escapeHtml(name)}</strong>${timer}</div>`;
+      : `<span class="room-info-label">${uiText('Am Zug', 'Current turn')}</span><div class="turn-player"><strong>${escapeHtml(name)}</strong>${timer}</div>`;
     const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
     const elapsed = state.startedAt ? (time - new Date(state.startedAt).getTime()) / 1000 : 0;
     const limit = state.totalTimeLimitSeconds;
     const timeLabel = limit ? `${formatDuration(Math.min(elapsed, limit))} / ${formatDuration(limit)}` : formatDuration(elapsed);
-    right.innerHTML = `<span class="room-info-label">${en?'Game information':'Spielinformation'}</span><span>${en?'Game time':'Spielzeit'} <strong>${timeLabel}</strong></span>`;
+    right.innerHTML = `<span class="room-info-label">${uiText('Spielinformation', 'Game information')}</span><span>${uiText('Spielzeit', 'Game time')} <strong>${timeLabel}</strong></span>`;
   };
   render();
   if (roomClockTimer) clearInterval(roomClockTimer);
@@ -1496,20 +1660,16 @@ function renderInitialHandNotice(state) {
   const notice = $('initialHandNotice');
   if (!notice) return;
   const shortage = state.initialHandShortage;
-  const en = document.documentElement.lang === 'en';
   const waiting = state.gameStatus === 'waiting';
   const message = shortage && (waiting || state.gameStatus === 'active')
-    ? en
-      ? `Starting hands: ${shortage.availableTiles} of ${shortage.requiredTiles} tiles available. ${waiting?'Hands will be dealt':'Hands were dealt'} in join order until the bag ${waiting?'runs':'ran'} out.`
-      : `Anfangshände: ${shortage.availableTiles} von ${shortage.requiredTiles} Steinen verfügbar. ${waiting?'Es wird':'Es wurde'} in Beitrittsreihenfolge ausgeteilt, bis der Vorrat leer ${waiting?'ist':'war'}.`
+    ? uiText(`Anfangshände: ${shortage.availableTiles} von ${shortage.requiredTiles} Steinen verfügbar. ${waiting?'Es wird':'Es wurde'} in Beitrittsreihenfolge ausgeteilt, bis der Vorrat leer ${waiting?'ist':'war'}.`, `Starting hands: ${shortage.availableTiles} of ${shortage.requiredTiles} tiles available. ${waiting?'Hands will be dealt':'Hands were dealt'} in join order until the bag ${waiting?'runs':'ran'} out.`)
     : '';
   if (notice.textContent !== message) notice.textContent = message;
   notice.hidden = !message;
 }
 async function setStarter() {
   if (!session) return;
-  const en = $('uiLanguage').value === 'en';
-  const word = window.prompt(en ? 'Starter word (valid Klingon word, max. 11 letters):' : 'Starterwort (gültiges klingonisches Wort, höchstens 11 Lautzeichen):', session.state.starter?.word || '');
+  const word = window.prompt(uiText('Starterwort (gültiges klingonisches Wort, höchstens 11 Lautzeichen):', 'Starter word (valid Klingon word, max. 11 letters):'), session.state.starter?.word || '');
   if (word === null || !word.trim()) return;
   try {
     const state = await call(`/api/rooms/${session.roomCode}/starter`, {method:'POST', body:JSON.stringify({word:word.trim()})}, session);
@@ -1640,8 +1800,7 @@ async function submitTurn() {
   const prepared = turnPayload();
   let payload = prepared.payload;
   if (prepared.empty) {
-    const en = $('uiLanguage')?.value === 'en';
-    if (!window.confirm(en ? 'End this turn without placing a tile?' : 'Diesen Zug ohne gelegte Steine beenden?')) { updateTurnButton(); return; }
+    if (!window.confirm(uiText('Diesen Zug ohne gelegte Steine beenden?', 'End this turn without placing a tile?'))) { updateTurnButton(); return; }
     payload = {emptyTurn:true};
   }
   setError('', true);
@@ -1919,7 +2078,6 @@ function show(state) {
   $('rulesCodeDisplay').textContent = state.rulesCode || '';
   updatePageNavigation();
   renderRoomInfo(state);
-  $('roll').hidden = true;
   document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
   document.querySelector('.rack-slots').hidden = dice;
   $('checkTurn').hidden = $('endTurn').hidden = dice && player?.role !== 'player';
@@ -1955,7 +2113,7 @@ function show(state) {
   updateStartRoundButton(state);
   const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
   $('setStarter').hidden = dice;
-  $('setStarter').textContent = $('uiLanguage').value==='en' ? (state.starter ? 'Change starter tile' : 'Set starter tile') : (state.starter ? 'Starterstein ändern' : 'Starterstein setzen');
+  $('setStarter').textContent = uiText((state.starter ? 'Starterstein ändern' : 'Starterstein setzen'), (state.starter ? 'Change starter tile' : 'Set starter tile'));
   $('setStarter').disabled = !['waiting','ended'].includes(state.gameStatus) || (state.gameStatus === 'waiting' && starterSet);
   $('endGame').hidden = dice;
   $('endGame').disabled = dice || state.gameStatus !== 'active';
@@ -1963,7 +2121,7 @@ function show(state) {
   requestAnimationFrame(syncFeedHeight);
   const players=roomPlayersInTurnOrder(state); const spectators=state.participants.filter(p=>p.role==='spectator'&&p.online);
   players.push(...(state.departedPlayers ?? []).map(player => ({...player,role:'player',departed:true})));
-  const en=$('uiLanguage').value==='en'; $('playersHeading').textContent=en?'Players':'Spieler'; $('spectatorsHeading').textContent=en?'Spectators':'Zuschauer'; $('players').innerHTML=players.length?players.map(player => participantMarkup(player, state.gameKey === 'scrabble' ? state.scoreTargetPoints : null)).join(''):`<li class="empty">${en?'No active players':'Keine aktiven Spieler'}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(player => participantMarkup(player)).join(''):`<li class="empty">${en?'No spectators':'Keine Zuschauer'}</li>`;
+  $('playersHeading').textContent=uiText('Spieler', 'Players'); $('spectatorsHeading').textContent=uiText('Zuschauer', 'Spectators'); $('players').innerHTML=players.length?players.map(player => participantMarkup(player, state.gameKey === 'scrabble' ? state.scoreTargetPoints : null)).join(''):`<li class="empty">${uiText('Keine aktiven Spieler', 'No active players')}</li>`; $('spectators').innerHTML=spectators.length?spectators.map(player => participantMarkup(player)).join(''):`<li class="empty">${uiText('Keine Zuschauer', 'No spectators')}</li>`;
   document.querySelectorAll('[data-remove-npc]').forEach(button => button.addEventListener('click', () => removeNpc(button.dataset.removeNpc)));
   $('addNpc').hidden = state.gameKey !== 'scrabble' || !['waiting','ended'].includes(state.gameStatus);
   $('addNpc').disabled = state.participants.filter(item => item.role === 'player').length >= 6;
@@ -1986,7 +2144,7 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
     return;
   }
   setError(errorText(error), !$('room').hidden);
-  if (!$('room').hidden) $('connection').textContent = $('uiLanguage').value==='en'?'Error':'Fehler';
+  if (!$('room').hidden) setConnected(false);
 }
 function startPolling() { const run = ++sessionRun; heartbeat(run); pollSignal(run); }
 async function leaveRoom() {
@@ -2039,12 +2197,10 @@ async function enter(path, role, roomName = '') {
       ? await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
       : null;
     session = {...nextSession, hand};
-    $('setup').hidden=true; $('room').hidden=false; document.querySelector('main').classList.add('game-room-active'); $('roll').disabled = joinedRole !== 'player';
+    $('setup').hidden=true; $('room').hidden=false; document.querySelector('main').classList.add('game-room-active');
     setError(''); show(session.state);
     if (role === 'player' && joinedRole === 'spectator') {
-      setMoveMessage($('uiLanguage').value === 'en'
-        ? 'The game has already started. You joined as a spectator.'
-        : 'Die Partie läuft bereits. Du bist als Zuschauer beigetreten.');
+      setMoveMessage(uiText('Die Partie läuft bereits. Du bist als Zuschauer beigetreten.', 'The game has already started. You joined as a spectator.'));
     }
     startPolling();
   } catch(e) { fail(e); return false; }
@@ -2136,15 +2292,14 @@ async function startRound() {
 }
 async function endGame() {
   if (!session || session.state?.gameStatus !== 'active') return;
-  const en = $('uiLanguage')?.value === 'en';
-  if (!window.confirm(en ? 'End the game for everyone?' : 'Die Partie für alle beenden?')) return;
+  if (!window.confirm(uiText('Die Partie für alle beenden?', 'End the game for everyone?'))) return;
   const button = $('endGame');
   if (button) button.disabled = true;
   try {
     const state = await call(`/api/rooms/${session.roomCode}/end`, {method:'POST'}, session);
     discardPendingMove();
     session = {...session, state};
-    setMoveMessage(en ? 'Game ended manually' : 'Partie manuell beendet');
+    setMoveMessage(uiText('Partie manuell beendet', 'Game ended manually'));
     show(state);
   } catch (error) {
     fail(error);
@@ -2158,7 +2313,7 @@ async function heartbeat(run) {
     if(run!==sessionRun)return;
     if(info.roomVersion>(current.state?.version??0)){const state=await call(`/api/rooms/${current.roomCode}/state`,{},current);await applyRoomState(state,run);}
     if(run!==sessionRun)return;
-    $('connection').textContent=$('uiLanguage').value==='en'?'connected':'verbunden';
+    setConnected(true);
   } catch(e){fail(e,run);}
   if(run===sessionRun&&session)setTimeout(()=>heartbeat(run),HEARTBEAT_INTERVAL_MS);
 }
@@ -2280,15 +2435,15 @@ bind('name','input',updateAvatarPreview);
 bind('initials','input',()=>{initialsCustomized=true;updateAvatarPreview();});
 bind('refreshRooms','click',loadRooms);
 bind('roomList','click',event=>{const button=event.target.closest('[data-join]');if(button)joinRoom(button.dataset.join, button.dataset.role);});
-bind('participants','click',async event=>{const button=event.target.closest('[data-transfer-leader]');if(!button||!session)return;const participant=session.state.participants.find(item=>item.id===button.dataset.transferLeader);if(!participant)return;const en=$('uiLanguage').value==='en';if(!window.confirm(en?`Transfer room leadership to ${participant.displayName}?`:`Anführerrolle an ${participant.displayName} übertragen?`))return;try{session={...session,state:await call(`/api/rooms/${session.roomCode}/leader`,{method:'POST',body:JSON.stringify({participantId:participant.id})},session)};show(session.state);}catch(e){fail(e);}});
+bind('participants','click',async event=>{const button=event.target.closest('[data-transfer-leader]');if(!button||!session)return;const participant=session.state.participants.find(item=>item.id===button.dataset.transferLeader);if(!participant)return;if(!window.confirm(uiText(`Anführerrolle an ${participant.displayName} übertragen?`, `Transfer room leadership to ${participant.displayName}?`)))return;try{session={...session,state:await call(`/api/rooms/${session.roomCode}/leader`,{method:'POST',body:JSON.stringify({participantId:participant.id})},session)};show(session.state);}catch(e){fail(e);}});
 document.addEventListener('click',event=>{document.querySelectorAll('.participant-details[open]').forEach(detail=>{if(!detail.contains(event.target))detail.removeAttribute('open');});});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelectorAll('.participant-details[open]').forEach(detail=>detail.removeAttribute('open'));});
 window.addEventListener('resize',syncFeedHeight);
-bind('roll','click',async()=>{const current=session;try{session={...current,state:await call(`/api/rooms/${current.roomCode}/roll`,{method:'POST'},current)};show(session.state);}catch(e){fail(e);}});
 bind('leave','click',leaveRoom);
-bind('clearLocalData','click',()=>{const en=$('uiLanguage').value==='en';if(!window.confirm(en?'Delete this application’s local data? The room on the server will remain.':'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.'))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;savedGravatarHash=null;managedAvatar=null;managedName=null;fillProfile({});$('name').disabled=false;$('rememberProfile').checked=false;$('piqadDecoration').checked=false;renderPiqadDecoration();showLanding();});
+bind('clearLocalData','click',()=>{if(!window.confirm(uiText('Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.', 'Delete this application’s local data? The room on the server will remain.')))return;stopPolling();for(const key of Object.keys(localStorage))if(key.startsWith('klingon-'))localStorage.removeItem(key);session=null;savedGravatarHash=null;managedAvatar=null;managedName=null;fillProfile({});$('name').disabled=false;$('rememberProfile').checked=false;$('piqadDecoration').checked=false;renderPiqadDecoration();showLanding();});
 bind('rememberProfile','change',async()=>{if(!$('rememberProfile').checked){localStorage.removeItem(PROFILE_KEY);return;}saveProfile(await profile());});
 $('uiLanguage').value=localStorage.getItem(UI_LANGUAGE_KEY)==='en'?'en':'de';
+document.documentElement.lang=$('uiLanguage').value;
 $('uiLanguage').onchange=event=>{localStorage.setItem(UI_LANGUAGE_KEY,event.target.value);applyUiLanguage();applyAvatarLanguage();applyCommentColorLanguage();applyAvatarOptions();applyProfileHints();applyAvatarColorLanguage();updateAvatarConfigurationVisibility();loadRooms();if(session)show(session.state);};
 $('piqadDecoration').onchange=event=>{localStorage.setItem(PIQAD_KEY,event.target.checked?'1':'0');renderPiqadDecoration();};
 async function claimManagedAvatar() { const params=new URLSearchParams(location.hash.slice(1)); const id=params.get('managed'); const claim=params.get('claim'); if(!id||!claim)return; try { const result=await call(`/api/managed/${encodeURIComponent(id)}/claim`,{method:'POST',body:JSON.stringify({claimCode:claim})},null); fillProfile(result.profile); $('rememberProfile').checked=true; localStorage.setItem(PROFILE_KEY,JSON.stringify(result.profile)); $('extraProfile').open=false; history.replaceState(null,'',location.pathname+location.search); setError(uiText('Managed-Avatar wurde übernommen.', 'Managed avatar imported.')); } catch(e) { setError(errorText(e)); } }
