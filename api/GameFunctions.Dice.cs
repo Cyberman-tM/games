@@ -38,7 +38,7 @@ public sealed partial class GameFunctions
     private static (string Type, JsonElement Data) EndDiceGame(TableEntity room, string reason)
     {
         room["GameStatus"] = "ended";
-        room.Remove("DiceLegFinished");
+        EndDicePause(room);
         room.Remove("CurrentTurnParticipantId");
         room.Remove("TurnDeadline");
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
@@ -137,8 +137,7 @@ public sealed partial class GameFunctions
     // The first player opens the leg and receives the starter die.
     private static void StartDiceLeg(TableEntity room, IReadOnlyList<string> playerIds)
     {
-        foreach (var field in new[] { "DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount",
-                     "DiceLegFinished" })
+        foreach (var field in new[] { "DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount" })
             room.Remove(field);
         room["DiceLeg"] = (room.GetInt32("DiceLeg") ?? 0) + 1;
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
@@ -146,7 +145,16 @@ public sealed partial class GameFunctions
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
     }
 
-    private static bool DiceLegFinished(TableEntity room) => room.GetBoolean("DiceLegFinished") == true;
+    private static bool DiceLegFinished(TableEntity room) => room.GetDateTimeOffset("DiceLegFinishedAt") is not null;
+
+    // The total time stands still between two legs, so the start of the game moves by the length of the pause.
+    private static void EndDicePause(TableEntity room)
+    {
+        if (room.GetDateTimeOffset("DiceLegFinishedAt") is not { } finishedAt) return;
+        if (room.GetDateTimeOffset("StartedAt") is { } startedAt)
+            room["StartedAt"] = startedAt + (DateTimeOffset.UtcNow - finishedAt);
+        room.Remove("DiceLegFinishedAt");
+    }
 
     // The limit that ends the game after the current leg, if one has been reached.
     private static string? DiceGameEndReason(TableEntity room, int playerCount)
@@ -166,7 +174,7 @@ public sealed partial class GameFunctions
         string reason)
     {
         if (DiceGameEndReason(room, players.Count) is { } endReason) return EndDiceGame(room, endReason);
-        room["DiceLegFinished"] = true;
+        room["DiceLegFinishedAt"] = DateTimeOffset.UtcNow;
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
         room.Remove("CurrentTurnParticipantId");
         room.Remove("TurnDeadline");
@@ -209,7 +217,8 @@ public sealed partial class GameFunctions
     // Starts the next leg with the next player. Returns the event for it.
     private static (string Type, JsonElement Data) StartNextDiceLeg(TableEntity room, IReadOnlyList<TableEntity> players)
     {
-        // Since the last leg ended, the time may have run out or a player may have left.
+        EndDicePause(room);
+        // If a player has left since the last leg ended, the leg limit may be reached now.
         if (DiceGameEndReason(room, players.Count) is { } endReason) return EndDiceGame(room, endReason);
         var order = ReadDiceOrder(room);
         // The player who opened this leg may have left. Then the next one is already first in the order.

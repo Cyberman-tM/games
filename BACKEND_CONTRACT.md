@@ -161,7 +161,7 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | `GET /rooms/{roomCode}/hand` | Eigene Hand `{ tiles, granted }`. Ein Stein hat `id`, `consonant`, `points`. |
 | `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`) oder Würfel neu werfen (`reroll_die`). |
 | `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
-| `POST /rooms/{roomCode}/next-leg` | Nur Dice: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist inzwischen eine Grenze erreicht, endet die Partie. |
+| `POST /rooms/{roomCode}/next-leg` | Nur Dice: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist das Limit der Durchgänge erreicht, weil jemand gegangen ist, endet die Partie. |
 
 Ein Wortzug nennt jeden neu gelegten Stein einmal, mit der `id` aus `/hand`,
 und die aktuelle `gameId`:
@@ -234,7 +234,9 @@ laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 - **`diceLeg`, `diceRound`:** Durchgang der Partie und Runde im Durchgang, beide ab
   1. Ändert sich einer der Werte, fragt der Client die Hand neu ab.
 - **`diceLegFinished`:** `true` zwischen zwei Durchgängen. Dann ist niemand am Zug,
-  das Brett bleibt stehen und `/actions` antwortet mit `409 leg_finished`.
+  das Brett bleibt stehen und `/actions` antwortet mit `409 leg_finished`. Die
+  Gesamtzeit steht seit dem letzten `leg_end` still. Endet die Pause, rückt
+  `startedAt` um ihre Dauer nach hinten.
 - **`reroll_die`:** `payload: { "id": "<Hand-ID>" }` wirft einen eigenen
   Trefoil-Würfel neu und liefert die Hand. Die `dieId` bleibt, die Hand-ID ist
   neu. Für andere Würfel folgt `400 die_cannot_reroll`.

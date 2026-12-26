@@ -128,6 +128,8 @@ function renderRoomInfo(state) {
   const current = players.find(item => item.id === state.currentTurnParticipantId);
   const ended = state.gameStatus === 'ended';
   const endEvent = ended ? state.history?.findLast(item => item.type === 'game_end') : null;
+  // The game time stands still between two legs.
+  const clockStop = state.diceLegFinished ? state.history?.findLast(item => item.type === 'leg_end') : endEvent;
   const name = current?.displayName
     || (state.gameStatus === 'active'
       ? uiText('noch niemand', 'nobody yet')
@@ -152,7 +154,7 @@ function renderRoomInfo(state) {
     const timeLeft = state.gameStatus === 'active' && current && state.turnTimeLimitSeconds > 0 && deadline
       ? `${formatDuration(remaining)} ${uiText('übrig', 'remaining')}`
       : '';
-    const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
+    const time = clockStop ? new Date(clockStop.createdAt).getTime() : Date.now();
     const elapsed = state.startedAt ? (time - new Date(state.startedAt).getTime()) / 1000 : 0;
     const limit = state.totalTimeLimitSeconds;
     const timeLabel = limit

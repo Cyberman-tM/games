@@ -138,7 +138,7 @@ dieses Profil eine Minute. Beim Kopieren des Regelcodes wird das Profil
 
 Die Gesamtzeit läuft ab Partiestart. Bei Ablauf endet die Partie mit
 dem erreichten Punktestand. Dice spielt vorher den laufenden Durchgang zu Ende.
-Für Profil `7` speichert der Raum einen freien Wert von 1 bis 1440 Minuten
+Zwischen zwei Durchgängen steht die Zeit still. Für Profil `7` speichert der Raum einen freien Wert von 1 bis 1440 Minuten
 separat vom Regelcode.
 
 ### Punktezielprofil

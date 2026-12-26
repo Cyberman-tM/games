@@ -81,12 +81,10 @@ bisherigen Seiten. Auch Spieler mit leerer Hand kommen dran und können passen.
 
 Im Standardfall endet die Partie, wenn jeder Spieler zweimal einen Durchgang
 begonnen hat. Zusätzlich sind ein Punkteziel und eine Gesamtzeit einstellbar. Ist
-eine Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt. Die
-Gesamtzeit läuft auch zwischen den Durchgängen. Ist sie dort abgelaufen, endet die
-Partie, sobald der Spielführer weitermachen will. Die Partie
-endet sofort, wenn der Spielführer sie beendet oder kein menschlicher Spieler
-mehr im Raum ist. Alle Werte stehen im
-[Regelcode-Format](rule-code-format.md).
+eine Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt. Zwischen
+zwei Durchgängen steht die Gesamtzeit still. Die Partie endet sofort, wenn der
+Spielführer sie beendet oder kein menschlicher Spieler mehr im Raum ist. Alle
+Werte stehen im [Regelcode-Format](rule-code-format.md).
 
 ## Züge und Wertung
 
