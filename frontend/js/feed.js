@@ -53,10 +53,8 @@ function renderFeed(state) {
     const label = historyLabelMarkup(item);
     const points = historyPointsMarkup(item);
     // The newest entry is shown first, so the heading goes above the last entry of a round.
-    const startsRound = rounds[index] != null && rounds[index] !== rounds[index + 1];
-    const heading = startsRound
-      ? `<p class="history-round">${uiText('Runde', 'Round')} ${escapeHtml(rounds[index])}</p>`
-      : '';
+    const startsRound = rounds[index] !== '' && rounds[index] !== rounds[index + 1];
+    const heading = startsRound ? `<p class="history-round">${escapeHtml(rounds[index])}</p>` : '';
     return `${heading}<p class="history-entry">`
       + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
       + `${points ? `<span class="history-entry-points">${points}</span>` : ''}</p>`;
@@ -94,13 +92,31 @@ function positionHistoryPopups() {
   }
 }
 
-// The round of every entry. Entries without one, such as the end of the game, belong to the round before them.
+// The heading of every entry. Entries without a round, such as the end of the game, belong to the round before them.
 function historyRounds(history) {
-  let round = null;
-  return history.map(item => {
-    round = item.data?.round ?? round;
-    return round;
+  let heading = '';
+  return history.map(({data}) => {
+    if (data?.leg != null) heading = legLabel(data.leg, data.round);
+    else if (data?.round != null) heading = `${uiText('Runde', 'Round')} ${data.round}`;
+    return heading;
   });
+}
+
+// Most legs have a single round, so the round is only named from the second one on.
+function legLabel(leg, round) {
+  const label = `${uiText('Durchgang', 'Leg')} ${leg}`;
+  return round > 1 ? `${label} · ${uiText('Runde', 'Round')} ${round}` : label;
+}
+
+// A new leg clears the board, so the message also names the turn that ended the leg before it.
+function legStartText(state) {
+  const index = state.history?.findLastIndex(item => item.type === 'leg_start') ?? -1;
+  if (index < 0) return '';
+  const last = state.history[index - 1];
+  const lastTurn = last && ['word', 'empty_turn', 'timeout'].includes(last.type)
+    ? ` ${uiText('Letzter Zug', 'Last turn')}: ${last.displayName ?? ''}, ${historyLabel(last)}.`
+    : '';
+  return `${historyLabel(state.history[index])}.${lastTurn}`;
 }
 
 function historyHeading(item) {
@@ -110,7 +126,10 @@ function historyHeading(item) {
 
 function recordedMovePoints(item) {return Number.isFinite(item.data?.points) ? item.data.points : 0;}
 
-function pointsText(points) {return `${points} ${uiText('P', 'pts')}`;}
+function pointsText(points, penalty = 0) {
+  const text = `${points} ${uiText('P', 'pts')}`;
+  return penalty > 0 ? `${text} (${uiText('Vokal eingeschlossen', 'vowel enclosed')}: −${penalty})` : text;
+}
 
 function historyWordTiles(item) {
   const tiles = item.type === 'starter' ? item.data?.tiles : item.data?.words?.[0]?.tiles;
@@ -168,7 +187,7 @@ function historyLabelMarkup(item) {
 function historyPointsMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   if (item.type === 'starter') return uiText('Starterstein', 'Starter tile');
-  if (item.word || data.word) return pointsText(recordedMovePoints(item));
+  if (item.word || data.word) return pointsText(recordedMovePoints(item), data.penalty);
   return '';
 }
 
@@ -176,7 +195,7 @@ function historyLabel(item) {
   const data = item.data ?? {};
   if (item.type === 'word') {
     const words = Array.isArray(data.words) ? data.words.map(entry => entry.word).filter(Boolean).join(' · ') : '';
-    return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item))}`;
+    return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item), data.penalty)}`;
   }
   if (item.type === 'starter') return `${uiText('Starterwort', 'Starter word')}: ${data.word ?? ''}`;
   if (item.type === 'timeout') {
@@ -185,7 +204,14 @@ function historyLabel(item) {
   }
   if (item.type === 'empty_turn') return uiText('Leerer Zug', 'Empty turn');
   if (item.type === 'redeal') return `${uiText('Alle haben gepasst', 'Everyone passed')}. ${redealText(item)}.`;
+  if (item.type === 'leg_start')
+    return uiText(
+      `Durchgang ${data.leg} beginnt, Startspieler ist ${data.starter}`,
+      `Leg ${data.leg} begins, ${data.starter} starts`
+    );
   if (item.type === 'game_end') {
+    if (data.reason === 'leg_limit_reached')
+      return uiText('Partie beendet: Alle Durchgänge gespielt', 'Game ended: all legs played');
     if (data.reason === 'total_time_expired')
       return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
     if (data.reason === 'round_limit_reached')
@@ -195,8 +221,6 @@ function historyLabel(item) {
     if (data.reason === 'hand_emptied') return uiText('Partie beendet: Hand leer', 'Game ended: hand emptied');
     if (data.reason === 'all_passed')
       return uiText('Partie beendet: Alle haben gepasst', 'Game ended: everyone passed');
-    if (data.reason === 'dice_exhausted')
-      return uiText('Partie beendet: Alle Würfel aufgebraucht', 'Game ended: all dice used');
     if (data.reason === 'no_players')
       return uiText('Partie beendet: Keine Spieler mehr im Raum', 'Game ended: no players left in the room');
     if (data.reason === 'manual') return uiText('Partie manuell beendet', 'Game ended manually');

@@ -93,7 +93,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | `initialHandShortage` | `{ requiredTiles, availableTiles }`, wenn der Vorrat für die Anfangshände nicht reicht, sonst `null`. Zählt auch Offline-Spieler. |
 | `scrabbleRound` | Runde ab 1, nur bei Scrabble. |
 | `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
-| `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
+| `diceLeg`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
 | `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. |
 | `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. |
 
@@ -177,7 +177,8 @@ und die aktuelle `gameId`:
 }
 ```
 
-`validate_turn` liefert `valid`, `word`, `words`, `points` und `dictionaries`.
+`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty` und
+`dictionaries`. Der Abzug `penalty` ist in `points` schon berücksichtigt.
 `words` enthält je gebildetem Wort `word` und seine Steine in `tiles`.
 `dictionaries` enthält je Wort unter anderem `known`, `partOfSpeech`,
 `english`, `german`, `wikiUrlEn` und `wikiUrlDe`. Bei erlaubten
@@ -186,7 +187,7 @@ und die aktuelle `gameId`:
 `end_turn` prüft erneut, speichert ein `word`-Ereignis und liefert den
 Raumzustand. Passen ist `end_turn` mit `{ "emptyTurn": true }` als `payload` und
 speichert `empty_turn`. `word`, `empty_turn` und `timeout` enthalten die Runde in
-`data.round`.
+`data.round` und bei Dice den Durchgang in `data.leg`.
 
 Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 `/heartbeat` und `/actions`. Ein Zugzeitablauf speichert `timeout` mit
@@ -194,8 +195,11 @@ Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 
 ### Folgeereignisse
 
-Folgen Neuverteilung oder Spielende auf einen Zug, steigt die Raumversion nur
-einmal. `redeal` hat `reason: "all_passed"`. `game_end` enthält die
+Folgen Neuverteilung, neuer Durchgang oder Spielende auf einen Zug, steigt die
+Raumversion nur einmal. `redeal` hat `reason: "all_passed"`. `leg_start` leert bei
+Dice das Brett und nennt `leg`, `round`, den Namen des Startspielers in `starter`
+und in `reason`, warum der vorige Durchgang endete (`round_played`,
+`dice_exhausted` oder `all_passed`). `game_end` enthält die
 Rangliste in `data.standings` und einen dieser Gründe:
 
 | `reason` | Auslöser |
@@ -203,19 +207,20 @@ Rangliste in `data.standings` und einen dieser Gründe:
 | `score_target_reached` | Punkteziel erreicht, Vorrang vor leerer Hand und Rundenlimit |
 | `hand_emptied` | Hand nach einem Wortzug leer, Vorrang vor dem Rundenlimit |
 | `round_limit_reached` | Rundenlimit erreicht, Vorrang vor einer Neuverteilung |
-| `all_passed` | Alle haben gepasst und die [Regel für die Passrunde](docs/rule-code-format.md#passrunde) beendet die Partie |
+| `all_passed` | Nur Scrabble: Alle haben gepasst und die [Regel für die Passrunde](docs/rule-code-format.md#passrunde) beendet die Partie |
+| `leg_limit_reached` | Nur Dice: Jeder Spieler hat so oft begonnen wie eingestellt |
 | `total_time_expired` | Gesamtzeit abgelaufen |
 | `manual` | Vom Spielführer beendet |
-| `dice_exhausted` | Alle Würfel verbraucht |
 | `no_players` | Kein menschlicher Spieler mehr im Raum |
 
 ### Scrabble Dice
 
-Standardregelcode ist `EAAAGAAGg`, einstellbar ist nur die Passrunde.
-`/starter` antwortet mit
+Standardregelcode ist `EAAAiQAHE`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs geführten Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
-1–13. Ein Zugzeitlimit gibt es nicht.
+1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required` oder
+`400 vowel_enclosed` ab. Punkteziel und Gesamtzeit beenden die Partie erst nach dem
+laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 
 - **Hand:** Würfel haben zusätzlich `dieId` und `vowel`. Beim Trefoil und beim
   Starterwürfel `00` ist `vowel` `null`. Der Starterwürfel hat seinen zweiten
@@ -223,7 +228,8 @@ Standardregelcode ist `EAAAGAAGg`, einstellbar ist nur die Passrunde.
 - **`diceTurn`:** Der Client schickt den Wert aus dem Raumzustand bei `/actions`
   mit. Fehlt er oder ist er veraltet, folgt `409 version_conflict`. Er steigt
   mit jedem Zugwechsel und beim Partieende.
-- **`diceRound`:** beginnt bei 1.
+- **`diceLeg`, `diceRound`:** Durchgang der Partie und Runde im Durchgang, beide ab
+  1. Ändert sich einer der Werte, fragt der Client die Hand neu ab.
 - **`reroll_die`:** `payload: { "id": "<Hand-ID>" }` wirft einen eigenen
   Trefoil-Würfel neu und liefert die Hand. Die `dieId` bleibt, die Hand-ID ist
   neu. Für andere Würfel folgt `400 die_cannot_reroll`.

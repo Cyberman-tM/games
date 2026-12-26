@@ -237,7 +237,8 @@ public sealed partial class GameFunctions
             TotalTimeLimitSeconds(room),
             gameKey == "scrabble" && gameStatus != "waiting" ? ScrabbleRound(room) : null,
             RoundLimit(room),
-            NextRules(room));
+            NextRules(room),
+            gameKey == "dice" ? room.GetInt32("DiceLeg") : null);
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

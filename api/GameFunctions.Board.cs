@@ -12,6 +12,8 @@ public sealed partial class GameFunctions
         var board = new Dictionary<(int Row, int Column), BoardLetter>();
         foreach (var entry in entries)
         {
+            // Each leg of Scrabble Dice starts with an empty board.
+            if (entry.Type == "leg_start") board.Clear();
             if (entry.Type is not ("word" or "starter") ||
                 !entry.Data.TryGetProperty("tiles", out var tiles) || tiles.ValueKind != JsonValueKind.Array) continue;
             foreach (var tile in tiles.EnumerateArray())

@@ -55,12 +55,16 @@ Profilwerten sind ungültig.
 
 ### Scrabble Dice
 
-Die Bits 21–41 sind frei. Einstellbar ist derzeit nur die
-[Passrunde](#passrunde), im Standardcode `EAAAGAAGg` hat sie den Wert `2`.
-**Hand auffüllen** ist immer gesetzt, denn Dice teilt nach jeder Runde neue
-Würfel aus. Codes mit anderen Werten lehnt die API ab. Die Wirkung der
-übrigen gemeinsamen Regeln und des ausgeschalteten Auffüllens ist für Dice
-vorgesehen und noch nicht eingebaut.
+| Payload-Bits | Größe | Bedeutung |
+| --- | ---: | --- |
+| 21–22 | 2 Bit | [Vokal einschließen](#vokal-einschließen) |
+| 23 | 1 Bit | Mindestens zwei Würfel legen |
+| 24–41 | 18 Bit | Frei |
+
+Im Standardcode `EAAAiQAHE` beginnt jeder Spieler zweimal, ein eingeschlossener
+Vokal kostet zwei Punkte und die Passrunde hat den Wert `2`. Alles andere ist
+aus oder unbegrenzt. Die Wirkung der Regeln steht unter
+[Scrabble Dice](scrabble-dice.md).
 
 ### Einzelne Regeln
 
@@ -97,7 +101,7 @@ betreffenden Worts.
 ### Spielkennung
 
 - `0`: klingonisches Scrabble mit Standardcode `EAAAEAACj`
-- `1`: Scrabble Dice mit Standardcode `EAAAGAAGg`. Das Regelpanel zeigt den Code an.
+- `1`: Scrabble Dice mit Standardcode `EAAAiQAHE`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
@@ -121,36 +125,38 @@ dieses Profil eine Minute. Beim Kopieren des Regelcodes wird das Profil
 
 ### Gesamtzeitprofil
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Kein Gesamtzeitlimit |
-| 1 | 15 Minuten |
-| 2 | 30 Minuten |
-| 3 | 60 Minuten |
-| 4 | 90 Minuten |
-| 5 | 120 Minuten |
-| 6 | 180 Minuten |
-| 7 | Freier Wert aus dem Raum |
+| Wert | Scrabble | Scrabble Dice |
+| ---: | --- | --- |
+| 0 | Kein Gesamtzeitlimit | Kein Gesamtzeitlimit |
+| 1 | 15 Minuten | 5 Minuten |
+| 2 | 30 Minuten | 10 Minuten |
+| 3 | 60 Minuten | 15 Minuten |
+| 4 | 90 Minuten | 20 Minuten |
+| 5 | 120 Minuten | 30 Minuten |
+| 6 | 180 Minuten | 45 Minuten |
+| 7 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
 
 Die Gesamtzeit läuft ab Partiestart. Bei Ablauf endet die Partie mit
-dem erreichten Punktestand. Für Profil `7` speichert der Raum
-einen freien Wert von 1 bis 1440 Minuten separat vom Regelcode.
+dem erreichten Punktestand. Dice spielt vorher den laufenden Durchgang zu Ende.
+Für Profil `7` speichert der Raum einen freien Wert von 1 bis 1440 Minuten
+separat vom Regelcode.
 
 ### Punktezielprofil
 
 Die Partie endet nach einem bestätigten Wortzug, sobald ein Spieler die
-festgelegte Gesamtpunktzahl erreicht oder überschreitet.
+festgelegte Gesamtpunktzahl erreicht oder überschreitet. Dice spielt vorher
+den laufenden Durchgang zu Ende.
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Kein Punkteziel |
-| 1 | 50 Punkte |
-| 2 | 100 Punkte |
-| 3 | 150 Punkte |
-| 4 | 250 Punkte |
-| 5 | 500 Punkte |
-| 6 | Freier Wert aus dem Raum |
-| 7 | Reserviert |
+| Wert | Scrabble | Scrabble Dice |
+| ---: | --- | --- |
+| 0 | Kein Punkteziel | Kein Punkteziel |
+| 1 | 50 Punkte | 25 Punkte |
+| 2 | 100 Punkte | 50 Punkte |
+| 3 | 150 Punkte | 75 Punkte |
+| 4 | 250 Punkte | 100 Punkte |
+| 5 | 500 Punkte | 150 Punkte |
+| 6 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
+| 7 | Reserviert | Reserviert |
 
 Für Profil `6` trägt der Spielführer vor dem Start eine positive ganze
 Punktzahl ein. Der Raum speichert sie separat. Der Regelcode enthält nur
@@ -158,23 +164,24 @@ die Profilnummer. Eine Revanche übernimmt die eingetragene Punktzahl.
 
 ### Rundenzahlprofil
 
-Das Rundenzahlprofil begrenzt die Anzahl vollständig gespielter Runden. Eine
+Bei Scrabble begrenzt das Profil die Anzahl vollständig gespielter Runden. Eine
 Runde umfasst dabei weiterhin genau einen Zug jedes teilnehmenden Spielers in
-der festgelegten Reihenfolge.
+der festgelegten Reihenfolge. Bei Dice legt es fest, wie oft jeder Spieler einen
+Durchgang beginnt. Mit vier Spielern und dem Wert `2` sind das acht Durchgänge.
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Keine Begrenzung |
-| 1 | 5 Runden |
-| 2 | 10 Runden |
-| 3 | 15 Runden |
-| 4 | 20 Runden |
-| 5 | 30 Runden |
-| 6 | Freie Rundenzahl aus dem Raum |
-| 7 | Reserviert |
+| Wert | Scrabble | Scrabble Dice |
+| ---: | --- | --- |
+| 0 | Keine Begrenzung | Keine Begrenzung |
+| 1 | 5 Runden | Jeder beginnt einmal |
+| 2 | 10 Runden | Jeder beginnt zweimal |
+| 3 | 15 Runden | Jeder beginnt dreimal |
+| 4 | 20 Runden | Jeder beginnt viermal |
+| 5 | 30 Runden | Jeder beginnt fünfmal |
+| 6 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
+| 7 | Reserviert | Reserviert |
 
-Für Profil `6` speichert der Raum eine positive ganze Rundenzahl
-separat vom Regelcode. Wortzug, Pass und abgelaufene Zugzeit zählen
+Für Profil `6` speichert der Raum eine positive ganze Zahl
+separat vom Regelcode. Bei Scrabble gilt: Wortzug, Pass und abgelaufene Zugzeit zählen
 jeweils als Zug. Verlässt der letzte Spieler der Zugfolge den Raum
 während seines Zugs, ist die Runde ebenfalls abgeschlossen, sofern
 noch Spieler im Raum sind.
@@ -182,7 +189,9 @@ noch Spieler im Raum sind.
 ### Passrunde
 
 Eine Passrunde liegt vor, wenn alle Spieler der Zugfolge nacheinander
-passen. Bei Dice müssen dafür alle in derselben Runde passen.
+passen. Bei Dice müssen dafür alle in derselben Runde passen, eine abgelaufene
+Zugzeit zählt dort als Passen. Statt der Partie endet bei Dice nur der
+Durchgang, gezählt wird in jedem Durchgang neu.
 
 | Wert | Bedeutung |
 | ---: | --- |
@@ -195,6 +204,18 @@ Beim Neuverteilen kommen die Hände zurück in den Vorrat und werden daraus neu
 ausgegeben. „Hintereinander“ heißt, dass zwischen den Passrunden niemand ein
 Wort gelegt hat. Bei Scrabble unterbrechen ein Wortzug, ein Zeitablauf oder
 ein Spieleraustritt eine angefangene Passrunde.
+
+### Vokal einschließen
+
+Nur bei Dice. Die Regel greift, wenn ein Spieler in einem Zug direkt vor und
+direkt hinter einen Vokal legt, der schon auf dem Brett liegt.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Erlaubt |
+| 1 | 2 Punkte Abzug |
+| 2 | 4 Punkte Abzug |
+| 3 | Verboten |
 
 ### Multiplikatorbereich
 

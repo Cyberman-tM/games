@@ -67,11 +67,7 @@ public sealed partial class GameFunctions
             if (!string.IsNullOrWhiteSpace(nextStarter)) room["StarterJson"] = nextStarter;
         }
         room["CurrentTurnParticipantId"] = ordered.FirstOrDefault()?.RowKey ?? "";
-        if (dice)
-        {
-            DealDiceRound(room, ordered.Select(player => player.RowKey).ToArray());
-            room["DiceTurn"] = 1L;
-        }
+        if (dice) StartDiceLeg(room, ordered.Select(player => player.RowKey).ToArray());
         else if (tileSet is not null)
         {
             room["ScrabbleRound"] = 1;
@@ -143,7 +139,7 @@ public sealed partial class GameFunctions
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         room = await ExpireTurnIfNeeded(code, room);
         if (GameStatus(room) == "ended") return await Json(req, HttpStatusCode.OK, await State(code, room));
-        if (TotalTimeExpired(room, DateTimeOffset.UtcNow))
+        if (ScrabbleTimeExpired(room, DateTimeOffset.UtcNow))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         var end = RoomGameKey(room) == "dice" ? EndDiceGame(room, "manual") : EndScrabbleGame(room, "manual");
         if (await AppendHistory(
@@ -223,7 +219,8 @@ public sealed partial class GameFunctions
             return Error(req, HttpStatusCode.BadRequest, "score_target_required");
         var settings = new RuleSettingsDto(rulesCode, TurnTimeSecondsForRules(decodedRules, input.TurnTimeLimitMinutes),
             RuleCode.ScoreTargetPoints(decodedRules, input.ScoreTargetPoints),
-            RuleCode.TotalTimeLimitMinutes(options, input.TotalTimeLimitMinutes) * 60, RuleCode.RoundLimit(options, input.RoundLimit));
+            RuleCode.TotalTimeLimitMinutes(decodedRules, input.TotalTimeLimitMinutes) * 60,
+            RuleCode.RoundLimit(decodedRules, input.RoundLimit));
         if (status == "ended") room["NextRulesJson"] = JsonSerializer.Serialize(settings, JsonOptions);
         else StoreRules(room, settings);
         room["Version"] = Version(room) + 1;
@@ -296,7 +293,7 @@ public sealed partial class GameFunctions
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "StarterDieParticipantId",
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
-                     "AllPassCount", "RedealSequence", "ScrabbleRound", "NextRulesJson" })
+                     "DiceLeg", "ScoreTargetReached", "AllPassCount", "RedealSequence", "ScrabbleRound", "NextRulesJson" })
             room.Remove(field);
     }
 

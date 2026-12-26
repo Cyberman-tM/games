@@ -6,7 +6,9 @@ using Microsoft.Azure.Functions.Worker.Http;
 
 namespace KlingonGames.Api;
 
-// Rounds and dice of Scrabble Dice.
+// Legs, rounds and dice of Scrabble Dice.
+// A game has several legs. Each leg starts with an empty board and the next player, the scores continue.
+// Within a leg, a round is one turn of every player.
 public sealed partial class GameFunctions
 {
     private static Dictionary<string, List<TileDto>> ReadDiceHands(TableEntity room) =>
@@ -32,9 +34,7 @@ public sealed partial class GameFunctions
     private static bool DiceExhausted(HashSet<string> usedDice) =>
         usedDice.Contains("00") && Dice.Value.Dice.Keys.All(usedDice.Contains);
 
-    private static (string Type, JsonElement Data) EndDiceGame(
-        TableEntity room,
-        string reason = "dice_exhausted")
+    private static (string Type, JsonElement Data) EndDiceGame(TableEntity room, string reason)
     {
         room["GameStatus"] = "ended";
         room.Remove("CurrentTurnParticipantId");
@@ -132,34 +132,96 @@ public sealed partial class GameFunctions
         room["CurrentTurnParticipantId"] = playerIds.FirstOrDefault() ?? "";
     }
 
-    // Saves a pass and returns the event that follows it, if any.
+    // The first player opens the leg and receives the starter die.
+    private static void StartDiceLeg(TableEntity room, IReadOnlyList<string> playerIds)
+    {
+        foreach (var field in new[] { "DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount" })
+            room.Remove(field);
+        room["DiceLeg"] = (room.GetInt32("DiceLeg") ?? 0) + 1;
+        room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
+        DealDiceRound(room, playerIds);
+        SetTurnDeadline(room, DateTimeOffset.UtcNow);
+    }
+
+    // Starts the next leg with the next player or ends the game. Returns the event for it.
+    private static (string Type, JsonElement Data) FinishDiceLeg(
+        TableEntity room,
+        IReadOnlyList<TableEntity> players,
+        string reason)
+    {
+        var leg = room.GetInt32("DiceLeg") ?? 1;
+        if (room.GetBoolean("ScoreTargetReached") == true) return EndDiceGame(room, "score_target_reached");
+        if (TotalTimeExpired(room, DateTimeOffset.UtcNow)) return EndDiceGame(room, "total_time_expired");
+        if (RoundLimit(room) is int startsPerPlayer && leg >= (long)startsPerPlayer * players.Count)
+            return EndDiceGame(room, "leg_limit_reached");
+
+        var order = ReadDiceOrder(room);
+        // The player who opened this leg may have left. Then the next one is already first in the order.
+        var openerIsFirst = order.FirstOrDefault() == Text(room, "StarterDieParticipantId");
+        var rotated = openerIsFirst ? order.Skip(1).Concat(order.Take(1)) : order;
+        var nextOrder = rotated.Where(id => players.Any(player => player.RowKey == id)).ToArray();
+        StartDiceLeg(room, nextOrder);
+        var opener = players.First(player => player.RowKey == nextOrder[0]);
+        return ("leg_start", JsonSerializer.SerializeToElement(
+            new { reason, leg = leg + 1, round = 1, starter = Text(opener, "DisplayName") },
+            JsonOptions));
+    }
+
+    private static string[] ReadDiceOrder(TableEntity room) =>
+        JsonSerializer.Deserialize<string[]>(Text(room, "DiceOrderJson") ?? "[]", JsonOptions) ?? [];
+
     private static (string Type, JsonElement Data)? PassDiceTurn(
         TableEntity room,
         string playerId,
-        IReadOnlyList<TableEntity> ordered,
-        AllPassRule rule)
+        IReadOnlyList<TableEntity> players)
     {
         var passed = ReadPassedDicePlayers(room);
         passed.Add(playerId);
         room["DicePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
-        var allPassed = ordered.All(player => passed.Contains(player.RowKey));
-        if (allPassed && AllPassEndsGame(room, rule)) return EndDiceGame(room, "all_passed");
-        AdvanceDiceTurn(room, playerId, ordered, redeal: allPassed);
+        return AdvanceDiceTurn(room, playerId, players);
+    }
+
+    // Moves on to the next player, round or leg. Returns the event that follows the turn, if any.
+    private static (string Type, JsonElement Data)? AdvanceDiceTurn(
+        TableEntity room,
+        string currentId,
+        IReadOnlyList<TableEntity> players)
+    {
+        var order = ReadDiceOrder(room);
+        var present = players.Select(player => player.RowKey).ToHashSet(StringComparer.Ordinal);
+        var next = order.Skip(Array.IndexOf(order, currentId) + 1).FirstOrDefault(present.Contains);
+        if (next is not null)
+        {
+            room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
+            room["CurrentTurnParticipantId"] = next;
+            SetTurnDeadline(room, DateTimeOffset.UtcNow);
+            return null;
+        }
+
+        var options = RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
+        var allPassed = present.IsSubsetOf(ReadPassedDicePlayers(room));
+        if (allPassed && AllPassEndsGame(room, options.AllPassRule)) return FinishDiceLeg(room, players, "all_passed");
+        if (!allPassed && !options.RefillHand) return FinishDiceLeg(room, players, "round_played");
+        room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
+        DealDiceRound(room, order.Where(present.Contains).ToArray(), redeal: allPassed);
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
         return allPassed ? RedealEvent(room) : null;
     }
 
-    private static void AdvanceDiceTurn(
-        TableEntity room,
-        string currentId,
-        IReadOnlyList<TableEntity> players,
-        bool redeal = false)
+    // True if new dice lie directly on both sides of a vowel that was on the board before.
+    private static bool EnclosesVowel(
+        Dictionary<(int Row, int Column), BoardLetter> boardBefore,
+        HashSet<(int Row, int Column)> placed) =>
+        boardBefore.Any(entry =>
+            BoardVowels.Contains(entry.Value.Tile.GetProperty("face").GetString())
+            && BoardDirections.Any(direction =>
+                placed.Contains((entry.Key.Row - direction.Row, entry.Key.Column - direction.Column))
+                && placed.Contains((entry.Key.Row + direction.Row, entry.Key.Column + direction.Column))));
+
+    private static int EnclosedVowelPenalty(EnclosedVowelRule rule) => rule switch
     {
-        var order = JsonSerializer.Deserialize<string[]>(Text(room, "DiceOrderJson") ?? "[]", JsonOptions) ?? [];
-        var present = players.Select(player => player.RowKey).ToHashSet(StringComparer.Ordinal);
-        var next = order.Skip(Array.IndexOf(order, currentId) + 1).FirstOrDefault(present.Contains);
-        room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
-        if (next is null) DealDiceRound(room, order.Where(present.Contains).ToArray(), redeal);
-        else room["CurrentTurnParticipantId"] = next;
-    }
+        EnclosedVowelRule.TwoPointsOff => 2,
+        EnclosedVowelRule.FourPointsOff => 4,
+        _ => 0
+    };
 }

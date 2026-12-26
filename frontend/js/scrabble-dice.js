@@ -36,6 +36,12 @@ function renderDicePreview(board, state, participantId, language, hand, onChange
   preview.setStatus(state);
 }
 
+// The time has its own element, so that screen readers do not read it out every second.
+function showDiceTime(text) {
+  const time = document.querySelector('.dice-time');
+  if (time) time.textContent = text ? ` · ${text}` : '';
+}
+
 function removeDicePreview(board) {
   const preview = dicePreviews.get(board);
   if (!preview) return;
@@ -51,7 +57,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
   const element = document.createElement('div');
   element.className = 'dice-preview';
   element.innerHTML = `
-    <span class="dice-preview-label" role="status"></span>
+    <span class="dice-preview-label"><span role="status"></span><span class="dice-time"></span></span>
     <div class="dice-grid" role="group"></div>`;
   const grid = element.querySelector('.dice-grid');
   const rack = document.createElement('div');
@@ -64,7 +70,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
   const reroll = document.createElement('button');
   reroll.type = 'button';
   reroll.disabled = true;
-  const status = element.querySelector('.dice-preview-label');
+  const status = element.querySelector('[role="status"]');
   const gridTargets = [];
   const rackTargets = [];
   const handDice = new Map();
@@ -194,7 +200,12 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
       ? (en ? `Current turn: ${currentPlayer.displayName}` : `Am Zug: ${currentPlayer.displayName}`)
       : (en ? 'Game started' : 'Partie gestartet');
     const labels = [gameLabel];
-    if (state.diceRound != null) labels.push(en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`);
+    if (state.diceLeg != null) {
+      const players = state.participants.filter(player => player.role === 'player').length;
+      const total = state.roundLimit ? ` / ${state.roundLimit * players}` : '';
+      labels.push(`${en ? 'Leg' : 'Durchgang'} ${state.diceLeg}${total}`);
+      if (state.diceRound > 1) labels.push(en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`);
+    }
     if (state.remainingTiles != null)
       labels.push(en ? `Dice in reserve: ${state.remainingTiles}` : `Würfel im Vorrat: ${state.remainingTiles}`);
     const text = labels.join(' · ');

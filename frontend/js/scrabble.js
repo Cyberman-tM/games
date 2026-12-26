@@ -521,7 +521,7 @@ async function checkTurn() {
       })
     }, current);
     if (matchesMove())
-      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
+      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result.penalty)}`);
   } catch (error) {
     if (run !== sessionRun) return;
     if (error.status === 401 || error.status === 410) {
@@ -570,9 +570,11 @@ async function submitTurn() {
       .find(item => item.type === 'word' && item.actorId === session.participantId);
     const committedPoints = committedMove?.data?.points;
     const redealt = state.redealSequence != null && state.redealSequence !== current.state.redealSequence;
-    setMoveMessage(redealt ? redealText(state) : prepared.empty
-      ? uiText('Leerer Zug beendet', 'Empty turn ended')
-      : `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0)}`);
+    let message = `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0, committedMove?.data?.penalty)}`;
+    if (prepared.empty) message = uiText('Leerer Zug beendet', 'Empty turn ended');
+    if (redealt) message = redealText(state);
+    if (startsNewLeg(current.state, state)) message = legStartText(state);
+    setMoveMessage(message);
     session = {...session, state, hand};
     placedTiles.forEach(item => {
       item.tile.classList.add('committed-tile');

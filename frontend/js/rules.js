@@ -29,9 +29,13 @@ const ruleBits = {
   handSize: [21, 15],
   multipleWords: [25, 1],
   scoringScope: [26, 7],
-  boardMultipliers: [29, 7]
+  boardMultipliers: [29, 7],
+  // From bit 21 on, every game has its own rules. These two belong to Scrabble Dice.
+  enclosedVowel: [21, 3],
+  minimumTwoDice: [23, 1]
 };
 const unusedScrabbleBits = (3n << 19n) | (((1n << 10n) - 1n) << 32n);
+const unusedDiceBits = (3n << 19n) | (((1n << 18n) - 1n) << 24n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
 
@@ -50,10 +54,12 @@ function usesCustomValue(decoded, rule) {
   return decoded !== null && ruleValue(decoded.payload, rule) === customRuleProfiles[rule];
 }
 
-function hasReservedRuleValue(payload) {
+function hasReservedRuleValue(gameId, payload) {
+  if (['scoreTarget', 'roundCount'].some(rule => ruleValue(payload, rule) === 7)) return true;
+  if (gameId === gameCatalog.dice.id) return (payload & unusedDiceBits) !== 0n;
   return (payload & unusedScrabbleBits) !== 0n
     || ruleValue(payload, 'scoringScope') > 5
-    || ['boardMultipliers', 'scoreTarget', 'roundCount'].some(rule => ruleValue(payload, rule) === 7);
+    || ruleValue(payload, 'boardMultipliers') === 7;
 }
 
 function ruleCodeChecksum(schemaVersion, payload) {
@@ -102,6 +108,25 @@ function ruleFields() {
   const unlimited = uiText('Unbegrenzt', 'Unlimited');
   const custom = uiText('Freie Eingabe', 'Leader-defined');
   const minutes = value => `${value} min`;
+  const dice = session?.state?.gameKey === 'dice';
+  const {limits} = gameOf(session?.state);
+  const roundCountName = value => dice
+    ? uiText(`Jeder beginnt ${value}×`, `Everyone starts ${value}×`)
+    : `${value} ${uiText('Runden', 'rounds')}`;
+  const allPassNames = dice
+    ? uiText(
+      [
+        'Immer neu würfeln',
+        'Durchgang endet',
+        'Durchgang endet beim 2. Mal hintereinander',
+        'Durchgang endet beim 2. Mal insgesamt'
+      ],
+      ['Always reroll', 'Leg ends', 'Leg ends on the 2nd time in a row', 'Leg ends on the 2nd time in total']
+    )
+    : uiText(
+      ['Immer neu verteilen', 'Partie endet', 'Ende beim 2. Mal hintereinander', 'Ende beim 2. Mal insgesamt'],
+      ['Always redeal', 'Game ends', 'Ends on the 2nd time in a row', 'Ends on the 2nd time in total']
+    );
   return [
     [
       'ruleHandSize',
@@ -118,7 +143,30 @@ function ruleFields() {
       'multiple'
     ],
     ['ruleScoringScope', 'scoringScope', uiText('Punkteumfang', 'Tiles that score'), wordScopeLabels(), 'scope'],
-    ['ruleRefillHand', 'refillHand', uiText('Hand auffüllen', 'Refill hand'), null, 'refill'],
+    [
+      'ruleEnclosedVowel',
+      'enclosedVowel',
+      uiText('Vokal einschließen', 'Enclosing a vowel'),
+      uiText(
+        ['Erlaubt', '2 Punkte Abzug', '4 Punkte Abzug', 'Verboten'],
+        ['Allowed', '2 points off', '4 points off', 'Forbidden']
+      ),
+      'enclosedVowel'
+    ],
+    [
+      'ruleMinimumTwoDice',
+      'minimumTwoDice',
+      uiText('Mindestens zwei Würfel legen', 'Place at least two dice'),
+      null,
+      'minimumTwoDice'
+    ],
+    [
+      'ruleRefillHand',
+      'refillHand',
+      uiText('Hand auffüllen', 'Refill hand'),
+      null,
+      dice ? 'refillDice' : 'refill'
+    ],
     [
       'ruleTurnTimeLimit',
       'turnTime',
@@ -129,29 +177,29 @@ function ruleFields() {
       'ruleScoreTarget',
       'scoreTarget',
       uiText('Punkteziel', 'Score target'),
-      [unlimited, ...[50, 100, 150, 250, 500].map(value => `${value} ${uiText('Punkte', 'points')}`), custom]
+      [unlimited, ...limits.scoreTarget.map(value => `${value} ${uiText('Punkte', 'points')}`), custom],
+      dice ? 'diceLimits' : undefined
     ],
     [
       'ruleAllPass',
       'allPass',
       uiText('Wenn alle Spieler passen', 'When everyone passes'),
-      uiText(
-        ['Immer neu verteilen', 'Partie endet', 'Ende beim 2. Mal hintereinander', 'Ende beim 2. Mal insgesamt'],
-        ['Always redeal', 'Game ends', 'Ends on the 2nd time in a row', 'Ends on the 2nd time in total']
-      ),
+      allPassNames,
       'allPass'
     ],
     [
       'ruleTotalTimeLimit',
       'totalTime',
       uiText('Gesamtzeitlimit', 'Total time limit'),
-      [unlimited, ...[15, 30, 60, 90, 120, 180].map(minutes), custom]
+      [unlimited, ...limits.totalTime.map(minutes), custom],
+      dice ? 'diceLimits' : undefined
     ],
     [
       'ruleRoundCount',
       'roundCount',
-      uiText('Rundenlimit', 'Round limit'),
-      [unlimited, ...[5, 10, 15, 20, 30].map(value => `${value} ${uiText('Runden', 'rounds')}`), custom]
+      dice ? uiText('Durchgänge', 'Legs') : uiText('Rundenlimit', 'Round limit'),
+      [unlimited, ...limits.roundCount.map(roundCountName), custom],
+      dice ? 'legs' : undefined
     ],
     [
       'ruleBoardMultipliers',
@@ -178,7 +226,13 @@ function renderRuleField({id, label, options, info}) {
   const custom = {
     ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, uiText('Punktzahl', 'Target points')],
     ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, uiText('Gesamtzeit in Minuten', 'Total time in minutes')],
-    ruleRoundCount: ['ruleCustomRoundLimit', 2147483647, uiText('Anzahl Runden', 'Number of rounds')]
+    ruleRoundCount: [
+      'ruleCustomRoundLimit',
+      2147483647,
+      session?.state?.gameKey === 'dice'
+        ? uiText('So oft beginnt jeder Spieler', 'How often each player starts')
+        : uiText('Anzahl Runden', 'Number of rounds')
+    ]
   }[id];
   const customInput = custom
     ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
@@ -289,7 +343,8 @@ function decodeRulesCode(code) {
   if (schemaVersion !== ruleSchemaVersion || gameId === 15) return null;
   const checksum = Number(body & 255n);
   if (checksum !== ruleCodeChecksum(schemaVersion, payload)) return null;
-  if (gameId === 0 && hasReservedRuleValue(payload)) return null;
+  const knownGame = Object.values(gameCatalog).some(game => game.id === gameId);
+  if (knownGame && hasReservedRuleValue(gameId, payload)) return null;
   return {gameId, schemaVersion, payload};
 }
 
@@ -326,6 +381,26 @@ function ruleInfoText(key) {
     allPass: {
       de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen. Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben. „Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
       en: 'Sets what happens when all players pass one after another. For a redeal, all hands go back into the supply and are dealt again. “In a row” means that nobody placed a word in between.'
+    },
+    enclosedVowel: {
+      de: 'Gilt, wenn ein Spieler in einem Zug direkt vor und direkt hinter einen Vokal legt, der schon auf dem Brett liegt, zum Beispiel SoS quer durch das o von SoS. Danach kann kaum noch jemand anlegen. Der Abzug nimmt höchstens die Punkte dieses Zugs weg.',
+      en: 'Applies when a player places dice directly before and after a vowel that is already on the board, for example SoS across the o of SoS. After that, hardly anyone can add a word. The penalty takes away the points of this turn at most.'
+    },
+    minimumTwoDice: {
+      de: 'Wer keine zwei Würfel legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.',
+      en: 'Players who cannot place two dice have to pass. With only one die in hand, one may be placed.'
+    },
+    refillDice: {
+      de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
+      en: 'Off: A leg ends after everyone has had one turn. On: New dice are dealt after each round until all dice are on the board. This suits two or three players.'
+    },
+    diceLimits: {
+      de: 'Ist die Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt.',
+      en: 'When the limit is reached, the current leg is still played to its end.'
+    },
+    legs: {
+      de: 'Nach jedem Durchgang wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Den nächsten Durchgang beginnt der nächste Spieler.',
+      en: 'After each leg, the board is cleared and all dice are rolled again. The scores continue. The next player starts the next leg.'
     },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',
@@ -469,22 +544,26 @@ function updateRulesPanel(state) {
   $('applyRulesCode').disabled = !editable || rulesSaveRun === sessionRun;
   $('applyRulesCode').textContent = uiText('Übernehmen', 'Apply');
   const fields = ruleFields();
+  const renderFields = rules => rules
+    .map(name => renderRuleField(fields.find(({rule}) => rule === name)))
+    .join('');
+  const customTurnTime = `<li class="rule-field" data-custom-rule-field hidden>
+    <label class="rule-field-label" for="ruleCustomTurnTime">${uiText('Minuten pro Zug', 'Minutes per turn')}</label>
+    <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>`;
   const nextGameHint = ended
     ? `<p class="hint">${uiText('Regeln für die nächste Partie', 'Rules for the next game')}</p>`
     : '';
-  if (dice) {
-    content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
-      'Bis zu zwei Würfel pro Spieler. Der erste Spieler erhält den Starterwürfel einmalig. Gelegte Würfel bleiben beim Rundenwechsel liegen. Wer passt, behält seine Würfel.',
-      'Up to two dice per player. The first player receives the starter die once. Placed dice stay on the board between rounds. Players who pass keep their dice.'
-    )}</p>
+  if (dice) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
+    'Jeder Spieler hat zwei Würfel. Wer den Durchgang beginnt, erhält den Starterwürfel dazu.',
+    'Each player has two dice. The player who starts the leg also receives the starter die.'
+  )}</p>
+    <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
+      <ul>${renderFields(['enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
+    </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
-      <ul>${renderRuleField(fields.find(({rule}) => rule === 'allPass'))}</ul>
+      <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
     </div>`;
-    previewRulesCode();
-    return;
-  }
-
-  content.innerHTML = `
+  else content.innerHTML = `
     ${nextGameHint}
     <div class="rules-group"><h3>${uiText('Globale Regeln', 'Global rules')}</h3>
       <ul>
@@ -499,20 +578,17 @@ function updateRulesPanel(state) {
       </ul>
     </div>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${fields.slice(0, 5).map(field => renderRuleField(field)).join('')}
-        <li class="rule-field" data-custom-rule-field hidden><label class="rule-field-label" for="ruleCustomTurnTime">${uiText('Minuten pro Zug', 'Minutes per turn')}</label>
-          <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>
-      </ul>
+      <ul>${renderFields(['handSize', 'multipleWords', 'scoringScope', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
-      <ul>${fields.slice(5, 9).map(field => renderRuleField(field)).join('')}</ul>
+      <ul>${renderFields(['scoreTarget', 'allPass', 'totalTime', 'roundCount'])}</ul>
     </div>
     <div class="rules-group planned-rules"><h3>${uiText('Vorbereitete Regeln', 'Prepared rules')}</h3>
       <p class="hint">${uiText(
     'Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.',
     'These profiles are saved in the code. Their effects and custom values are pending.'
   )}</p>
-      <ul>${fields.slice(9).map(field => renderRuleField(field)).join('')}</ul>
+      <ul>${renderFields(['boardMultipliers'])}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
   const customMinutes = usesCustomValue(decoded, 'turnTime')

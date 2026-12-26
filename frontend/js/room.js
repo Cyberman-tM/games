@@ -73,12 +73,17 @@ function redealText({gameKey}) {
     : uiText('Steine neu verteilt', 'Tiles redealt');
 }
 
+function startsNewLeg(previous, next) {
+  return next.diceLeg > 1 && next.gameId === previous.gameId && next.diceLeg !== previous.diceLeg;
+}
+
 async function applyRoomState(next, run) {
   const current = session;
   if (!current || run !== sessionRun || next.version <= current.state.version) return;
   const isPlayer = next.participants.some(player => player.id === current.participantId && player.role === 'player');
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
-  const newDiceRound = next.gameKey === 'dice' && next.diceRound !== current.state.diceRound;
+  const newDiceRound = next.gameKey === 'dice'
+    && (next.diceRound !== current.state.diceRound || next.diceLeg !== current.state.diceLeg);
   const redealt = next.redealSequence != null && next.redealSequence !== current.state.redealSequence;
   const initialHand = !current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null);
   const hand = isPlayer && (redealt || (next.gameStatus === 'active' && (newGame || newDiceRound || initialHand)))
@@ -95,6 +100,7 @@ async function applyRoomState(next, run) {
     discardPendingMove();
     setMoveMessage(redealText(next));
   }
+  if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
@@ -107,18 +113,11 @@ async function applyRoomState(next, run) {
 function renderRoomInfo(state) {
   ensureRoomControls();
   renderInitialHandNotice(state);
-  const visible = state?.gameKey !== 'dice';
+  const dice = state?.gameKey === 'dice';
   const left = $('turnInfo');
   const right = $('gameInfo');
   if (!left || !right) return;
-  left.hidden = right.hidden = !visible;
-  if (!visible) {
-    if (roomClockTimer) {
-      clearInterval(roomClockTimer);
-      roomClockTimer = null;
-    }
-    return;
-  }
+  left.hidden = right.hidden = dice;
   const players = state.participants?.filter(item => item.role === 'player') || [];
   const current = players.find(item => item.id === state.currentTurnParticipantId);
   const ended = state.gameStatus === 'ended';
@@ -127,7 +126,8 @@ function renderRoomInfo(state) {
     || (state.gameStatus === 'active'
       ? uiText('noch niemand', 'nobody yet')
       : uiText('Runde noch nicht gestartet', 'Round has not started'));
-  const totalDeadline = state.startedAt && state.totalTimeLimitSeconds
+  // In Dice, the current leg is finished after the total time, so nothing happens at that moment.
+  const totalDeadline = !dice && state.startedAt && state.totalTimeLimitSeconds
     ? new Date(state.startedAt).getTime() + state.totalTimeLimitSeconds * 1000 : 0;
   const render = () => {
     const deadline = state.turnDeadline ? new Date(state.turnDeadline).getTime() : 0;
@@ -143,19 +143,25 @@ function renderRoomInfo(state) {
       const run = sessionRun;
       call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => applyRoomState(next, run)).catch(() => {});
     }
-    const timer = state.gameStatus === 'active' && current && state.turnTimeLimitSeconds > 0 && deadline
-      ? `<span class="turn-remaining">· ${formatDuration(remaining)} ${uiText('übrig', 'remaining')}</span>`
+    const timeLeft = state.gameStatus === 'active' && current && state.turnTimeLimitSeconds > 0 && deadline
+      ? `${formatDuration(remaining)} ${uiText('übrig', 'remaining')}`
       : '';
-    left.innerHTML = ended
-      ? `<strong class="turn-ended">${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
-      : `<span class="room-info-label">${uiText('Am Zug', 'Current turn')}</span><div class="turn-player">`
-        + `<strong>${escapeHtml(name)}</strong>${timer}</div>`;
     const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
     const elapsed = state.startedAt ? (time - new Date(state.startedAt).getTime()) / 1000 : 0;
     const limit = state.totalTimeLimitSeconds;
     const timeLabel = limit
       ? `${formatDuration(Math.min(elapsed, limit))} / ${formatDuration(limit)}`
       : formatDuration(elapsed);
+    if (dice) {
+      const gameTime = limit && state.startedAt ? `${uiText('Spielzeit', 'Game time')} ${timeLabel}` : '';
+      showDiceTime([timeLeft, gameTime].filter(Boolean).join(' · '));
+      return;
+    }
+    const timer = timeLeft ? `<span class="turn-remaining">· ${timeLeft}</span>` : '';
+    left.innerHTML = ended
+      ? `<strong class="turn-ended">${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
+      : `<span class="room-info-label">${uiText('Am Zug', 'Current turn')}</span><div class="turn-player">`
+        + `<strong>${escapeHtml(name)}</strong>${timer}</div>`;
     right.innerHTML = `<span class="room-info-label">${uiText('Spielinformation', 'Game information')}</span>`
       + `<span>${uiText('Spielzeit', 'Game time')} <strong>${timeLabel}</strong></span>`;
   };
@@ -204,7 +210,6 @@ function show(state) {
   $('roomCodeDisplay').textContent = state.roomCode || '';
   $('rulesCodeDisplay').textContent = state.rulesCode || '';
   updatePageNavigation();
-  renderRoomInfo(state);
   document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
   document.querySelector('.rack-slots').hidden = dice;
   $('checkTurn').hidden = $('endTurn').hidden = dice && player?.role !== 'player';
@@ -229,6 +234,7 @@ function show(state) {
     bindRackInteraction();
     bindBoardInteraction();
   }
+  renderRoomInfo(state); // After the board, because Dice shows the remaining time there.
   const isLeader = state.participants.some(participant =>
     participant.id === session?.participantId && participant.isLeader);
   updateRulesPanel(state);
@@ -244,7 +250,7 @@ function show(state) {
   $('spectatorsHeading').textContent = uiText('Zuschauer', 'Spectators');
   $('players').innerHTML = players.length
     ? players
-      .map(player => participantMarkup(player, state.gameKey === 'scrabble' ? state.scoreTargetPoints : null))
+      .map(player => participantMarkup(player, state.scoreTargetPoints))
       .join('')
     : `<li class="empty">${uiText('Keine aktiven Spieler', 'No active players')}</li>`;
   $('spectators').innerHTML = spectators.length

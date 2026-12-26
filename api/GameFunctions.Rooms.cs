@@ -151,7 +151,8 @@ public sealed partial class GameFunctions
             // Without a human player nobody could continue the game.
             var noPlayersLeft = wasPlayer && status == "active" && players.All(IsNpc);
 
-            (string Type, JsonElement Data)? gameEnd = null;
+            // End of the game, or a new leg or redeal in Scrabble Dice.
+            (string Type, JsonElement Data)? gameEvent = null;
             if (RoomGameKey(room) == "dice")
             {
                 var hands = ReadDiceHands(room);
@@ -160,12 +161,10 @@ public sealed partial class GameFunctions
                 {
                     var usedDice = ReadUsedDice(room);
                     if (Text(room, "StarterDieParticipantId") == playerId && usedDice.Add("00"))
-                    {
                         room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
-                        if (DiceExhausted(usedDice)) gameEnd = EndDiceGame(room);
-                    }
-                    if (gameEnd is null && noPlayersLeft) gameEnd = EndDiceGame(room, "no_players");
-                    else if (gameEnd is null && wasTurn) AdvanceDiceTurn(room, playerId, players);
+                    if (noPlayersLeft) gameEvent = EndDiceGame(room, "no_players");
+                    else if (DiceExhausted(usedDice)) gameEvent = FinishDiceLeg(room, players, "dice_exhausted");
+                    else if (wasTurn) gameEvent = AdvanceDiceTurn(room, playerId, players);
                 }
             }
             else
@@ -174,12 +173,12 @@ public sealed partial class GameFunctions
                 if (hands?.Remove(playerId) == true)
                     room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
                 if (status == "active" && wasPlayer) room.Remove("ScrabblePassedIdsJson");
-                if (noPlayersLeft) gameEnd = EndScrabbleGame(room, "no_players");
+                if (noPlayersLeft) gameEvent = EndScrabbleGame(room, "no_players");
                 else if (wasTurn && status == "active")
                 {
                     var order = PlayersInTurnOrder(room, players.Append(participant));
                     var index = order.FindIndex(player => player.RowKey == playerId);
-                    gameEnd = AdvanceScrabbleTurn(
+                    gameEvent = AdvanceScrabbleTurn(
                         room,
                         order[(index + 1) % order.Count].RowKey,
                         index == order.Count - 1);
@@ -188,21 +187,21 @@ public sealed partial class GameFunctions
 
             if (closeRoom)
             {
-                gameEnd = null;
+                gameEvent = null;
                 MarkRoomExpired(room);
             }
 
-            if (gameEnd is { } end)
+            if (gameEvent is { } followUp)
             {
                 if (await AppendHistory(
                     code,
                     room,
-                    end.Type,
+                    followUp.Type,
                     RoomGameKey(room),
                     Text(room, "GameId"),
                     playerId,
                     displayName,
-                    end.Data,
+                    followUp.Data,
                     publish: false) is null)
                     continue;
             }
