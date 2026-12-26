@@ -10,7 +10,7 @@ Alle folgenden REST-Pfade beginnen mit `/api`.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `GET /rooms` | Ohne Namensfilter bis zu zehn offene Räume mit aktiven Teilnehmern. `?name=…` sucht nach einem passenden Raumnamen. |
+| `GET /rooms` | Ohne Namensfilter bis zu zehn offene Räume, in denen mindestens ein Mensch online ist. `?name=…` sucht nach einem passenden Raumnamen. |
 | `POST /rooms` | Erstellt einen Raum mit `profile`, optionalem `roomName` und `rulesCode`. Der Ersteller wird Spieler und Spielführer. |
 | `POST /rooms/{roomCode}/participants` | Beitritt mit `profile` und gewünschter `role`. Beim Start und während einer aktiven Partie vergibt der Server die Rolle `spectator`. |
 | `GET /rooms/{roomCode}/state` | Liefert den Raumzustand. |
@@ -34,6 +34,12 @@ entfernt die serverseitige Sitzung nicht. Der nächste erfolgreiche
 Heartbeat mit demselben Token aktualisiert die Anwesenheit. Bei einem
 erneuten Beitritt ohne Token vergibt der Server eine neue Teilnehmerkennung.
 Ein bestätigter Austritt macht das alte Token ungültig.
+
+War 30 Minuten lang kein Mensch im Raum online, wird der Raum auf `expired`
+gesetzt und alle Teilnehmerdaten werden entfernt. Alte Tokens liefern dann
+`invalid_session`. Azure prüft das ohne eigenen Timer beim Abruf von
+`GET /rooms` und löst pro Anfrage höchstens fünf Räume auf. Der lokale
+Testserver prüft es im Sekundentakt.
 
 Raum- und Teilnehmernamen sind unter aktiven Räumen bzw. Teilnehmern eindeutig.
 Der Raumname wird bei Bedarf aus dem sechsstelligen Raumcode erzeugt.

@@ -11,6 +11,7 @@
 - Die Wiederherstellung nach Teilausfällen in Azure ist zurückgestellt.
   Raumzustand und Historie werden getrennt gespeichert. Ältere Partien
   von normalem Scrabble können Hände in Teilnehmerzeilen führen.
-- Aufräumen veralteter Teilnehmer und Räume ist noch nicht automatisiert.
+- Verlassene Räume werden beim Abruf der Raumliste aufgelöst. Raumzeilen,
+  Historie, Kommentare und Signale aufgelöster Räume werden noch nicht gelöscht.
 - Rate-Limits und Missbrauchsschutz fehlen.
 - Die Länderflaggen der Profile werden weiterhin von FlagCDN geladen. Die Sprachflaggen werden lokal ausgeliefert.

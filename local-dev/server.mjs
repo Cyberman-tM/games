@@ -183,6 +183,23 @@ const validPlacement = (tile, dice) => tile && Number.isInteger(tile.row) && til
 // Map iteration preserves the order in which participants joined the room.
 const playersInJoinOrder = room => [...room.participants.values()].filter(player => player.role === 'player');
 const isOnline = player => player.isNpc || now()-player.lastSeen<15000;
+const hasOnlineHuman = room => [...room.participants.values()].some(p => !p.isNpc && ['player','spectator'].includes(p.role) && isOnline(p));
+const abandonedRoomMs = 30*60*1000;
+const closeRoom = room => {
+  room.lifecycle = 'expired';
+  room.gameStatus = 'ended';
+  room.leaderParticipantId = null;
+  room.currentTurnParticipantId = null;
+  room.participants.clear();
+  room.diceHands?.clear();
+};
+const closeIfAbandoned = room => {
+  if (room.lifecycle !== 'open') return;
+  const lastHumanSeen = Math.max(0, ...[...room.participants.values()].filter(p => !p.isNpc).map(p => p.lastSeen));
+  if (now()-lastHumanSeen < abandonedRoomMs) return;
+  closeRoom(room);
+  room.version++;
+};
 function playersInTurnOrder(room) {
   const positions = new Map((room.playerOrder ?? []).map((id,index) => [id,index]));
   const last = Number.MAX_SAFE_INTEGER;
@@ -412,9 +429,9 @@ const hand = p => ({tiles:p.hand ?? [],granted:Boolean(p.handGranted)});
 const session = (room, p) => ({roomCode:room.code,participantId:p.id,sessionToken:p.token,state:state(room),apiVersion:'1.0',backendVersion:'2026.12.15-dev'});
 const auth = (req, room) => { const header=req.headers.authorization||''; if(!header.toLowerCase().startsWith('bearer '))return null; const value=header.slice(7).trim(); return [...room.participants.values()].find(p=>p.token===value)||null; };
 const heartbeat = (room) => ({roomVersion:room.version,roomLifecycle:room.lifecycle,gameStatus:room.gameStatus,gameId:room.gameId,gameKey:room.gameKey,commentSequence:room.comments.length,historySequence:room.history.length,apiVersion:'1.0',backendVersion:'2026.12.15-dev'});
-const roomList = (name = '') => [...rooms.values()].filter(r=>r.lifecycle==='open'&&(!name||r.name.trim().toLowerCase()===name.trim().toLowerCase())).map(r=>({room:r,players:[...r.participants.values()].filter(p=>p.role==='player'&&isOnline(p)).length,spectators:[...r.participants.values()].filter(p=>p.role==='spectator'&&isOnline(p)).length})).filter(x=>x.players+x.spectators>0).slice(0,name?undefined:10).map(x=>({roomCode:x.room.code,roomName:x.room.name,players:x.players,playerSlots:x.room.playerSlots,spectators:x.spectators,roomLifecycle:x.room.lifecycle,gameStatus:x.room.gameStatus}));
+const roomList = (name = '') => [...rooms.values()].filter(r=>r.lifecycle==='open'&&hasOnlineHuman(r)&&(!name||r.name.trim().toLowerCase()===name.trim().toLowerCase())).map(r=>({room:r,players:[...r.participants.values()].filter(p=>p.role==='player'&&isOnline(p)).length,spectators:[...r.participants.values()].filter(p=>p.role==='spectator'&&isOnline(p)).length})).slice(0,name?undefined:10).map(x=>({roomCode:x.room.code,roomName:x.room.name,players:x.players,playerSlots:x.room.playerSlots,spectators:x.spectators,roomLifecycle:x.room.lifecycle,gameStatus:x.room.gameStatus}));
 const nameInUse = name => [...rooms.values()].some(room => [...room.participants.values()].some(p => isOnline(p) && p.profile.name.trim().toLowerCase() === name.trim().toLowerCase()));
-const roomNameInUse = name => [...rooms.values()].some(room => room.lifecycle==='open' && room.name.trim().toLowerCase() === name.trim().toLowerCase() && [...room.participants.values()].some(isOnline));
+const roomNameInUse = name => [...rooms.values()].some(room => room.lifecycle==='open' && room.name.trim().toLowerCase() === name.trim().toLowerCase() && hasOnlineHuman(room));
 
 const server = http.createServer(async (req,res) => {
   if(req.method==='OPTIONS'){res.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,DELETE','access-control-allow-headers':'content-type,authorization,if-none-match'});return res.end();}
@@ -851,16 +868,7 @@ const server = http.createServer(async (req,res) => {
           const next = order.length > 1 ? order[(index+1) % order.length].id : null;
           advanceScrabbleTurn(room, next, next !== null && index === order.length - 1);
         }
-        const hasOnlineHuman = [...room.participants.values()].some(participant =>
-          !participant.isNpc && ['player','spectator'].includes(participant.role) && isOnline(participant));
-        if (!hasOnlineHuman) {
-          room.lifecycle = 'expired';
-          room.gameStatus = 'ended';
-          room.leaderParticipantId = null;
-          room.currentTurnParticipantId = null;
-          room.participants.clear();
-          room.diceHands?.clear();
-        }
+        if (!hasOnlineHuman(room)) closeRoom(room);
         room.version++;
         return json(res,200,{ok:true});
       }
@@ -870,5 +878,5 @@ const server = http.createServer(async (req,res) => {
     return error(res,404,'not_found');
   } catch(e){return error(res,400,'invalid_request');}
 });
-setInterval(() => { for (const room of rooms.values()) expireTurn(room); }, 1000);
+setInterval(() => { for (const room of rooms.values()) { expireTurn(room); closeIfAbandoned(room); } }, 1000);
 server.listen(7071,()=>console.log('PoC server: http://localhost:7071/frontend/'));

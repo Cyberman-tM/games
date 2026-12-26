@@ -67,6 +67,10 @@ gespeicherte Anzeigename reicht für einen neuen Beitritt, sobald der alte
 Eintrag offline ist. In einer laufenden Partie entsteht dabei ein neuer
 Zuschauerplatz. Der bisherige Spielerplatz bleibt bestehen.
 
+Ist kein Mensch mehr online, verschwindet der Raum aus der Raumliste.
+NPCs halten ihn nicht offen. Kehrt innerhalb von 30 Minuten jemand mit
+seiner Sitzung zurück, läuft der Raum weiter. Danach wird er aufgelöst.
+
 ## Weitere Dokumentation
 
 - [Scrabble-Regeln](scrabble-rules.md) beschreiben den Spielablauf,
