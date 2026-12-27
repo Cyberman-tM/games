@@ -37,6 +37,10 @@ bind('roomList', 'click', event => {
   const button = event.target.closest('[data-join]');
   if (button) joinRoom(button.dataset.join, button.dataset.role);
 });
+bind('participants', 'click', event => {
+  const button = event.target.closest('[data-change-role], [data-remove-participant]');
+  if (button) manageParticipant(button);
+});
 bind('participants', 'click', async event => {
   const button = event.target.closest('[data-transfer-leader]');
   if (!button || !session) return;

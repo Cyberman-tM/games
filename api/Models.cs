@@ -30,6 +30,7 @@ public record CreateRoomRequest(
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
+public record RoleRequest(string Role = "");
 public record TileDto(
     string Id,
     string Consonant,

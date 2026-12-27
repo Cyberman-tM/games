@@ -58,6 +58,7 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | --- | --- |
 | [GameFunctions.cs](../api/GameFunctions.cs) | Speicherzugriff, Einstellungen, kleine Hilfsfunktionen |
 | [GameFunctions.Rooms.cs](../api/GameFunctions.Rooms.cs) | Räume anlegen, auflisten, betreten, verlassen, auflösen |
+| [GameFunctions.Participants.cs](../api/GameFunctions.Participants.cs) | Spielführer entfernt Mitspieler oder ändert ihre Rolle |
 | [GameFunctions.State.cs](../api/GameFunctions.State.cs) | Raumzustand für die Clients, Heartbeat, Änderungssignal |
 | [GameFunctions.Profiles.cs](../api/GameFunctions.Profiles.cs) | Namen, Profile, Managed Avatare |
 | [GameFunctions.Npc.cs](../api/GameFunctions.Npc.cs) | NPCs und ihre Kommentare |
@@ -70,4 +71,4 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.History.cs](../api/GameFunctions.History.cs) | Chat, Historie, Punktestände |
 
 Daneben: [Spiele](../api/GameCatalog.cs), [Regelcode](../api/RuleCode.cs), [Wortprüfung](../api/KlingonDictionary.cs),
-[Steinsätze](../api/TileSets.cs) und [Datentypen](../api/Models.cs).
+[Steinsätze](../api/TileSets.cs), [Anfragelimit](../api/RateLimit.cs) und [Datentypen](../api/Models.cs).

@@ -114,7 +114,15 @@ async function applyRoomState(next, run) {
     .map(item => item.sequence));
   if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
     (item.data?.skippedParticipantId ?? item.actorId) === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
-  session = {...session, state: next, hand: hand ?? (newGame ? null : session.hand)};
+  const wasPlayer = ownRole(session) === 'player';
+  session = {...session, state: next, hand: hand ?? (newGame || !isPlayer ? null : session.hand)};
+  if (wasPlayer !== isPlayer) {
+    discardPendingMove();
+    setMoveMessage(isPlayer
+      ? uiText('Der Spielführer hat dich zum Spieler gemacht.', 'The leader made you a player.')
+      : uiText('Der Spielführer hat dich zum Zuschauer gemacht.', 'The leader made you a spectator.'));
+    storeSession(session);
+  }
   show(next);
 }
 
@@ -296,7 +304,8 @@ function stopPolling() {
 
 function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (run !== sessionRun) return;
-  if (error.status === 401 && session && Date.now() - lastContact > LOST_PLACE_AFTER_MS) {
+  const removed = error.message === 'removed_by_leader';
+  if (error.status === 401 && !removed && session && Date.now() - lastContact > LOST_PLACE_AFTER_MS) {
     rejoin(session.roomCode, ownParticipant(session));
     return;
   }
@@ -431,11 +440,15 @@ async function fetchOwnHand(nextSession) {
     : null;
 }
 
+function storeSession(current) {
+  const {roomCode, participantId, sessionToken} = current;
+  const {profile, role} = ownParticipant(current);
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({roomCode, participantId, sessionToken, profile, role}));
+}
+
 function openRoom(nextSession) {
   session = nextSession;
-  const {roomCode, participantId, sessionToken} = nextSession;
-  const {profile, role} = ownParticipant(nextSession);
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({roomCode, participantId, sessionToken, profile, role}));
+  storeSession(nextSession);
   lastContact = Date.now();
   $('setup').hidden = true;
   $('room').hidden = false;
@@ -459,11 +472,12 @@ async function resumeSession() {
       resumed = {...nextSession, hand: await fetchOwnHand(nextSession)};
     } catch (error) {
       if (run !== sessionRun) return;
-      if (error.status === 401) {
+      const removed = error.message === 'removed_by_leader';
+      if (error.status === 401 && !removed) {
         rejoin(stored.roomCode, stored);
         return;
       }
-      if ([404, 410].includes(error.status)) {
+      if (removed || [404, 410].includes(error.status)) {
         sessionStorage.removeItem(SESSION_KEY);
         setError(errorText(error));
         return;
@@ -549,6 +563,7 @@ async function heartbeat(run) {
     );
     if (run !== sessionRun) return;
     lastContact = Date.now();
+    if ($('error').textContent === errorText(new Error('too_many_requests'))) setError('', true);
     if (info.roomVersion > (current.state?.version ?? 0)) {
       const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current);
       await applyRoomState(state, run);

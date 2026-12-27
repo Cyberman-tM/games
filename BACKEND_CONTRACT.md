@@ -20,6 +20,8 @@ Raumzustand.
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. Bei `409 leave_pending` mit derselben Sitzung wiederholen. |
 | `POST /rooms/{roomCode}/comments` | Chat: `{ "text": "Qapla'!" }`, höchstens 500 Zeichen. Antwort: `sequence`, `displayName`, `color`, `text`, `createdAt`. |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
+| `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
+| `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
 | `POST /managed/{id}/claim` | `{ "claimCode": "…" }` liefert `{ "profile": { … } }`. Siehe [Managed Avatars](docs/managed-avatars.md). |
 
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
@@ -32,6 +34,21 @@ Raum- und Teilnehmernamen sind unter aktiven Räumen und Teilnehmern
 eindeutig. Ohne Raumnamen erzeugt der Server einen aus dem sechsstelligen
 Raumcode. Spielernamen haben höchstens 20 Zeichen. Für die sechs
 Spielerplätze zählen NPCs und Spieler, auch wenn sie kurz offline sind.
+
+### Entfernen und Rolle ändern
+
+Auf sich selbst kann der Spielführer beides nicht anwenden (`403 forbidden`).
+Für NPCs und unbekannte Kennungen folgt `404 participant_not_found`.
+
+Entfernte bekommen bei `/state` und `/heartbeat` `401 removed_by_leader` statt
+`invalid_session`. Der Client tritt dann nicht von selbst wieder bei. Der Raum
+merkt sich dafür die Token-Hashes der letzten 50 Entfernten.
+
+Beim Wechsel der Rolle bleiben Sitzung und Teilnehmerkennung gleich. Wer in einer
+laufenden Partie Zuschauer wird, steht danach in `departedPlayers` und mit
+derselben Kennung in `participants`. Spieler wird man nur vor dem Start und nach
+Partieende, sonst folgt `409 role_change_locked`, ohne freien Platz
+`409 player_slots_full`.
 
 ### Offline-Spieler
 
@@ -51,7 +68,9 @@ werden dabei entfernt, alte Tokens liefern `invalid_session`, ein Beitritt
 Ein Timer läuft dafür nicht. `GET /rooms` löst pro Anfrage höchstens fünf
 verlassene Räume auf und löscht die Inhalte eines aufgelösten Raums: Historie,
 Kommentare, Signal und Raumdaten. Übrig bleibt eine Zeile mit
-`ContentDeleted`. Scheitert das Löschen, versucht es der nächste Abruf erneut.
+`ContentDeleted`. Nach einem Tag wird auch sie gelöscht, höchstens fünf pro
+Anfrage. Der Raumcode liefert dann `404 room_not_found` statt `410 room_expired`.
+Scheitert das Löschen, versucht es der nächste Abruf erneut.
 
 ### Wechsel der Spielführung
 
@@ -256,8 +275,14 @@ laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 ## Fehler
 
 Fehlerantworten haben die Form `{ "error": "<code>" }`. Alle Texte dazu stehen
-in [error-texts.js](frontend/js/error-texts.js). Drei Codes brauchen eine
+in [error-texts.js](frontend/js/error-texts.js). Einige Codes brauchen eine
 Erklärung:
+
+- `429 too_many_requests`: mehr als 100 Anfragen in 10 Sekunden von derselben
+  Internetadresse. Das gilt für alle Endpunkte. Jede Instanz der API zählt für
+  sich und nur im Arbeitsspeicher. Bei IPv6 zählt das /64-Netz.
+- `409 room_limit_reached`: Beim Erstellen sind schon 50 Räume offen. Verlassene
+  Räume zählen nicht und werden dabei aufgelöst.
 
 - `unknown_word`: gültige Silben, aber weder bekanntes Wort noch erlaubte
   Ableitung.

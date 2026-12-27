@@ -219,6 +219,58 @@ function offlinePlayerMarkup() {
   return '<span class="participant-offline">Offline</span>';
 }
 
+// Someone who dropped out of the game may still be in the room, as a spectator or again as a player.
+function departedPlayerMarkup(id) {
+  const role = session?.state.participants.find(participant => participant.id === id)?.role;
+  if (role === 'player') return '';
+  return role === 'spectator'
+    ? `<span class="participant-offline">${uiText('Zuschauer', 'Spectator')}</span>`
+    : offlinePlayerMarkup();
+}
+
+// Buttons for the leader in the details of another person.
+function manageParticipantMarkup(p) {
+  const id = escapeHtml(p.id);
+  const locked = p.role === 'spectator' && session.state.gameStatus === 'active';
+  const lockedHint = uiText('Erst nach Partieende möglich', 'Only possible after the game');
+  const [role, label] = p.role === 'player'
+    ? ['spectator', uiText('Zum Zuschauer machen', 'Make spectator')]
+    : ['player', uiText('Zum Spieler machen', 'Make player')];
+  return `<button type="button" class="leader-transfer" data-change-role="${role}" data-participant="${id}"`
+    + `${locked ? ` disabled title="${lockedHint}"` : ''}>${label}</button>`
+    + `<button type="button" class="leader-transfer" data-remove-participant data-participant="${id}">`
+    + `${uiText('Aus dem Raum entfernen', 'Remove from room')}</button>`;
+}
+
+async function manageParticipant(button) {
+  const current = session;
+  const run = sessionRun;
+  const participant = current?.state.participants.find(item => item.id === button.dataset.participant);
+  if (!participant) return;
+  const name = participant.displayName;
+  const role = button.dataset.changeRole;
+  const dropsOut = participant.role === 'player' && current.state.gameStatus === 'active';
+  const consequence = dropsOut
+    ? uiText(' Die laufende Partie ist dann für diese Person vorbei.', ' The current game is then over for them.')
+    : '';
+  const question = role
+    ? uiText(`${name} zum Zuschauer machen?`, `Make ${name} a spectator?`)
+    : uiText(`${name} aus dem Raum entfernen?`, `Remove ${name} from the room?`);
+  if ((!role || dropsOut) && !window.confirm(question + consequence)) return;
+  button.disabled = true;
+  const path = `/api/rooms/${current.roomCode}/participants/${encodeURIComponent(participant.id)}`;
+  try {
+    const state = role
+      ? await call(`${path}/role`, {method: 'POST', body: JSON.stringify({role})}, current)
+      : await call(path, {method: 'DELETE'}, current);
+    await applyRoomState(state, run);
+    if (run === sessionRun) setError('', true);
+  } catch (error) {
+    button.disabled = false;
+    fail(error, run);
+  }
+}
+
 function participantMarkup(p, scoreTarget) {
   const profile = p.profile || {};
   const avatar = avatarMarkup(profile);
@@ -264,10 +316,12 @@ function participantMarkup(p, scoreTarget) {
     : '';
   const removeNpc = currentIsLeader && p.isNpc && ['waiting', 'ended'].includes(session?.state?.gameStatus)
     ? `<button type="button" class="leader-transfer" data-remove-npc="${escapeHtml(p.id)}">${uiText('NPC entfernen', 'Remove NPC')}</button>` : '';
+  const manageable = currentIsLeader && !p.isLeader && !p.isNpc && !p.isSystem && !p.departed;
+  const manage = manageable ? manageParticipantMarkup(p) : '';
   const name = escapeHtml(p.displayName);
   const labelledName = p.isNpc ? `<span class="participant-npc-label">(NPC)</span> ${name}` : name;
   const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
-  const offline = p.departed || !p.online ? offlinePlayerMarkup() : '';
+  const offline = p.departed ? departedPlayerMarkup(p.id) : p.online ? '' : offlinePlayerMarkup();
   const nameLine = `<span class="participant-name" title="${name}">${labelledName}</span>`;
   // Keep the player name full-width; reserve the avatar column only for metadata.
   const summary = p.role === 'player'
@@ -285,7 +339,7 @@ function participantMarkup(p, scoreTarget) {
   const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div>`
     + `<div class="participant-popup-details">`
     + `<strong>${labelledName}</strong>${profileDetails}`
-    + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${removeNpc}</div></div>`;
+    + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${manage}${removeNpc}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details">`
     + `<summary>${summary}</summary>${popup}</details></li>`;
 }

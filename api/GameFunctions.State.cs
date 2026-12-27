@@ -19,7 +19,7 @@ public sealed partial class GameFunctions
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
-        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (participant is null) return await SessionError(req, code);
         room = await RemoveOfflinePlayers(code, room);
         room = await ExpireTurnIfNeeded(code, room);
         room = await ReplaceOfflineLeader(code, room, participant);
@@ -34,7 +34,7 @@ public sealed partial class GameFunctions
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
-        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (participant is null) return await SessionError(req, code);
         room = await RemoveOfflinePlayers(code, room);
         room = await ExpireTurnIfNeeded(code, room);
         room = await ReplaceOfflineLeader(code, room, participant);

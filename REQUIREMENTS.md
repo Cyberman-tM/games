@@ -17,6 +17,7 @@ und deren Wartezustand `WaitingRoom`.
 - Bis zu zehn offene Räume stehen in einer Liste mit **Als Spieler beitreten**
   und **Zuschauen**. Räume, in denen kein Mensch online ist, fehlen dort und
   blockieren ihren Namen nicht.
+- Höchstens 50 Räume sind gleichzeitig offen. Verlassene Räume zählen nicht.
 - Beitritt geht auch über Raumname oder sechsstelligen Raumcode. Die Rolle wird
   dann am Eingabefeld gewählt.
 - Angezeigt werden die Änderungshistorie mit Zeitpunkt und Kurzfassung je Push

@@ -141,6 +141,10 @@ const errorTexts = {
     de: 'Dieser NPC ist nicht mehr im Raum.',
     en: 'This NPC is no longer in the room.'
   },
+  participant_not_found: {
+    de: 'Diese Person ist nicht mehr im Raum.',
+    en: 'This person is no longer in the room.'
+  },
   payload_too_large: {
     de: 'Die Eingabe ist zu groß.',
     en: 'The input is too large.'
@@ -157,9 +161,21 @@ const errorTexts = {
     de: 'In diesem Raum sind bereits sechs Spieler.',
     en: 'This room already has six players.'
   },
+  removed_by_leader: {
+    de: 'Der Spielführer hat dich aus dem Raum entfernt.',
+    en: 'The leader removed you from the room.'
+  },
+  role_change_locked: {
+    de: 'Zuschauer können erst nach Partieende zu Spielern werden.',
+    en: 'Spectators can only become players after the game ends.'
+  },
   room_expired: {
     de: 'Dieser Raum ist nicht mehr verfügbar.',
     en: 'This room is no longer available.'
+  },
+  room_limit_reached: {
+    de: 'Es sind gerade zu viele Räume offen. Bitte versuche es später noch einmal.',
+    en: 'Too many rooms are open right now. Please try again later.'
   },
   room_name_taken: {
     de: 'Dieser Raumname ist bereits vergeben.',
@@ -204,6 +220,10 @@ const errorTexts = {
   tile_not_in_hand: {
     de: 'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',
     en: 'At least one placed tile is not in your current hand.'
+  },
+  too_many_requests: {
+    de: 'Zu viele Anfragen. Bitte warte ein paar Sekunden.',
+    en: 'Too many requests. Please wait a few seconds.'
   },
   two_dice_required: {
     de: 'Nach den eingestellten Regeln musst du mindestens zwei Würfel legen oder passen.',

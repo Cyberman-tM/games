@@ -39,7 +39,9 @@
       <h2>Was wird nicht gespeichert?</h2>
       <p>Es werden keine Benutzerkonten, Passwörter oder Discord-Zugangsdaten angelegt. Ein Discord-Link ist nur ein
         freiwilliges Profilfeld und keine Identitätsprüfung.</p>
-      <p>Die Anwendung verwendet für den Spielbetrieb keine dauerhafte IP-Zuordnung zu einem Spieler.</p>
+      <p>Die Anwendung verwendet für den Spielbetrieb keine dauerhafte IP-Zuordnung zu einem Spieler. Zum
+        Schutz vor zu vielen Anfragen zählt der Server die Anfragen je IP-Adresse kurz im Arbeitsspeicher und speichert
+        sie dabei nicht.</p>
       <details id="localData">
         <summary>Lokale Daten</summary>
         <p>Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.</p>
@@ -75,7 +77,7 @@
         'The preview and the participant list load the avatar image directly from Gravatar. Gravatar therefore receives technical access data as with a normal image request. Gravatar is not an identity check.',
         'If anyone in the room has entered a country, the browser loads its flag from flagcdn.com. It loads the pIqaD font from klingonska.org as soon as text is shown in that font. These providers receive technical access data as with any normal request.',
         'No user accounts, passwords, or Discord credentials are created. A Discord link is an optional profile field and is not an identity check.',
-        'The application does not use a permanent IP assignment to a player for game operation.'
+        'The application does not use a permanent IP assignment to a player for game operation. To protect against too many requests, the server briefly counts the requests per IP address in memory and does not store them.'
       ];
       paragraphs.forEach((paragraph, index) => {
         if (texts[index]) paragraph.textContent = texts[index];

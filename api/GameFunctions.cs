@@ -37,8 +37,11 @@ public sealed partial class GameFunctions
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan OfflinePlayerTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(1);
+    private const int MaxOpenRooms = 50;
     private const int MaxRoomsClosedPerRequest = 5;
     private const int MaxRoomsCleanedPerRequest = 1;
+    private static readonly TimeSpan ExpiredRoomRetention = TimeSpan.FromDays(1);
+    private const int MaxRoomRowsDeletedPerRequest = 5;
     private const string ApiVersion = "1.0";
     private const string BackendVersion = "2026.12.15-dev";
     private const int MaxDisplayNameLength = 20;
@@ -86,10 +89,7 @@ public sealed partial class GameFunctions
 
     private async Task<TableEntity?> Authenticate(HttpRequestData req, string code, bool includeLeaving = false)
     {
-        if (!req.Headers.TryGetValues("Authorization", out var values)) return null;
-        var header = values.FirstOrDefault() ?? "";
-        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return null;
-        var hash = Hash(header[7..].Trim());
+        if (SessionTokenHash(req) is not { } hash) return null;
         await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("SessionTokenHash") == hash))
         {
@@ -102,19 +102,30 @@ public sealed partial class GameFunctions
         return null;
     }
 
+    private static string? SessionTokenHash(HttpRequestData req)
+    {
+        if (!req.Headers.TryGetValues("Authorization", out var values)) return null;
+        var header = values.FirstOrDefault() ?? "";
+        return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? Hash(header[7..].Trim()) : null;
+    }
+
     private async Task<TableEntity?> FindRoom(string code)
     {
         var response = await rooms.GetEntityIfExistsAsync<TableEntity>("room", code.ToUpperInvariant());
         return response.HasValue ? response.Value : null;
     }
 
-    private async Task<TableEntity> BumpRoom(string code, string? leaderIfNone = null)
+    // returningPlayer: plays again and no longer belongs to the departed players of the last game.
+    private async Task<TableEntity> BumpRoom(string code, string? leaderIfNone = null, string? returningPlayer = null)
     {
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
             if (leaderIfNone is not null && string.IsNullOrEmpty(Text(room, "OwnerParticipantId")))
                 room["OwnerParticipantId"] = leaderIfNone;
+            var departed = ReadDepartedPlayers(room);
+            if (returningPlayer is not null && departed.Remove(returningPlayer))
+                room["DepartedPlayersJson"] = JsonSerializer.Serialize(departed, JsonOptions);
             room["Version"] = Version(room) + 1;
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try

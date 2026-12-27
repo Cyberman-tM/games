@@ -112,7 +112,7 @@ function renderGameResults(state) {
     const name = document.createElement('span');
     name.textContent = player.displayName;
     if (player.departed || departedIds.has(player.participantId))
-      name.insertAdjacentHTML('beforeend', offlinePlayerMarkup());
+      name.insertAdjacentHTML('beforeend', departedPlayerMarkup(player.participantId ?? player.id));
     const points = document.createElement('strong');
     points.textContent = pointsText(player.totalPoints);
     const details = document.createElement('div');

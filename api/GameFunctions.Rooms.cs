@@ -24,8 +24,14 @@ public sealed partial class GameFunctions
         var requestedName = QueryValue(req.Url, "name");
         var closedRooms = 0;
         var cleanedRooms = 0;
+        var deletedRows = 0;
         await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
         {
+            if (deletedRows < MaxRoomRowsDeletedPerRequest && await DeleteOldRoomRow(room))
+            {
+                deletedRows++;
+                continue;
+            }
             if (Lifecycle(room) == "expired"
                 && room.GetBoolean("ContentDeleted") != true
                 && cleanedRooms < MaxRoomsCleanedPerRequest)
@@ -164,8 +170,9 @@ public sealed partial class GameFunctions
         return DateTimeOffset.UtcNow - lastContact >= OfflinePlayerTimeout;
     }
 
-    // Takes a participant with the role "leaving" out of the room and the game. Returns an error code or null.
-    private async Task<string?> FinishLeave(string code, TableEntity participant)
+    // Takes a participant out of the game and the room, or with staysInRoom only out of the game.
+    // The participant is an entry from LeavingEntry. Returns an error code or null.
+    private async Task<string?> FinishLeave(string code, TableEntity participant, bool staysInRoom = false)
     {
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -184,8 +191,9 @@ public sealed partial class GameFunctions
                 departed[playerId] = displayName;
                 room["DepartedPlayersJson"] = JsonSerializer.Serialize(departed, JsonOptions);
             }
+            if (participant.GetBoolean("RemovedByLeader") == true) RememberRemoval(room, participant);
 
-            var wasLeader = Text(room, "OwnerParticipantId") == playerId;
+            var wasLeader =Text(room, "OwnerParticipantId") == playerId;
             var wasTurn = Text(room, "CurrentTurnParticipantId") == playerId;
             var players = new List<TableEntity>();
             var closeRoom = true;
@@ -267,7 +275,7 @@ public sealed partial class GameFunctions
             }
 
             if (closeRoom) await RemoveAllParticipants(code);
-            else
+            else if (!staysInRoom)
             {
                 await ReleaseName(participant);
                 try { await participants.DeleteEntityAsync(participant.PartitionKey, playerId, ETag.All); }
@@ -355,6 +363,21 @@ public sealed partial class GameFunctions
         catch (RequestFailedException) { } // The next request for the room list tries again.
     }
 
+    // The timestamp is the last change of the row, so here the time when the content was deleted.
+    private async Task<bool> DeleteOldRoomRow(TableEntity room)
+    {
+        if (Lifecycle(room) != "expired"
+            || room.GetBoolean("ContentDeleted") != true
+            || !(DateTimeOffset.UtcNow - room.Timestamp >= ExpiredRoomRetention))
+            return false;
+        try
+        {
+            await rooms.DeleteEntityAsync(room.PartitionKey, room.RowKey, room.ETag);
+            return true;
+        }
+        catch (RequestFailedException) { return false; } // Cleanup must not break the room list.
+    }
+
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
@@ -379,6 +402,7 @@ public sealed partial class GameFunctions
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId))
                 return Error(req, HttpStatusCode.Conflict, "name_blocked");
+            if (await RoomLimitReached()) return Error(req, HttpStatusCode.Conflict, "room_limit_reached");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
             await rooms.AddEntityAsync(new TableEntity("room", code)
             {
@@ -484,6 +508,22 @@ public sealed partial class GameFunctions
             else if (online) spectators++;
         }
         return (players, spectators, humanOnline, lastHumanSeen);
+    }
+
+    // Abandoned rooms do not count. They are closed here if they would block a new room.
+    private async Task<bool> RoomLimitReached()
+    {
+        var openRooms = new List<TableEntity>();
+        await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
+            if (Lifecycle(room) == "open") openRooms.Add(room);
+        var count = openRooms.Count;
+        foreach (var room in openRooms)
+        {
+            if (count < MaxOpenRooms) break;
+            var counts = await Counts(room.RowKey);
+            if (!counts.humanOnline && await CloseIfAbandoned(room, counts.lastHumanSeen)) count--;
+        }
+        return count >= MaxOpenRooms;
     }
 
     private async Task<bool> RoomNameInUse(string name)

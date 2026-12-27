@@ -31,6 +31,22 @@ nicht kennt, ist ausgeblendet. Was gerade nicht möglich ist, ist ausgegraut.
 | NPC hinzufügen | ja | ja | vor dem Start und nach Partieende |
 | Starterstein setzen | ja | nein | vor dem Start und nach Partieende |
 
+### Mitspieler verwalten
+
+In den Details einer Person in der Spielerliste kann der Spielführer:
+
+- **Zum Zuschauer machen:** geht jederzeit. In einer laufenden Partie scheidet die
+  Person aus der Zugfolge aus. Punkte und gelegte Steine bleiben, die Spielerliste
+  zeigt sie als **Zuschauer**.
+- **Zum Spieler machen:** geht vor dem Start und nach Partieende, wenn ein Platz
+  frei ist. Neue Spieler kommen ans Ende der Reihenfolge.
+- **Aus dem Raum entfernen:** geht jederzeit und wirkt wie ein Austritt. Die Person
+  sieht auf der Startseite, dass sie entfernt wurde. Eine Sperre ist das nicht, sie
+  kann wieder beitreten.
+
+Für sich selbst kann der Spielführer das nicht, er überträgt vorher die
+Spielführung. NPCs lassen sich nur vor dem Start und nach Partieende entfernen.
+
 ## Spieler-Reihenfolge
 
 Der erste Spieler der Reihenfolge eröffnet die Partie. Eine Runde umfasst einen
