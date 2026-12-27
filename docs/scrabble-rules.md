@@ -140,7 +140,6 @@ Rangliste und Neustart beschreibt [Ergebnis und neue Partie](game-rules.md#ergeb
 
 - Minuspunkte für Reststeine.
 - Definition und Wirkung der Multiplikatorsätze.
-- Umgang mit länger getrennten Spielern während der Partie.
 - Wörterbuchprofile, Wörterbuchversion je Partie und Zulassung weiterer
   abgeleiteter Wortformen.
 - Joker, Bonus für eine geleerte Hand und zusätzliche Wertungssonderfälle.

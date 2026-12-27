@@ -52,7 +52,7 @@ public sealed partial class GameFunctions
         var playerCount = 0;
         await foreach (var item in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code && x.GetString("Role") == "player"))
         {
-            if (IsOnline(item)) playerCount++;
+            if (!OfflineTooLong(item)) playerCount++;
             if (Text(item, "NpcCatalogId") == input.CatalogId)
                 return Error(req, HttpStatusCode.Conflict, "npc_already_added");
         }

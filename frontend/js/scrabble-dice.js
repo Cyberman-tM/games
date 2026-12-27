@@ -202,7 +202,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     if (state.diceLegFinished) gameLabel = en ? 'Leg ended' : 'Durchgang beendet';
     const labels = [gameLabel];
     if (state.diceLeg != null) {
-      const players = state.participants.filter(player => player.role === 'player').length;
+      const players = state.participants.filter(player => player.role === 'player' && player.online).length;
       const total = state.roundLimit ? ` / ${state.roundLimit * players}` : '';
       labels.push(`${en ? 'Leg' : 'Durchgang'} ${state.diceLeg}${total}`);
       if (state.diceRound > 1) labels.push(en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`);

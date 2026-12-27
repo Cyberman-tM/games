@@ -99,17 +99,7 @@ public sealed partial class GameFunctions
             var beforeLeave = await FindRoom(code);
             if (beforeLeave is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
             beforeLeave = await ExpireTurnIfNeeded(code, beforeLeave);
-            var wasPlayer = Text(participant, "Role") == "player";
-            var inActiveGame = wasPlayer && GameStatus(beforeLeave) == "active";
-            var leaving = new TableEntity(participant.PartitionKey, participant.RowKey)
-            {
-                ["Role"] = "leaving",
-                ["WasPlayer"] = wasPlayer,
-                ["LeftGameId"] = inActiveGame ? Text(beforeLeave, "GameId") ?? "" : "",
-                ["DisplayName"] = Text(participant, "DisplayName") ?? "",
-                ["JoinedAt"] = participant.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.UtcNow,
-                ["SessionTokenHash"] = Text(participant, "SessionTokenHash") ?? ""
-            };
+            var leaving = LeavingEntry(participant, beforeLeave);
             try { await participants.UpdateEntityAsync(leaving, ETag.All, TableUpdateMode.Replace); }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {
@@ -117,11 +107,70 @@ public sealed partial class GameFunctions
             }
             participant = leaving;
         }
+        return await FinishLeave(code, participant) switch
+        {
+            null => await Json(req, HttpStatusCode.OK, new { ok = true }),
+            "room_not_found" => Error(req, HttpStatusCode.NotFound, "room_not_found"),
+            var error => Error(req, HttpStatusCode.Conflict, error)
+        };
+    }
 
+    private static TableEntity LeavingEntry(TableEntity participant, TableEntity room)
+    {
+        var wasPlayer = Text(participant, "Role") == "player";
+        var inActiveGame = wasPlayer && GameStatus(room) == "active";
+        return new TableEntity(participant.PartitionKey, participant.RowKey)
+        {
+            ["Role"] = "leaving",
+            ["WasPlayer"] = wasPlayer,
+            ["LeftGameId"] = inActiveGame ? Text(room, "GameId") ?? "" : "",
+            ["DisplayName"] = Text(participant, "DisplayName") ?? "",
+            ["JoinedAt"] = participant.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.UtcNow,
+            ["SessionTokenHash"] = Text(participant, "SessionTokenHash") ?? ""
+        };
+    }
+
+    // Players who have been offline for too long lose their place as if they had left. They can join again.
+    private async Task<TableEntity> RemoveOfflinePlayers(string code, TableEntity room)
+    {
+        if (Lifecycle(room) != "open") return room;
+        var expired = new List<TableEntity>();
+        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+            if (OfflineTooLong(participant)) expired.Add(participant);
+        foreach (var participant in expired)
+        {
+            var leaving = participant;
+            if (Text(participant, "Role") != "leaving")
+            {
+                leaving = LeavingEntry(participant, room);
+                // The ETag check keeps the place of a player who comes back at this moment.
+                try { await participants.UpdateEntityAsync(leaving, participant.ETag, TableUpdateMode.Replace); }
+                catch (RequestFailedException ex) when (ex.Status is 404 or 412) { continue; }
+            }
+            await FinishLeave(code, leaving); // If it does not succeed, the next heartbeat tries again.
+        }
+        return expired.Count == 0 ? room : await FindRoom(code) ?? room;
+    }
+
+    // Also true for a player whose leaving was interrupted.
+    private static bool OfflineTooLong(TableEntity participant)
+    {
+        var lastContact = Text(participant, "Role") switch
+        {
+            "player" when !IsNpc(participant) => participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue,
+            "leaving" => participant.Timestamp,
+            _ => null
+        };
+        return DateTimeOffset.UtcNow - lastContact >= OfflinePlayerTimeout;
+    }
+
+    // Takes a participant with the role "leaving" out of the room and the game. Returns an error code or null.
+    private async Task<string?> FinishLeave(string code, TableEntity participant)
+    {
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = await FindRoom(code);
-            if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+            if (room is null) return "room_not_found";
             var playerId = participant.RowKey;
             var displayName = Text(participant, "DisplayName") ?? "";
             var status = GameStatus(room);
@@ -150,6 +199,7 @@ public sealed partial class GameFunctions
             if (wasLeader) room["OwnerParticipantId"] = NextLeader(room, playerId, players.Append(participant))?.RowKey ?? "";
             // Without a human player nobody could continue the game.
             var noPlayersLeft = wasPlayer && status == "active" && players.All(IsNpc);
+            var active = ActivePlayers(players);
 
             // End of the game, or the end of a leg or a redeal in Scrabble Dice.
             (string Type, JsonElement Data)? gameEvent = null;
@@ -165,8 +215,8 @@ public sealed partial class GameFunctions
                     if (noPlayersLeft) gameEvent = EndDiceGame(room, "no_players");
                     else if (!DiceLegFinished(room))
                     {
-                        if (DiceExhausted(usedDice)) gameEvent = FinishDiceLeg(room, players, "dice_exhausted");
-                        else if (wasTurn) gameEvent = AdvanceDiceTurn(room, playerId, players);
+                        if (DiceExhausted(usedDice)) gameEvent = FinishDiceLeg(room, active, "dice_exhausted");
+                        else if (wasTurn) gameEvent = AdvanceDiceTurn(room, playerId, active);
                     }
                 }
             }
@@ -179,7 +229,7 @@ public sealed partial class GameFunctions
                 if (noPlayersLeft) gameEvent = EndScrabbleGame(room, "no_players");
                 else if (wasTurn && status == "active")
                 {
-                    var order = PlayersInTurnOrder(room, players.Append(participant));
+                    var order = PlayersInTurnOrder(room, active.Append(participant));
                     var index = order.FindIndex(player => player.RowKey == playerId);
                     gameEvent = AdvanceScrabbleTurn(
                         room,
@@ -224,9 +274,9 @@ public sealed partial class GameFunctions
                 catch (RequestFailedException ex) when (ex.Status == 404) { }
             }
             if (!closeRoom) await PublishSignal(code, Version(room));
-            return await Json(req, HttpStatusCode.OK, new { ok = true });
+            return null;
         }
-        return Error(req, HttpStatusCode.Conflict, "leave_pending");
+        return "leave_pending";
     }
 
     // The next human in turn order. Players who are online come first.
@@ -411,6 +461,7 @@ public sealed partial class GameFunctions
         throw new RequestFailedException(409, "Room leader conflict.");
     }
 
+    // An offline player keeps the place until RemoveOfflinePlayers takes it away.
     private async Task<(int players, int spectators, bool humanOnline, DateTimeOffset lastHumanSeen)> Counts(string code)
     {
         var players = 0;
@@ -419,14 +470,18 @@ public sealed partial class GameFunctions
         var lastHumanSeen = DateTimeOffset.MinValue;
         await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
         {
+            var online = IsOnline(participant);
             if (!IsNpc(participant))
             {
                 var seen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
                 if (seen > lastHumanSeen) lastHumanSeen = seen;
-                if (DateTimeOffset.UtcNow - seen >= OnlineWindow) continue;
-                humanOnline = true;
+                if (online) humanOnline = true;
             }
-            if (Text(participant, "Role") == "player") players++; else spectators++;
+            if (Text(participant, "Role") == "player")
+            {
+                if (!OfflineTooLong(participant)) players++;
+            }
+            else if (online) spectators++;
         }
         return (players, spectators, humanOnline, lastHumanSeen);
     }

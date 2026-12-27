@@ -121,27 +121,34 @@ public sealed partial class GameFunctions
             hands[opener].Add(RollStarterDie());
             room["StarterDieParticipantId"] = opener;
         }
-        else if (!unavailable.Contains("00") && Text(room, "StarterDieParticipantId") is { } starterId &&
-                 hands.TryGetValue(starterId, out var starterHand) &&
-                 previousHands.GetValueOrDefault(starterId)?.Find(tile => tile.DieId == "00") is { } starter)
+        else if (!unavailable.Contains("00") && Text(room, "StarterDieParticipantId") is { } starterId)
         {
-            starterHand.Add(redeal ? RollStarterDie() : starter);
+            if (!hands.TryGetValue(starterId, out var starterHand))
+            {
+                // Its owner is offline. Nobody else gets the die, so it must not keep the leg open.
+                var used = ReadUsedDice(room);
+                used.Add("00");
+                room["DiceUsedIdsJson"] = JsonSerializer.Serialize(used, JsonOptions);
+            }
+            else if (previousHands.GetValueOrDefault(starterId)?.Find(tile => tile.DieId == "00") is { } starter)
+                starterHand.Add(redeal ? RollStarterDie() : starter);
         }
         room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
         room.Remove("DicePassedIdsJson");
-        room["DiceOrderJson"] = JsonSerializer.Serialize(playerIds, JsonOptions);
         room["DiceRound"] = round + 1;
         room["CurrentTurnParticipantId"] = playerIds.FirstOrDefault() ?? "";
     }
 
-    // The first player opens the leg and receives the starter die.
-    private static void StartDiceLeg(TableEntity room, IReadOnlyList<string> playerIds)
+    // The first active player opens the leg and receives the starter die.
+    // The order also keeps the offline players, so that they have their place when they come back.
+    private static void StartDiceLeg(TableEntity room, IReadOnlyList<string> order, IReadOnlyList<string> activeIds)
     {
+        room["DiceOrderJson"] = JsonSerializer.Serialize(order, JsonOptions);
         foreach (var field in new[] { "DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount" })
             room.Remove(field);
         room["DiceLeg"] = (room.GetInt32("DiceLeg") ?? 0) + 1;
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
-        DealDiceRound(room, playerIds);
+        DealDiceRound(room, activeIds);
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
     }
 
@@ -215,18 +222,20 @@ public sealed partial class GameFunctions
     }
 
     // Starts the next leg with the next player. Returns the event for it.
-    private static (string Type, JsonElement Data) StartNextDiceLeg(TableEntity room, IReadOnlyList<TableEntity> players)
+    private static (string Type, JsonElement Data) StartNextDiceLeg(TableEntity room, List<TableEntity> players)
     {
         EndDicePause(room);
+        var active = ActivePlayers(players);
         // If a player has left since the last leg ended, the leg limit may be reached now.
-        if (DiceGameEndReason(room, players.Count) is { } endReason) return EndDiceGame(room, endReason);
+        if (DiceGameEndReason(room, active.Count) is { } endReason) return EndDiceGame(room, endReason);
+        // The order goes on after the player who opened the last leg.
         var order = ReadDiceOrder(room);
-        // The player who opened this leg may have left. Then the next one is already first in the order.
-        var openerIsFirst = order.FirstOrDefault() == Text(room, "StarterDieParticipantId");
-        var rotated = openerIsFirst ? order.Skip(1).Concat(order.Take(1)) : order;
-        var nextOrder = rotated.Where(id => players.Any(player => player.RowKey == id)).ToArray();
-        StartDiceLeg(room, nextOrder);
-        var opener = players.First(player => player.RowKey == nextOrder[0]);
+        var next = Array.IndexOf(order, Text(room, "StarterDieParticipantId")) + 1;
+        var nextOrder = order.Skip(next).Concat(order.Take(next))
+            .Where(id => players.Exists(player => player.RowKey == id)).ToArray();
+        var activeIds = nextOrder.Where(id => active.Exists(player => player.RowKey == id)).ToArray();
+        StartDiceLeg(room, nextOrder, activeIds);
+        var opener = active.Find(player => player.RowKey == activeIds[0])!;
         return ("leg_start", JsonSerializer.SerializeToElement(
             new { leg = room.GetInt32("DiceLeg"), round = 1, starter = Text(opener, "DisplayName") },
             JsonOptions));
@@ -247,14 +256,17 @@ public sealed partial class GameFunctions
     }
 
     // Moves on to the next player, round or leg. Returns the event that follows the turn, if any.
+    // players: the active ones. Who was offline when the dice were dealt waits for the next deal.
     private static (string Type, JsonElement Data)? AdvanceDiceTurn(
         TableEntity room,
         string currentId,
         IReadOnlyList<TableEntity> players)
     {
         var order = ReadDiceOrder(room);
-        var present = players.Select(player => player.RowKey).ToHashSet(StringComparer.Ordinal);
-        var next = order.Skip(Array.IndexOf(order, currentId) + 1).FirstOrDefault(present.Contains);
+        var hands = ReadDiceHands(room);
+        var active = order.Where(id => players.Any(player => player.RowKey == id)).ToArray();
+        var withDice = active.Where(hands.ContainsKey).ToHashSet(StringComparer.Ordinal);
+        var next = order.Skip(Array.IndexOf(order, currentId) + 1).FirstOrDefault(withDice.Contains);
         if (next is not null)
         {
             room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
@@ -264,11 +276,11 @@ public sealed partial class GameFunctions
         }
 
         var options = RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
-        var allPassed = present.IsSubsetOf(ReadPassedDicePlayers(room));
+        var allPassed = withDice.Count > 0 && withDice.IsSubsetOf(ReadPassedDicePlayers(room));
         if (allPassed && AllPassEndsGame(room, options.AllPassRule)) return FinishDiceLeg(room, players, "all_passed");
         if (!allPassed && !options.RefillHand) return FinishDiceLeg(room, players, "round_played");
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
-        DealDiceRound(room, order.Where(present.Contains).ToArray(), redeal: allPassed);
+        DealDiceRound(room, active, redeal: allPassed);
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
         return allPassed ? RedealEvent(room) : null;
     }

@@ -50,13 +50,24 @@ public sealed partial class GameFunctions
         hands is not null ? hands.GetValueOrDefault(participant.RowKey) :
         HasHandForGame(participant, Text(room, "GameId")) ? ReadHand(participant) : null;
 
+    // A player who was offline when the hands were dealt gets one with the first turn after coming back.
+    private static void DealMissingHand(TableEntity room, string playerId)
+    {
+        var hands = ReadScrabbleHands(room);
+        if (hands is null || hands.ContainsKey(playerId) || ResolveTileSet(room) is not { } tileSet) return;
+        var bag = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
+        hands[playerId] = [.. DrawHand(bag, tileSet.HandSize)];
+        room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
+    }
+
+    // All hands go back into the bag, also those of offline players. Only the given players get new ones.
     private static void RedealScrabbleHands(TableEntity room, List<TableEntity> ordered, int handSize)
     {
-        var oldHands = ReadScrabbleHands(room);
+        var oldHands = ReadScrabbleHands(room)?.Values.ToList()
+            ?? ordered.Select(player => ScrabbleHand(room, player, null) ?? []).ToList();
         var bag = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
-        foreach (var player in ordered)
-            if (ScrabbleHand(room, player, oldHands) is { } hand)
-                bag.AddRange(hand.Select(tile => tile.Consonant));
+        foreach (var hand in oldHands) bag.AddRange(hand.Select(tile => tile.Consonant));
         var hands = ordered.ToDictionary(player => player.RowKey, _ => DrawHand(bag, handSize));
         room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
         room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);

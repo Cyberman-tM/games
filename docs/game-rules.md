@@ -69,10 +69,29 @@ nächste Mensch, der als Spieler beitritt, wird dann Spielführer.
 
 ## Verbindungsabbruch
 
-Nach etwa 15 Sekunden ohne Kontakt gilt ein Spieler als offline. Er bleibt mit
-seinen Punkten in der Partie, belegt aber keinen Spielerplatz. Der Raum kann
-dadurch vorübergehend mehr als sechs Spieler führen. Ein offener Tab verbindet
-sich von selbst wieder. Eingestellte Zeitlimits laufen weiter.
+Nach etwa 15 Sekunden ohne Kontakt gilt ein Spieler als offline. Er behält seine
+Punkte und bleibt in Spielerliste und Ergebnis, zählt aber nicht mehr als
+Mitspieler:
+
+- Er bekommt keine Züge. Ist er gerade dran, geht der Zug an den nächsten Spieler.
+- Er bekommt keine neuen Steine oder Würfel, auch nicht zum Partiestart.
+- Er zählt weder für die Passrunde noch für die Zahl der Durchgänge.
+
+Kommt er innerhalb einer Minute zurück, ist er an seinem Platz in der Reihenfolge
+wieder dabei. So lange bleibt sein Spielerplatz belegt. Bei Scrabble behält er
+seine Hand. Wurde inzwischen neu verteilt, bekommt er mit seinem nächsten Zug eine
+neue. Bei Dice bekommt er wieder Würfel, sobald neue verteilt werden, meist im
+nächsten Durchgang.
+
+Nach einer Minute verliert er seinen Platz, als hätte er den Raum verlassen. In
+eine laufende Partie kommt er danach nur noch als Zuschauer. Vor dem Start und
+nach dem Ende kann er wieder als Spieler beitreten, wenn ein Platz frei ist.
+
+Ein offener Tab verbindet sich von selbst wieder, nach Verlust des Platzes mit
+einem neuen Beitritt. Wer nur einen anderen Tab
+ansieht, bleibt online. Ist kein menschlicher Spieler mehr online, wartet die
+Partie, bis einer zurückkommt oder der Raum aufgelöst wird. Eingestellte
+Zeitlimits laufen weiter.
 
 Nach dem Neuladen der Seite kommt man von selbst zurück in den Raum. Punkte und
 Hand bleiben, gelegte Steine ohne bestätigten Zug liegen wieder in der Hand.
@@ -82,6 +101,6 @@ demselben Namen ist möglich, sobald der alte Eintrag offline ist. In einer
 laufenden Partie wird man dabei Zuschauer.
 
 Ist kein Mensch mehr online, verschwindet der Raum aus der Raumliste. NPCs
-halten ihn nicht offen. Nach 30 Minuten wird er aufgelöst, beim Austritt des
+halten ihn nicht offen. Nach einer Minute wird er aufgelöst, beim Austritt des
 letzten Menschen sofort. Verlauf und Chat werden dann gelöscht. Wer den Verlauf
 behalten will, lädt ihn vorher im Raum herunter.

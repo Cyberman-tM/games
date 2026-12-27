@@ -64,9 +64,9 @@ public sealed partial class GameFunctions
         await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("Role") == "player"))
             turnPlayers.Add(player);
-        var ordered = PlayersInTurnOrder(room, turnPlayers);
+        var ordered = PlayersInTurnOrder(room, ActivePlayers(turnPlayers));
         var currentIndex = ordered.FindIndex(p => p.RowKey == Text(room, "CurrentTurnParticipantId"));
-        if (currentIndex < 0 && ordered.Count == 1) currentIndex = 0;
+        if (currentIndex < 0 && turnPlayers.Count == 1) currentIndex = 0;
         if (currentIndex < 0 || ordered[currentIndex].RowKey != participant.RowKey)
             return Error(req, HttpStatusCode.Conflict, "not_your_turn");
         var nextPlayerId = ordered[(currentIndex + 1) % ordered.Count].RowKey;
@@ -240,15 +240,16 @@ public sealed partial class GameFunctions
         room.Remove("ScrabblePassedIdsJson");
         if (options.RefillHand) handTiles.AddRange(DrawHand(bagTiles, tileSetForTurn.HandSize - handTiles.Count));
         room["BagJson"] = JsonSerializer.Serialize(bagTiles, JsonOptions);
-        var endReason = reachedTarget ? "score_target_reached" : handTiles.Count == 0 ? "hand_emptied" : null;
-        (string Type, JsonElement Data)? gameEnd = endReason is not null
-            ? EndScrabbleGame(room, endReason)
-            : AdvanceScrabbleTurn(room, nextPlayerId, currentIndex == ordered.Count - 1);
         if (scrabbleHands is not null)
         {
             scrabbleHands[participant.RowKey] = handTiles;
             room["ScrabbleHandsJson"] = JsonSerializer.Serialize(scrabbleHands, JsonOptions);
         }
+        var endReason = reachedTarget ? "score_target_reached" : handTiles.Count == 0 ? "hand_emptied" : null;
+        // The next turn may deal a hand, so the hand and the bag have to be stored before.
+        (string Type, JsonElement Data)? gameEnd = endReason is not null
+            ? EndScrabbleGame(room, endReason)
+            : AdvanceScrabbleTurn(room, nextPlayerId, currentIndex == ordered.Count - 1);
         if (await AppendHistory(
             code,
             room,

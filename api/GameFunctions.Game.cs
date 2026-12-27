@@ -55,7 +55,7 @@ public sealed partial class GameFunctions
         await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("Role") == "player"))
             players.Add(participant);
-        var ordered = PlayersInTurnOrder(room, players);
+        var ordered = PlayersInTurnOrder(room, ActivePlayers(players));
         if (players.Any(player => IsNpc(player) && !CanNpcPlay(room, player)))
             return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
         if (dice && ordered.Count * 2 > Dice.Value.Dice.Count)
@@ -67,7 +67,11 @@ public sealed partial class GameFunctions
             if (!string.IsNullOrWhiteSpace(nextStarter)) room["StarterJson"] = nextStarter;
         }
         room["CurrentTurnParticipantId"] = ordered.FirstOrDefault()?.RowKey ?? "";
-        if (dice) StartDiceLeg(room, ordered.Select(player => player.RowKey).ToArray());
+        if (dice)
+            StartDiceLeg(
+                room,
+                PlayersInTurnOrder(room, players).Select(player => player.RowKey).ToArray(),
+                ordered.Select(player => player.RowKey).ToArray());
         else if (tileSet is not null)
         {
             room["ScrabbleRound"] = 1;

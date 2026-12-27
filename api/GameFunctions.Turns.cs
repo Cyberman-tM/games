@@ -74,6 +74,7 @@ public sealed partial class GameFunctions
             room["ScrabbleRound"] = round + 1;
         }
         room["CurrentTurnParticipantId"] = nextPlayerId;
+        DealMissingHand(room, nextPlayerId);
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
         return null;
     }
@@ -140,34 +141,37 @@ public sealed partial class GameFunctions
                 ? (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value
                 : room;
         }
-        var deadline = room.GetDateTimeOffset("TurnDeadline");
         var currentId = Text(room, "CurrentTurnParticipantId");
-        if (TurnTimeLimitSeconds(room) <= 0
-            || deadline is null
-            || deadline > now
-            || string.IsNullOrWhiteSpace(currentId))
-            return room;
+        if (string.IsNullOrWhiteSpace(currentId)) return room;
+        var timeExpired = TurnTimeLimitSeconds(room) > 0 && room.GetDateTimeOffset("TurnDeadline") <= now;
+        var current = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), currentId);
+        var offline = current.HasValue && !IsOnline(current.Value!);
+        if (!timeExpired && !offline) return room;
         var players = new List<TableEntity>();
         await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("Role") == "player"))
             players.Add(player);
-        var ordered = PlayersInTurnOrder(room, players);
+        if (!HumanOnline(players)) return room;
+        var active = ActivePlayers(players);
+        var ordered = PlayersInTurnOrder(room, players.Where(p => p.RowKey == currentId || active.Contains(p)));
         var currentIndex = ordered.FindIndex(p => p.RowKey == currentId);
-        if (currentIndex < 0 || ordered.Count == 0) return room;
+        if (currentIndex < 0) return room;
         var dice = RoomGameKey(room) == "dice";
         var round = dice ? room.GetInt32("DiceRound") : ScrabbleRound(room);
         var leg = room.GetInt32("DiceLeg");
         (string Type, JsonElement Data)? followUp;
-        if (dice) followUp = PassDiceTurn(room, currentId, ordered);
+        // Being offline is no pass, so it neither completes nor breaks a round of passes.
+        if (dice)
+            followUp = offline ? AdvanceDiceTurn(room, currentId, active) : PassDiceTurn(room, currentId, active);
         else
         {
             var next = ordered[(currentIndex + 1) % ordered.Count];
-            room.Remove("ScrabblePassedIdsJson");
+            if (!offline) room.Remove("ScrabblePassedIdsJson");
             followUp = AdvanceScrabbleTurn(room, next.RowKey, currentIndex == ordered.Count - 1);
         }
         var data = JsonSerializer.SerializeToElement(new
         {
-            reason = "time_expired",
+            reason = offline ? "player_offline" : "time_expired",
             skippedParticipantId = currentId,
             skippedDisplayName = Text(ordered[currentIndex], "DisplayName"),
             timeLimitSeconds = TurnTimeLimitSeconds(room),

@@ -25,18 +25,26 @@ Raumzustand.
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 `state`, `apiVersion` und `backendVersion`. Geschützte Aufrufe erwarten
 `Authorization: Bearer <sessionToken>`. Azure speichert nur einen Hash des
-Tokens. Ein Verbindungsabbruch beendet die Sitzung nicht, ein Austritt schon.
+Tokens. Ein kurzer Verbindungsabbruch beendet die Sitzung nicht, ein Austritt schon.
 Ein Beitritt ohne Token ergibt eine neue Teilnehmerkennung.
 
 Raum- und Teilnehmernamen sind unter aktiven Räumen und Teilnehmern
 eindeutig. Ohne Raumnamen erzeugt der Server einen aus dem sechsstelligen
 Raumcode. Spielernamen haben höchstens 20 Zeichen. Für die sechs
-Spielerplätze zählen Online-Spieler und NPCs.
+Spielerplätze zählen NPCs und Spieler, auch wenn sie kurz offline sind.
+
+### Offline-Spieler
+
+Wer als Spieler eine Minute lang keinen Kontakt hatte, wird bei `/state` und
+`/heartbeat` der anderen Teilnehmer wie bei einem Austritt entfernt. Sein Token
+liefert danach `401 invalid_session`. Der Client tritt dann mit demselben Profil
+neu bei und bekommt eine neue Teilnehmerkennung, in einer laufenden Partie als
+Zuschauer.
 
 ### Auflösen und Löschen
 
 Ein Raum bekommt `roomLifecycle: "expired"`, wenn nach einem Austritt kein
-Mensch mehr online ist oder 30 Minuten lang keiner online war. Teilnehmerdaten
+Mensch mehr online ist oder eine Minute lang keiner Kontakt hatte. Teilnehmerdaten
 werden dabei entfernt, alte Tokens liefern `invalid_session`, ein Beitritt
 `410 room_expired`.
 
@@ -91,7 +99,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | `boardTiles` | Belegtes Brett: `row`, `column`, `consonant`, `face`, `sequence` (Ereignisnummer), `isStarter`, `vowel`, `dieId`, `alternateConsonant`. |
 | `starter` | Starterentwurf vor dem Start. |
 | `remainingTiles` | Steine im Vorrat, bei Dice freie normale Würfel (vor dem Start `null`). |
-| `initialHandShortage` | `{ requiredTiles, availableTiles }`, wenn der Vorrat für die Anfangshände nicht reicht, sonst `null`. Zählt auch Offline-Spieler. |
+| `initialHandShortage` | `{ requiredTiles, availableTiles }`, wenn der Vorrat für die Anfangshände nicht reicht, sonst `null`. Offline-Spieler zählen nicht. |
 | `scrabbleRound` | Runde ab 1, nur bei Scrabble. |
 | `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
 | `diceLeg`, `diceLegFinished`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
@@ -193,7 +201,10 @@ speichert `empty_turn`. `word`, `empty_turn` und `timeout` enthalten die Runde i
 
 Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 `/heartbeat` und `/actions`. Ein Zugzeitablauf speichert `timeout` mit
-`reason: "time_expired"`, `skippedParticipantId` und `skippedDisplayName`.
+`reason: "time_expired"`, `skippedParticipantId` und `skippedDisplayName`. Ist
+der Spieler am Zug offline, wird er dabei ebenso übersprungen, mit
+`reason: "player_offline"`. Das zählt nicht als Passen. Jeder Aufruf mit gültigem
+Token gilt als Lebenszeichen.
 
 ### Folgeereignisse
 
@@ -219,7 +230,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 ### Scrabble Dice
 
 Standardregelcode ist `EAAAiQAHE`. `/starter` antwortet mit
-`409 game_not_ready`, `/start` bei mehr als sechs geführten Spielern mit
+`409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required` oder
 `400 vowel_enclosed` ab. Punkteziel und Gesamtzeit beenden die Partie erst nach dem

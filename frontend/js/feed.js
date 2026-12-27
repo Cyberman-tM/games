@@ -202,6 +202,11 @@ function historyLabel(item) {
     return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item), data.penalty)}`;
   }
   if (item.type === 'starter') return `${uiText('Starterwort', 'Starter word')}: ${data.word ?? ''}`;
+  if (item.type === 'timeout' && data.reason === 'player_offline')
+    return uiText(
+      `${data.skippedDisplayName} ist offline und wird übersprungen`,
+      `${data.skippedDisplayName} is offline and is skipped`
+    );
   if (item.type === 'timeout') {
     const label = uiText('Zeit abgelaufen', 'Time expired');
     return data.skippedDisplayName ? `${label} (${data.skippedDisplayName})` : label;

@@ -5,6 +5,8 @@ let roomTimerDeadlineRequested = null;
 let startRoundRun = null;
 let nextLegRun = null;
 let connected = null;
+let heartbeatPending = null; // The run whose heartbeat has not been answered yet.
+let lastContact = 0;
 
 async function copyRoomLink() {
   if (!session) return;
@@ -294,6 +296,10 @@ function stopPolling() {
 
 function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (run !== sessionRun) return;
+  if (error.status === 401 && session && Date.now() - lastContact > LOST_PLACE_AFTER_MS) {
+    rejoin(session.roomCode, ownParticipant(session));
+    return;
+  }
   if (error.status === 401 || error.status === 410) {
     stopPolling();
     session = null;
@@ -387,8 +393,34 @@ async function enter(path, role, roomName = '') {
   }
 }
 
-function ownRole({state, participantId}) {
-  return state.participants.find(participant => participant.id === participantId)?.role;
+// The server removes players who were offline for too long. They come back as new participants,
+// and as spectators while a game is running.
+async function rejoin(roomCode, {profile, role}) {
+  stopPolling();
+  const run = sessionRun;
+  session = null;
+  showLanding();
+  setError(uiText('Du wirst wieder mit dem Raum verbunden …', 'Reconnecting you to the room …'));
+  try {
+    const body = JSON.stringify({profile, role});
+    const joined = await call(`/api/rooms/${roomCode}/participants`, {method: 'POST', body}, null);
+    const hand = await fetchOwnHand(joined);
+    if (run !== sessionRun) return;
+    openRoom({...joined, hand});
+    setMoveMessage(ownRole(joined) === 'spectator'
+      ? uiText('Du warst zu lange offline und bist jetzt Zuschauer.', 'You were offline for too long and are now a spectator.')
+      : uiText('Du warst zu lange offline und bist neu beigetreten.', 'You were offline for too long and have joined again.'));
+  } catch (error) {
+    fail(error, run);
+  }
+}
+
+function ownParticipant({state, participantId}) {
+  return state.participants.find(participant => participant.id === participantId);
+}
+
+function ownRole(current) {
+  return ownParticipant(current)?.role;
 }
 
 async function fetchOwnHand(nextSession) {
@@ -402,7 +434,9 @@ async function fetchOwnHand(nextSession) {
 function openRoom(nextSession) {
   session = nextSession;
   const {roomCode, participantId, sessionToken} = nextSession;
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({roomCode, participantId, sessionToken}));
+  const {profile, role} = ownParticipant(nextSession);
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({roomCode, participantId, sessionToken, profile, role}));
+  lastContact = Date.now();
   $('setup').hidden = true;
   $('room').hidden = false;
   document.querySelector('main').classList.add('game-room-active');
@@ -425,7 +459,11 @@ async function resumeSession() {
       resumed = {...nextSession, hand: await fetchOwnHand(nextSession)};
     } catch (error) {
       if (run !== sessionRun) return;
-      if ([401, 404, 410].includes(error.status)) {
+      if (error.status === 401) {
+        rejoin(stored.roomCode, stored);
+        return;
+      }
+      if ([404, 410].includes(error.status)) {
         sessionStorage.removeItem(SESSION_KEY);
         setError(errorText(error));
         return;
@@ -495,7 +533,8 @@ async function endGame() {
 
 async function heartbeat(run) {
   const current = session;
-  if (!current || run !== sessionRun) return;
+  if (!current || run !== sessionRun || heartbeatPending === run) return;
+  heartbeatPending = run;
   try {
     const info = await call(
       `/api/rooms/${current.roomCode}/heartbeat`,
@@ -509,14 +548,21 @@ async function heartbeat(run) {
       current
     );
     if (run !== sessionRun) return;
+    lastContact = Date.now();
     if (info.roomVersion > (current.state?.version ?? 0)) {
       const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current);
       await applyRoomState(state, run);
     }
     if (run !== sessionRun) return;
     setConnected(true);
-  } catch (e) {fail(e, run);}
-  if (run === sessionRun && session) setTimeout(() => heartbeat(run), HEARTBEAT_INTERVAL_MS);
+  } catch (e) {fail(e, run);} finally {heartbeatPending = null;}
+}
+
+// Runs as long as the page is open and only does something in a room.
+function startHeartbeatTimer() {
+  const timer = new Worker('js/heartbeat-worker.js');
+  timer.onmessage = () => heartbeat(sessionRun);
+  timer.postMessage(HEARTBEAT_INTERVAL_MS);
 }
 
 async function pollSignal(run) {

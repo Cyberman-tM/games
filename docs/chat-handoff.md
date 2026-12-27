@@ -49,6 +49,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
 | [leader-tools.js](../frontend/js/leader-tools.js) | Werkzeuge der Spielführung |
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
+| [heartbeat-worker.js](../frontend/js/heartbeat-worker.js) | Takt für das Lebenszeichen, läuft auch in Hintergrund-Tabs |
 | [app.js](../frontend/js/app.js) | Start: verbindet die Bedienelemente, wird zuletzt geladen |
 
 Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien verteilt:

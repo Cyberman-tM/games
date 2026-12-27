@@ -35,7 +35,8 @@ public sealed partial class GameFunctions
     private readonly BlobContainerClient? history;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan OfflinePlayerTimeout = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(1);
     private const int MaxRoomsClosedPerRequest = 5;
     private const int MaxRoomsCleanedPerRequest = 1;
     private const string ApiVersion = "1.0";
@@ -91,7 +92,13 @@ public sealed partial class GameFunctions
         var hash = Hash(header[7..].Trim());
         await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("SessionTokenHash") == hash))
-            if (includeLeaving || Text(p, "Role") != "leaving") return p;
+        {
+            var leaving = Text(p, "Role") == "leaving";
+            if (leaving && !includeLeaving) continue;
+            // Every request shows that the participant is online, before anything checks whose turn it is.
+            if (!leaving) await Touch(p);
+            return p;
+        }
         return null;
     }
 
@@ -125,12 +132,20 @@ public sealed partial class GameFunctions
         var lastSeen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
         if (DateTimeOffset.UtcNow - lastSeen < TimeSpan.FromSeconds(5)) return;
         participant["LastSeen"] = DateTimeOffset.UtcNow;
-        await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
+        try { await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status is 404 or 412) { } // Another request was faster.
     }
 
     private static bool IsOnline(TableEntity participant)
         => IsNpc(participant)
             || DateTimeOffset.UtcNow - (participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow;
+
+    private static bool HumanOnline(IEnumerable<TableEntity> players) =>
+        players.Any(player => !IsNpc(player) && IsOnline(player));
+
+    // Only these players get turns and tiles. Without a human online the game waits for all of them.
+    private static List<TableEntity> ActivePlayers(List<TableEntity> players) =>
+        HumanOnline(players) ? players.FindAll(IsOnline) : players;
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 

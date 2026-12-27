@@ -47,7 +47,7 @@ const leaderToolGroups = [
         label: () => uiText('NPC hinzufügen', 'Add NPC'),
         offered: game => game.supportsNpcs,
         enabled: state => canConfigureGame(state)
-          && state.participants.filter(item => item.role === 'player' && item.online).length < maxPlayers,
+          && state.participants.filter(item => item.role === 'player').length < maxPlayers,
         run: () => addNpc()
       }
     ]
