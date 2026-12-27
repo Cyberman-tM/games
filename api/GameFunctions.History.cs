@@ -120,7 +120,8 @@ public sealed partial class GameFunctions
     {
         if (!RuleCode.TryDecode(StoredRulesCode(room), out var rules)) return new();
         var rule = RuleCode.Options(rules).LeftoverTileRule;
-        if (rule == LeftoverTileRule.Free || ReadScrabbleHands(room) is not { } hands) return new();
+        if (rule == LeftoverTileRule.Free) return new();
+        var hands = ReadScrabbleHands(room);
         var points = hands.ToDictionary(
             hand => hand.Key,
             hand => -hand.Value.Sum(tile => TilePoints.GetValueOrDefault(tile.Consonant)));

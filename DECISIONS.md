@@ -23,13 +23,12 @@ ihre Ausnahmen existiert.
 
 Azure Functions verwaltet Räume und Teilnehmer in Table Storage. Azure
 speichert Ereignisse und Kommentare getrennt in Blob Storage.
-Azure nutzt ETags für konkurrierende Aktualisierungen. Bei neuen Partien
-liegen die privaten Hände gemeinsam mit dem Spielzustand in der
-Raumzeile. Dadurch wird der Beginn einer Folgepartie in einem Schritt
+Azure nutzt ETags für konkurrierende Aktualisierungen. Die privaten Hände
+liegen gemeinsam mit dem Spielzustand in der Raumzeile. Dadurch werden ein
+Zug samt Hand und der Beginn einer Folgepartie jeweils in einem Schritt
 gespeichert. Bei Scrabble Dice liegen dort außerdem Zugreihenfolge,
 Rundennummer, Zugkennung, verbrauchte Würfel und Passzüge der laufenden
-Runde. Ältere Scrabble-Partien
-können ihre Hände weiterhin aus Teilnehmerzeilen lesen und dort speichern.
+Runde.
 
 Die vom Spielführer konfigurierte Zugreihenfolge gehört zum Raum.
 Sie bleibt bei einer Revanche oder beim Spieltypwechsel erhalten.

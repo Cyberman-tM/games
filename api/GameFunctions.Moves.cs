@@ -115,11 +115,8 @@ public sealed partial class GameFunctions
         var board = BuildBoard(gameHistory);
         var placedPositions = new HashSet<(int Row, int Column)>();
         var gameId = Text(room, "GameId");
-        var diceHands = dice ? ReadDiceHands(room) : null;
-        var scrabbleHands = dice ? null : ReadScrabbleHands(room);
-        var handTiles = dice
-            ? diceHands!.GetValueOrDefault(participant.RowKey) ?? []
-            : ScrabbleHand(room, participant, scrabbleHands) ?? [];
+        var hands = dice ? ReadDiceHands(room) : ReadScrabbleHands(room);
+        var handTiles = hands.GetValueOrDefault(participant.RowKey) ?? [];
         var tilesById = handTiles.ToDictionary(tile => tile.Id, StringComparer.Ordinal);
         var playedIds = new HashSet<string>(StringComparer.Ordinal);
         var diceTiles = new List<object>();
@@ -216,7 +213,7 @@ public sealed partial class GameFunctions
             foreach (var tile in handTiles.Where(tile => playedIds.Contains(tile.Id)))
                 usedDice.Add(tile.DieId!);
             handTiles.RemoveAll(tile => playedIds.Contains(tile.Id));
-            room["DiceHandsJson"] = JsonSerializer.Serialize(diceHands, JsonOptions);
+            room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
             room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
             // The current leg is played to its end first.
             if (reachedTarget) room["ScoreTargetReached"] = true;
@@ -242,11 +239,7 @@ public sealed partial class GameFunctions
         room.Remove("ScrabblePassedIdsJson");
         if (options.RefillHand) handTiles.AddRange(DrawHand(bagTiles, tileSetForTurn!.HandSize - handTiles.Count));
         room["BagJson"] = JsonSerializer.Serialize(bagTiles, JsonOptions);
-        if (scrabbleHands is not null)
-        {
-            scrabbleHands[participant.RowKey] = handTiles;
-            room["ScrabbleHandsJson"] = JsonSerializer.Serialize(scrabbleHands, JsonOptions);
-        }
+        room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
         var endReason = reachedTarget ? "score_target_reached" : handTiles.Count == 0 ? "hand_emptied" : null;
         // The next turn may deal a hand, so the hand and the bag have to be stored before.
         (string Type, JsonElement Data)? gameEnd = endReason is not null
@@ -261,11 +254,8 @@ public sealed partial class GameFunctions
             participant.RowKey,
             Text(participant, "DisplayName"),
             data,
-            publish: scrabbleHands is not null,
             followUp: gameEnd) is null)
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
-        if (scrabbleHands is null && await StoreTurnHand(participant, handTiles, gameId))
-            await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
