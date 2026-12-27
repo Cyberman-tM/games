@@ -160,5 +160,6 @@ public record GameStandingDto(
     string DisplayName,
     long TotalPoints,
     string? ParticipantId = null,
-    bool Departed = false);
+    bool Departed = false,
+    int LeftoverPoints = 0);
 public record DepartedPlayerDto(string Id, string DisplayName, long TotalPoints, int LastWordPoints);

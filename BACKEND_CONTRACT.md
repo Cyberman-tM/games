@@ -122,7 +122,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | `scrabbleRound` | Runde ab 1, nur bei Scrabble. |
 | `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
 | `diceLeg`, `diceLegFinished`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
-| `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. |
+| `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. `leftoverPoints` ist der Abzug oder Gewinn durch Reststeine und in `totalPoints` schon enthalten. |
 | `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. |
 
 Der virtuelle Zuschauer `system-beq` (`isSystem: true`) hat keine Sitzung und
@@ -206,8 +206,9 @@ und die aktuelle `gameId`:
 }
 ```
 
-`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty` und
-`dictionaries`. Der Abzug `penalty` ist in `points` schon berücksichtigt.
+`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty`, `bonus` und
+`dictionaries`. Der Abzug `penalty` (Dice) und der `bonus` für die ganze Hand
+(Scrabble) sind in `points` schon berücksichtigt.
 `words` enthält je gebildetem Wort `word` und seine Steine in `tiles`.
 `dictionaries` enthält je Wort unter anderem `known`, `partOfSpeech`,
 `english`, `german`, `wikiUrlEn` und `wikiUrlDe`. Bei erlaubten

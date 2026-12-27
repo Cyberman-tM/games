@@ -113,6 +113,10 @@ jedem Profil das vollständige Wort `cha`. Im Standardprofil bringt
 der Zug null Punkte. Zählt der gewählte Punkteumfang das liegende
 `ch` mit, bringt der Zug drei Punkte.
 
+Als Regel wählbar ist ein
+[Bonus für die ganze Hand](rule-code-format.md#bonus-für-die-ganze-hand): Wer eine
+volle Hand in einem Zug legt, bekommt für jeden Stein zusätzliche Punkte.
+
 ## Spielenden
 
 Der Spielführer kann die Partie manuell beenden. Legt ein Spieler seine
@@ -134,12 +138,17 @@ Je nach [Regel für die Passrunde](rule-code-format.md#passrunde) endet die
 Partie außerdem, wenn alle Spieler der Zugfolge nacheinander passen. Sie endet
 auch, wenn kein menschlicher Spieler mehr im Raum ist.
 
+Als Regel wählbar sind
+[Minuspunkte für Reststeine](rule-code-format.md#minuspunkte-für-reststeine). Der
+Abzug kommt erst nach dem Ende der Partie, ein Spieler kann dadurch wieder unter das
+Punkteziel fallen. Wer die Partie vorher verlassen hat, bekommt keinen Abzug.
+
 Rangliste und Neustart beschreibt [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie).
 
 ## Offene Entscheidungen
 
-- Minuspunkte für Reststeine.
-- Definition und Wirkung der Multiplikatorsätze.
-- Wörterbuchprofile, Wörterbuchversion je Partie und Zulassung weiterer
-  abgeleiteter Wortformen.
-- Joker, Bonus für eine geleerte Hand und zusätzliche Wertungssonderfälle.
+- Wörterbuchversion je Partie und Zulassung weiterer abgeleiteter Wortformen.
+- Niedrige Priorität: Multiplikatoren. Das physische Brett hat vier Bereiche, die
+  die Punkte verändern, sie wurden aber noch nie genutzt. Festzulegen sind ihre
+  Wirkung und wie der Raum Bereiche speichert, die der Spielführer selbst bestimmt.
+  Im [Regelcode](rule-code-format.md#multiplikatorbereich) ist der Platz reserviert.

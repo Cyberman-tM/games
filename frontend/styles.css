@@ -1525,7 +1525,6 @@ body>main>header { border-bottom: 0; }
 .game-stage>#turnInfo .turn-ended { margin-top: .95rem; font-size: 1.04rem; overflow-wrap: anywhere; }
 .turn-remaining { white-space: nowrap; }
 
-.rules-panel .planned-rules { order: 4; }
 .rules-panel ul:has(> .rule-field) { padding-inline-start: 0; list-style: none; }
 .rules-panel .rule-field:not([hidden]) {
   display: flex;

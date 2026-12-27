@@ -177,7 +177,7 @@ function renderRoomInfo(state) {
     }
     const timer = timeLeft ? `<span class="turn-remaining">· ${timeLeft}</span>` : '';
     left.innerHTML = ended
-      ? `<strong class="turn-ended">${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
+      ? `<strong class="turn-ended">${escapeHtml(gameEndLabel(endEvent?.data?.reason))}</strong>`
       : `<span class="room-info-label">${uiText('Am Zug', 'Current turn')}</span><div class="turn-player">`
         + `<strong>${escapeHtml(name)}</strong>${timer}</div>`;
     right.innerHTML = `<span class="room-info-label">${uiText('Spielinformation', 'Game information')}</span>`

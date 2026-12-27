@@ -35,7 +35,9 @@ public readonly record struct RuleOptions(
     int RoundCountProfile,
     AllPassRule AllPassRule,
     EnclosedVowelRule EnclosedVowelRule,
-    bool MinimumTwoDice);
+    bool MinimumTwoDice,
+    int FullHandBonusPerTile,
+    LeftoverTileRule LeftoverTileRule);
 
 // What happens when every player has passed. In Dice this ends the leg, not the whole game.
 public enum AllPassRule
@@ -55,6 +57,15 @@ public enum EnclosedVowelRule
     Forbidden = 3
 }
 
+// Scrabble only: what the tiles left in the hands cost at the end of the game.
+public enum LeftoverTileRule
+{
+    Free = 0,
+    Deducted = 1,
+    DeductedAndAwarded = 2,
+    Reserved = 3
+}
+
 public static class RuleCode
 {
     private const string Base64Url = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -72,7 +83,9 @@ public static class RuleCode
     private const int MultipleWordsShift = 25;
     private const int ScoringScopeShift = 26;
     private const int BoardMultiplierShift = 29;
-    private const long UnusedScrabbleBits = (3L << 19) | (MaxPayload & ~((1L << 32) - 1));
+    private const int FullHandBonusShift = 32;
+    private const int LeftoverTilesShift = 35;
+    private const long UnusedScrabbleBits = (3L << 19) | (MaxPayload & ~((1L << 37) - 1));
     private const int EnclosedVowelShift = 21;
     private const int MinimumTwoDiceShift = 23;
     private const long UnusedDiceBits = (3L << 19) | (MaxPayload & ~((1L << 24) - 1));
@@ -136,7 +149,8 @@ public static class RuleCode
         if (rules.GameId == 1) return (rules.Payload & UnusedDiceBits) != 0;
         return (rules.Payload & UnusedScrabbleBits) != 0
             || options.ScoringScope > ScoringScope.AllOwnTilesStarterAndForeign
-            || options.BoardMultiplierSet == BoardMultiplierSet.Reserved;
+            || options.BoardMultiplierSet == BoardMultiplierSet.Reserved
+            || options.LeftoverTileRule == LeftoverTileRule.Reserved;
     }
 
     public static RuleOptions Options(RuleCodeValue rules)
@@ -157,7 +171,9 @@ public static class RuleCode
             Profile(RoundCountShift),
             (AllPassRule)((rules.Payload >> AllPassShift) & 3),
             dice ? (EnclosedVowelRule)((rules.Payload >> EnclosedVowelShift) & 3) : EnclosedVowelRule.Allowed,
-            dice && IsSet(MinimumTwoDiceShift));
+            dice && IsSet(MinimumTwoDiceShift),
+            dice ? 0 : Profile(FullHandBonusShift),
+            dice ? LeftoverTileRule.Free : (LeftoverTileRule)((rules.Payload >> LeftoverTilesShift) & 3));
     }
 
     // Values of the limit profiles by game number, starting with profile 1. The same lists are in frontend/js/games.js.

@@ -521,7 +521,7 @@ async function checkTurn() {
       })
     }, current);
     if (matchesMove())
-      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result.penalty)}`);
+      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result)}`);
   } catch (error) {
     if (run !== sessionRun) return;
     if (error.status === 401 || error.status === 410) {
@@ -570,7 +570,7 @@ async function submitTurn() {
       .find(item => item.type === 'word' && item.actorId === session.participantId);
     const committedPoints = committedMove?.data?.points;
     const redealt = state.redealSequence != null && state.redealSequence !== current.state.redealSequence;
-    let message = `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0, committedMove?.data?.penalty)}`;
+    let message = `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0, committedMove?.data)}`;
     if (prepared.empty) message = uiText('Leerer Zug beendet', 'Empty turn ended');
     if (redealt) message = redealText(state);
     if (finishesLeg(current.state, state)) message = `${message}. ${legEndText(state)}`;

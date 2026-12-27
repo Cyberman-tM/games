@@ -29,12 +29,15 @@ const ruleBits = {
   handSize: [21, 15],
   multipleWords: [25, 1],
   scoringScope: [26, 7],
+  // Reserved for later. The panel does not show it, because it has no effect yet.
   boardMultipliers: [29, 7],
+  fullHandBonus: [32, 7],
+  leftoverTiles: [35, 3],
   // From bit 21 on, every game has its own rules. These two belong to Scrabble Dice.
   enclosedVowel: [21, 3],
   minimumTwoDice: [23, 1]
 };
-const unusedScrabbleBits = (3n << 19n) | (((1n << 10n) - 1n) << 32n);
+const unusedScrabbleBits = (3n << 19n) | (((1n << 5n) - 1n) << 37n);
 const unusedDiceBits = (3n << 19n) | (((1n << 18n) - 1n) << 24n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
@@ -59,7 +62,8 @@ function hasReservedRuleValue(gameId, payload) {
   if (gameId === gameCatalog.dice.id) return (payload & unusedDiceBits) !== 0n;
   return (payload & unusedScrabbleBits) !== 0n
     || ruleValue(payload, 'scoringScope') > 5
-    || ruleValue(payload, 'boardMultipliers') === 7;
+    || ruleValue(payload, 'boardMultipliers') === 7
+    || ruleValue(payload, 'leftoverTiles') === 3;
 }
 
 function ruleCodeChecksum(schemaVersion, payload) {
@@ -202,10 +206,24 @@ function ruleFields() {
       dice ? 'legs' : undefined
     ],
     [
-      'ruleBoardMultipliers',
-      'boardMultipliers',
-      uiText('Brettmultiplikatoren', 'Board multipliers'),
-      [uiText('Keine', 'None'), ...[1, 2, 3, 4, 5].map(value => `${uiText('Satz', 'Set')} ${value}`), custom]
+      'ruleFullHandBonus',
+      'fullHandBonus',
+      uiText('Bonus für die ganze Hand', 'Bonus for the whole hand'),
+      [
+        uiText('Kein Bonus', 'No bonus'),
+        ...[1, 2, 3, 4, 5, 6, 7].map(value => uiText(`${value} P je Stein`, `${value} pts per tile`))
+      ],
+      'fullHandBonus'
+    ],
+    [
+      'ruleLeftoverTiles',
+      'leftoverTiles',
+      uiText('Minuspunkte für Reststeine', 'Penalty for leftover tiles'),
+      uiText(
+        ['Nein', 'Abzug', 'Abzug, wer fertig ist, bekommt die Punkte'],
+        ['No', 'Deducted', 'Deducted, whoever finishes gets the points']
+      ),
+      'leftoverTiles'
     ]
   ].map(([id, rule, label, options, info]) => ({id, rule, label, options, info}));
 }
@@ -389,6 +407,14 @@ function ruleInfoText(key) {
     minimumTwoDice: {
       de: 'Wer keine zwei Würfel legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.',
       en: 'Players who cannot place two dice have to pass. With only one die in hand, one may be placed.'
+    },
+    fullHandBonus: {
+      de: 'Wer alle Steine der Hand in einem Zug legt, erhält für jeden Stein die eingestellten Punkte dazu. Das gilt nur, wenn die Hand vor dem Zug voll war.',
+      en: 'Players who place all tiles of their hand in one turn get the chosen points for each tile on top. This only applies if the hand was full before the turn.'
+    },
+    leftoverTiles: {
+      de: 'Am Ende der Partie werden jedem Spieler die Punkte der Konsonanten abgezogen, die er noch auf der Hand hat, egal wodurch die Partie endet. Der Punktestand kann dabei negativ werden. Auf Wunsch bekommt der Spieler, der mit seinem letzten Zug die Hand geleert hat, die abgezogenen Punkte aller anderen.',
+      en: 'At the end of the game, each player loses the points of the consonants still in their hand, however the game ends. Scores may become negative. Optionally, the player who emptied their hand with the last turn gets the points taken from all others.'
     },
     refillDice: {
       de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
@@ -578,17 +604,10 @@ function updateRulesPanel(state) {
       </ul>
     </div>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${renderFields(['handSize', 'multipleWords', 'scoringScope', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
+      <ul>${renderFields(['handSize', 'multipleWords', 'scoringScope', 'fullHandBonus', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
-      <ul>${renderFields(['scoreTarget', 'allPass', 'totalTime', 'roundCount'])}</ul>
-    </div>
-    <div class="rules-group planned-rules"><h3>${uiText('Vorbereitete Regeln', 'Prepared rules')}</h3>
-      <p class="hint">${uiText(
-    'Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.',
-    'These profiles are saved in the code. Their effects and custom values are pending.'
-  )}</p>
-      <ul>${renderFields(['boardMultipliers'])}</ul>
+      <ul>${renderFields(['scoreTarget', 'allPass', 'totalTime', 'roundCount', 'leftoverTiles'])}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
   const customMinutes = usesCustomValue(decoded, 'turnTime')

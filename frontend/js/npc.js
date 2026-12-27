@@ -122,6 +122,11 @@ function npcDiceRules() {
   };
 }
 
+// Scrabble: what placing the whole hand adds. Only a full hand earns the bonus.
+function npcFullHandBonus(hand) {
+  return hand.length === configuredHandSize() ? ruleValue(currentRulePayload(), 'fullHandBonus') * hand.length : 0;
+}
+
 async function maybeRunNpcTurn(state, isLeader) {
   const npc = state.participants?.find(player => player.id === state.currentTurnParticipantId && player.isNpc);
   if (!isLeader || !npc || !gameOf(state).supportsNpcs || state.gameStatus !== 'active') return;
@@ -181,7 +186,7 @@ async function playNpcTurn(npc, run, giveUp) {
     hand,
     difficulty: npc.npcDifficulty ?? 'easy',
     preferences: npc.npcPreferences,
-    ...(dice && {rules: npcDiceRules()})
+    ...(dice ? {rules: npcDiceRules()} : {fullHandBonus: npcFullHandBonus(hand)})
   });
   let hand = privateHand.tiles ?? [];
   let moves = await search(hand);

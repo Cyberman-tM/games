@@ -292,7 +292,7 @@ function participantMarkup(p, scoreTarget) {
   const currentPoints = p.totalPoints ?? 0;
   const lastWordPoints = p.lastWordPoints ?? 0;
   const hasTarget = scoreTarget > 0;
-  const total = `<span title="${uiText('Punkte insgesamt', 'Total points')}">${escapeHtml(currentPoints)}</span>`;
+  const total = `<span title="${uiText('Punkte insgesamt', 'Total points')}">${numberText(currentPoints)}</span>`;
   const detail = hasTarget
     ? `<span title="${uiText('Punkteziel', 'Score target')}">/ ${escapeHtml(scoreTarget)}</span>`
     : `<span aria-hidden="true">·</span>`

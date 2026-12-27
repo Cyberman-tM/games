@@ -182,7 +182,10 @@ public sealed partial class GameFunctions
             .Sum(position => ScoreTile(board[position].Tile)));
         // A penalty never takes away points of earlier turns.
         var penalty = enclosesVowel ? Math.Min(wordPoints, EnclosedVowelPenalty(options.EnclosedVowelRule)) : 0;
-        var points = wordPoints - penalty;
+        var tileSetForTurn = dice ? null : GameRuleCatalog.Resolve(activeRules);
+        if (!dice && tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        var bonus = FullHandBonus(options, placedPositions.Count, handTiles.Count, tileSetForTurn?.HandSize ?? 0);
+        var points = wordPoints - penalty + bonus;
         var data = JsonSerializer.SerializeToElement(
             new
             {
@@ -190,6 +193,7 @@ public sealed partial class GameFunctions
                 words,
                 points,
                 penalty,
+                bonus,
                 tiles,
                 dictionary = dictionaries.Length == 1 ? dictionaries[0] : null,
                 dictionaries,
@@ -201,7 +205,7 @@ public sealed partial class GameFunctions
             return await Json(
                 req,
                 HttpStatusCode.OK,
-                new { valid = true, word = data.GetProperty("word"), words, points, penalty, dictionaries });
+                new { valid = true, word = data.GetProperty("word"), words, points, penalty, bonus, dictionaries });
 
         var reachedTarget = ScoreTargetPoints(room) is int target
             && WordScores(gameHistory).GetValueOrDefault(participant.RowKey).Total + points >= target;
@@ -234,11 +238,9 @@ public sealed partial class GameFunctions
         }
 
         handTiles.RemoveAll(tile => playedIds.Contains(tile.Id));
-        var tileSetForTurn = GameRuleCatalog.Resolve(activeRules);
-        if (tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var bagTiles = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
         room.Remove("ScrabblePassedIdsJson");
-        if (options.RefillHand) handTiles.AddRange(DrawHand(bagTiles, tileSetForTurn.HandSize - handTiles.Count));
+        if (options.RefillHand) handTiles.AddRange(DrawHand(bagTiles, tileSetForTurn!.HandSize - handTiles.Count));
         room["BagJson"] = JsonSerializer.Serialize(bagTiles, JsonOptions);
         if (scrabbleHands is not null)
         {
@@ -266,4 +268,8 @@ public sealed partial class GameFunctions
             await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
+
+    // Only a hand that was full before the turn counts, not the last few tiles at the end of a game.
+    private static int FullHandBonus(RuleOptions options, int placedTiles, int handTiles, int handSize) =>
+        placedTiles == handTiles && handTiles == handSize ? options.FullHandBonusPerTile * placedTiles : 0;
 }

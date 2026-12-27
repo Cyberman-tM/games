@@ -47,8 +47,10 @@ Spiel seine Felder selbst fest.
 | 21–24 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
 | 25 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
 | 26–28 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
-| 29–31 | 3 Bit | Brett-/Punkte-Multiplikatorsatz |
-| 32–41 | 10 Bit | Frei |
+| 29–31 | 3 Bit | Brett-/Punkte-Multiplikatorsatz, noch ohne Wirkung |
+| 32–34 | 3 Bit | [Bonus für die ganze Hand](#bonus-für-die-ganze-hand) |
+| 35–36 | 2 Bit | [Minuspunkte für Reststeine](#minuspunkte-für-reststeine) |
+| 37–41 | 5 Bit | Frei |
 
 Freie Bits müssen `0` sein. Codes mit gesetzten freien Bits oder reservierten
 Profilwerten sind ungültig.
@@ -67,9 +69,6 @@ aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 [Scrabble Dice](scrabble-dice.md).
 
 ### Einzelne Regeln
-
-Der Regelbildschirm speichert das Brettmultiplikator-Profil im Code.
-Die Spielwirkung der Multiplikatoren steht noch aus.
 
 Bei Bit `25 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
 liegen. Weitere waagerechte und senkrechte Wörter, die dabei entstehen,
@@ -217,13 +216,40 @@ direkt hinter einen Vokal legt, der schon auf dem Brett liegt.
 | 2 | 4 Punkte Abzug |
 | 3 | Verboten |
 
+### Bonus für die ganze Hand
+
+Nur bei Scrabble. Wer alle Handsteine in einem Zug legt, bekommt für jeden Stein
+so viele Punkte dazu, wie der Wert angibt. Bei Handgröße 7 und Wert `2` sind das
+14 Punkte. Die Hand muss vor dem Zug voll gewesen sein.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Kein Bonus |
+| 1–7 | So viele Punkte je Stein |
+
+### Minuspunkte für Reststeine
+
+Nur bei Scrabble. Abgezogen werden am Ende der Partie die Punkte der Konsonanten,
+die ein Spieler noch auf der Hand hat. Wodurch die Partie endet, ist egal. Der
+Punktestand kann negativ werden.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Kein Abzug |
+| 1 | Abzug |
+| 2 | Abzug. Hat ein Spieler mit dem letzten Wortzug seine Hand geleert, erhält er die abgezogenen Punkte aller anderen |
+| 3 | Reserviert |
+
 ### Multiplikatorbereich
+
+Nur bei Scrabble. Die Bits sind für später reserviert und haben noch keine
+Wirkung. Das Regelpanel zeigt sie nicht an.
 
 | Wert | Bedeutung |
 | ---: | --- |
 | 0 | Keine Spezialbereiche |
 | 1–5 | Vordefinierte Bereichssätze |
-| 6 | Später vom Spielführer definierte Bereiche |
+| 6 | Vom Spielführer festgelegte Bereiche. Sie stehen im Raum, nicht im Regelcode |
 | 7 | Reserviert |
 
 Die Nutzungsart der Multiplikatoren gehört zum jeweiligen Bereichssatz und

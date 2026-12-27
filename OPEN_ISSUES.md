@@ -24,8 +24,8 @@ Erledigte Punkte hier löschen.
 - Missbrauchsschutz: Wer entfernt wurde, kann wieder beitreten. In Azure sind eine
   Kostenwarnung und eine Höchstzahl an Instanzen einzustellen. Der Signal-Blob
   wird an der API vorbei abgefragt und hat kein Limit.
-- Offene Spielregeln: [Scrabble](docs/scrabble-rules.md#offene-entscheidungen),
-  darunter die Wirkung der Brettmultiplikatoren.
+- Offene Spielregeln: [Scrabble](docs/scrabble-rules.md#offene-entscheidungen).
+  Die Multiplikatoren haben niedrige Priorität.
 - Niedrige Priorität: Fällt Azure genau beim Speichern eines Zuges aus, kann der
   Zug verloren gehen. Die Steine sind dann verbraucht, Wort und Punkte fehlen.
   Der Server erkennt und repariert das nicht. Mögliche Lösung: den letzten Zug

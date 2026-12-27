@@ -62,7 +62,8 @@ export function createWordNpc({words, nounStems = [], verbStems = []}) {
   const partOfSpeech = word => nouns.has(word) ? 'noun' : verbs.has(word) ? 'verb' : null;
 
   // boardTiles[].points and hand[].points are the points a tile adds to a word.
-  function findMoves({boardTiles = [], hand = [], difficulty = 'easy', preferences = {}} = {}) {
+  // fullHandBonus: points for a move that uses the whole hand.
+  function findMoves({boardTiles = [], hand = [], difficulty = 'easy', preferences = {}, fullHandBonus = 0} = {}) {
     const position = createPosition(boardTiles, hand);
     const sourceWords = preferences.wordScope === 'stems'
       ? stems
@@ -91,7 +92,9 @@ export function createWordNpc({words, nounStems = [], verbStems = []}) {
       for (const direction of DIRECTIONS) {
         for (const start of startCells(faces, direction, position)) {
           const placement = placeWord(faces, start, direction, position, lexicon);
-          if (placement) moves.push({...candidate, ...placement});
+          if (!placement) continue;
+          const bonus = placement.tiles.length === hand.length ? fullHandBonus : 0;
+          moves.push({...candidate, ...placement, points: placement.points + bonus});
         }
       }
     }

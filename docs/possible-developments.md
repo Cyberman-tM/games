@@ -7,7 +7,10 @@ offene Entscheidungen stehen in den Spielbeschreibungen für
 ## Spiele und Regeln
 
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
-- [Offene Wertungsfragen](scrabble-rules.md#offene-entscheidungen).
+- [Offene Regelfragen bei Scrabble](scrabble-rules.md#offene-entscheidungen).
+- Joker bei Scrabble. Das gedruckte Spiel enthält einige, vor allem um die Zahl der
+  Steine für die Schachtel aufzurunden. Denkbar sind zwei Verwendungen: als
+  beliebiger Stein oder als Abstandhalter zwischen Wörtern, um einen Satz zu bilden.
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
 - Verbleibende Buchstaben als optionale Spielhilfe anzeigen. Die Anzahl ist bereits zu sehen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
@@ -59,7 +62,6 @@ Wortpool hinzu.
 - Weitere Übersetzungssprachen über die bereits angezeigten deutschen und
   englischen Wörterbucheinträge hinaus.
 - Mehrdeutige Wörter mit der gemeinten Bedeutung versehen.
-- Unterschiedliche Wörterbuchprofile, zum Beispiel offiziell belegte Wörter oder zusätzlich akzeptierte Community-Wörter.
 - Regeloption, die nur Wörter aus ausgewählten Kategorien zulässt.
   Dafür braucht die Wortliste verlässliche Kategoriezuordnungen.
 - Wörterbuchversion pro Partie speichern.
