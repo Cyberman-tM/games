@@ -374,28 +374,67 @@ async function enter(path, role, roomName = '') {
       body.rulesCode = $('rulesCode').value.trim();
     }
     const nextSession = await call(path, {method: 'POST', body: JSON.stringify(body)}, null);
-    const joinedRole = nextSession.state.participants.find(participant => participant.id === nextSession.participantId)?.role;
-    const waitingForDice = nextSession.state.gameKey === 'dice' && nextSession.state.gameStatus === 'waiting';
-    const hand = joinedRole === 'player' && !waitingForDice
-      ? await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
-      : null;
-    session = {...nextSession, hand};
-    $('setup').hidden = true;
-    $('room').hidden = false;
-    document.querySelector('main').classList.add('game-room-active');
-    setError('');
-    show(session.state);
-    if (role === 'player' && joinedRole === 'spectator') {
+    openRoom({...nextSession, hand: await fetchOwnHand(nextSession)});
+    if (role === 'player' && ownRole(nextSession) === 'spectator') {
       setMoveMessage(uiText(
         'Die Partie läuft bereits. Du bist als Zuschauer beigetreten.',
         'The game has already started. You joined as a spectator.'
       ));
     }
-    startPolling();
   } catch (e) {
     fail(e);
     return false;
   }
+}
+
+function ownRole({state, participantId}) {
+  return state.participants.find(participant => participant.id === participantId)?.role;
+}
+
+async function fetchOwnHand(nextSession) {
+  const {gameKey, gameStatus} = nextSession.state;
+  const waitingForDice = gameKey === 'dice' && gameStatus === 'waiting';
+  return ownRole(nextSession) === 'player' && !waitingForDice
+    ? call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
+    : null;
+}
+
+function openRoom(nextSession) {
+  session = nextSession;
+  const {roomCode, participantId, sessionToken} = nextSession;
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({roomCode, participantId, sessionToken}));
+  $('setup').hidden = true;
+  $('room').hidden = false;
+  document.querySelector('main').classList.add('game-room-active');
+  setError('');
+  startPolling(); // Before show, because it starts a new run and show may start the turn of an NPC in it.
+  show(session.state);
+}
+
+// Returns to the room after a reload. Entering another room in the meantime ends the attempts.
+async function resumeSession() {
+  const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+  if (!stored) return;
+  const run = sessionRun;
+  setError(uiText('Du wirst wieder mit dem Raum verbunden …', 'Reconnecting you to the room …'));
+  let resumed = null;
+  while (!resumed) {
+    try {
+      const state = await call(`/api/rooms/${stored.roomCode}/state`, {}, stored);
+      const nextSession = {...stored, state};
+      resumed = {...nextSession, hand: await fetchOwnHand(nextSession)};
+    } catch (error) {
+      if (run !== sessionRun) return;
+      if ([401, 404, 410].includes(error.status)) {
+        sessionStorage.removeItem(SESSION_KEY);
+        setError(errorText(error));
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, RESUME_INTERVAL_MS));
+    }
+    if (run !== sessionRun) return;
+  }
+  openRoom(resumed);
 }
 
 async function startRound() {

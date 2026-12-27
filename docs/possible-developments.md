@@ -37,7 +37,6 @@ Wortpool hinzu.
 - Möglicher späterer Rollenwechsel in derselben Partie, etwa wenn ein
   Spieler aufhört. Der aktuelle Beitritt als Zuschauer bleibt davon
   unabhängig. Eine Übernahme laufender Spielerplätze ist noch offen.
-- Sitzung nach dem Neuladen fortsetzen.
 - Spielleiter-Funktionen zum Pausieren und Aufräumen.
 - Raumname zusätzlich zur Raumkennung im teilbaren Link übergeben.
 - Optional die aktiven Spieler eines Raums direkt in der Lobby anzeigen.
@@ -194,9 +193,8 @@ Partiedaten unterschiedlich darstellen.
 
 ## Mögliche Reihenfolge
 
-1. Sitzung nach dem Neuladen fortsetzen.
-2. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
-3. Rollenwechsel und vollständige Spielaufzeichnung ergänzen.
-4. Responsive und barrierearme Darstellung ausbauen.
-5. Animationen und Sounds hinzufügen.
-6. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.
+1. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
+2. Rollenwechsel und vollständige Spielaufzeichnung ergänzen.
+3. Responsive und barrierearme Darstellung ausbauen.
+4. Animationen und Sounds hinzufügen.
+5. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.

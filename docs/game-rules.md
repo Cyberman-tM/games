@@ -74,9 +74,12 @@ seinen Punkten in der Partie, belegt aber keinen Spielerplatz. Der Raum kann
 dadurch vorübergehend mehr als sechs Spieler führen. Ein offener Tab verbindet
 sich von selbst wieder. Eingestellte Zeitlimits laufen weiter.
 
-Beim Neuladen oder Schließen des Tabs geht die Sitzung verloren. Ein neuer
-Beitritt mit demselben Namen ist möglich, sobald der alte Eintrag offline ist.
-In einer laufenden Partie wird man dabei Zuschauer.
+Nach dem Neuladen der Seite kommt man von selbst zurück in den Raum. Punkte und
+Hand bleiben, gelegte Steine ohne bestätigten Zug liegen wieder in der Hand.
+
+Beim Schließen des Tabs geht die Sitzung verloren. Ein neuer Beitritt mit
+demselben Namen ist möglich, sobald der alte Eintrag offline ist. In einer
+laufenden Partie wird man dabei Zuschauer.
 
 Ist kein Mensch mehr online, verschwindet der Raum aus der Raumliste. NPCs
 halten ihn nicht offen. Nach 30 Minuten wird er aufgelöst, beim Austritt des

@@ -17,8 +17,6 @@ Erledigte Punkte hier löschen.
 
 - Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
   Functions Core Tools und Azurite.
-- Nach dem Neuladen lässt sich die Sitzung nicht fortsetzen. In einer laufenden
-  Partie wird man Zuschauer. [Verbindungsabbruch](docs/game-rules.md#verbindungsabbruch)
 - Offline-Spieler bekommen weiter Steine und Züge, bis sie den Raum verlassen.
 - Scrabble Dice startet nicht, wenn mit den Offline-Spielern mehr als sechs im
   Raum geführt werden.

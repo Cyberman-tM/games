@@ -32,7 +32,8 @@ und deren Wartezustand `WaitingRoom`.
 - Das Profil wird nur mit „Profildaten in diesem Browser merken“ lokal
   gespeichert. Der Import eines [Managed Avatars](docs/managed-avatars.md)
   schaltet die Option ein.
-- Session-Tokens werden nie dauerhaft gespeichert.
+- Session-Tokens werden nie dauerhaft gespeichert. Der Tab merkt sie sich im
+  `sessionStorage`, bis man den Raum verlässt oder den Tab schließt.
 
 ## Avatare
 

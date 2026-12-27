@@ -8,7 +8,9 @@ function prepareRoomLink() {
   if (linkedRoom) $('joinRoomCode').value = linkedRoom;
 }
 
+// Called when the room was left or no longer accepts the session.
 function showLanding() {
+  sessionStorage.removeItem(SESSION_KEY);
   if ($('playerOrderDialog')?.open) $('playerOrderDialog').close();
   clearTileSelection();
   placedTiles = [];

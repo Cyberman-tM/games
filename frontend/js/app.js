@@ -164,3 +164,4 @@ updateAvatarConfigurationVisibility();
 loadLandingChangelog();
 prepareRoomLink();
 ensureRoomControls();
+resumeSession();
