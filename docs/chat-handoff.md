@@ -72,4 +72,5 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.History.cs](../api/GameFunctions.History.cs) | Chat, Historie, Punktestände |
 
 Daneben: [Spiele](../api/GameCatalog.cs), [Regelcode](../api/RuleCode.cs), [Wortprüfung](../api/KlingonDictionary.cs),
-[Steinsätze](../api/TileSets.cs), [Anfragelimit](../api/RateLimit.cs) und [Datentypen](../api/Models.cs).
+[NPC-Katalog und Wortliste für den Browser](../api/DictionaryFunctions.cs), [Steinsätze](../api/TileSets.cs),
+[Anfragelimit](../api/RateLimit.cs) und [Datentypen](../api/Models.cs).

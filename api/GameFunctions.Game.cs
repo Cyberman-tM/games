@@ -342,13 +342,22 @@ public sealed partial class GameFunctions
 
     private static List<TableEntity> PlayersInTurnOrder(TableEntity room, IEnumerable<TableEntity> players)
     {
-        var order = JsonSerializer.Deserialize<string[]>(Text(room, "PlayerOrderJson") ?? "[]", JsonOptions) ?? [];
-        var positions = order
+        var positions = ReadPlayerOrder(room)
             .Select((id, index) => (id, index))
             .ToDictionary(item => item.id, item => item.index, StringComparer.Ordinal);
         return players.OrderBy(player => positions.GetValueOrDefault(player.RowKey, int.MaxValue))
             .ThenBy(player => player.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.MaxValue)
             .ThenBy(player => player.RowKey, StringComparer.Ordinal).ToList();
+    }
+
+    private static string[] ReadPlayerOrder(TableEntity room) =>
+        JsonSerializer.Deserialize<string[]>(Text(room, "PlayerOrderJson") ?? "[]", JsonOptions) ?? [];
+
+    private static void RemoveFromPlayerOrder(TableEntity room, string playerId)
+    {
+        var order = ReadPlayerOrder(room);
+        if (order.Contains(playerId))
+            room["PlayerOrderJson"] = JsonSerializer.Serialize(order.Where(id => id != playerId), JsonOptions);
     }
 
     private static JsonElement? StarterTiles(string word)

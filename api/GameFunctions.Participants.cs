@@ -101,7 +101,7 @@ public sealed partial class GameFunctions
         return null;
     }
 
-    // JoinedAt puts a new player at the end of the turn order.
+    // JoinedAt puts a new player at the end of the turn order. BumpRoom removes the old place in the saved order.
     private async Task<bool> StoreRole(TableEntity participant, string role)
     {
         var change = new TableEntity(participant.PartitionKey, participant.RowKey) { ["Role"] = role };

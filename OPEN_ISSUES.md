@@ -13,6 +13,10 @@ Erledigte Punkte hier löschen.
   Altbeständen.
 - Gegen Azure: Anfragelimit. Erkennt der Server die richtige Adresse, und kommt
   die Meldung im Browser an?
+- Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
+  das Browser-Menü, und das Brett lässt sich flüssig wischen.
+- Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
+  auch nach einer gespeicherten Spieler-Reihenfolge.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Import eines [Managed Avatars](docs/managed-avatars.md).
 - Layout der Spielerübersicht im Browser.

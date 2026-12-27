@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -43,7 +44,9 @@ public sealed partial class GameFunctions
     private static readonly TimeSpan ExpiredRoomRetention = TimeSpan.FromDays(1);
     private const int MaxRoomRowsDeletedPerRequest = 5;
     private const string ApiVersion = "1.0";
-    private const string BackendVersion = "2026.12.15-dev";
+    // The build adds the Git commit to this version by itself.
+    private static readonly string BackendVersion = typeof(GameFunctions).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
     private const int MaxDisplayNameLength = 20;
 
     private static readonly ParticipantDto SystemParticipant = new("system-beq", "beq", "spectator", true, false,
@@ -115,7 +118,8 @@ public sealed partial class GameFunctions
         return response.HasValue ? response.Value : null;
     }
 
-    // returningPlayer: plays again and no longer belongs to the departed players of the last game.
+    // returningPlayer: plays again, no longer belongs to the departed players of the last game
+    // and loses the old place in the saved turn order.
     private async Task<TableEntity> BumpRoom(string code, string? leaderIfNone = null, string? returningPlayer = null)
     {
         for (var attempt = 0; attempt < 5; attempt++)
@@ -126,6 +130,7 @@ public sealed partial class GameFunctions
             var departed = ReadDepartedPlayers(room);
             if (returningPlayer is not null && departed.Remove(returningPlayer))
                 room["DepartedPlayersJson"] = JsonSerializer.Serialize(departed, JsonOptions);
+            if (returningPlayer is not null) RemoveFromPlayerOrder(room, returningPlayer);
             room["Version"] = Version(room) + 1;
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try

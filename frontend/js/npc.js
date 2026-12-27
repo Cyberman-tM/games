@@ -236,7 +236,7 @@ async function addNpc() {
       const summary = scope + preference;
       const abilityLabel = {
         easy: uiText('Anfänger', 'Beginner'),
-        medium: uiText('Fortschrittlich', 'Advanced'),
+        medium: uiText('Fortgeschritten', 'Advanced'),
         strong: uiText('Experte', 'Expert')
       }[ability]
         || uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');

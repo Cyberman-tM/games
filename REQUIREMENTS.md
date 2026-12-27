@@ -29,7 +29,9 @@ und deren Wartezustand `WaitingRoom`.
 
 ## Profil
 
-- Öffentliche Felder sind Name, Kommunikationssprache, Land und Avatar.
+- Öffentliche Felder sind Name, Kommunikationssprache, Land, Avatar,
+  Kommentarfarbe und Discord-Link. Der Discord-Link wird noch nicht angezeigt,
+  geht aber mit dem Profil an alle im Raum.
 - Das Profil wird nur mit „Profildaten in diesem Browser merken“ lokal
   gespeichert. Der Import eines [Managed Avatars](docs/managed-avatars.md)
   schaltet die Option ein.
@@ -42,6 +44,8 @@ und deren Wartezustand `WaitingRoom`.
 - Initialen gibt es in Systemschrift, Lexend und pIqaD, mit bis zu zwölf
   Zeichen. Bei pIqaD sind es ein bis drei gültige klingonische Zeichen, wobei
   `ch`, `gh`, `ng` und `tlh` je als eines zählen.
+- Lexend liegt samt [Lizenz](frontend/assets/fonts/lexend-OFL.txt) im Projekt und
+  wird nicht von Google geladen.
 - Vorgeschlagen werden die Anfangszeichen des Namens, etwa `ML` für „Mara
   Lehmann“. Eigene Initialen bleiben erhalten.
 - Trefoil, Bird of Prey und Bat’leth übernehmen die Vordergrundfarbe. Faust,

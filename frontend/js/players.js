@@ -332,7 +332,7 @@ function participantMarkup(p, scoreTarget) {
       + `<span class="participant-first-line">${nameLine}${systemBadge}${language}${offline}</span></span></span>`;
   const npcDifficulty = {
     easy: uiText('Anfänger', 'Beginner'),
-    medium: uiText('Fortschrittlich', 'Advanced'),
+    medium: uiText('Fortgeschritten', 'Advanced'),
     strong: uiText('Experte', 'Expert')
   }[p.npcDifficulty]
     || uiText('Anfänger', 'Beginner');

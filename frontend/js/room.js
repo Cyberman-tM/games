@@ -552,13 +552,7 @@ async function heartbeat(run) {
   try {
     const info = await call(
       `/api/rooms/${current.roomCode}/heartbeat`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          roomVersion: current.state?.version ?? 0,
-          clientVersion: window.APP_REVISION || 'unknown'
-        })
-      },
+      {method: 'POST'},
       current
     );
     if (run !== sessionRun) return;

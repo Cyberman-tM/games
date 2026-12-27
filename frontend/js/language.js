@@ -26,15 +26,6 @@ function applyStaticLanguage() {
   if (subtitle) subtitle.firstChild.textContent = uiText('Gemeinsam spielen. ', 'Play together. ');
   const revision = document.querySelector('.revision');
   if (revision) revision.firstChild.textContent = uiText('Revision: ', 'Revision: ');
-  const local = document.querySelector('main>details');
-  if (local) {
-    local.querySelector('summary').textContent = uiText('Lokale Daten', 'Local data');
-    local.querySelector('p').textContent = uiText(
-      'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.',
-      'Only this application’s local data is deleted. Rooms on the server remain.'
-    );
-    local.querySelector('button').textContent = uiText('Lokale Daten löschen', 'Delete local data');
-  }
   $('privacyLink').textContent = uiText('Datenschutz und gespeicherte Daten', 'Privacy and stored data');
   $('howToPlayLink').textContent = uiText('Spielanleitung', 'How to play');
   updatePageNavigation();
@@ -132,8 +123,6 @@ function applyAvatarLanguage() {
   setLabelText('initialsColor', uiText('Schriftfarbe', 'Text color'));
   setLabelText('avatarMotif', uiText('Motiv', 'Motif'));
   setLabelText('avatarBackground', uiText('Hintergrundfarbe', 'Background color'));
-  setLabelText('avatarDecoration', uiText('Dekoration', 'Decoration'));
-  setLabelText('avatarDecorationPosition', uiText('Deko-Position', 'Decoration position'));
   setLabelText('gravatarEmail', uiText('Gravatar-E-Mail', 'Gravatar email'));
   setLabelText('discord', uiText('Discord-Link', 'Discord link'));
   setLabelText('color', uiText('Kommentarfarbe', 'Comment color'));
@@ -146,8 +135,8 @@ function applyAvatarLanguage() {
   const hint = $('extraProfile')?.querySelector('p.hint');
   if (hint)
     hint.textContent = uiText(
-      'Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Dekoration werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.',
-      'Gravatar email is converted to an image ID only in this browser. Initials and decoration use controlled components. Managed avatars are imported through a private claim link.'
+      'Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Motive werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.',
+      'Gravatar email is converted to an image ID only in this browser. Initials and motifs use controlled components. Managed avatars are imported through a private claim link.'
     );
 }
 

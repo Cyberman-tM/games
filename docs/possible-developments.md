@@ -37,9 +37,9 @@ Wortpool hinzu.
 
 ## Räume und Rollen
 
-- Möglicher späterer Rollenwechsel in derselben Partie, etwa wenn ein
-  Spieler aufhört. Der aktuelle Beitritt als Zuschauer bleibt davon
-  unabhängig. Eine Übernahme laufender Spielerplätze ist noch offen.
+- Zuschauer übernehmen in einer laufenden Partie den Platz eines Spielers,
+  der aufhört. Umgekehrt kann der Spielführer Spieler schon jetzt jederzeit
+  zu Zuschauern machen.
 - Spielleiter-Funktionen zum Pausieren und Aufräumen.
 - Raumname zusätzlich zur Raumkennung im teilbaren Link übergeben.
 - Optional die aktiven Spieler eines Raums direkt in der Lobby anzeigen.
@@ -146,8 +146,6 @@ Wortpool hinzu.
 - Vollbildmodus.
 - Brett unabhängig vom restlichen Interface vergrößern.
 - Brett drehen oder spiegeln, ohne die Spielkoordinaten zu verändern.
-- Bedienungsanleitung während der Partie öffnen. Das Regelpanel ist
-  bereits verfügbar.
 - Nicht essentielle Bereiche dauerhaft ausblendbar machen.
 - Präsentationsansicht für Discord-Übertragung oder Beamer.
 
@@ -196,7 +194,7 @@ Partiedaten unterschiedlich darstellen.
 ## Mögliche Reihenfolge
 
 1. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
-2. Rollenwechsel und vollständige Spielaufzeichnung ergänzen.
+2. Übernahme laufender Spielerplätze und vollständige Spielaufzeichnung ergänzen.
 3. Responsive und barrierearme Darstellung ausbauen.
 4. Animationen und Sounds hinzufügen.
 5. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.

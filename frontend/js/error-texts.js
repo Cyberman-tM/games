@@ -46,8 +46,8 @@ const errorTexts = {
     en: 'A rematch is available after the game ends.'
   },
   game_not_ready: {
-    de: 'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',
-    en: 'Scrabble Dice gameplay is in development.'
+    de: 'Das ist in diesem Spiel oder zu diesem Zeitpunkt nicht möglich.',
+    en: 'This is not possible in this game or at this time.'
   },
   game_switch_unavailable: {
     de: 'Beende zuerst die laufende Partie.',
@@ -116,10 +116,6 @@ const errorTexts = {
   leg_not_finished: {
     de: 'Der Durchgang läuft noch oder wurde bereits fortgesetzt.',
     en: 'The leg is still running or the next one has already started.'
-  },
-  not_found: {
-    de: 'Die angeforderte Seite oder Aktion wurde nicht gefunden.',
-    en: 'The requested page or action was not found.'
   },
   not_your_turn: {
     de: 'Du bist noch nicht an der Reihe.',

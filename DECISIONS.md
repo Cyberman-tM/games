@@ -35,6 +35,8 @@ Die vom Spielführer konfigurierte Zugreihenfolge gehört zum Raum.
 Sie bleibt bei einer Revanche oder beim Spieltypwechsel erhalten.
 Der Raumzustand liefert die wirksame Reihenfolge mit aktuellen
 Spielerkennungen. Neu beitretende Spieler folgen den gesetzten Plätzen.
+Das gilt auch für Zuschauer, die wieder Spieler werden: Ihr früherer Platz
+wird aus der Reihenfolge gelöscht.
 
 Der Client fragt den kleinen Signal-Blob mit der Raumversion regelmäßig ab.
 Er lädt bei höherer Version den Raumzustand über die API. Der Heartbeat
@@ -43,7 +45,8 @@ bleibt für alle Clients maßgeblich.
 
 Die Verlaufsliste zeigt höchstens 200 Historienereignisse. Brett und
 Punktestände stehen separat im Raumzustand. In beiden Spieltypen
-bleibt das Brett über Runden hinweg belegt. Der Server leitet Brett
+bleibt das Brett über Runden hinweg belegt. Bei Scrabble Dice leert es
+sich mit jedem neuen Durchgang. Der Server leitet Brett
 und Punktestände aus der vollständigen Partiehistorie ab,
 die er auch für Zugprüfung und Wertung verwendet. Die Wiederherstellung
 nach Azure-Teilausfällen ist zurückgestellt.

@@ -39,7 +39,8 @@ In den Details einer Person in der Spielerliste kann der Spielführer:
   Person aus der Zugfolge aus. Punkte und gelegte Steine bleiben, die Spielerliste
   zeigt sie als **Zuschauer**.
 - **Zum Spieler machen:** geht vor dem Start und nach Partieende, wenn ein Platz
-  frei ist. Neue Spieler kommen ans Ende der Reihenfolge.
+  frei ist. Die Person kommt ans Ende der Reihenfolge, auch wenn sie vorher schon
+  einen anderen Platz hatte.
 - **Aus dem Raum entfernen:** geht jederzeit und wirkt wie ein Austritt. Die Person
   sieht auf der Startseite, dass sie entfernt wurde. Eine Sperre ist das nicht, sie
   kann wieder beitreten.

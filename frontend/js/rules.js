@@ -372,14 +372,6 @@ function ruleInfoButton(key, label) {
 
 function ruleInfoText(key) {
   const texts = {
-    global: {
-      de: 'Diese Regeln legen fest, wie Wörter auf dem Spielfeld gebildet und geprüft werden. Horizontale und vertikale Reihen können Wörter bilden; diagonale Reihen gelten nicht als Wörter.',
-      en: 'These rules define how words are formed and checked on the board. Horizontal and vertical rows can form words; diagonal rows do not count as words.'
-    },
-    game: {
-      de: 'Der Spieltyp bestimmt die grundlegenden Abläufe und den verfügbaren Regelsatz. Weitere Spieltypen können später eigene Optionen erhalten.',
-      en: 'The game type determines the basic flow and the available rule set. Additional game types may receive their own options later.'
-    },
     hand: {
       de: 'Legt fest, wie viele Spielsteine ein Spieler höchstens auf der Hand haben darf. Spielstandard verwendet die für diesen Spieltyp vorgesehene Größe.',
       en: 'Sets the maximum number of tiles a player may hold. Game default uses the hand size defined for this game type.'
@@ -389,12 +381,8 @@ function ruleInfoText(key) {
       en: 'When disabled, all newly placed tiles must belong to one word. Additional words formed horizontally or vertically still count.'
     },
     scope: {
-      de: 'Legt fest, welche Steine bei der Wortprüfung berücksichtigt werden. Damit kann zwischen einer Prüfung der neu gelegten Steine und einer umfassenderen Prüfung gewählt werden.',
-      en: 'Defines which tiles are considered during word validation. This can range from checking only newly placed tiles to checking a more comprehensive word area.'
-    },
-    diagonal: {
-      de: 'Standardmäßig sind diagonale Berührungen erlaubt. Ist diese Option aktiviert, wird ein Zug abgelehnt, wenn dadurch diagonal benachbarte Buchstabenfolgen entstehen.',
-      en: 'Diagonal contacts are allowed by default. When enabled, a move is rejected if it creates diagonally adjacent letter sequences.'
+      de: 'Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.',
+      en: 'Sets which tiles in a word earn points. Every word is checked in full.'
     },
     allPass: {
       de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen. Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben. „Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
@@ -441,12 +429,7 @@ function showRulesInfo(key, source) {
   if (!popup) return;
   popup.dataset.ruleInfo = key;
   $('rulesInfoTitle').textContent = uiText('Regelhinweis', 'Rule information');
-  $('rulesInfoText').textContent = key === 'scope'
-    ? uiText(
-      'Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.',
-      'Sets which tiles in a word earn points. Every word is checked in full.'
-    )
-    : ruleInfoText(key);
+  $('rulesInfoText').textContent = ruleInfoText(key);
   popup.hidden = false;
   document
     .querySelectorAll('.rule-info-button')

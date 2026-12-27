@@ -165,8 +165,9 @@ gelten sie vor dem Start und nach Partieende.
 Ein Spieltypwechsel erzeugt eine neue `gameId`, setzt den Status auf `waiting`
 und lädt den Standardregelcode. `/rematch` übernimmt `nextRules`, sonst die
 bisherigen Regeln. In beiden Fällen beginnen Brett, Punkte, Hände, Starterwort
-und sichtbare Historie leer. Teilnehmer, Reihenfolge, Sitzungen und Chat
-bleiben.
+und sichtbare Historie leer. Nur ein Starterwort, das nach Partieende gesetzt
+wurde, übernimmt `/rematch` in die neue Partie. Teilnehmer, Reihenfolge,
+Sitzungen und Chat bleiben.
 
 `/player-order` antwortet während einer Partie mit `409 player_order_locked`,
 bei geänderter Besetzung mit `409 player_order_changed`. Eine veraltete

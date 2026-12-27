@@ -54,8 +54,6 @@ public record GameActionRequest(
     string GameId = "",
     string Type = "",
     JsonElement Payload = default,
-    long? ExpectedVersion = null,
-    string RequestId = "",
     long? DiceTurn = null);
 public record ParticipantDto(
     string Id,

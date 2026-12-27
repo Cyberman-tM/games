@@ -1,4 +1,3 @@
-// Version: 2026.12.15.10
 // Startup: connects the controls and prepares the page. Loaded last.
 
 localStorage.removeItem('klingon-session');
@@ -79,25 +78,6 @@ bind('howToPlayLink', 'click', openHelpPage);
 window.addEventListener('storage', event => {
   if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
 });
-bind('clearLocalData', 'click', () => {
-  if (!window.confirm(uiText(
-    'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.',
-    'Delete this application’s local data? The room on the server will remain.'
-  )))
-    return;
-  stopPolling();
-  for (const key of Object.keys(localStorage)) if (key.startsWith('klingon-')) localStorage.removeItem(key);
-  session = null;
-  savedGravatarHash = null;
-  managedAvatar = null;
-  managedName = null;
-  fillProfile({});
-  $('name').disabled = false;
-  $('rememberProfile').checked = false;
-  $('piqadDecoration').checked = false;
-  renderPiqadDecoration();
-  showLanding();
-});
 bind('rememberProfile', 'change', async () => {
   if (!$('rememberProfile').checked) {
     localStorage.removeItem(PROFILE_KEY);
@@ -134,17 +114,13 @@ if (storedProfile) {
   'initialsFont',
   'initialsColor',
   'avatarMotif',
-  'avatarBackground',
-  'avatarDecoration',
-  'avatarDecorationPosition'
+  'avatarBackground'
 ].forEach(id => $(id)?.addEventListener('input', updateAvatarPreview));
 [
   'initialsFont',
   'initialsColor',
   'avatarMotif',
-  'avatarBackground',
-  'avatarDecoration',
-  'avatarDecorationPosition'
+  'avatarBackground'
 ].forEach(id => $(id)?.addEventListener('change', updateAvatarPreview));
 $('gravatarEmail')?.addEventListener('input', async event => {
   savedGravatarHash = event.target.value.trim() ? await gravatarHash(event.target.value) : null;
