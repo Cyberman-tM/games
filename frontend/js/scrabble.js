@@ -56,6 +56,11 @@ function renderScrabbleBoard() {
   remaining.hidden = true;
   remaining.setAttribute('aria-live', 'polite');
   board.replaceChildren(grid, remaining);
+  // On a phone only a part of the board is visible. Play starts in the middle.
+  requestAnimationFrame(() => {
+    const view = board.closest('.board-scroll');
+    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+  });
 }
 
 function renderRemainingTiles(state) {
@@ -132,18 +137,18 @@ let placedTiles = [];
 
 function tilePoints(tile) {return tilePointValues[tile.consonant] ?? 0;}
 
-function setTileVowel(tile, vowel) {
+// Face 0 is the consonant, the vowels follow in their order.
+function setTileFace(tile, faceIndex) {
   if (!tile || tile.classList.contains('committed-tile')) return;
-  tile.dataset.faceIndex = String(tileVowels.indexOf(vowel) + 1);
+  tile.dataset.faceIndex = String(faceIndex);
   updateTileFace(tile);
 }
 
-// Consonant, then the vowels in their order, then the consonant again. step -1 goes backwards.
+// Goes through all faces and starts again. step -1 goes backwards.
 function rotateTile(tile, step = 1) {
-  if (!tile || tile.classList.contains('committed-tile')) return;
+  if (!tile) return;
   const faces = tileVowels.length + 1;
-  tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + step + faces) % faces);
-  updateTileFace(tile);
+  setTileFace(tile, (Number(tile.dataset.faceIndex) + step + faces) % faces);
 }
 
 function updateTileFace(element) {
@@ -302,10 +307,36 @@ function renderRack(tiles) {
     .filter(tile => tile?.consonant);
   ensureRackControls();
   ensureRackSlots(configuredHandSize());
+  // Tiles already in the rack stay, so that a chat message, for example, does not undo a chosen letter or selection.
+  const existing = new Map([...document.querySelectorAll('.rack-slot .rack-tile')]
+    .map(tile => [`${tile._tileData.id}:${tile.dataset.consonant}`, tile]));
   document.querySelectorAll('.rack-slot').forEach((slot, index) => {
-    slot.replaceChildren();
-    if (rackTiles[index]) slot.append(createRackTile(rackTiles[index]));
+    const data = rackTiles[index];
+    if (!data) {
+      slot.replaceChildren();
+      return;
+    }
+    const tile = existing.get(`${data.id}:${data.consonant}`) ?? createRackTile(data);
+    tile._tileData = data;
+    tile.draggable = session?.state?.gameStatus !== 'ended';
+    updateTileLabel(tile);
+    if (tile.parentElement !== slot || slot.children.length !== 1) slot.replaceChildren(tile);
   });
+  if (selectedTile && !selectedTile.isConnected) clearTileSelection();
+}
+
+function moveSelectedTileToSlot(slot) {
+  if (selectedTile.classList.contains('placed-tile')) {
+    returnTileToRack(selectedTile, slot);
+    return;
+  }
+  const source = rackTiles.indexOf(selectedTile._tileData);
+  const target = [...document.querySelectorAll('.rack-slot')].indexOf(slot);
+  if (source < 0 || target < 0) return;
+  const [tile] = rackTiles.splice(source, 1);
+  rackTiles.splice(Math.min(target, rackTiles.length), 0, tile);
+  clearTileSelection();
+  renderRack(rackTiles);
 }
 
 function bindRackInteraction() {
@@ -319,17 +350,7 @@ function bindRackInteraction() {
     const slot = event.target.closest('.rack-slot');
     if (!slot || !selectedTile) return;
     event.preventDefault();
-    if (selectedTile.classList.contains('placed-tile')) {
-      returnTileToRack(selectedTile, slot);
-      return;
-    }
-    const source = rackTiles.indexOf(selectedTile._tileData);
-    const target = [...rack.querySelectorAll('.rack-slot')].indexOf(slot);
-    if (source < 0 || target < 0) return;
-    const [tile] = rackTiles.splice(source, 1);
-    rackTiles.splice(Math.min(target, rackTiles.length), 0, tile);
-    clearTileSelection();
-    renderRack(rackTiles);
+    moveSelectedTileToSlot(slot);
   });
 }
 
@@ -387,7 +408,7 @@ document.addEventListener('keydown', event => {
   const vowel = vowels[event.key.toLowerCase()];
   if (!vowel || !hoveredTile || hoveredTile.classList.contains('committed-tile')) return;
   event.preventDefault();
-  setTileVowel(hoveredTile, vowel);
+  setTileFace(hoveredTile, tileVowels.indexOf(vowel) + 1);
 });
 
 function discardPendingMove() {

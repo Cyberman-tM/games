@@ -3,12 +3,6 @@
 let rematchRequest = null;
 
 function ensureGameResults() {
-  const board = $('result');
-  const frame = document.createElement('div');
-  frame.className = 'game-board-frame';
-  board.before(frame);
-  frame.append(board);
-
   const panel = document.createElement('section');
   panel.id = 'gameResults';
   panel.className = 'game-results';
@@ -23,7 +17,7 @@ function ensureGameResults() {
     <ol class="game-results-standings"></ol>
     <button id="startRematch" type="button"></button>
     <p id="rematchError" role="alert"></p>`;
-  frame.append(panel);
+  document.querySelector('.game-board-frame').append(panel);
 
   const reopen = document.createElement('button');
   reopen.type = 'button';

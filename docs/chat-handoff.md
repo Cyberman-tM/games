@@ -41,6 +41,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [profile.js](../frontend/js/profile.js) | Spielerprofil |
 | [players.js](../frontend/js/players.js) | Spielerliste und Reihenfolge |
 | [scrabble.js](../frontend/js/scrabble.js) | Scrabble-Brett, Ablage, Züge (Absenden auch für Dice) |
+| [tile-press.js](../frontend/js/tile-press.js) | Scrabble-Steine: langes Drücken und Ziehen mit dem Finger |
 | [scrabble-dice.js](../frontend/js/scrabble-dice.js) | Dice-Brett |
 | [npc.js](../frontend/js/npc.js) | NPCs auswählen und ziehen lassen |
 | [feed.js](../frontend/js/feed.js) | Chat und Historie |
