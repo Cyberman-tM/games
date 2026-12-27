@@ -13,8 +13,11 @@
         "url": "assets/avatars/chaqi.jpg"
       },
       "preferences": {
+        "strategy": "points",
+        "passChance": 0,
         "thinkSeconds": 1.5,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
@@ -25,14 +28,14 @@
         "dice": "strong"
       },
       "messages": {
-          "gameWon": ["pItlh."],
+          "gameWon": ["pItlh.", "Victory" ],
           "pass": [
               "I pass.",
-              "Platzhalter 1",
-              "Platzhalter 2",
-              "Platzhalter 3",
-              "Platzhalter 4",
-              "Platzhalter 5"
+              "These tiles are of no use to me.",
+              "pagh...",
+              "Useless...",
+              "Nothing...",
+              "I'll wait for next round..."
           ]
       }
     },
@@ -49,14 +52,23 @@
         "url": "assets/avatars/qitar.jpg"
       },
       "preferences": {
+        "strategy": "points",
+        "passChance": 0,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "noun"
         ],
         "allowNounSuffixes": true
       },
       "abilities": {
-        "scrabble": "medium"
+        "scrabble": "medium",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -72,14 +84,23 @@
         "url": "assets/avatars/qorvaq.jpg"
       },
       "preferences": {
+        "strategy": "points",
+        "passChance": 0,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": true
       },
       "abilities": {
-        "scrabble": "strong"
+        "scrabble": "strong",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -113,11 +134,11 @@
         "dice": "easy"
       },
       "messages": {
-          "gameWon": ["I won? Heh, I won!"],
+          "gameWon": ["I won? Heh, I won!", "I am smart."],
           "pass": [
               "No words. I pass.",
-              "Platzhalter 6",
-              "Platzhalter 7",
+              "You play now.",
+              "Wrong words.",
               "Platzhalter 8",
               "Platzhalter 9",
               "Platzhalter 10"
@@ -137,15 +158,23 @@
         "url": "assets/avatars/qalon.jpg"
       },
       "preferences": {
+        "strategy": "points",
         "passChance": 0.1,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -161,15 +190,23 @@
         "url": "assets/avatars/tilaq.jpg"
       },
       "preferences": {
+        "strategy": "points",
         "passChance": 0.1,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -185,15 +222,23 @@
         "url": "assets/avatars/tivar.jpg"
       },
       "preferences": {
+        "strategy": "points",
         "passChance": 0.1,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     }
   ]

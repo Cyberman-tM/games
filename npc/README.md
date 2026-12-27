@@ -8,16 +8,16 @@ Spielführers, der Server prüft sie wie normale Spielzüge.
 Alle Profile stehen in [npc-catalog.json](../api/data/npc-catalog.json).
 Auswählbar sind nur solche mit `isPublic: true`, derzeit chaqI' und Grobnar.
 Spezies, Geschlecht und Notizen werden noch nicht angezeigt. Einige Stärken und
-Notizen sind vorläufig.
+Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer sind.
 
 | Feld | Bedeutung |
 | --- | --- |
-| `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Fehlt ein Spiel, kann der NPC es nicht. |
-| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. `preferredPartsOfSpeech` bevorzugt eine Wortart, ohne andere auszuschließen. |
-| `preferences.strategy` | `tiles`: Der NPC achtet auf die Zahl der Steine statt auf Punkte. Ohne Angabe zählen Punkte. |
-| `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Ohne Angabe nie. |
-| `preferences.thinkSeconds` | Bedenkzeit pro Zug in Sekunden, zum Beispiel `1.5`. Ein schwacher NPC kann länger brauchen als ein starker. Ohne Angabe zwei Sekunden. |
-| `messages` | Chat-Texte je Ereignis, als einzelner Text oder als Liste, aus der zufällig gewählt wird. |
+| `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Bei `null` kann der NPC das Spiel nicht. |
+| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. `preferredPartsOfSpeech` bevorzugt eine Wortart, ohne andere auszuschließen, und ist sonst `[]`. |
+| `preferences.strategy` | `points`: Der NPC achtet auf Punkte. `tiles`: Er achtet auf die Zahl der Steine. |
+| `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Bei `0` nie. |
+| `preferences.thinkSeconds` | Bedenkzeit pro Zug in Sekunden, zum Beispiel `1.5`. Ein schwacher NPC kann länger brauchen als ein starker. |
+| `messages` | Liste von Chat-Texten je Ereignis, aus der zufällig gewählt wird. Bei `[]` schreibt der NPC nichts. |
 
 Ereignisse sind derzeit `pass` bei jedem Passen und `gameWon` beim Sieg. Ein neues Ereignis braucht zusätzlich einen
 Aufruf von `AppendNpcEventComment` in der API.
