@@ -710,7 +710,7 @@ label:has(> #avatarDecoration), label:has(> #avatarDecorationPosition) { display
   .game-room .feed-scroll { height: 12rem; min-height: 0; }
 }
 @media (max-width:700px) {
-  .game-room { grid-template-columns: 1fr; grid-template-areas: "header" "stage" "players" "feed" "error"; }
+  .game-room { grid-template-columns: minmax(0,1fr); grid-template-areas: "header" "stage" "players" "feed" "error"; }
   .game-room-header { align-items: flex-start; flex-direction: column; }
   .game-room .board-surface { min-height: 0; }
   .rack-slots {
@@ -757,9 +757,6 @@ a {
 }
 .dice-grid > .dice-slot:nth-child(even) {
   --dice-field-background: color-mix(in srgb, var(--board-field-background) 62%, var(--board-background));
-}
-@media (max-width: 700px) {
-  .game-room:has(.dice-board) { grid-template-columns: minmax(0, 1fr); }
 }
 .dice-slot { position: relative; aspect-ratio: 1; min-width: 0; }
 .dice-slot > button {
@@ -1503,7 +1500,29 @@ body>main>header { border-bottom: 0; }
   font-size: 1.1rem;
 }
 @media (max-width:700px) {
-  .game-room-meta { flex-basis: 100%; width: 100%; }
+  .game-room-meta { flex: none; flex-wrap: wrap; width: 100%; gap: .5rem 1rem; }
+  .game-room-meta>#connection { flex: none; }
+  /* Turn and game information stand above the board, because the board is too small for them. */
+  .game-stage { flex-flow: row wrap; }
+  .game-stage>* { flex: 1 1 100%; }
+  .game-stage>.room-shoulder-info {
+    position: static;
+    order: -1;
+    flex: 1 1 0;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    color: var(--muted);
+    text-shadow: none;
+    overflow-wrap: anywhere;
+  }
+  .game-stage>.room-shoulder-info strong { color: var(--gold); }
+  .game-stage>.room-shoulder-info .room-info-label { color: var(--muted); }
+  .rack-tools { flex-wrap: wrap; }
+  .rack-tools #moveMessage { flex-basis: 100%; min-width: 0; }
+  .rack-slot .rack-tile { font-size: 1.05rem; }
+  .rack-slot .rack-tile .tile-points { font-size: .5em; }
 }
 
 /* Compact controls and keep overlay elements visually on the board. */

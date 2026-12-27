@@ -138,6 +138,14 @@ function setTileVowel(tile, vowel) {
   updateTileFace(tile);
 }
 
+// Consonant, then the vowels in their order, then the consonant again. step -1 goes backwards.
+function rotateTile(tile, step = 1) {
+  if (!tile || tile.classList.contains('committed-tile')) return;
+  const faces = tileVowels.length + 1;
+  tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + step + faces) % faces);
+  updateTileFace(tile);
+}
+
 function updateTileFace(element) {
   const faceIndex = Number(element.dataset.faceIndex) % (tileVowels.length + 1);
   const face = faceIndex === 0 ? element.dataset.consonant : tileVowels[faceIndex - 1];
@@ -158,6 +166,7 @@ function updateTileLabel(element) {
 function clearTileSelection() {
   selectedTile?.classList.remove('selected');
   selectedTile = null;
+  updateRotateButton();
   document
     .querySelectorAll('.board-cell.board-target,.board-cell.board-hover')
     .forEach(cell => cell.classList.remove('board-target', 'board-hover'));
@@ -179,6 +188,7 @@ function selectTile(tile) {
   clearTileSelection();
   selectedTile = tile;
   tile.classList.add('selected');
+  updateRotateButton();
   document.querySelectorAll('.board-cell').forEach(cell => cell.classList.add('board-target'));
 }
 
@@ -224,10 +234,7 @@ function createRackTile(tileData) {
   tile.addEventListener('wheel', event => {
     if (tile.classList.contains('committed-tile')) return;
     event.preventDefault();
-    tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + (event.deltaY > 0
-      ? 1
-      : -1) + tileVowels.length + 1) % (tileVowels.length + 1));
-    updateTileFace(tile);
+    rotateTile(tile, event.deltaY > 0 ? 1 : -1);
   }, {passive: false});
   tile.addEventListener('pointerenter', () => {hoveredTile = tile;});
   tile.addEventListener('pointerleave', () => {if (hoveredTile === tile) hoveredTile = null;});
@@ -419,6 +426,12 @@ function ensureTurnActions() {
   if ($('endTurn')) return;
   const actions = document.querySelector('.game-actions');
   if (!actions) return;
+  const rotateButton = document.createElement('button');
+  rotateButton.id = 'rotateTile';
+  rotateButton.type = 'button';
+  rotateButton.textContent = 'Stein drehen';
+  rotateButton.addEventListener('click', () => rotateTile(selectedTile));
+  actions.append(rotateButton);
   const checkButton = document.createElement('button');
   checkButton.id = 'checkTurn';
   checkButton.type = 'button';
@@ -433,9 +446,19 @@ function ensureTurnActions() {
   button.disabled = true;
   button.addEventListener('click', submitTurn);
   actions.append(button);
+  updateRotateButton();
+}
+
+// Scrabble Dice has its own button for this.
+function updateRotateButton() {
+  const button = $('rotateTile');
+  if (!button) return;
+  button.hidden = session?.state?.gameKey === 'dice';
+  button.disabled = !selectedTile;
 }
 
 function updateTurnButton() {
+  updateRotateButton();
   const button = $('endTurn');
   const state = session?.state;
   const dice = state?.gameKey === 'dice';
