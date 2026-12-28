@@ -97,9 +97,8 @@ function applyGeneratedLanguage() {
   tileRack?.setAttribute('aria-label', rackLabel);
   const rackHeading = tileRack?.querySelector('h2');
   if (rackHeading) rackHeading.textContent = rackLabel;
-  document.querySelectorAll('.board-row').forEach((row, index) =>
-    row.setAttribute('aria-label', uiText(`Brettreihe ${index + 1}`, `Board row ${index + 1}`)));
   document.querySelectorAll('.rack-tile').forEach(updateTileLabel);
+  updateBoardKeys();
   text($('appRevision'), window.APP_REVISION || 'unbekannt', window.APP_REVISION || 'unknown');
 
   const rulesPanel = $('rulesPanel');

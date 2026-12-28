@@ -115,7 +115,6 @@ Wortpool hinzu.
 
 ## Geräte und Barrierearmut
 
-- Tastatur- und Touch-Bedienung vervollständigen.
 - Gute Kontraste und Informationen nicht nur über Farben vermitteln.
 - Große Trefferflächen, Zoom-Unterstützung und umschaltbare Ansichten für kleine Bildschirme.
 - Umschaltbarer Darstellungsmodus zwischen animierter Grafik, statischen Grafiken und vollständig textbasierter Ansicht.
