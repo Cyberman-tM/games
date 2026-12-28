@@ -39,9 +39,44 @@ internal static class KlingonDictionary
     private static readonly Lazy<WordEndings> Endings = new(LoadEndings);
     private static readonly ConcurrentDictionary<string, HashSet<string>> StemCache = new();
 
-    public static IReadOnlyList<string> WordForms() => Entries(EntryCondition);
-    public static IReadOnlyList<string> NounForms() => Entries(NounCondition);
-    public static IReadOnlyList<string> VerbForms() => Entries(VerbCondition);
+    // Every entry with the ways it can be used: n = noun, t = transitive verb, i = intransitive verb.
+    // Homographs combine their letters, other parts of speech have none.
+    public static IReadOnlyDictionary<string, string> WordKinds()
+    {
+        var kinds = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (!File.Exists(DatabasePath)) return kinds;
+        try
+        {
+            using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT entry_name, part_of_speech FROM mem WHERE {EntryCondition}";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var word = reader.GetString(0);
+                var added = reader.IsDBNull(1) ? "" : Kinds(reader.GetString(1));
+                var letters = kinds.GetValueOrDefault(word, "") + added;
+                kinds[word] = string.Concat("nti".Where(letter => letters.Contains(letter)));
+            }
+            return kinds;
+        }
+        catch (Exception)
+        {
+            return new Dictionary<string, string>();
+        }
+    }
+
+    // Examples: "n:klcp1", "v:2,t_c,slang", "v:is". The suffix _c marks confirmed transitivity.
+    private static string Kinds(string partOfSpeech)
+    {
+        var flags = partOfSpeech.Split(':', ',');
+        if (flags.Contains("pref") || flags.Contains("suff")) return "";
+        if (flags[0] == "n") return "n";
+        if (flags[0] != "v") return "";
+        if (flags.Contains("ambi")) return "ti";
+        return flags.Contains("t") || flags.Contains("t_c") ? "t" : "i";
+    }
 
     private static List<string> Entries(string condition)
     {

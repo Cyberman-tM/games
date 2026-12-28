@@ -13,10 +13,19 @@ let npcTurnInFlight = null;
 let npcTurnHandled = null;
 let npcFailedTurn = {key: null, attempts: 0};
 
+// words maps every word to its kinds, for example {"legh": "t"}. See BACKEND_CONTRACT.md.
+function isNpcWordList(data) {
+  return typeof data?.version === 'string'
+    && data.words !== null
+    && typeof data.words === 'object'
+    && !Array.isArray(data.words)
+    && Object.values(data.words).every(kinds => typeof kinds === 'string');
+}
+
 function readNpcWordCache() {
   try {
     const stored = JSON.parse(localStorage.getItem(NPC_WORDS_KEY) || 'null');
-    return stored && typeof stored.version === 'string' && Array.isArray(stored.words) ? stored : null;
+    return isNpcWordList(stored) ? stored : null;
   } catch {
     localStorage.removeItem(NPC_WORDS_KEY);
     return null;
@@ -35,12 +44,7 @@ async function ensureNpcWordCache() {
       if (response.status === 304 && cached) return cached;
       if (!response.ok) throw new Error(`dictionary_http_${response.status}`);
       const data = await response.json();
-      if (typeof data.version !== 'string'
-        || !Array.isArray(data.words)
-        || data.words.some(word => typeof word !== 'string') ||
-        !Array.isArray(data.nounStems) || data.nounStems.some(word => typeof word !== 'string') ||
-        !Array.isArray(data.verbStems) || data.verbStems.some(word => typeof word !== 'string'))
-        throw new Error('dictionary_response_invalid');
+      if (!isNpcWordList(data)) throw new Error('dictionary_response_invalid');
       try {
         localStorage.setItem(NPC_WORDS_KEY, JSON.stringify(data));
       } catch (error) {
@@ -94,8 +98,6 @@ function findNpcMoves(dictionary, search) {
       requestId,
       version: dictionary.version,
       words: known ? null : dictionary.words,
-      nounStems: known ? null : dictionary.nounStems,
-      verbStems: known ? null : dictionary.verbStems,
       ...search
     });
     npcWorkerVersion = dictionary.version;
@@ -232,10 +234,22 @@ async function addNpc() {
         : pref.partsOfSpeech?.includes('noun')
           ? uiText('Nur Nomen', 'Nouns only')
           : uiText('Alle Wörterbuchwörter', 'All dictionary words');
-      const preference = pref.preferredPartsOfSpeech?.includes('noun')
-        ? uiText(' · bevorzugt Nomen', ' · prefers nouns')
-        : '';
-      const summary = scope + preference;
+      const preferred = {
+        noun: uiText('bevorzugt Nomen', 'prefers nouns'),
+        verb: uiText('bevorzugt Verben', 'prefers verbs'),
+        transitiveVerb: uiText('bevorzugt transitive Verben', 'prefers transitive verbs')
+      };
+      const prefixes = {
+        simple: uiText('einfache Verbpräfixe', 'simple verb prefixes'),
+        moderate: uiText('gängige Verbpräfixe', 'common verb prefixes'),
+        all: uiText('alle Verbpräfixe', 'all verb prefixes')
+      };
+      const summary = [
+        scope,
+        ...(pref.preferredPartsOfSpeech ?? []).map(part => preferred[part]),
+        pref.allowNounSuffixes ? uiText('Nominal-Suffixe', 'noun suffixes') : '',
+        prefixes[pref.verbPrefixes]
+      ].filter(Boolean).join(' · ');
       const abilityLabel = {
         easy: uiText('Anfänger', 'Beginner'),
         medium: uiText('Fortgeschritten', 'Advanced'),
@@ -252,7 +266,7 @@ async function addNpc() {
         + `<div class="npc-picker-info">`
         + `<strong>${escapeHtml(uiText(profile.name, profile.nameEn || profile.name))}</strong>`
         + `<span>${abilityLabel}</span>`
-        + `<small>${summary}${pref.allowNounSuffixes ? uiText(' · Nominal-Suffixe', ' · noun suffixes') : ''}</small></div>`
+        + `<small>${summary}</small></div>`
         + `${button}</article>`;
     }).join('');
     dialog.innerHTML = `<header><h2>${uiText('NPC auswählen', 'Choose an NPC')}</h2>`

@@ -88,11 +88,16 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
 | `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben. |
-| `GET /dictionary/words` | Öffentlich. `{ version, words, nounStems, verbStems }` für die Zugsuche. |
+| `GET /dictionary/words` | Öffentlich. `{ version, words }` für die Zugsuche. |
 | `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…" }`. Jedes Profil geht nur einmal pro Raum. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die Hand des NPCs. |
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer zieht für den NPC. Eingabe und Prüfung wie bei `/actions`. |
+
+`words` ordnet jedem Wort seine Verwendung zu, zum Beispiel
+`{ "legh": "t", "maS": "nt", "wej": "n", "'ej": "" }`: `n` für Nomen, `t` für
+transitive und `i` für intransitive Verben. Bei gleich geschriebenen Wörtern
+stehen mehrere Buchstaben, bei anderen Wortarten keiner.
 
 Katalog und Wortliste liefern einen `ETag`, passendes `If-None-Match` ergibt
 `304`. Hinzufügen und Entfernen geht nur im Warteraum oder nach Spielende. Kann

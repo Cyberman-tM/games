@@ -21,7 +21,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": true
+        "allowNounSuffixes": true,
+        "verbPrefixes": "simple"
       },
       "abilities": {
         "scrabble": "medium",
@@ -60,7 +61,8 @@
         "partsOfSpeech": [
           "noun"
         ],
-        "allowNounSuffixes": true
+        "allowNounSuffixes": true,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "medium",
@@ -88,11 +90,12 @@
         "passChance": 0,
         "thinkSeconds": 2,
         "wordScope": "dictionary",
-        "preferredPartsOfSpeech": [],
+        "preferredPartsOfSpeech": ["transitiveVerb"],
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": true
+        "allowNounSuffixes": true,
+        "verbPrefixes": "all"
       },
       "abilities": {
         "scrabble": "strong",
@@ -127,7 +130,8 @@
           "noun",
           "verb"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
@@ -166,7 +170,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
@@ -198,7 +203,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
@@ -230,7 +236,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
