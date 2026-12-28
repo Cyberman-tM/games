@@ -1,6 +1,10 @@
 // Error codes of the API and their texts.
 
 const errorTexts = {
+  all_dice_required: {
+    de: 'Nach den eingestellten Regeln musst du für das erste Wort alle deine Würfel verwenden oder passen.',
+    en: 'With the current rules, you have to use all your dice for the first word or pass.'
+  },
   comment_invalid: {
     de: 'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',
     en: 'The comment must be between 1 and 500 characters.'
@@ -29,13 +33,17 @@ const errorTexts = {
     de: 'Der Name darf höchstens 20 Zeichen haben.',
     en: 'The name can be up to 20 characters.'
   },
+  event_not_found: {
+    de: 'Dieser Eintrag ist nicht mehr vorhanden.',
+    en: 'This entry no longer exists.'
+  },
   forbidden: {
     de: 'Diese Aktion ist nicht erlaubt.',
     en: 'This action is not allowed.'
   },
   game_limit_required: {
     de: 'Gib im Regelpanel den freien Wert für Gesamtzeit, Runden oder Durchgänge ein und übernimm die Regeln.',
-    en: 'Enter the custom total time, round limit or number of legs in the rules panel and apply the rules.'
+    en: 'Enter the custom total time, round limit or number of sets in the rules panel and apply the rules.'
   },
   game_not_active: {
     de: 'Die Partie ist bereits beendet.',
@@ -111,11 +119,11 @@ const errorTexts = {
   },
   leg_finished: {
     de: 'Der Durchgang ist beendet. Der Spielführer startet den nächsten.',
-    en: 'This leg has ended. The leader starts the next one.'
+    en: 'This set has ended. The leader starts the next one.'
   },
   leg_not_finished: {
     de: 'Der Durchgang läuft noch oder wurde bereits fortgesetzt.',
-    en: 'The leg is still running or the next one has already started.'
+    en: 'The set is still running or the next one has already started.'
   },
   not_your_turn: {
     de: 'Du bist noch nicht an der Reihe.',
@@ -164,6 +172,14 @@ const errorTexts = {
   role_change_locked: {
     de: 'Zuschauer können erst nach Partieende zu Spielern werden.',
     en: 'Spectators can only become players after the game ends.'
+  },
+  room_closed_by_admin: {
+    de: 'Der Raum wurde von einem Administrator geschlossen.',
+    en: 'An administrator closed the room.'
+  },
+  room_closed_inactive: {
+    de: 'Der Raum wurde geschlossen, weil zwei Stunden lang nichts passiert ist.',
+    en: 'The room was closed because nothing happened for two hours.'
   },
   room_expired: {
     de: 'Dieser Raum ist nicht mehr verfügbar.',

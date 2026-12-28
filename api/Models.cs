@@ -110,7 +110,17 @@ public record RoomStateDto(
     int? DiceLeg = null,
     bool DiceLegFinished = false);
 public record CommentRequest(string Text = "");
-public record CommentDto(long Sequence, string DisplayName, string? Color, string Text, DateTimeOffset CreatedAt);
+// Event: set instead of a text if the comment reports something about the game. The client words it in its language.
+// IsAdmin: sent on the admin page. The name alone proves nothing, because players choose theirs freely.
+public record CommentDto(
+    long Sequence,
+    string DisplayName,
+    string? Color,
+    string Text,
+    DateTimeOffset CreatedAt,
+    HistoryEventDto? Event = null,
+    bool IsAdmin = false);
+// Reactions: participant id and the name of the reaction.
 public record HistoryEventDto(
     long Sequence,
     string Type,
@@ -119,7 +129,9 @@ public record HistoryEventDto(
     string? ActorId,
     string? DisplayName,
     DateTimeOffset CreatedAt,
-    JsonElement Data);
+    JsonElement Data,
+    IReadOnlyDictionary<string, string>? Reactions = null);
+public record ReactionRequest(string? GameId = null, string? Reaction = null);
 public record SessionDto(
     string RoomCode,
     string ParticipantId,
@@ -145,6 +157,29 @@ public record RoomListItemDto(
     int Spectators,
     string RoomLifecycle,
     string GameStatus);
+public record AdminRequest(string? Login = null);
+public record AdminDto(string Id, string Login, string? AddedBy = null);
+public record AdminParticipantDto(
+    string DisplayName,
+    string Role,
+    bool IsNpc,
+    bool IsLeader,
+    bool Online,
+    DateTimeOffset? LastSeen);
+public record AdminRoomDto(
+    string RoomCode,
+    string RoomName,
+    string? GameKey,
+    string GameStatus,
+    DateTimeOffset? CreatedAt,
+    DateTimeOffset? LastActivityAt,
+    IReadOnlyList<AdminParticipantDto> Participants);
+public record AdminOverviewDto(
+    AdminDto Me,
+    string MainAdminId,
+    IReadOnlyList<AdminRoomDto> Rooms,
+    IReadOnlyList<AdminDto> Admins,
+    int InactiveRoomMinutes);
 public record StarterRequest(string Word = "");
 public record RulesCodeRequest(string RulesCode = "", int TurnTimeLimitMinutes = 0,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int? ScoreTargetPoints = null,

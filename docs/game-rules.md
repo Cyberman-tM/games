@@ -22,14 +22,17 @@ Standardregeln und leert das Brett. Teilnehmer und Chat bleiben.
 Die Werkzeuge des Spielführers sind für alle Spiele dieselben. Was ein Spiel
 nicht kennt, ist ausgeblendet. Was gerade nicht möglich ist, ist ausgegraut.
 
+Oben stehen die Werkzeuge, die es in allen Spielen gibt. Darunter folgen nach einem
+Trennstrich die Werkzeuge, die zu einem einzelnen Spiel gehören.
+
 | Werkzeug | Scrabble | Dice | Möglich |
 | --- | --- | --- | --- |
 | Partie starten | ja | ja | vor dem Start und nach Partieende |
 | Partie beenden | ja | ja | während der Partie |
-| Nächster Durchgang | nein | ja | wenn ein Durchgang beendet ist |
 | Spieler-Reihenfolge | ja | ja | vor dem Start und nach Partieende |
 | NPC hinzufügen | ja | ja | vor dem Start und nach Partieende |
 | Starterstein setzen | ja | nein | vor dem Start und nach Partieende |
+| Nächster Durchgang | nein | ja | wenn ein Durchgang beendet ist |
 
 ### Mitspieler verwalten
 
@@ -46,7 +49,8 @@ In den Details einer Person in der Spielerliste kann der Spielführer:
   kann wieder beitreten.
 
 Für sich selbst kann der Spielführer das nicht, er überträgt vorher die
-Spielführung. NPCs lassen sich nur vor dem Start und nach Partieende entfernen.
+Spielführung. NPCs lassen sich nur vor dem Start und nach Partieende entfernen, in den
+Details oder unter **NPC hinzufügen**.
 
 ## Spieler-Reihenfolge
 
@@ -57,6 +61,24 @@ kommen ans Ende. Eine Revanche und ein Spieltypwechsel behalten die Reihenfolge.
 Vor dem Start und nach Partieende kann der Spielführer sie unter
 **Spieler-Reihenfolge** per Ziehen oder Pfeil ändern, mischen oder nach Name
 sortieren. Die Übersicht links zeigt dieselbe Reihenfolge.
+
+## Zug beenden und passen
+
+**Zug beenden** geht nur mit gelegten Steinen oder Würfeln. **Passen** geht im
+eigenen Zug immer, nach einer Rückfrage. Was schon auf dem Brett liegt, kommt dabei
+zurück auf die Hand. **Zurückholen** nimmt alles Unbestätigte vom Brett, ohne den Zug
+zu beenden. **Zug prüfen** zeigt auch die Übersetzung der gebildeten Wörter.
+
+## Chat und Reaktionen
+
+Im Chat meldet beq den Start einer Partie, das Ende jedes Durchgangs und das Ende der
+Partie mit dem Ergebnis. Auf jeden Eintrag der Historie können Spieler und Zuschauer
+mit einem von acht Emojis reagieren. Jeder hat eine Reaktion pro Eintrag. Dieselbe
+noch einmal nimmt sie zurück.
+
+Bei Scrabble zeigt das Brett den Zug zu einem Eintrag der Historie, wenn man mit der
+Maus darüberfährt, ihn antippt oder mit der Tastatur ansteuert. Die gelegten Steine
+sind kräftig umrandet, die übrigen Steine der gebildeten Wörter dünner.
 
 ## Ergebnis und neue Partie
 
@@ -119,5 +141,6 @@ laufenden Partie wird man dabei Zuschauer.
 
 Ist kein Mensch mehr online, verschwindet der Raum aus der Raumliste. NPCs
 halten ihn nicht offen. Nach einer Minute wird er aufgelöst, beim Austritt des
-letzten Menschen sofort. Verlauf und Chat werden dann gelöscht. Wer den Verlauf
+letzten Menschen sofort. Auch ein Raum, in dem zwei Stunden lang niemand etwas
+getan hat, wird geschlossen, selbst wenn noch ein Tab offen ist. Verlauf und Chat werden dann gelöscht. Wer den Verlauf
 behalten will, lädt ihn vorher im Raum herunter.

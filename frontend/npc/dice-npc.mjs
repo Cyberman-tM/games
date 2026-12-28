@@ -1,4 +1,4 @@
-import {VOWELS, nounSuffixes, uniqueWords} from './word-npc.mjs';
+import {VOWELS, hasKind, nounSuffixes, readWords, verbKinds, verbPrefixes} from './word-npc.mjs';
 
 const ROWS = 7;
 const COLUMNS = 13;
@@ -7,25 +7,30 @@ const DIRECTIONS = [[0, 1], [1, 0]];
 const OPENING_CELL = {row: 3, column: 6};
 
 // A hand has at most three dice, so every arrangement of them can be tried.
-export function createDiceNpc({words, nounStems = [], verbStems = []}) {
-  const lexicon = uniqueWords(words);
-  const nouns = uniqueWords(nounStems);
-  const verbs = uniqueWords(verbStems);
-  const stems = new Set([...nouns, ...verbs]);
-  const partOfSpeech = word => nouns.has(word) ? 'noun' : verbs.has(word) ? 'verb' : null;
+export function createDiceNpc({words}) {
+  const {lexicon, nouns, stems} = readWords(words);
 
   // boardTiles[].points and hand[].points are the points a die adds to a word.
   // enclosedVowelPenalty: points lost for enclosing a vowel, null if that is forbidden.
   function findMoves({boardTiles = [], hand = [], difficulty = 'easy', preferences = {}, rules = {}} = {}) {
-    const {minimumTwoDice = false, enclosedVowelPenalty = 0} = rules;
+    const {minimumTwoDice = false, firstWordAllDice = false, enclosedVowelPenalty = 0} = rules;
     const board = new Map(boardTiles.map(tile => [key(tile.row, tile.column), tile]));
     const ownWords = preferences.wordScope === 'stems'
       ? stems
       : preferences.partsOfSpeech?.includes('noun') ? nouns : lexicon;
     const suffixes = preferences.allowNounSuffixes ? nounSuffixes(difficulty) : [];
-    const isDerived = word => suffixes.some(suffix =>
-      word.endsWith(suffix) && nouns.has(word.slice(0, -suffix.length)));
-    const fewestDice = minimumTwoDice && hand.length >= 2 ? 2 : 1;
+    const prefixes = verbPrefixes(preferences);
+    // The kinds of a word with a prefix or suffixes, null if the NPC does not know it.
+    const derivedKinds = word => {
+      if (suffixes.some(suffix => word.endsWith(suffix) && nouns.has(word.slice(0, -suffix.length)))) return 'n';
+      for (const prefix of prefixes) {
+        const kinds = word.startsWith(prefix.text) ? lexicon.get(word.slice(prefix.text.length)) : null;
+        if (hasKind(kinds, prefix.stemKinds)) return verbKinds(kinds, prefix);
+      }
+      return null;
+    };
+    const allDice = firstWordAllDice && !board.size;
+    const fewestDice = allDice ? hand.length : minimumTwoDice && hand.length >= 2 ? 2 : 1;
     const sequences = diceSequences(hand).filter(dice => dice.length >= fewestDice);
     const moves = new Map();
 
@@ -40,7 +45,8 @@ export function createDiceNpc({words, nounStems = [], verbStems = []}) {
           if (!formed) continue;
           // The NPC chooses the main word itself. Words it forms on the side only have to exist.
           const [main, ...crossings] = formed;
-          const derived = !lexicon.has(main.word) && isDerived(main.word);
+          const kinds = lexicon.get(main.word) ?? derivedKinds(main.word);
+          const derived = !lexicon.has(main.word) && kinds !== null;
           if (!ownWords.has(main.word) && !derived) continue;
           if (!crossings.every(({word}) => lexicon.has(word))) continue;
           const enclosing = enclosesVowel(placed, boardTiles);
@@ -53,7 +59,7 @@ export function createDiceNpc({words, nounStems = [], verbStems = []}) {
           moves.set(moveKey, {
             word: main.word,
             derived,
-            partOfSpeech: derived ? 'noun' : partOfSpeech(main.word),
+            kinds,
             tiles,
             points: Math.max(0, wordPoints - (enclosing ? enclosedVowelPenalty : 0))
           });

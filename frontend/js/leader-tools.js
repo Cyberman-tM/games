@@ -1,5 +1,6 @@
 // Tools of the game leader.
 // A tool the game does not have is hidden. A tool that cannot be used right now stays visible and is disabled.
+// Tools for all games come first. Tools of a single game follow below the line, in the last group.
 
 const maxPlayers = 6;
 
@@ -22,18 +23,6 @@ const leaderToolGroups = [
     ]
   },
   {
-    className: 'leader-tools-leg',
-    tools: [
-      {
-        id: 'nextLeg',
-        label: () => uiText('Nächster Durchgang', 'Next leg'),
-        offered: game => game.hasLegs,
-        enabled: state => state.diceLegFinished && nextLegRun !== sessionRun,
-        run: () => startNextLeg()
-      }
-    ]
-  },
-  {
     className: 'leader-tools-players',
     tools: [
       {
@@ -46,8 +35,10 @@ const leaderToolGroups = [
         id: 'addNpc',
         label: () => uiText('NPC hinzufügen', 'Add NPC'),
         offered: game => game.supportsNpcs,
+        // NPCs are also removed there, so a full room does not matter if it has one.
         enabled: state => canConfigureGame(state)
-          && state.participants.filter(item => item.role === 'player').length < maxPlayers,
+          && (state.participants.some(item => item.isNpc)
+            || state.participants.filter(item => item.role === 'player').length < maxPlayers),
         run: () => addNpc()
       }
     ]
@@ -63,6 +54,13 @@ const leaderToolGroups = [
         offered: game => game.hasStarterTile,
         enabled: state => canConfigureGame(state),
         run: () => setStarter()
+      },
+      {
+        id: 'nextLeg',
+        label: () => uiText('Nächster Durchgang', 'Next set'),
+        offered: game => game.hasLegs,
+        enabled: state => state.diceLegFinished && nextLegRun !== sessionRun,
+        run: () => startNextLeg()
       }
     ]
   }

@@ -5,11 +5,16 @@ using System.Text.RegularExpressions;
 
 namespace KlingonGames.Api;
 
+public sealed record KlingonMeaning(string? PartOfSpeech, string? English, string? German);
+
+// A stem or an affix. Affixes are written with a hyphen, for example "qa-" or "-pu'".
+public sealed record KlingonWordPart(string Text, IReadOnlyList<KlingonMeaning> Meanings);
+
+// Analyses: the ways to read the word, each as its parts in order. A dictionary entry has one part.
+// The wiki pages belong to the word or, for derived words, to the stem of the first analysis.
 public sealed record KlingonWordMatch(
     bool Known,
-    string? PartOfSpeech,
-    string? English,
-    string? German,
+    IReadOnlyList<IReadOnlyList<KlingonWordPart>> Analyses,
     string? WikiUrlEn,
     string? WikiUrlDe);
 
@@ -20,6 +25,13 @@ internal static class KlingonDictionary
     private const string VerbCondition = "entry_name <> '' AND (part_of_speech = 'v' OR part_of_speech LIKE 'v:%' OR part_of_speech LIKE 'v,%')";
     private const string PronounCondition = "part_of_speech LIKE 'n:%pro%'";
     private const string NumberCondition = "part_of_speech LIKE 'n:%num%'";
+    private const string NounSuffixCondition = "part_of_speech LIKE 'n:%suff%'";
+    private const string VerbPrefixCondition = "part_of_speech LIKE 'v:pref%'";
+    private const string VerbSuffixCondition = "part_of_speech LIKE 'v:suff%'";
+    private const int MaxAnalyses = 3;
+    private const int MaxMeanings = 3;
+    // Example: "their (noun type 4)". The suffix type is of no use to players.
+    private static readonly Regex SuffixType = new(@" \((?:noun|verb|Nomen|Verb) (?:type|Typ) [^)]*\)\z");
     private static readonly string DatabasePath = Path.Combine(AppContext.BaseDirectory, "data", "qawHaq.db");
     private static readonly Lazy<HashSet<string>> WordExceptions = new(() =>
         JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(Path.Combine(
@@ -36,12 +48,57 @@ internal static class KlingonDictionary
         string[] Nominalizers,
         string[] NumberSuffixes);
     private sealed record WordEndings(string[] VerbPrefixes, Regex Noun, Regex Verb, Regex Number);
+    // A stem with an optional prefix and the match of everything after it.
+    private sealed record Derivation(string? Prefix, string Stem, string StemCondition, Match Ending)
+    {
+        // Every suffix is captured as "noun" or "verb". Their order in the word is the order of the parts.
+        public IEnumerable<(string Text, string Condition)> Suffixes =>
+            Ending.Groups["noun"].Captures.Select(suffix => (Suffix: suffix, Condition: NounSuffixCondition))
+                .Concat(Ending.Groups["verb"].Captures.Select(suffix => (Suffix: suffix, Condition: VerbSuffixCondition)))
+                .OrderBy(item => item.Suffix.Index)
+                .Select(item => (item.Suffix.Value, item.Condition));
+    }
     private static readonly Lazy<WordEndings> Endings = new(LoadEndings);
     private static readonly ConcurrentDictionary<string, HashSet<string>> StemCache = new();
 
-    public static IReadOnlyList<string> WordForms() => Entries(EntryCondition);
-    public static IReadOnlyList<string> NounForms() => Entries(NounCondition);
-    public static IReadOnlyList<string> VerbForms() => Entries(VerbCondition);
+    // Every entry with the ways it can be used: n = noun, t = transitive verb, i = intransitive verb.
+    // Homographs combine their letters, other parts of speech have none.
+    public static IReadOnlyDictionary<string, string> WordKinds()
+    {
+        var kinds = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (!File.Exists(DatabasePath)) return kinds;
+        try
+        {
+            using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT entry_name, part_of_speech FROM mem WHERE {EntryCondition}";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var word = reader.GetString(0);
+                var added = reader.IsDBNull(1) ? "" : Kinds(reader.GetString(1));
+                var letters = kinds.GetValueOrDefault(word, "") + added;
+                kinds[word] = string.Concat("nti".Where(letter => letters.Contains(letter)));
+            }
+            return kinds;
+        }
+        catch (Exception)
+        {
+            return new Dictionary<string, string>();
+        }
+    }
+
+    // Examples: "n:klcp1", "v:2,t_c,slang", "v:is". The suffix _c marks confirmed transitivity.
+    private static string Kinds(string partOfSpeech)
+    {
+        var flags = partOfSpeech.Split(':', ',');
+        if (flags.Contains("pref") || flags.Contains("suff")) return "";
+        if (flags[0] == "n") return "n";
+        if (flags[0] != "v") return "";
+        if (flags.Contains("ambi")) return "ti";
+        return flags.Contains("t") || flags.Contains("t_c") ? "t" : "i";
+    }
 
     private static List<string> Entries(string condition)
     {
@@ -78,37 +135,46 @@ internal static class KlingonDictionary
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "word-affixes.json")),
             new JsonSerializerOptions(JsonSerializerDefaults.Web))
             ?? throw new InvalidDataException("Klingon word affixes are missing.");
-        static string Any(string[] values) => $"(?:{string.Join('|', values)})";
+        static string Noun(string[] suffixes) => $"(?<noun>{string.Join('|', suffixes)})";
+        static string Verb(params string[] suffixes) => $"(?<verb>{string.Join('|', suffixes)})";
         static Regex Ending(string pattern) => new($@"\A(?:{pattern})\z", RegexOptions.CultureInvariant);
-        const string rover = "(?:be'(?:qu')?|qu'(?:be')?)?";
-        var noun = string.Concat(affixes.NounSuffixes.Select(group => Any(group) + "?"));
-        var verb = $"(?:Ha')?{rover}{string.Concat(affixes.VerbSuffixes.Select(group => $"(?:{Any(group)}{rover})?"))}(?:Qo')?" +
-            $"(?:{Any(affixes.VerbFinalSuffixes)}|{Any(affixes.Nominalizers)}{noun})?";
+        var rover = $"(?:{Verb("be'")}{Verb("qu'")}?|{Verb("qu'")}{Verb("be'")}?)?";
+        var noun = string.Concat(affixes.NounSuffixes.Select(group => Noun(group) + "?"));
+        var verbClasses = string.Concat(affixes.VerbSuffixes.Select(group => $"(?:{Verb(group)}{rover})?"));
+        var verb = $"{Verb("Ha'")}?{rover}{verbClasses}{Verb("Qo'")}?" +
+            $"(?:{Verb(affixes.VerbFinalSuffixes)}|{Verb(affixes.Nominalizers)}{noun})?";
         // A verb used as an adjective can carry the last noun suffix.
-        var adjective = $"(?:Ha')?{rover}{Any(affixes.NounSuffixes[^1])}";
+        var adjective = $"{Verb("Ha'")}?{rover}{Noun(affixes.NounSuffixes[^1])}";
         return new(
             affixes.VerbPrefixes,
             Ending(noun),
             Ending($"{verb}|{adjective}"),
-            Ending(Any(affixes.NumberSuffixes)));
+            Ending(Noun(affixes.NumberSuffixes)));
     }
 
-    private static bool HasStemWithEnding(string word, string stemCondition, Regex ending)
+    // Longer stems come first.
+    private static IEnumerable<Derivation> StemsWithEnding(
+        string word, string stemCondition, Regex ending, string? prefix = null)
     {
         var stems = Stems(stemCondition);
-        for (var length = 2; length <= word.Length; length++)
-            if (stems.Contains(word[..length]) && ending.IsMatch(word[length..])) return true;
-        return false;
+        for (var length = word.Length; length >= 2; length--)
+        {
+            if (!stems.Contains(word[..length])) continue;
+            var match = ending.Match(word[length..]);
+            if (match.Success) yield return new(prefix, word[..length], stemCondition, match);
+        }
     }
 
-    private static bool IsDerivedWord(string word)
+    private static IEnumerable<Derivation> Derivations(string word)
     {
         var endings = Endings.Value;
-        return HasStemWithEnding(word, NounCondition, endings.Noun)
-            || HasStemWithEnding(word, NumberCondition, endings.Number) ||
-            HasStemWithEnding(word, VerbCondition, endings.Verb) || HasStemWithEnding(word, PronounCondition, endings.Verb) ||
-            endings.VerbPrefixes.Any(prefix => word.StartsWith(prefix, StringComparison.Ordinal) &&
-                HasStemWithEnding(word[prefix.Length..], VerbCondition, endings.Verb));
+        return StemsWithEnding(word, NounCondition, endings.Noun)
+            .Concat(StemsWithEnding(word, NumberCondition, endings.Number))
+            .Concat(StemsWithEnding(word, VerbCondition, endings.Verb))
+            .Concat(StemsWithEnding(word, PronounCondition, endings.Verb))
+            .Concat(endings.VerbPrefixes
+                .Where(prefix => word.StartsWith(prefix, StringComparison.Ordinal))
+                .SelectMany(prefix => StemsWithEnding(word[prefix.Length..], VerbCondition, endings.Verb, prefix)));
     }
 
     public static string? WordError(string word)
@@ -117,8 +183,9 @@ internal static class KlingonDictionary
         var xifanHol = ToXifanHol(word);
         if (xifanHol.Length < 2) return "invalid_word_form";
         if (WordExceptions.Value.Contains(word)) return null;
-        if (Stems(EntryCondition).Count == 0) return "dictionary_unavailable";
-        if (Lookup(word).Known || IsDerivedWord(word)) return null;
+        var entries = Stems(EntryCondition);
+        if (entries.Count == 0) return "dictionary_unavailable";
+        if (entries.Contains(word) || Derivations(word).Any()) return null;
         // The syllable check only selects the error message.
 
         const string consonant = "(?:b|c|d|f|g|h|j|k|l|m|n|p|q|r|s|t|v|w|x|y|z)";
@@ -151,30 +218,57 @@ internal static class KlingonDictionary
 
     public static KlingonWordMatch Lookup(string word)
     {
-        if (!File.Exists(DatabasePath)) return new(false, null, null, null, null, null);
+        var unknown = new KlingonWordMatch(false, [], null, null);
+        if (!File.Exists(DatabasePath)) return unknown;
 
         try
         {
             using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
             connection.Open();
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT part_of_speech, definition, definition_de FROM mem WHERE entry_name = $word LIMIT 1";
-            command.Parameters.AddWithValue("$word", word);
-            using var reader = command.ExecuteReader();
-            if (!reader.Read()) return new(false, null, null, null, null, null);
-            var pageName = WikiPageName(word);
-            return new(
-                true,
-                reader.IsDBNull(0) ? null : reader.GetString(0),
-                reader.IsDBNull(1) ? null : reader.GetString(1),
-                reader.IsDBNull(2) ? null : reader.GetString(2),
-                WikiUrl("Word", pageName),
-                WikiUrl("Wort", pageName));
+            var entry = WordPart(connection, word, EntryCondition);
+            var known = entry.Meanings.Count > 0;
+            // The simplest readings come first.
+            var derivations = known
+                ? []
+                : Derivations(word)
+                    .OrderBy(item => (item.Prefix is null ? 0 : 1) + item.Suffixes.Count())
+                    .Take(MaxAnalyses)
+                    .ToArray();
+            if (!known && derivations.Length == 0) return unknown;
+            IReadOnlyList<KlingonWordPart>[] analyses = known
+                ? [[entry]]
+                : derivations.Select(item => WordParts(connection, item)).ToArray();
+            var pageName = WikiPageName(known ? word : derivations[0].Stem);
+            return new(known, analyses, WikiUrl("Word", pageName), WikiUrl("Wort", pageName));
         }
         catch (Exception)
         {
-            return new(false, null, null, null, null, null);
+            return unknown;
         }
+    }
+
+    private static IReadOnlyList<KlingonWordPart> WordParts(SqliteConnection connection, Derivation derivation)
+    {
+        var parts = new List<KlingonWordPart>();
+        if (derivation.Prefix is { } prefix) parts.Add(WordPart(connection, $"{prefix}-", VerbPrefixCondition));
+        parts.Add(WordPart(connection, derivation.Stem, derivation.StemCondition));
+        foreach (var (text, condition) in derivation.Suffixes)
+            parts.Add(WordPart(connection, $"-{text}", condition));
+        return parts;
+    }
+
+    // Homographs are separate entries, so a part can have several meanings.
+    private static KlingonWordPart WordPart(SqliteConnection connection, string entryName, string condition)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT part_of_speech, definition, definition_de FROM mem "
+            + $"WHERE entry_name = $name AND {condition} ORDER BY _id LIMIT {MaxMeanings}";
+        command.Parameters.AddWithValue("$name", entryName);
+        using var reader = command.ExecuteReader();
+        var meanings = new List<KlingonMeaning>();
+        string? Column(int index) => reader.IsDBNull(index) ? null : SuffixType.Replace(reader.GetString(index), "");
+        while (reader.Read()) meanings.Add(new(Column(0), Column(1), Column(2)));
+        return new(entryName, meanings);
     }
 
     private static string WikiPageName(string word)

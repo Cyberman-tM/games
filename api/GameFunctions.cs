@@ -38,6 +38,7 @@ public sealed partial class GameFunctions
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan OfflinePlayerTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan InactiveRoomTimeout = TimeSpan.FromHours(2);
     private const int MaxOpenRooms = 50;
     private const int MaxRoomsClosedPerRequest = 5;
     private const int MaxRoomsCleanedPerRequest = 1;

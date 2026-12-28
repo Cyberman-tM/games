@@ -199,12 +199,12 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     if (state.gameStatus === 'active') gameLabel = currentPlayer
       ? (en ? `Current turn: ${currentPlayer.displayName}` : `Am Zug: ${currentPlayer.displayName}`)
       : (en ? 'Game started' : 'Partie gestartet');
-    if (state.diceLegFinished) gameLabel = en ? 'Leg ended' : 'Durchgang beendet';
+    if (state.diceLegFinished) gameLabel = en ? 'Set ended' : 'Durchgang beendet';
     const labels = [gameLabel];
     if (state.diceLeg != null) {
       const players = state.participants.filter(player => player.role === 'player' && player.online).length;
       const total = state.roundLimit ? ` / ${state.roundLimit * players}` : '';
-      labels.push(`${en ? 'Leg' : 'Durchgang'} ${state.diceLeg}${total}`);
+      labels.push(`${en ? 'Set' : 'Durchgang'} ${state.diceLeg}${total}`);
       if (state.diceRound > 1) labels.push(en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`);
     }
     if (state.remainingTiles != null)
@@ -269,6 +269,14 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     select(null);
     onChange();
     if (focus) die.focus();
+  }
+
+  // Returns all dice of the current move to the rack.
+  function recall() {
+    for (const die of element.querySelectorAll('.dice-die:not(.dice-committed)')) {
+      select(die);
+      place(rackTargets.find(target => !target.hidden), false);
+    }
   }
 
   function onInteraction(type, handler, options) {
@@ -444,5 +452,5 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     });
   }
 
-  return {element, rack, rotate, reroll, setLanguage, setStatus, setBusy, syncFaces, placements, cancelPress};
+  return {element, rack, rotate, reroll, setLanguage, setStatus, setBusy, syncFaces, placements, recall, cancelPress};
 }

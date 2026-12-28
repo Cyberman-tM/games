@@ -37,21 +37,19 @@ public sealed class DictionaryFunctions
         return response;
     }
 
-    private static readonly Lazy<(IReadOnlyList<string> Words, IReadOnlyList<string> NounStems, IReadOnlyList<string> VerbStems, string Version)> WordList = new(() =>
+    private static readonly Lazy<(IReadOnlyDictionary<string, string> Words, string Version)> WordList = new(() =>
     {
-        var words = KlingonDictionary.WordForms();
-        var nounStems = KlingonDictionary.NounForms();
-        var verbStems = KlingonDictionary.VerbForms();
-        var material = string.Join("\n", words) + "\n--NOUN-STEMS--\n" + string.Join("\n", nounStems) + "\n--VERB-STEMS--\n" + string.Join("\n", verbStems);
+        var words = KlingonDictionary.WordKinds();
+        var material = string.Join("\n", words.Select(entry => $"{entry.Key}\t{entry.Value}"));
         var version = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material))).ToLowerInvariant();
-        return (words, nounStems, verbStems, version);
+        return (words, version);
     });
 
     [Function("GetWordList")]
     public async Task<HttpResponseData> GetWordList(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "dictionary/words")] HttpRequestData req)
     {
-        var (words, nounStems, verbStems, version) = WordList.Value;
+        var (words, version) = WordList.Value;
         if (words.Count == 0)
         {
             var unavailable = req.CreateResponse(System.Net.HttpStatusCode.ServiceUnavailable);
@@ -70,7 +68,7 @@ public sealed class DictionaryFunctions
             return response;
         }
         response.Headers.Add("Content-Type", "application/json; charset=utf-8");
-        await response.WriteStringAsync(JsonSerializer.Serialize(new { version, words, nounStems, verbStems }));
+        await response.WriteStringAsync(JsonSerializer.Serialize(new { version, words }));
         return response;
     }
 }

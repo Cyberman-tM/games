@@ -21,7 +21,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": true
+        "allowNounSuffixes": true,
+        "verbPrefixes": "simple"
       },
       "abilities": {
         "scrabble": "medium",
@@ -29,6 +30,7 @@
       },
       "messages": {
           "gameWon": ["pItlh.", "Victory" ],
+          "gameTied": ["A draw. Acceptable.", "Next time, I win."],
           "pass": [
               "I pass.",
               "These tiles are of no use to me.",
@@ -60,7 +62,8 @@
         "partsOfSpeech": [
           "noun"
         ],
-        "allowNounSuffixes": true
+        "allowNounSuffixes": true,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "medium",
@@ -68,6 +71,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -88,11 +92,12 @@
         "passChance": 0,
         "thinkSeconds": 2,
         "wordScope": "dictionary",
-        "preferredPartsOfSpeech": [],
+        "preferredPartsOfSpeech": ["transitiveVerb"],
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": true
+        "allowNounSuffixes": true,
+        "verbPrefixes": "all"
       },
       "abilities": {
         "scrabble": "strong",
@@ -100,6 +105,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -127,7 +133,8 @@
           "noun",
           "verb"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
@@ -135,6 +142,7 @@
       },
       "messages": {
           "gameWon": ["I won? Heh, I won!", "I am smart."],
+          "gameTied": ["We both won? Good.", "You are smart too."],
           "pass": [
               "No words. I pass.",
               "You play now.",
@@ -166,7 +174,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
@@ -174,6 +183,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -198,7 +208,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
@@ -206,6 +217,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -230,7 +242,8 @@
         "partsOfSpeech": [
           "any"
         ],
-        "allowNounSuffixes": false
+        "allowNounSuffixes": false,
+        "verbPrefixes": "none"
       },
       "abilities": {
         "scrabble": "easy",
@@ -238,6 +251,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     }

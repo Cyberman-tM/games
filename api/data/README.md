@@ -16,9 +16,10 @@ exception, or a known stem combined with affixes from
 [word validation rules](../../docs/word-validation.md).
 
 `GET /api/dictionary/words` serves the distinct, binary-sorted `entry_name`
-values and noun and verb stems for the client NPC search. Its `version` is a SHA-256
-hash of all three lists, so the browser cache changes only when the served data
-changes. The upstream database snapshot does not expose a standalone release
+values for the client NPC search, each marked as noun, transitive or intransitive
+verb. The marks come from `part_of_speech`: `t` and `t_c` are transitive, `i`, `i_c`
+and `is` intransitive, `ambi` is both. The `version` is a SHA-256 hash of the words
+and marks, so the browser cache changes only when the served data changes. The upstream database snapshot does not expose a standalone release
 field in its SQLite schema; this content hash versions the exact data used by
 the NPC.
 

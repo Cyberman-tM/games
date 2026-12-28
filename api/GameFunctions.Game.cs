@@ -91,6 +91,15 @@ public sealed partial class GameFunctions
         room["StartedAt"] = startedAt;
         room["LastActivityAt"] = startedAt;
         SetTurnDeadline(room, startedAt);
+        var startComment = GameEventComment(room, new HistoryEventDto(
+            0,
+            "game_start",
+            RoomGameKey(room),
+            Text(room, "GameId"),
+            SystemParticipant.Id,
+            SystemParticipant.DisplayName,
+            startedAt,
+            JsonSerializer.SerializeToElement(new { }, JsonOptions)));
         var starterJson = Text(room, "StarterJson");
         if (RoomGame(room).HasStarterTile && !string.IsNullOrWhiteSpace(starterJson))
         {
@@ -112,7 +121,8 @@ public sealed partial class GameFunctions
                 Text(room, "GameId") ?? "temporary",
                 current.RowKey,
                 Text(current, "DisplayName"),
-                starterData) is null)
+                starterData,
+                comment: startComment) is null)
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
         }
         else
@@ -123,6 +133,7 @@ public sealed partial class GameFunctions
             {
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
             }
+            await SaveComment(code, startComment);
             await PublishSignal(code, Version(room));
         }
         return await Json(req, HttpStatusCode.OK, await State(code, room));
@@ -297,8 +308,8 @@ public sealed partial class GameFunctions
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "StarterDieParticipantId",
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
-                     "DiceLeg", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount", "RedealSequence",
-                     "ScrabbleRound", "NextRulesJson" })
+                     "DiceLeg", "DiceLegOpenerId", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount",
+                     "RedealSequence", "ScrabbleRound", "NextRulesJson" })
             room.Remove(field);
     }
 

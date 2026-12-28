@@ -30,6 +30,7 @@ function renderFeed(state) {
     feedRoomCode = state.roomCode;
     feedUnread = {chat: 0, history: 0};
     feedSequences = {chat: 0, history: 0};
+    openReactionPicker = null;
     feedTab = 'chat';
   }
   const comments = state.comments ?? [];
@@ -42,6 +43,14 @@ function renderFeed(state) {
   const chatBox = $('chatMessages');
   const historyBox = $('historyEntries');
   chatBox.innerHTML = comments.length ? comments.slice().reverse().map(item => {
+    if (item.event) {
+      return `<p class="chat-event"><strong>${escapeHtml(item.displayName || '')}</strong>: `
+        + `${escapeHtml(chatEventText(item.event))}</p>`;
+    }
+    if (item.isAdmin) {
+      return `<p class="chat-admin"><strong>${escapeHtml(item.displayName)}</strong>: `
+        + `${escapeHtml(item.text)}</p>`;
+    }
     const color = /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : '';
     return `<p${color ? ` style="color:${color}"` : ''}>`
       + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${escapeHtml(item.text || '')}</p>`;
@@ -52,16 +61,126 @@ function renderFeed(state) {
     const parts = [historyHeading(item), name].filter(Boolean);
     const label = historyLabelMarkup(item);
     const points = historyPointsMarkup(item);
+    const reasons = pointReasons(item.data ?? {}).join(', ');
     // The newest entry is shown first, so the heading goes above the last entry of a round.
     const startsRound = rounds[index] !== '' && rounds[index] !== rounds[index + 1];
     const heading = startsRound ? `<p class="history-round">${escapeHtml(rounds[index])}</p>` : '';
-    return `${heading}<p class="history-entry">`
+    return `${heading}<p class="history-entry" data-sequence="${item.sequence}">`
       + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
-      + `${points ? `<span class="history-entry-points">${points}</span>` : ''}</p>`;
+      + `<span class="history-entry-points">${points}</span>`
+      + `${reasons ? `<span class="history-entry-reasons">${escapeHtml(reasons)}</span>` : ''}`
+      + `${reactionsMarkup(item)}</p>`;
   }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
   $('downloadHistory').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
+  highlightHistoryMove();
+}
+
+let highlightedSequence = null; // The history entry whose move is marked on the Scrabble board.
+
+function highlightHistoryMove(sequence = highlightedSequence) {
+  highlightedSequence = sequence;
+  const move = session?.state?.history?.find(item => item.sequence === sequence);
+  const placed = new Set((move?.data?.tiles ?? []).map(boardPosition));
+  const inWord = new Set((move?.data?.words ?? []).flatMap(word => word.tiles ?? []).map(boardPosition));
+  for (const cell of document.querySelectorAll('.board-cell')) {
+    const position = `${cell.dataset.boardRow}:${cell.dataset.boardColumn}`;
+    cell.classList.toggle('history-placed', placed.has(position));
+    cell.classList.toggle('history-in-word', inWord.has(position) && !placed.has(position));
+  }
+}
+
+function highlightEntryOf(element) {
+  const entry = element.closest('.history-entry');
+  highlightHistoryMove(entry ? Number(entry.dataset.sequence) : null);
+}
+
+const reactionImage = file => `<img class="reaction-image" src="assets/${file}" alt="">`;
+
+// The names are the same as in ReactionNames in the API.
+const reactionEmojis = {
+  like: ['👍', 'Gefällt mir', 'Like'],
+  clap: ['👏', 'Applaus', 'Applause'],
+  laugh: ['😂', 'Lustig', 'Funny'],
+  wow: ['😮', 'Erstaunlich', 'Wow'],
+  think: ['🤔', 'Fragwürdig', 'Questionable'],
+  klingon: [reactionImage('reaction-klingon.webp'), 'Klingonisch', 'Klingon'],
+  qapla: [reactionImage('language-tlh.svg'), "Qapla'!", "Qapla'!"],
+  batleth: [reactionImage('avatar-batleth.svg'), 'Kämpferisch', 'Fighting spirit']
+};
+let openReactionPicker = null; // The sequence of the entry whose choices are shown.
+
+// Existing reactions with their number, the button to react and, when opened, the choices.
+function reactionsMarkup({sequence, reactions}) {
+  const names = new Map([...session.state.participants, ...(session.state.departedPlayers ?? [])]
+    .map(person => [person.id, person.displayName]));
+  const own = reactions?.[session.participantId];
+  const button = (reaction, text, label, pressed) =>
+    `<button type="button" class="reaction" data-reaction="${reaction}" data-sequence="${sequence}"`
+      + ` aria-pressed="${pressed}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${text}</button>`;
+  const given = Object.entries(reactionEmojis).flatMap(([reaction, [emoji, german, english]]) => {
+    const people = Object.keys(reactions ?? {}).filter(id => reactions[id] === reaction);
+    if (!people.length) return [];
+    const who = people.map(id => names.get(id)).filter(Boolean).join(', ');
+    const label = `${uiText(german, english)}${who ? `: ${who}` : ''}`;
+    return button(reaction, `${emoji} ${people.length}`, label, own === reaction);
+  }).join('');
+  const open = openReactionPicker === sequence;
+  const choices = open
+    ? Object.entries(reactionEmojis).map(([reaction, [emoji, german, english]]) =>
+      button(reaction, emoji, uiText(german, english), own === reaction)).join('')
+    : '';
+  const label = uiText('Reagieren', 'React');
+  return `<button type="button" class="reaction-add" data-reaction-picker="${sequence}" aria-expanded="${open}"`
+    + ` aria-label="${label}" title="${label}">☺</button>`
+    + `${given ? `<span class="reactions">${given}</span>` : ''}`
+    + `${choices ? `<span class="reactions reaction-choices">${choices}</span>` : ''}`;
+}
+
+async function handleReactionClick(event) {
+  const add = event.target.closest('[data-reaction-picker]');
+  const chosen = event.target.closest('[data-reaction]');
+  if (!session || (!add && !chosen)) return;
+  const sequence = Number(add ? add.dataset.reactionPicker : chosen.dataset.sequence);
+  // Drawing the history again replaces the buttons, so the focus goes back to the one of this entry.
+  const redraw = () => {
+    renderFeed(session.state);
+    $('historyEntries').querySelector(`[data-reaction-picker="${sequence}"]`)?.focus({preventScroll: true});
+  };
+  if (add) {
+    openReactionPicker = openReactionPicker === sequence ? null : sequence;
+    redraw();
+    return;
+  }
+  openReactionPicker = null;
+  redraw();
+  const current = session;
+  const run = sessionRun;
+  const {reaction} = chosen.dataset;
+  const own = current.state.history.find(item => item.sequence === sequence)?.reactions?.[current.participantId];
+  try {
+    const state = await call(`/api/rooms/${current.roomCode}/history/${sequence}/reaction`, {
+      method: 'POST',
+      // The same reaction again takes it back.
+      body: JSON.stringify({gameId: current.state.gameId, reaction: own === reaction ? null : reaction})
+    }, current);
+    await applyRoomState(state, run);
+  } catch (error) {
+    fail(error, run);
+  }
+}
+
+// What the system reports in the chat about the course of the games.
+function chatEventText(event) {
+  if (event.type === 'game_start') {
+    const {name} = gameOf(event);
+    return uiText(`Neue Partie: ${name}`, `New game: ${name}`);
+  }
+  if (event.type !== 'game_end') return historyLabel(event);
+  const results = rankedStandings(event.data?.standings ?? [])
+    .map(player => `${player.rank}. ${player.displayName}: ${pointsText(player.totalPoints, player)}`);
+  return [gameEndLabel(event.data?.reason), ...results].join('\n');
 }
 
 function positionHistoryPopups() {
@@ -102,9 +221,10 @@ function historyRounds(history) {
   });
 }
 
+// The page calls a leg "Durchgang" in German and "set" in English.
 // Most legs have a single round, so the round is only named from the second one on.
 function legLabel(leg, round) {
-  const label = `${uiText('Durchgang', 'Leg')} ${leg}`;
+  const label = `${uiText('Durchgang', 'Set')} ${leg}`;
   return round > 1 ? `${label} · ${uiText('Runde', 'Round')} ${round}` : label;
 }
 
@@ -113,14 +233,72 @@ function legStartText(state) {
   return start ? `${historyLabel(start)}.` : '';
 }
 
-function legEndText(state) {
-  const end = state.history?.findLast(item => item.type === 'leg_end');
-  if (!end) return '';
+// Messages of an administrator stay on top until they are confirmed, even after a reload.
+function renderAdminNotice(state) {
+  const read = JSON.parse(sessionStorage.getItem(ADMIN_NOTICE_KEY));
+  const readSequence = read?.roomCode === state.roomCode ? read.sequence : 0;
+  const texts = (state.comments ?? [])
+    .filter(item => item.isAdmin && item.sequence > readSequence)
+    .map(item => `<p>${escapeHtml(item.text)}</p>`)
+    .join('');
+  const box = $('adminNoticeText');
+  // Only when something changed, because screen readers read every change aloud.
+  if (box.dataset.shown !== texts) {
+    box.dataset.shown = texts;
+    box.innerHTML = texts;
+  }
+  $('adminNotice').hidden = !texts;
+}
+
+function markAdminMessagesRead(state) {
+  const last = state.comments?.findLast(item => item.isAdmin);
+  if (last)
+    sessionStorage.setItem(ADMIN_NOTICE_KEY, JSON.stringify({roomCode: state.roomCode, sequence: last.sequence}));
+}
+
+function closeAdminNotice() {
+  if (!session) return;
+  markAdminMessagesRead(session.state);
+  renderAdminNotice(session.state);
+}
+
+// Shows the end of a set above the rack until the leader goes on.
+function renderLegBanner(state) {
+  const end = state.diceLegFinished ? state.history?.findLast(item => item.type === 'leg_end') : null;
+  let banner = $('legBanner');
+  if (!banner && !end) return;
+  if (!banner) {
+    banner = document.createElement('section');
+    banner.id = 'legBanner';
+    banner.className = 'leg-banner';
+    banner.setAttribute('role', 'status');
+    banner.addEventListener('click', event => {if (event.target.closest('button')) startNextLeg();});
+    document.querySelector('.tile-rack').before(banner);
+  }
+  banner.hidden = !end;
+  if (!end) return;
   const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
   const next = isLeader
-    ? uiText('Weiter mit „Nächster Durchgang“.', 'Continue with “Next leg”.')
-    : uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.');
-  return `${historyLabel(end)}. ${next}`;
+    ? `<button type="button">${uiText('Nächster Durchgang', 'Next set')}</button>`
+    : `<span>${uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.')}</span>`;
+  const points = legPoints(state.history, end.data.leg)
+    .map(([name, total]) => `${name} ${pointsText(total)}`).join(' · ');
+  const markup = `<strong>${escapeHtml(historyLabel(end))}</strong>`
+    + `${points ? `<span>${escapeHtml(points)}</span>` : ''}${next}`;
+  // Unchanged content stays, so that it is not read out again and the button keeps the focus.
+  if (banner.dataset.markup === markup) return;
+  banner.dataset.markup = markup;
+  banner.innerHTML = markup;
+}
+
+// Names and points of everyone who placed a word in this set, best first.
+function legPoints(history, leg) {
+  const totals = new Map();
+  for (const item of history) {
+    if (item.type !== 'word' || item.data?.leg !== leg) continue;
+    totals.set(item.displayName, (totals.get(item.displayName) ?? 0) + recordedMovePoints(item));
+  }
+  return [...totals].sort((a, b) => b[1] - a[1]);
 }
 
 function historyHeading(item) {
@@ -131,14 +309,18 @@ function historyHeading(item) {
 function recordedMovePoints(item) {return Number.isFinite(item.data?.points) ? item.data.points : 0;}
 
 // Reasons for extra or missing points are named behind the total.
-function pointsText(points, {penalty = 0, bonus = 0, leftoverPoints = 0} = {}) {
+function pointsText(points, details = {}) {
   const text = `${numberText(points)} ${uiText('P', 'pts')}`;
-  const reasons = [
+  const reasons = pointReasons(details);
+  return reasons.length ? `${text} (${reasons.join(', ')})` : text;
+}
+
+function pointReasons({penalty = 0, bonus = 0, leftoverPoints = 0}) {
+  return [
     penalty > 0 && `${uiText('Vokal eingeschlossen', 'vowel enclosed')}: ${signedPoints(-penalty)}`,
     bonus > 0 && `${uiText('ganze Hand', 'whole hand')}: ${signedPoints(bonus)}`,
     leftoverPoints !== 0 && `${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
   ].filter(Boolean);
-  return reasons.length ? `${text} (${reasons.join(', ')})` : text;
 }
 
 // With a real minus sign instead of a hyphen.
@@ -160,6 +342,30 @@ function historyWordTiles(item) {
   return tiles.map(tile => ({...tile, isNew: newPositions.has(boardPosition(tile))}));
 }
 
+// The meanings of a word or of its parts, one line per reading. See dictionaries in BACKEND_CONTRACT.md.
+function wordMeaningText(word, dictionary) {
+  const translate = meaning => uiText(meaning.german, meaning.english) || '';
+  const partOfSpeech = meaning => (meaning.partOfSpeech ?? '').split(':')[0];
+  return (dictionary?.analyses ?? []).map(parts => {
+    if (parts.length === 1) {
+      const meanings = parts[0].meanings.map(meaning => `${translate(meaning)} (${partOfSpeech(meaning)})`);
+      return `${word}: ${meanings.join(' / ')}`;
+    }
+    const described = parts.map(part => `${part.text} (${part.meanings.map(translate).join(' / ')})`);
+    return `${word} = ${described.join(' + ')}`;
+  }).join('\n');
+}
+
+// markup: the word as HTML. It becomes a link to the wiki with the meaning as a popup.
+function wordLinkMarkup(word, markup, dictionary) {
+  const url = uiText(dictionary?.wikiUrlDe, dictionary?.wikiUrlEn);
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return markup;
+  const meaning = wordMeaningText(word, dictionary);
+  const popup = meaning ? `<span class="history-word-popup" role="tooltip">${escapeHtml(meaning)}</span>` : '';
+  return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">`
+    + `${markup}${popup}</a>`;
+}
+
 function historyWordMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   const line = historyWordTiles(item);
@@ -169,14 +375,7 @@ function historyWordMarkup(item) {
       .map(tile => `<span class="history-letter${tile.isNew ? '' : ' history-letter-existing'}">${escapeHtml(tile.face || '')}</span>`)
       .join('')
     : escapeHtml(plainWord);
-  const dictionary = data.dictionary && typeof data.dictionary === 'object' ? data.dictionary : {};
-  const url = uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn);
-  const translation = uiText(dictionary.german, dictionary.english);
-  const partOfSpeech = typeof dictionary.partOfSpeech === 'string' ? dictionary.partOfSpeech.split(':')[0] : '';
-  const popupText = `${plainWord}${partOfSpeech ? ` (${partOfSpeech})` : ''}${translation ? `: ${translation}` : ''}`;
-  const popup = `<span class="history-word-popup" role="tooltip">${escapeHtml(popupText)}</span>`;
-  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return word;
-  return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`;
+  return wordLinkMarkup(plainWord, word, data.dictionaries?.[0]);
 }
 
 function historyMultipleWordMarkup(item) {
@@ -185,18 +384,9 @@ function historyMultipleWordMarkup(item) {
     ? data.words.filter(entry => entry && typeof entry.word === 'string' && entry.word)
     : [];
   const dictionaries = Array.isArray(data.dictionaries) ? data.dictionaries : [];
-  return words.map((entry, index) => {
-    const dictionary = dictionaries[index] && typeof dictionaries[index] === 'object' ? dictionaries[index] : {};
-    const url = uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn);
-    const translation = uiText(dictionary.german, dictionary.english);
-    const popup = translation
-      ? `<span class="history-word-popup" role="tooltip">${escapeHtml(`${entry.word}: ${translation}`)}</span>`
-      : '';
-    const word = escapeHtml(entry.word);
-    return typeof url === 'string' && /^https:\/\//i.test(url)
-      ? `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`
-      : `${word}${popup}`;
-  }).join(' · ');
+  return words
+    .map((entry, index) => wordLinkMarkup(entry.word, escapeHtml(entry.word), dictionaries[index]))
+    .join(' · ');
 }
 
 function historyLabelMarkup(item) {
@@ -209,7 +399,7 @@ function historyLabelMarkup(item) {
 function historyPointsMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   if (item.type === 'starter') return uiText('Starterstein', 'Starter tile');
-  if (item.word || data.word) return pointsText(recordedMovePoints(item), data);
+  if (item.word || data.word) return pointsText(recordedMovePoints(item));
   return '';
 }
 
@@ -234,10 +424,10 @@ function historyLabel(item) {
   if (item.type === 'leg_start')
     return uiText(
       `Durchgang ${data.leg} beginnt, Startspieler ist ${data.starter}`,
-      `Leg ${data.leg} begins, ${data.starter} starts`
+      `Set ${data.leg} begins, ${data.starter} starts`
     );
   if (item.type === 'leg_end') {
-    const label = uiText(`Durchgang ${data.leg} beendet`, `Leg ${data.leg} ended`);
+    const label = uiText(`Durchgang ${data.leg} beendet`, `Set ${data.leg} ended`);
     if (data.reason === 'all_passed') return `${label}: ${uiText('Alle haben gepasst', 'everyone passed')}`;
     if (data.reason === 'dice_exhausted') return `${label}: ${uiText('Alle Würfel liegen', 'all dice played')}`;
     return label;
@@ -248,7 +438,7 @@ function historyLabel(item) {
 
 function gameEndLabel(reason) {
   if (reason === 'leg_limit_reached')
-    return uiText('Partie beendet: Alle Durchgänge gespielt', 'Game ended: all legs played');
+    return uiText('Partie beendet: Alle Durchgänge gespielt', 'Game ended: all sets played');
   if (reason === 'total_time_expired')
     return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
   if (reason === 'round_limit_reached')

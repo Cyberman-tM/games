@@ -13,14 +13,17 @@ Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer s
 | Feld | Bedeutung |
 | --- | --- |
 | `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Bei `null` kann der NPC das Spiel nicht. |
-| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. `preferredPartsOfSpeech` bevorzugt eine Wortart, ohne andere auszuschließen, und ist sonst `[]`. |
+| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. Sie gelten für alle Spiele. |
+| `preferences.preferredPartsOfSpeech` | Bevorzugt `noun`, `verb` oder `transitiveVerb`, ohne andere Wörter auszuschließen. Sonst `[]`. |
+| `preferences.verbPrefixes` | Welche [Verbpräfixe](#verbpräfixe) der NPC verwendet: `none`, `simple`, `moderate` oder `all`. |
 | `preferences.strategy` | `points`: Der NPC achtet auf Punkte. `tiles`: Er achtet auf die Zahl der Steine. |
 | `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Bei `0` nie. |
 | `preferences.thinkSeconds` | Bedenkzeit pro Zug in Sekunden, zum Beispiel `1.5`. Ein schwacher NPC kann länger brauchen als ein starker. |
 | `messages` | Liste von Chat-Texten je Ereignis, aus der zufällig gewählt wird. Bei `[]` schreibt der NPC nichts. |
 
-Ereignisse sind derzeit `pass` beim Passen, außer es beendet die Partie, und `gameWon` beim Sieg. Ein neues
-Ereignis braucht zusätzlich einen Aufruf von `AppendNpcEventComment` in der API.
+Ereignisse sind derzeit `pass` beim Passen, außer es beendet die Partie, `gameWon`
+beim Sieg und `gameTied`, wenn sich mehrere den ersten Platz teilen. Ein neues Ereignis
+braucht zusätzlich einen Aufruf von `AppendNpcEventComment` in der API.
 
 ## Stärke
 
@@ -28,11 +31,28 @@ Die Stärke legt fest, wie nahe ein Zug am besten möglichen liegen soll: Anfän
 zielen auf etwa ein Drittel, Fortgeschrittene auf zwei Drittel, Experten auf den
 besten Zug. Gemessen wird in Punkten nach dem eingestellten
 [Punkteumfang](../docs/rule-code-format.md#punkteumfang), bei `strategy: "tiles"`
-in gelegten Steinen. Unter gleich guten Zügen entscheidet der Zufall. Die Werte
-stehen in `SHARE_OF_BEST` in [word-npc.mjs](../frontend/npc/word-npc.mjs).
+in gelegten Steinen. Unter gleich guten Zügen entscheidet der Zufall, bei Dice
+zuerst die größere Zahl der Würfel. Die Werte stehen in `SHARE_OF_BEST`
+in [word-npc.mjs](../frontend/npc/word-npc.mjs).
 
 Anfänger verwenden nur Wörterbucheinträge. Fortgeschrittene dürfen `-'a'` oder
 `-Hom` an ein Nomen anfügen, Experten bis zu zwei Nomensuffixe.
+
+## Verbpräfixe
+
+Verbpräfixe sind eine Vorliebe und hängen nicht von der Stärke ab. Jede Stufe
+enthält auch die Präfixe der vorherigen.
+
+| Stufe | Für jedes Verb | Nur für transitive Verben |
+| --- | --- | --- |
+| `simple` | `jI-`, `bI-`, `ma-`, `yI-` | `vI-`, `Da-`, `qa-` |
+| `moderate` | `Su-`, `pe-` | `wI-`, `DI-`, `bo-`, `lu-`, `cho-`, `mu-`, `Du-`, `HI-` |
+| `all` | | `nu-`, `ju-`, `tu-`, `che-`, `Sa-`, `pI-`, `re-`, `lI-`, `nI-`, `gho-`, `tI-` |
+
+Die NPCs beachten damit mehr als die
+[Wortprüfung](../docs/word-validation.md#ableitungen), die jedes Präfix an jedem
+Verb erlaubt. Die Gruppen stehen in `VERB_PREFIX_GROUPS` in
+[word-npc.mjs](../frontend/npc/word-npc.mjs).
 
 ## Zugsuche
 
@@ -49,11 +69,14 @@ nach fünf Fehlversuchen, damit die Partie weitergeht.
 Dice hat eine eigene Suche in [dice-npc.mjs](../frontend/npc/dice-npc.mjs). Sie
 probiert alle Anordnungen der höchstens drei Würfel durch. Vorlieben, Suffixe und
 Stärke wirken wie bei Scrabble. Einen Abzug für einen eingeschlossenen Vokal
-rechnet sie ein, verbotene Züge lässt sie aus. Findet der NPC keinen Zug, wirft er
+rechnet sie ein, verbotene Züge lässt sie aus. Verlangt die Regel für das erste Wort
+alle Würfel, sucht sie nur solche Züge. Findet der NPC keinen Zug, wirft er
 Würfel mit Trefoil neu und passt erst, wenn keiner mehr eines zeigt.
 
 ### Worker und Wortliste
 
 Die Suche läuft in einem [Worker](../frontend/npc/word-npc-worker.mjs), damit die
 Oberfläche bedienbar bleibt. Die Wortliste liegt im `localStorage` und wird nur
-neu geladen, wenn sie fehlt oder veraltet ist.
+neu geladen, wenn sie fehlt oder veraltet ist. Sie nennt zu jedem Wort die
+[Verwendung](../BACKEND_CONTRACT.md#npcs) als Nomen, transitives oder
+intransitives Verb.

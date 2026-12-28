@@ -11,6 +11,10 @@ namespace KlingonGames.Api;
 // Creating, listing, joining and leaving rooms.
 public sealed partial class GameFunctions
 {
+    // Error codes for the browsers of a room that was closed around them.
+    private const string ClosedByAdmin = "room_closed_by_admin";
+    private const string ClosedInactive = "room_closed_inactive";
+
     [Function("CreateRoom")]
     public Task<HttpResponseData> Create(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms")] HttpRequestData req)
@@ -213,15 +217,19 @@ public sealed partial class GameFunctions
             (string Type, JsonElement Data)? gameEvent = null;
             if (RoomGameKey(room) == "dice")
             {
+                var usedDice = ReadUsedDice(room);
+                var legRunning = status == "active" && !noPlayersLeft && !DiceLegFinished(room);
+                // Before the first word the starter die goes on, so the turn has to end while the hand still exists.
+                var handsStarterOn = legRunning && wasTurn && usedDice.Count == 0;
+                if (handsStarterOn) gameEvent = AdvanceDiceTurn(room, playerId, active);
                 var hands = ReadDiceHands(room);
                 if (hands.Remove(playerId)) room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
                 if (status == "active")
                 {
-                    var usedDice = ReadUsedDice(room);
                     if (Text(room, "StarterDieParticipantId") == playerId && usedDice.Add("00"))
                         room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
                     if (noPlayersLeft) gameEvent = EndDiceGame(room, "no_players");
-                    else if (!DiceLegFinished(room))
+                    else if (legRunning && !handsStarterOn)
                     {
                         if (DiceExhausted(usedDice)) gameEvent = FinishDiceLeg(room, active, "dice_exhausted");
                         else if (wasTurn) gameEvent = AdvanceDiceTurn(room, playerId, active);
@@ -336,7 +344,36 @@ public sealed partial class GameFunctions
         catch (RequestFailedException) { return false; } // Cleanup must not break the room list.
     }
 
-    // Deletes history, chat and names of a closed room. The remaining row only marks the room code as expired.
+    // Closes a room even though people are still in it. Their browsers get the reason as an error code.
+    private async Task<bool> CloseRoom(string code, string reason)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var room = await FindRoom(code);
+            if (room is null || Lifecycle(room) != "open") return false;
+            if (reason == ClosedInactive && !InactiveTooLong(room)) return false; // Somebody did something just now.
+            MarkRoomExpired(room);
+            room["ClosedReason"] = reason;
+            room["Version"] = Version(room) + 1;
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
+            try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+            catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
+            await PublishSignal(code, Version(room));
+            await RemoveAllParticipants(code);
+            return true;
+        }
+        throw new RequestFailedException(409, "Room version conflict.");
+    }
+
+    private static string? ClosedReason(TableEntity room) => Text(room, "ClosedReason");
+
+    private static bool InactiveTooLong(TableEntity room) =>
+        Lifecycle(room) == "open"
+        && DateTimeOffset.UtcNow - (room.GetDateTimeOffset("LastActivityAt") ?? DateTimeOffset.MinValue)
+            >= InactiveRoomTimeout;
+
+    // Deletes history, chat and names of a closed room. The remaining row only marks the room code as expired
+    // and keeps the reason for browsers that ask later.
     private async Task DeleteRoomContent(TableEntity room)
     {
         if (signals is null || comments is null || history is null) return;
@@ -348,16 +385,15 @@ public sealed partial class GameFunctions
                 await foreach (var blob in container.GetBlobsAsync(prefix: $"{code}/"))
                     await container.DeleteBlobIfExistsAsync(blob.Name);
             await signals.DeleteBlobIfExistsAsync($"{code}.json");
-            await rooms.UpdateEntityAsync(
-                new TableEntity("room", code)
-                {
-                    ["RoomLifecycle"] = "expired",
-                    ["GameStatus"] = "ended",
-                    ["Version"] = Version(room) + 1,
-                    ["ContentDeleted"] = true
-                },
-                room.ETag,
-                TableUpdateMode.Replace);
+            var marker = new TableEntity("room", code)
+            {
+                ["RoomLifecycle"] = "expired",
+                ["GameStatus"] = "ended",
+                ["Version"] = Version(room) + 1,
+                ["ContentDeleted"] = true
+            };
+            if (ClosedReason(room) is { } reason) marker["ClosedReason"] = reason;
+            await rooms.UpdateEntityAsync(marker, room.ETag, TableUpdateMode.Replace);
         }
         catch (RequestFailedException) { } // The next request for the room list tries again.
     }
@@ -434,7 +470,8 @@ public sealed partial class GameFunctions
         }
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
-        if (Lifecycle(room) is "expired" or "deleted") return Error(req, HttpStatusCode.Gone, "room_expired");
+        if (Lifecycle(room) is "expired" or "deleted")
+            return Error(req, HttpStatusCode.Gone, ClosedReason(room) ?? "room_expired");
         var participantId = Guid.NewGuid().ToString("N");
         if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId))
             return Error(req, HttpStatusCode.Conflict, "name_blocked");

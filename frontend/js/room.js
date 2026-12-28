@@ -5,6 +5,7 @@ let roomTimerDeadlineRequested = null;
 let startRoundRun = null;
 let nextLegRun = null;
 let connected = null;
+let polling = false; // Off while leaving, because the server already rejects the session then.
 let heartbeatPending = null; // The run whose heartbeat has not been answered yet.
 let lastContact = 0;
 
@@ -80,8 +81,8 @@ function startsNewLeg(previous, next) {
   return next.diceLeg > 1 && next.gameId === previous.gameId && next.diceLeg !== previous.diceLeg;
 }
 
-function finishesLeg(previous, next) {
-  return next.diceLegFinished && (!previous.diceLegFinished || next.diceLeg !== previous.diceLeg);
+function startsNewRound(previous, next) {
+  return next.diceRound !== previous.diceRound || next.scrabbleRound !== previous.scrabbleRound;
 }
 
 async function applyRoomState(next, run) {
@@ -91,9 +92,12 @@ async function applyRoomState(next, run) {
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
   const newDiceRound = next.gameKey === 'dice'
     && (next.diceRound !== current.state.diceRound || next.diceLeg !== current.state.diceLeg);
+  // Whoever passes before the first word hands the starter die on to the next player.
+  const starterMoved = next.starterDieParticipantId !== current.state.starterDieParticipantId;
   const redealt = next.redealSequence != null && next.redealSequence !== current.state.redealSequence;
   const initialHand = !current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null);
-  const hand = isPlayer && (redealt || (next.gameStatus === 'active' && (newGame || newDiceRound || initialHand)))
+  const hand = isPlayer && (redealt || (next.gameStatus === 'active'
+    && (newGame || newDiceRound || starterMoved || initialHand)))
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
     : null;
   if (!session || run !== sessionRun || next.version <= session.state.version) return;
@@ -103,12 +107,14 @@ async function applyRoomState(next, run) {
     setMoveMessage('');
     feedUnread.history = 0;
   }
+  // The rules are out of the way during the game. They can be opened again at any time.
+  if (next.gameStatus === 'active' && (newGame || previous.gameStatus !== 'active')) $('rulesPanel').hidden = true;
+  if (startsNewRound(previous, next)) setMoveMessage('');
   if (redealt && isPlayer && next.redealSequence !== previous.redealSequence) {
     discardPendingMove();
     setMoveMessage(redealText(next));
   }
-  if (finishesLeg(previous, next)) setMoveMessage(legEndText(next));
-  else if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
+  if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
@@ -129,6 +135,7 @@ async function applyRoomState(next, run) {
 function renderRoomInfo(state) {
   ensureRoomControls();
   renderInitialHandNotice(state);
+  renderLegBanner(state);
   const dice = state?.gameKey === 'dice';
   const left = $('turnInfo');
   const right = $('gameInfo');
@@ -230,7 +237,8 @@ function show(state) {
   updatePageNavigation();
   document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
   document.querySelector('.rack-slots').hidden = dice;
-  $('checkTurn').hidden = $('endTurn').hidden = dice && player?.role !== 'player';
+  for (const id of ['recallTiles', 'checkTurn', 'passTurn', 'endTurn'])
+    $(id).hidden = dice && player?.role !== 'player';
   $('result').classList.toggle('dice-board', dice);
   if (dice) {
     $('result').classList.remove('scrabble-board');
@@ -288,6 +296,7 @@ function show(state) {
   maybeRunNpcTurn(state, isLeader);
   markCurrentTurn(players, state);
   renderFeed(state);
+  renderAdminNotice(state);
   renderGameResults(state);
   updateStartButtons(state);
   applyGeneratedLanguage();
@@ -295,6 +304,7 @@ function show(state) {
 
 function stopPolling() {
   sessionRun++;
+  polling = false;
   $('startRulesDialog')?.close();
   if (roomClockTimer) {
     clearInterval(roomClockTimer);
@@ -309,7 +319,7 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
     rejoin(session.roomCode, ownParticipant(session));
     return;
   }
-  if (error.status === 401 || error.status === 410) {
+  if ([401, 410].includes(error.status) || (session && error.message === 'room_not_found')) {
     stopPolling();
     session = null;
     showLanding();
@@ -324,6 +334,7 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
 
 function startPolling() {
   const run = ++sessionRun;
+  polling = true;
   heartbeat(run);
   pollSignal(run);
 }
@@ -389,7 +400,9 @@ async function enter(path, role, roomName = '') {
       body.rulesCode = $('rulesCode').value.trim();
     }
     const nextSession = await call(path, {method: 'POST', body: JSON.stringify(body)}, null);
-    openRoom({...nextSession, hand: await fetchOwnHand(nextSession)});
+    const hand = await fetchOwnHand(nextSession);
+    markAdminMessagesRead(nextSession.state); // Older messages were not meant for somebody who just comes in.
+    openRoom({...nextSession, hand});
     if (role === 'player' && ownRole(nextSession) === 'spectator') {
       setMoveMessage(uiText(
         'Die Partie läuft bereits. Du bist als Zuschauer beigetreten.',
@@ -547,7 +560,7 @@ async function endGame() {
 
 async function heartbeat(run) {
   const current = session;
-  if (!current || run !== sessionRun || heartbeatPending === run) return;
+  if (!current || !polling || run !== sessionRun || heartbeatPending === run) return;
   heartbeatPending = run;
   try {
     const info = await call(
@@ -579,15 +592,12 @@ async function pollSignal(run) {
   if (!current || run !== sessionRun) return;
   try {
     const response = await fetch(`${signalBase}/${encodeURIComponent(current.roomCode)}.json`, {cache: 'no-store'});
-    if (response.status === 404) {
-      const error = new Error('room_not_found');
-      error.status = 410;
-      throw error;
-    }
-    if (!response.ok) throw new Error('signal_unavailable');
-    const version = Number((await response.text()).trim());
+    // The signal of a closed room gets deleted. The API still knows why the room was closed.
+    const deleted = response.status === 404;
+    if (!deleted && !response.ok) throw new Error('signal_unavailable');
+    const version = deleted ? null : Number((await response.text()).trim());
     if (run !== sessionRun) return;
-    if (version > (current.state?.version ?? 0)) {
+    if (deleted || version > (current.state?.version ?? 0)) {
       const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current);
       await applyRoomState(state, run);
     }

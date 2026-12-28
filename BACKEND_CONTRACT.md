@@ -19,6 +19,7 @@ Raumzustand.
 | `POST /rooms/{roomCode}/heartbeat` | Meldet Anwesenheit, liefert Versions- und Sequenzstände. |
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. Bei `409 leave_pending` mit derselben Sitzung wiederholen. |
 | `POST /rooms/{roomCode}/comments` | Chat: `{ "text": "Qapla'!" }`, höchstens 500 Zeichen. Antwort: `sequence`, `displayName`, `color`, `text`, `createdAt`. |
+| `POST /rooms/{roomCode}/history/{sequence}/reaction` | Reaktion auf ein Ereignis der laufenden oder zuletzt beendeten Partie, siehe [Reaktionen](#reaktionen). |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
 | `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
 | `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
@@ -72,6 +73,23 @@ Kommentare, Signal und Raumdaten. Übrig bleibt eine Zeile mit
 Anfrage. Der Raumcode liefert dann `404 room_not_found` statt `410 room_expired`.
 Scheitert das Löschen, versucht es der nächste Abruf erneut.
 
+### Schließen trotz Anwesenheit
+
+In zwei Fällen schließt der Server einen Raum, obwohl noch jemand online ist:
+
+| Fehlercode | Auslöser |
+| --- | --- |
+| `410 room_closed_by_admin` | Ein Administrator hat den Raum geschlossen. |
+| `410 room_closed_inactive` | Zwei Stunden lang keine Aktivität. Das prüft `/heartbeat`. |
+
+Der Code kommt bei `/state`, `/heartbeat` und beim Beitritt, bis die Raumzeile
+gelöscht ist. Der Client geht zur Startseite, zeigt den Grund und tritt nicht von
+selbst wieder bei. Fehlt der Signal-Blob, fragt er `/state` nach dem Grund.
+
+Als Aktivität zählt, was Menschen tun: beitreten, austreten, ziehen, passen,
+schreiben, reagieren, Einstellungen ändern. Lebenszeichen, abgelaufene oder
+übersprungene Züge, Züge und Meldungen von NPCs sowie Admin-Nachrichten zählen nicht.
+
 ### Wechsel der Spielführung
 
 Geht der Spielführer, übernimmt der nächste menschliche Spieler in der
@@ -88,11 +106,16 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
 | `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben. |
-| `GET /dictionary/words` | Öffentlich. `{ version, words, nounStems, verbStems }` für die Zugsuche. |
+| `GET /dictionary/words` | Öffentlich. `{ version, words }` für die Zugsuche. |
 | `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…" }`. Jedes Profil geht nur einmal pro Raum. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die Hand des NPCs. |
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer zieht für den NPC. Eingabe und Prüfung wie bei `/actions`. |
+
+`words` ordnet jedem Wort seine Verwendung zu, zum Beispiel
+`{ "legh": "t", "maS": "nt", "wej": "n", "'ej": "" }`: `n` für Nomen, `t` für
+transitive und `i` für intransitive Verben. Bei gleich geschriebenen Wörtern
+stehen mehrere Buchstaben, bei anderen Wortarten keiner.
 
 Katalog und Wortliste liefern einen `ETag`, passendes `If-None-Match` ergibt
 `304`. Hinzufügen und Entfernen geht nur im Warteraum oder nach Spielende. Kann
@@ -123,7 +146,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
 | `diceLeg`, `diceLegFinished`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
 | `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. `leftoverPoints` ist der Abzug oder Gewinn durch Reststeine und in `totalPoints` schon enthalten. |
-| `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. |
+| `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. `isAdmin: true` kennzeichnet Nachrichten von der Admin-Seite. |
 
 Der virtuelle Zuschauer `system-beq` (`isSystem: true`) hat keine Sitzung und
 zählt nirgends mit. Er ist Absender der Systemereignisse. Private Hände stehen
@@ -147,6 +170,22 @@ comments/{roomCode}/{sequence}.json
 
 Historienereignisse haben `sequence`, `type`, `gameKey`, `gameId`, `actorId`,
 `createdAt` und das Objekt `data`. Die Sequenz läuft raumweit weiter.
+
+### Reaktionen
+
+Alle Teilnehmer dürfen reagieren, auch Zuschauer: `{ "gameId": "…", "reaction": "clap" }`.
+Erlaubt sind `like`, `clap`, `laugh`, `wow`, `think`, `klingon`, `qapla` und
+`batleth`. Jeder hat eine Reaktion pro Ereignis, eine neue ersetzt sie, `null` nimmt
+sie zurück. Das Ereignis enthält sie in `reactions` als
+`{ "<participantId>": "clap" }`. Ohne Reaktionen fehlt das Feld oder ist `null`.
+Fehler: `404 event_not_found`, `409 version_conflict`.
+
+### Meldungen im Chat
+
+Zu `game_start`, `leg_end` und `game_end` schreibt der Server einen Kommentar von beq.
+Sein `text` ist leer, `event` enthält das Ereignis, und der Client formuliert die
+Meldung in seiner Sprache. Bei anderen Kommentaren ist `event` `null`. `game_start`
+gibt es nur im Chat, mit `sequence: 0`.
 
 ## Partie vorbereiten und starten
 
@@ -211,9 +250,21 @@ und die aktuelle `gameId`:
 `dictionaries`. Der Abzug `penalty` (Dice) und der `bonus` für die ganze Hand
 (Scrabble) sind in `points` schon berücksichtigt.
 `words` enthält je gebildetem Wort `word` und seine Steine in `tiles`.
-`dictionaries` enthält je Wort unter anderem `known`, `partOfSpeech`,
-`english`, `german`, `wikiUrlEn` und `wikiUrlDe`. Bei erlaubten
-[Ableitungen](docs/word-validation.md#ableitungen) ist `known` `false`.
+`dictionaries` enthält je Wort `known`, `analyses`, `wikiUrlEn` und `wikiUrlDe`.
+Bei erlaubten [Ableitungen](docs/word-validation.md#ableitungen) ist `known`
+`false`, die Wiki-Links führen dann zum Stamm. `analyses` enthält höchstens drei
+Lesarten, jede als Liste ihrer Teile. Ein Teil hat `text` und höchstens drei
+`meanings` mit `partOfSpeech`, `english` und `german`. Für `qalegh`:
+
+```json
+[[
+  { "text": "qa-", "meanings": [{ "partOfSpeech": "v:pref,klcp1", "english": "I-you", "german": "ich-dich" }] },
+  { "text": "legh", "meanings": [{ "partOfSpeech": "v:t_c,klcp1", "english": "see", "german": "sehen" }] }
+]]
+```
+
+Ein Wort aus dem Wörterbuch hat eine Lesart mit einem Teil. Ist auch keine
+Ableitung bekannt, etwa bei Ausnahmen, ist `analyses` leer und die Links sind `null`.
 
 `end_turn` prüft erneut, speichert ein `word`-Ereignis und liefert den
 Raumzustand. Passen ist `end_turn` mit `{ "emptyTurn": true }` als `payload` und
@@ -250,12 +301,12 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Standardregelcode ist `EAAAiQAHE`. `/starter` antwortet mit
+Standardregelcode ist `EAAEiQAHF`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
-1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required` oder
-`400 vowel_enclosed` ab. Punkteziel und Gesamtzeit beenden die Partie erst nach dem
-laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
+1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required`,
+`400 all_dice_required` oder `400 vowel_enclosed` ab. Punkteziel und Gesamtzeit
+beenden die Partie erst nach dem laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 
 - **Hand:** Würfel haben zusätzlich `dieId` und `vowel`. Beim Trefoil und beim
   Starterwürfel `00` ist `vowel` `null`. Der Starterwürfel hat seinen zweiten
@@ -272,7 +323,30 @@ laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 - **`reroll_die`:** `payload: { "id": "<Hand-ID>" }` wirft einen eigenen
   Trefoil-Würfel neu und liefert die Hand. Die `dieId` bleibt, die Hand-ID ist
   neu. Für andere Würfel folgt `400 die_cannot_reroll`.
-- **`starterDieParticipantId`:** Empfänger des Starterwürfels, sonst `null`.
+- **`starterDieParticipantId`:** Empfänger des Starterwürfels, sonst `null`. Er
+  wechselt, solange im Durchgang noch kein Wort liegt. Dann fragt der Client die Hand
+  neu ab.
+
+## Verwaltung
+
+Einrichtung und Bedienung beschreibt [docs/admin.md](docs/admin.md). Die Pfade
+beginnen mit `manage`, weil Azure Functions `admin` selbst verwendet.
+
+| Methode und Pfad | Eingabe und Ergebnis |
+| --- | --- |
+| `GET /manage`, `GET /manage/assets/{name}` | Admin-Seite mit Script und Stylesheet, öffentlich |
+| `GET /manage/login` | Weiterleitung zu GitHub |
+| `GET /manage/callback` | Rücksprung von GitHub, setzt das Cookie der Sitzung. Fehler stehen als `?error=…` in der Adresse der Admin-Seite. |
+| `POST /manage/logout` | Löscht das Cookie. |
+| `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, inactiveRoomMinutes }` |
+| `POST /manage/rooms/{roomCode}/message` | `{ "text": "…" }`, höchstens 500 Zeichen, schreibt in den Chat des Raums. Antwort: `{ "ok": true }`. |
+| `POST /manage/rooms/{roomCode}/close` | Schließt einen Raum. |
+| `POST /manage/admins` | `{ "login": "<GitHub-Name>" }` trägt einen Administrator ein. |
+| `DELETE /manage/admins/{id}` | Entfernt einen Administrator. Beim Hauptadministrator folgt `409 main_admin_fixed`. |
+
+Die letzten fünf brauchen das Cookie, sonst folgt `401 admin_login_required`. Bis auf
+`message` antworten sie mit der Übersicht. Die Fehlertexte stehen in
+[admin.js](api/admin/admin.js).
 
 ## Fehler
 

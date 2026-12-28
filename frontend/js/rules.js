@@ -33,12 +33,13 @@ const ruleBits = {
   boardMultipliers: [29, 7],
   fullHandBonus: [32, 7],
   leftoverTiles: [35, 3],
-  // From bit 21 on, every game has its own rules. These two belong to Scrabble Dice.
+  // From bit 21 on, every game has its own rules. The last three belong to Scrabble Dice.
   enclosedVowel: [21, 3],
-  minimumTwoDice: [23, 1]
+  minimumTwoDice: [23, 1],
+  firstWordAllDice: [24, 1]
 };
 const unusedScrabbleBits = (3n << 19n) | (((1n << 5n) - 1n) << 37n);
-const unusedDiceBits = (3n << 19n) | (((1n << 18n) - 1n) << 24n);
+const unusedDiceBits = (3n << 19n) | (((1n << 17n) - 1n) << 25n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
 
@@ -125,7 +126,7 @@ function ruleFields() {
         'Durchgang endet beim 2. Mal hintereinander',
         'Durchgang endet beim 2. Mal insgesamt'
       ],
-      ['Always reroll', 'Leg ends', 'Leg ends on the 2nd time in a row', 'Leg ends on the 2nd time in total']
+      ['Always reroll', 'Set ends', 'Set ends on the 2nd time in a row', 'Set ends on the 2nd time in total']
     )
     : uiText(
       ['Immer neu verteilen', 'Partie endet', 'Ende beim 2. Mal hintereinander', 'Ende beim 2. Mal insgesamt'],
@@ -165,6 +166,13 @@ function ruleFields() {
       'minimumTwoDice'
     ],
     [
+      'ruleFirstWordAllDice',
+      'firstWordAllDice',
+      uiText('Erstes Wort mit allen Würfeln', 'First word uses all dice'),
+      null,
+      'firstWordAllDice'
+    ],
+    [
       'ruleRefillHand',
       'refillHand',
       uiText('Hand auffüllen', 'Refill hand'),
@@ -201,7 +209,7 @@ function ruleFields() {
     [
       'ruleRoundCount',
       'roundCount',
-      dice ? uiText('Durchgänge', 'Legs') : uiText('Rundenlimit', 'Round limit'),
+      dice ? uiText('Durchgänge', 'Sets') : uiText('Rundenlimit', 'Round limit'),
       [unlimited, ...limits.roundCount.map(roundCountName), custom],
       dice ? 'legs' : undefined
     ],
@@ -234,13 +242,7 @@ function renderRuleField({id, label, options, info}) {
     return `<li class="rule-field"><label class="inline-rule-control">`
       + `<input id="${id}" type="checkbox"> ${label}</label>${help}</li>`;
   const labelMarkup = `<span class="rule-field-label"><label for="${id}">${label}</label>${help}</span>`;
-  if (id === 'ruleHandSize') {
-    const choices = options.map((name, value) => `<option value="${value}">${escapeHtml(name)}</option>`).join('');
-    return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select></li>`;
-  }
-  const choices = options
-    .map((name, value) => `<option value="${value}">${value} – ${escapeHtml(name)}</option>`)
-    .join('');
+  const choices = options.map((name, value) => `<option value="${value}">${escapeHtml(name)}</option>`).join('');
   const custom = {
     ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, uiText('Punktzahl', 'Target points')],
     ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, uiText('Gesamtzeit in Minuten', 'Total time in minutes')],
@@ -255,9 +257,7 @@ function renderRuleField({id, label, options, info}) {
   const customInput = custom
     ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
     : '';
-  return `<li class="rule-field">${labelMarkup}<span class="rule-profile-select">`
-    + `<select id="${id}">${choices}</select>`
-    + `<span class="rule-profile-key" aria-hidden="true">0</span></span>${customInput}</li>`;
+  return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select>${customInput}</li>`;
 }
 
 function setRuleSelectEditable(select, editable) {
@@ -266,10 +266,8 @@ function setRuleSelectEditable(select, editable) {
   else select.setAttribute('aria-readonly', 'true');
 }
 
-function updateRuleProfileKey(control) {
-  const key = control.nextElementSibling;
-  if (!key?.classList.contains('rule-profile-key')) return;
-  key.textContent = control.value;
+// Long values are cut off in the panel.
+function updateRuleTitle(control) {
   control.title = control.selectedOptions[0]?.textContent ?? '';
 }
 
@@ -309,7 +307,7 @@ function previewRulesCode() {
     if (options) {
       control.value = String(value);
       setRuleSelectEditable(control, !input.readOnly);
-      updateRuleProfileKey(control);
+      updateRuleTitle(control);
     } else {
       control.checked = Boolean(value);
       control.disabled = input.readOnly;
@@ -396,6 +394,10 @@ function ruleInfoText(key) {
       de: 'Wer keine zwei Würfel legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.',
       en: 'Players who cannot place two dice have to pass. With only one die in hand, one may be placed.'
     },
+    firstWordAllDice: {
+      de: 'Wer das erste Wort eines Durchgangs legt, muss alle drei Würfel verwenden oder passen. Damit liegt genug auf dem Brett, um anzulegen. Der Starterwürfel geht beim Passen an den nächsten Spieler.',
+      en: 'Whoever places the first word of a set has to use all three dice or pass. This leaves enough on the board to build on. When a player passes, the starter die goes to the next player.'
+    },
     fullHandBonus: {
       de: 'Wer alle Steine der Hand in einem Zug legt, erhält für jeden Stein die eingestellten Punkte dazu. Das gilt nur, wenn die Hand vor dem Zug voll war.',
       en: 'Players who place all tiles of their hand in one turn get the chosen points for each tile on top. This only applies if the hand was full before the turn.'
@@ -406,15 +408,15 @@ function ruleInfoText(key) {
     },
     refillDice: {
       de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
-      en: 'Off: A leg ends after everyone has had one turn. On: New dice are dealt after each round until all dice are on the board. This suits two or three players.'
+      en: 'Off: A set ends after everyone has had one turn. On: New dice are dealt after each round until all dice are on the board. This suits two or three players.'
     },
     diceLimits: {
       de: 'Ist die Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt.',
-      en: 'When the limit is reached, the current leg is still played to its end.'
+      en: 'When the limit is reached, the current set is still played to its end.'
     },
     legs: {
       de: 'Nach jedem Durchgang startet der Spielführer den nächsten. Dabei wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Es beginnt der nächste Spieler.',
-      en: 'After each leg, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
+      en: 'After each set, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
     },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',
@@ -491,7 +493,7 @@ function ensureRulesPanel() {
       previewRulesCode();
       return;
     }
-    if (event.target.matches('select')) updateRuleProfileKey(event.target);
+    if (event.target.matches('select')) updateRuleTitle(event.target);
     updateCustomRuleFields();
     $('rulesCodeEditor').value = ruleCodeFromControls();
     clearRulesCodeError();
@@ -564,10 +566,10 @@ function updateRulesPanel(state) {
     : '';
   if (dice) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
     'Jeder Spieler hat zwei Würfel. Wer den Durchgang beginnt, erhält den Starterwürfel dazu.',
-    'Each player has two dice. The player who starts the leg also receives the starter die.'
+    'Each player has two dice. The player who starts the set also receives the starter die.'
   )}</p>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${renderFields(['enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
+      <ul>${renderFields(['firstWordAllDice', 'enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>

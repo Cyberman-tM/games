@@ -5,7 +5,7 @@ entstanden. Zum Satz gehören zwölf normale Würfel und ein Starterwürfel. Rau
 Reihenfolge und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Der Standardregelcode ist `EAAAiQAHE`. Mit ihm lässt sich ein Raum auch direkt
+Der Standardregelcode ist `EAAEiQAHF`. Mit ihm lässt sich ein Raum auch direkt
 als Dice-Raum erstellen.
 
 ## Seiten der normalen Würfel
@@ -42,9 +42,14 @@ weil ein klingonisches Wort üblicherweise drei Lautzeichen braucht.
 Jede Seite des Starterwürfels trägt zwei Konsonanten. Punkte bringt er nie, er
 soll nur das erste Wort ermöglichen.
 
-Solange der Starterwürfel ungespielt ist, behält ihn der Startspieler auch beim
-Rundenwechsel. Verlässt der Startspieler den Raum mit dem Starterwürfel in der
-Hand, fehlt der Würfel bis zum nächsten Durchgang.
+Wer das erste Wort legt, soll drei Würfel haben. Passt der Startspieler, geht der
+Starterwürfel deshalb an den nächsten Spieler und so weiter, bis ein Wort liegt.
+Dasselbe gilt, wenn er vorher offline geht oder den Raum verlässt, während er am
+Zug ist. Wer den nächsten Durchgang beginnt, ändert sich dadurch nicht.
+
+Nach dem ersten Wort bleibt ein ungespielter Starterwürfel auch beim Rundenwechsel
+in derselben Hand. Verlässt sein Besitzer dann den Raum, fehlt der Würfel bis zum
+nächsten Durchgang. Auf dem Bildschirm hat er eine eigene Farbe.
 
 | Seite | Konsonanten |
 | ---: | --- |
@@ -90,6 +95,9 @@ Werte stehen im [Regelcode-Format](rule-code-format.md).
 
 Ist eine Zugzeit eingestellt, zählt ihr Ablauf als Passen.
 
+- **Erstes Wort mit allen Würfeln** (im Standardfall an): Wer das erste Wort eines
+  Durchgangs legt, muss alle drei Würfel verwenden oder passen. Ein kurzes erstes
+  Wort macht es den anderen sonst schwer, anzulegen.
 - **Mindestens zwei Würfel legen** (im Standardfall aus): Wer keine zwei Würfel
   legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.
 - **Vokal einschließen** (im Standardfall zwei Punkte Abzug): gilt, wenn jemand
@@ -109,7 +117,7 @@ Das Raster hat 91 Felder in 13 Spalten und sieben Reihen. Die Würfel liegen um 
 Grad gedreht, Spitze an Spitze. Es gilt der Buchstabe an der oberen Spitze.
 
 - **Setzen:** Würfel anklicken und dann ein freies Feld, oder ziehen. Ein
-  Doppelklick auf dem Brett legt ihn zurück.
+  Doppelklick auf dem Brett legt ihn zurück, **Zurückholen** alle auf einmal.
 - **Drehen:** etwa eine halbe Sekunde drücken, Mausrad, Taste `R` oder **Würfel
   drehen**. Das tauscht Konsonant und Vokal, beim Starterwürfel die beiden
   Konsonanten.

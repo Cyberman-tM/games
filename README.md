@@ -58,6 +58,7 @@ Partiehistorie verfügbar.
 - [NPCs](npc/README.md) – Profile, Stärken und Zugsuche
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten
+- [Verwaltung](docs/admin.md) – Admin-Seite einrichten und bedienen
 - [Managed Avatars](docs/managed-avatars.md) – Bereitstellung, Import und aktuelles Verhalten
 - [docs/name-moderation.md](docs/name-moderation.md) – gesperrte Namen und Wortlisten
 - [AGENTS.md](AGENTS.md) – Arbeitsanweisungen

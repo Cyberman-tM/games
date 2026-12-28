@@ -36,6 +36,7 @@ public readonly record struct RuleOptions(
     AllPassRule AllPassRule,
     EnclosedVowelRule EnclosedVowelRule,
     bool MinimumTwoDice,
+    bool FirstWordAllDice,
     int FullHandBonusPerTile,
     LeftoverTileRule LeftoverTileRule);
 
@@ -88,7 +89,8 @@ public static class RuleCode
     private const long UnusedScrabbleBits = (3L << 19) | (MaxPayload & ~((1L << 37) - 1));
     private const int EnclosedVowelShift = 21;
     private const int MinimumTwoDiceShift = 23;
-    private const long UnusedDiceBits = (3L << 19) | (MaxPayload & ~((1L << 24) - 1));
+    private const int FirstWordAllDiceShift = 24;
+    private const long UnusedDiceBits = (3L << 19) | (MaxPayload & ~((1L << 25) - 1));
 
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 1;
@@ -99,7 +101,8 @@ public static class RuleCode
         1
             | (2L << RoundCountShift)
             | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift)
-            | ((long)EnclosedVowelRule.TwoPointsOff << EnclosedVowelShift));
+            | ((long)EnclosedVowelRule.TwoPointsOff << EnclosedVowelShift)
+            | (1L << FirstWordAllDiceShift));
 
     public static string? GameKey(RuleCodeValue rules) => rules.GameId switch
     {
@@ -172,6 +175,7 @@ public static class RuleCode
             (AllPassRule)((rules.Payload >> AllPassShift) & 3),
             dice ? (EnclosedVowelRule)((rules.Payload >> EnclosedVowelShift) & 3) : EnclosedVowelRule.Allowed,
             dice && IsSet(MinimumTwoDiceShift),
+            dice && IsSet(FirstWordAllDiceShift),
             dice ? 0 : Profile(FullHandBonusShift),
             dice ? LeftoverTileRule.Free : (LeftoverTileRule)((rules.Payload >> LeftoverTilesShift) & 3));
     }

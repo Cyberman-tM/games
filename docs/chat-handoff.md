@@ -21,6 +21,7 @@ Nur lesen, was die Aufgabe berührt.
 | Wortprüfung | [word-validation.md](word-validation.md) |
 | Regelcode und Profilwerte | [rule-code-format.md](rule-code-format.md) |
 | REST-Schnittstelle | [BACKEND_CONTRACT.md](../BACKEND_CONTRACT.md) |
+| Admin-Seite: Einrichtung, Anmeldung, Räume schließen, Nachrichten | [admin.md](admin.md) |
 | Technische Entscheidungen | [DECISIONS.md](../DECISIONS.md) |
 | Offene Tests und Lücken | [OPEN_ISSUES.md](../OPEN_ISSUES.md) |
 | Ideen für später | [possible-developments.md](possible-developments.md) |
@@ -60,6 +61,7 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | --- | --- |
 | [GameFunctions.cs](../api/GameFunctions.cs) | Speicherzugriff, Einstellungen, kleine Hilfsfunktionen |
 | [GameFunctions.Rooms.cs](../api/GameFunctions.Rooms.cs) | Räume anlegen, auflisten, betreten, verlassen, auflösen |
+| [GameFunctions.Admin.cs](../api/GameFunctions.Admin.cs) | Verwaltung: Anmeldung mit GitHub, Admin-Liste, Räume schließen, Nachrichten senden. Die Seite liegt in `api/admin/`, die signierte Sitzung in [AdminSession.cs](../api/AdminSession.cs) |
 | [GameFunctions.Participants.cs](../api/GameFunctions.Participants.cs) | Spielführer entfernt Mitspieler oder ändert ihre Rolle |
 | [GameFunctions.State.cs](../api/GameFunctions.State.cs) | Raumzustand für die Clients, Heartbeat, Änderungssignal |
 | [GameFunctions.Profiles.cs](../api/GameFunctions.Profiles.cs) | Namen, Profile, Managed Avatare |

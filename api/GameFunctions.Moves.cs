@@ -151,6 +151,8 @@ public sealed partial class GameFunctions
         var options = RuleCode.Options(activeRules);
         if (options.MinimumTwoDice && placedPositions.Count < 2 && handTiles.Count >= 2)
             return Error(req, HttpStatusCode.BadRequest, "two_dice_required");
+        if (options.FirstWordAllDice && board.Count == 0 && placedPositions.Count < handTiles.Count)
+            return Error(req, HttpStatusCode.BadRequest, "all_dice_required");
         var enclosesVowel = dice && EnclosesVowel(board, placedPositions);
         if (enclosesVowel && options.EnclosedVowelRule == EnclosedVowelRule.Forbidden)
             return Error(req, HttpStatusCode.BadRequest, "vowel_enclosed");
@@ -192,7 +194,6 @@ public sealed partial class GameFunctions
                 penalty,
                 bonus,
                 tiles,
-                dictionary = dictionaries.Length == 1 ? dictionaries[0] : null,
                 dictionaries,
                 round,
                 leg

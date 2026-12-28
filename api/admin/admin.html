@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Klingonische Spiele – Verwaltung</title>
+  <link rel="stylesheet" href="/api/manage/assets/admin.css">
+  <script src="/api/manage/assets/admin.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Verwaltung</h1>
+      <div id="account" hidden>
+        <span>Angemeldet als <strong id="accountName"></strong></span>
+        <button type="button" id="logout" class="secondary">Abmelden</button>
+      </div>
+    </header>
+
+    <p id="message" role="status"></p>
+
+    <section id="loginArea" hidden>
+      <p>Die Verwaltung ist nur für eingetragene Administratoren.</p>
+      <a class="button" href="/api/manage/login">Mit GitHub anmelden</a>
+    </section>
+
+    <div id="adminArea" hidden>
+      <section>
+        <div class="section-title">
+          <h2>Offene Räume (<span id="roomCount">0</span>)</h2>
+          <button type="button" id="refresh" class="secondary">Aktualisieren</button>
+        </div>
+        <p class="hint">Räume ohne Spielaktivität schließen sich nach <span id="inactiveTime"></span> von selbst.</p>
+        <ul id="rooms"></ul>
+      </section>
+
+      <section>
+        <h2>Administratoren</h2>
+        <ul id="admins"></ul>
+        <form id="addAdmin">
+          <label for="login">GitHub-Name</label>
+          <div class="input-row">
+            <input id="login" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            <button type="submit">Hinzufügen</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
