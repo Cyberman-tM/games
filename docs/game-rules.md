@@ -49,7 +49,8 @@ In den Details einer Person in der Spielerliste kann der Spielführer:
   kann wieder beitreten.
 
 Für sich selbst kann der Spielführer das nicht, er überträgt vorher die
-Spielführung. NPCs lassen sich nur vor dem Start und nach Partieende entfernen.
+Spielführung. NPCs lassen sich nur vor dem Start und nach Partieende entfernen, in den
+Details oder unter **NPC hinzufügen**.
 
 ## Spieler-Reihenfolge
 

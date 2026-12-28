@@ -35,8 +35,10 @@ const leaderToolGroups = [
         id: 'addNpc',
         label: () => uiText('NPC hinzufügen', 'Add NPC'),
         offered: game => game.supportsNpcs,
+        // NPCs are also removed there, so a full room does not matter if it has one.
         enabled: state => canConfigureGame(state)
-          && state.participants.filter(item => item.role === 'player').length < maxPlayers,
+          && (state.participants.some(item => item.isNpc)
+            || state.participants.filter(item => item.role === 'player').length < maxPlayers),
         run: () => addNpc()
       }
     ]

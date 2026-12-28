@@ -217,9 +217,11 @@ async function addNpc() {
   if (!current || !canConfigureGame(current.state) || !gameOf(current.state).supportsNpcs) return;
   try {
     const catalog = await call('/api/npc-catalog', {}, current);
-    const existing = new Set(current.state.participants
+    const {participants} = session.state;
+    const existing = new Map(participants
       .filter(player => player.isNpc)
-      .map(player => player.npcCatalogId));
+      .map(player => [player.npcCatalogId, player.id]));
+    const full = participants.filter(player => player.role === 'player').length >= maxPlayers;
     const dialog = document.createElement('dialog');
     dialog.className = 'npc-picker-dialog';
     const cards = catalog.profiles.map(profile => {
@@ -240,15 +242,18 @@ async function addNpc() {
         strong: uiText('Experte', 'Expert')
       }[ability]
         || uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
-      const disabled = existing.has(profile.id) || !ability;
+      const npcId = existing.get(profile.id);
+      const button = npcId
+        ? `<button type="button" data-npc-id="${escapeHtml(npcId)}">${uiText('Entfernen', 'Remove')}</button>`
+        : `<button type="button" data-catalog-id="${escapeHtml(profile.id)}" ${!ability || full ? 'disabled' : ''}>`
+          + `${uiText('Hinzufügen', 'Add')}</button>`;
       return `<article class="npc-picker-card">`
         + `<div class="npc-picker-avatar">${avatarMarkup({avatar: profile.avatar})}</div>`
         + `<div class="npc-picker-info">`
         + `<strong>${escapeHtml(uiText(profile.name, profile.nameEn || profile.name))}</strong>`
         + `<span>${abilityLabel}</span>`
         + `<small>${summary}${pref.allowNounSuffixes ? uiText(' · Nominal-Suffixe', ' · noun suffixes') : ''}</small></div>`
-        + `<button type="button" data-catalog-id="${escapeHtml(profile.id)}" ${disabled ? 'disabled' : ''}>`
-        + `${existing.has(profile.id) ? uiText('Hinzugefügt', 'Added') : uiText('Hinzufügen', 'Add')}</button></article>`;
+        + `${button}</article>`;
     }).join('');
     dialog.innerHTML = `<header><h2>${uiText('NPC auswählen', 'Choose an NPC')}</h2>`
       + `<button type="button" class="npc-picker-close">${uiText('Schließen', 'Close')}</button></header>`
@@ -259,6 +264,11 @@ async function addNpc() {
     document.body.append(dialog);
     dialog.querySelector('.npc-picker-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => dialog.remove());
+    dialog.querySelectorAll('[data-npc-id]').forEach(button => button.addEventListener('click', async () => {
+      button.disabled = true;
+      await removeNpc(button.dataset.npcId);
+      dialog.close();
+    }));
     dialog.querySelectorAll('[data-catalog-id]').forEach(button => button.addEventListener('click', async () => {
       button.disabled = true;
       try {

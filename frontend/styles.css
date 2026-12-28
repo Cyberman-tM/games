@@ -37,6 +37,7 @@
   background: #101820;
   --red: #9f263d;
   --gold: #e5b84b;
+  --pending-tile: #237a80;
   --panel: #1b2933;
   --line: #536572;
   --muted: #c0c6c8;
@@ -1118,6 +1119,13 @@ a {
   border-color: #927b42;
   box-shadow: inset 0 0 .25rem #fff8,0 0 .18rem #927b4288;
 }
+/* Tiles and dice of the current move, which is not confirmed yet. */
+.board-cell .placed-tile:not(.committed-tile, .selected) {
+  border-color: var(--pending-tile);
+  box-shadow: inset 0 .15rem .2rem #fff8, 0 0 0 1px var(--pending-tile);
+}
+.dice-grid .dice-die:not(.dice-committed, [aria-pressed="true"])::before { background: var(--pending-tile); }
+.dice-grid .dice-die:not(.dice-committed, [aria-pressed="true"])::after { inset: 3px; }
 .board-cell .rack-tile .tile-points { display: none; }
 .board-cell .rack-tile:hover .tile-points {
   display: block;
