@@ -1613,8 +1613,10 @@ body>main>header { border-bottom: 0; }
   align-items: center;
   gap: .4rem;
 }
+/* The label takes the free space, so that all controls line up on the right. */
 .rules-panel .rule-field-label {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   gap: .25rem;
   min-width: 0;
@@ -1673,8 +1675,11 @@ body>main>header { border-bottom: 0; }
   flex: 0 1 5rem;
   width: 5rem;
   min-width: 0;
-  margin: 0;
+  margin: 0 0 0 auto;
 }
+/* A custom value stands below its dropdown, so that the dropdown stays in the column. */
+.rules-panel .rule-field:has(> .rule-custom-input) { flex-wrap: wrap; }
+.rules-panel .rule-field:has(> .rule-custom-input) > .rule-field-label { flex-basis: calc(100% - 3.65rem); }
 .participant-points-target { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
 .participant-player-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; }
 .participant-player-status { display: flex; align-items: center; gap: .4rem; }

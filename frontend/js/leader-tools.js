@@ -1,5 +1,6 @@
 // Tools of the game leader.
 // A tool the game does not have is hidden. A tool that cannot be used right now stays visible and is disabled.
+// Tools for all games come first. Tools of a single game follow below the line, in the last group.
 
 const maxPlayers = 6;
 
@@ -18,18 +19,6 @@ const leaderToolGroups = [
         label: () => uiText('Partie beenden', 'End game'),
         enabled: state => state.gameStatus === 'active',
         run: () => endGame()
-      }
-    ]
-  },
-  {
-    className: 'leader-tools-leg',
-    tools: [
-      {
-        id: 'nextLeg',
-        label: () => uiText('Nächster Durchgang', 'Next leg'),
-        offered: game => game.hasLegs,
-        enabled: state => state.diceLegFinished && nextLegRun !== sessionRun,
-        run: () => startNextLeg()
       }
     ]
   },
@@ -63,6 +52,13 @@ const leaderToolGroups = [
         offered: game => game.hasStarterTile,
         enabled: state => canConfigureGame(state),
         run: () => setStarter()
+      },
+      {
+        id: 'nextLeg',
+        label: () => uiText('Nächster Durchgang', 'Next leg'),
+        offered: game => game.hasLegs,
+        enabled: state => state.diceLegFinished && nextLegRun !== sessionRun,
+        run: () => startNextLeg()
       }
     ]
   }

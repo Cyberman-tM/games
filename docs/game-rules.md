@@ -22,14 +22,17 @@ Standardregeln und leert das Brett. Teilnehmer und Chat bleiben.
 Die Werkzeuge des Spielführers sind für alle Spiele dieselben. Was ein Spiel
 nicht kennt, ist ausgeblendet. Was gerade nicht möglich ist, ist ausgegraut.
 
+Oben stehen die Werkzeuge, die es in allen Spielen gibt. Darunter folgen nach einem
+Trennstrich die Werkzeuge, die zu einem einzelnen Spiel gehören.
+
 | Werkzeug | Scrabble | Dice | Möglich |
 | --- | --- | --- | --- |
 | Partie starten | ja | ja | vor dem Start und nach Partieende |
 | Partie beenden | ja | ja | während der Partie |
-| Nächster Durchgang | nein | ja | wenn ein Durchgang beendet ist |
 | Spieler-Reihenfolge | ja | ja | vor dem Start und nach Partieende |
 | NPC hinzufügen | ja | ja | vor dem Start und nach Partieende |
 | Starterstein setzen | ja | nein | vor dem Start und nach Partieende |
+| Nächster Durchgang | nein | ja | wenn ein Durchgang beendet ist |
 
 ### Mitspieler verwalten
 
