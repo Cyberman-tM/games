@@ -37,13 +37,11 @@ public sealed partial class GameFunctions
             || isPublic.ValueKind != JsonValueKind.True)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var gameKey = RoomGameKey(room);
-        if (gameKey != "scrabble") return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
+        if (!RoomGame(room).SupportsNpcs) return Error(req, HttpStatusCode.Conflict, "npc_game_unsupported");
         if (!npcProfile.TryGetProperty("abilities", out var abilities)
-            || !abilities.TryGetProperty(gameKey, out var gameAbility)
-            || gameAbility.GetString() is not ("easy" or "medium" or "strong"))
+            || AbilityFor(abilities, gameKey) is null)
             return Error(req, HttpStatusCode.BadRequest, "npc_game_unsupported");
         var profileName = npcProfile.GetProperty("name").GetString() ?? "NPC";
-        var difficulty = gameAbility.GetString()!;
         var avatar = npcProfile
             .GetProperty("avatar")
             .Deserialize<AvatarConfig>(JsonOptions) ?? new AvatarConfig("motif");
@@ -54,7 +52,7 @@ public sealed partial class GameFunctions
         var playerCount = 0;
         await foreach (var item in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code && x.GetString("Role") == "player"))
         {
-            if (IsOnline(item)) playerCount++;
+            if (!OfflineTooLong(item)) playerCount++;
             if (Text(item, "NpcCatalogId") == input.CatalogId)
                 return Error(req, HttpStatusCode.Conflict, "npc_already_added");
         }
@@ -65,8 +63,9 @@ public sealed partial class GameFunctions
         await participants.AddEntityAsync(new TableEntity(code, id)
         {
             ["DisplayName"] = name, ["Role"] = "player", ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions),
-            ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow, ["IsNpc"] = true, ["NpcDifficulty"] = difficulty,
-            ["NpcCatalogId"] = input.CatalogId, ["NpcPreferencesJson"] = preferences, ["NpcMessagesJson"] = messages
+            ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow, ["IsNpc"] = true,
+            ["NpcCatalogId"] = input.CatalogId, ["NpcAbilitiesJson"] = abilities.GetRawText(),
+            ["NpcPreferencesJson"] = preferences, ["NpcMessagesJson"] = messages
         });
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -86,9 +85,7 @@ public sealed partial class GameFunctions
         if (Text(room, "OwnerParticipantId") != leader.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         var npc = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), npcId);
         if (!npc.HasValue || !IsNpc(npc.Value!)) return Error(req, HttpStatusCode.NotFound, "npc_not_found");
-        if (RoomGameKey(room) != "scrabble") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
-        var tiles = GameStatus(room) == "waiting" ? null : ScrabbleHand(room, npc.Value!, ReadScrabbleHands(room));
-        return await Json(req, HttpStatusCode.OK, new PrivateHandDto(tiles ?? [], tiles is not null));
+        return await Json(req, HttpStatusCode.OK, PrivateHand(room, npc.Value!));
     }
 
     [Function("RemoveNpc")]
@@ -114,7 +111,7 @@ public sealed partial class GameFunctions
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
-    private async Task AppendNpcWinComments(string code, string gameId, IReadOnlyList<GameStandingDto> standings)
+    private async Task AppendNpcWinComments(string code, IReadOnlyList<GameStandingDto> standings)
     {
         if (comments is null || standings.Count == 0) return;
         var winningScore = standings.Max(standing => standing.TotalPoints);
@@ -123,25 +120,19 @@ public sealed partial class GameFunctions
             && standing.ParticipantId is not null))
         {
             var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), winner.ParticipantId!);
-            if (result.HasValue) await AppendNpcEventComment(code, gameId, result.Value!, "gameWon");
+            if (result.HasValue) await AppendNpcEventComment(code, result.Value!, "gameWon");
         }
     }
 
-    private async Task AppendNpcComment(string code, string gameId, TableEntity npc, string eventName, string text)
+    private async Task AppendNpcComment(string code, TableEntity npc, string text)
     {
         if (comments is null) return;
-        var key = $"{gameId}:{npc.RowKey}:{eventName}";
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = await FindRoom(code);
             if (room is null) return;
-            var sent = JsonSerializer.Deserialize<HashSet<string>>(
-                Text(room, "NpcMessagesSentJson") ?? "[]",
-                JsonOptions) ?? new();
-            if (!sent.Add(key)) return;
             var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
             room["CommentSequence"] = sequence;
-            room["NpcMessagesSentJson"] = JsonSerializer.Serialize(sent, JsonOptions);
             room["Version"] = Version(room) + 1;
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
@@ -160,10 +151,10 @@ public sealed partial class GameFunctions
         }
     }
 
-    private async Task AppendNpcEventComment(string code, string gameId, TableEntity npc, string eventName)
+    private async Task AppendNpcEventComment(string code, TableEntity npc, string eventName)
     {
         if (IsNpc(npc) && NpcMessage(npc, eventName) is { } text)
-            await AppendNpcComment(code, gameId, npc, eventName, text);
+            await AppendNpcComment(code, npc, text);
     }
 
     // An event has one text or a list of texts. One of them is chosen at random.
@@ -180,6 +171,22 @@ public sealed partial class GameFunctions
             .ToArray();
         return choices.Length == 0 ? null : choices[Random.Shared.Next(choices.Length)];
     }
+
+    // An NPC can be good at one game and not know another. The room may change its game while the NPC stays.
+    private static bool CanNpcPlay(TableEntity room, TableEntity npc) =>
+        RoomGame(room).SupportsNpcs && NpcDifficulty(npc, RoomGameKey(room)) is not null;
+
+    private static string? NpcDifficulty(TableEntity npc, string gameKey)
+    {
+        if (Text(npc, "NpcAbilitiesJson") is not { Length: > 0 } json) return null;
+        using var abilities = JsonDocument.Parse(json);
+        return AbilityFor(abilities.RootElement, gameKey);
+    }
+
+    private static string? AbilityFor(JsonElement abilities, string gameKey) =>
+        abilities.TryGetProperty(gameKey, out var ability) && ability.GetString() is "easy" or "medium" or "strong"
+            ? ability.GetString()
+            : null;
 
     private static bool IsNpc(TableEntity participant)
         => participant.TryGetValue("IsNpc", out var value) && value is true;

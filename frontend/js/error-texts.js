@@ -9,10 +9,6 @@ const errorTexts = {
     de: 'Der Chat ist momentan nicht verfügbar.',
     en: 'Chat is currently unavailable.'
   },
-  dice_must_be_used: {
-    de: 'Die Partie endet, sobald alle Würfel aufgebraucht sind.',
-    en: 'The game ends when all dice have been used.'
-  },
   dice_too_many_players: {
     de: 'Scrabble Dice hat Würfel für bis zu sechs Spieler.',
     en: 'Scrabble Dice has dice for up to six players.'
@@ -38,8 +34,8 @@ const errorTexts = {
     en: 'This action is not allowed.'
   },
   game_limit_required: {
-    de: 'Gib im Regelpanel den freien Wert für Gesamtzeit oder Rundenzahl ein und übernimm die Regeln.',
-    en: 'Enter the custom total time or round limit in the rules panel and apply the rules.'
+    de: 'Gib im Regelpanel den freien Wert für Gesamtzeit, Runden oder Durchgänge ein und übernimm die Regeln.',
+    en: 'Enter the custom total time, round limit or number of legs in the rules panel and apply the rules.'
   },
   game_not_active: {
     de: 'Die Partie ist bereits beendet.',
@@ -50,8 +46,8 @@ const errorTexts = {
     en: 'A rematch is available after the game ends.'
   },
   game_not_ready: {
-    de: 'Für Scrabble Dice ist der Spielablauf in Vorbereitung.',
-    en: 'Scrabble Dice gameplay is in development.'
+    de: 'Das ist in diesem Spiel oder zu diesem Zeitpunkt nicht möglich.',
+    en: 'This is not possible in this game or at this time.'
   },
   game_switch_unavailable: {
     de: 'Beende zuerst die laufende Partie.',
@@ -113,9 +109,13 @@ const errorTexts = {
     de: 'Dieser Name ist bereits aktiv.',
     en: 'This player name is already active.'
   },
-  not_found: {
-    de: 'Die angeforderte Seite oder Aktion wurde nicht gefunden.',
-    en: 'The requested page or action was not found.'
+  leg_finished: {
+    de: 'Der Durchgang ist beendet. Der Spielführer startet den nächsten.',
+    en: 'This leg has ended. The leader starts the next one.'
+  },
+  leg_not_finished: {
+    de: 'Der Durchgang läuft noch oder wurde bereits fortgesetzt.',
+    en: 'The leg is still running or the next one has already started.'
   },
   not_your_turn: {
     de: 'Du bist noch nicht an der Reihe.',
@@ -130,12 +130,16 @@ const errorTexts = {
     en: 'NPCs can only be changed before a game starts or after it ends.'
   },
   npc_game_unsupported: {
-    de: 'NPCs können aktuell nur bei Scrabble mitspielen. Entferne sie vor dem Start eines anderen Spiels.',
-    en: 'NPCs can currently only play Scrabble. Remove them before starting another game.'
+    de: 'Mindestens ein NPC kann dieses Spiel nicht. Entferne ihn vor dem Start.',
+    en: 'At least one NPC cannot play this game. Remove it before starting.'
   },
   npc_not_found: {
     de: 'Dieser NPC ist nicht mehr im Raum.',
     en: 'This NPC is no longer in the room.'
+  },
+  participant_not_found: {
+    de: 'Diese Person ist nicht mehr im Raum.',
+    en: 'This person is no longer in the room.'
   },
   payload_too_large: {
     de: 'Die Eingabe ist zu groß.',
@@ -153,9 +157,21 @@ const errorTexts = {
     de: 'In diesem Raum sind bereits sechs Spieler.',
     en: 'This room already has six players.'
   },
+  removed_by_leader: {
+    de: 'Der Spielführer hat dich aus dem Raum entfernt.',
+    en: 'The leader removed you from the room.'
+  },
+  role_change_locked: {
+    de: 'Zuschauer können erst nach Partieende zu Spielern werden.',
+    en: 'Spectators can only become players after the game ends.'
+  },
   room_expired: {
     de: 'Dieser Raum ist nicht mehr verfügbar.',
     en: 'This room is no longer available.'
+  },
+  room_limit_reached: {
+    de: 'Es sind gerade zu viele Räume offen. Bitte versuche es später noch einmal.',
+    en: 'Too many rooms are open right now. Please try again later.'
   },
   room_name_taken: {
     de: 'Dieser Raumname ist bereits vergeben.',
@@ -201,6 +217,14 @@ const errorTexts = {
     de: 'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',
     en: 'At least one placed tile is not in your current hand.'
   },
+  too_many_requests: {
+    de: 'Zu viele Anfragen. Bitte warte ein paar Sekunden.',
+    en: 'Too many requests. Please wait a few seconds.'
+  },
+  two_dice_required: {
+    de: 'Nach den eingestellten Regeln musst du mindestens zwei Würfel legen oder passen.',
+    en: 'With the current rules, you have to place at least two dice or pass.'
+  },
   unknown_word: {
     de: 'Dieses Wort steht nicht im Wörterbuch und ist keine erlaubte Ableitung eines bekannten Worts.',
     en: 'This word is not in the dictionary and is not a valid derivation of a known word.'
@@ -208,6 +232,10 @@ const errorTexts = {
   version_conflict: {
     de: 'Der Raumzustand hat sich geändert. Bitte versuche es erneut.',
     en: 'The room state changed. Please try again.'
+  },
+  vowel_enclosed: {
+    de: 'Nach den eingestellten Regeln darfst du einen liegenden Vokal nicht auf beiden Seiten einschließen.',
+    en: 'With the current rules, you may not enclose a vowel on the board on both sides.'
   },
   word_must_connect: {
     de: 'Jede neu gelegte Wortgruppe muss waagerecht oder senkrecht an bereits liegende Steine anschließen.',

@@ -89,6 +89,15 @@ public sealed partial class GameFunctions
         var scores = new Dictionary<string, (long Total, int LastWord)>(StringComparer.Ordinal);
         foreach (var entry in entries)
         {
+            if (entry.Type == "game_end")
+            {
+                foreach (var (playerId, leftover) in RecordedLeftoverPoints(entry))
+                {
+                    var score = scores.GetValueOrDefault(playerId);
+                    scores[playerId] = (score.Total + leftover, score.LastWord);
+                }
+                continue;
+            }
             if (entry.Type != "word" || entry.ActorId is not string actorId) continue;
             var points = entry.Data.TryGetProperty("points", out var scoreValue)
                 && scoreValue.ValueKind == JsonValueKind.Number &&
@@ -98,21 +107,53 @@ public sealed partial class GameFunctions
         return scores;
     }
 
+    private static IEnumerable<(string PlayerId, int Points)> RecordedLeftoverPoints(HistoryEventDto gameEnd)
+    {
+        if (!gameEnd.Data.TryGetProperty("standings", out var standings)) return [];
+        return (standings.Deserialize<GameStandingDto[]>(JsonOptions) ?? [])
+            .Where(player => player.ParticipantId is not null && player.LeftoverPoints != 0)
+            .Select(player => (player.ParticipantId!, player.LeftoverPoints));
+    }
+
+    // What the tiles left in the hands change at the end of the game. Players who left have no hand anymore.
+    private static Dictionary<string, int> LeftoverPoints(TableEntity room, string? lastWordPlayerId)
+    {
+        if (!RuleCode.TryDecode(StoredRulesCode(room), out var rules)) return new();
+        var rule = RuleCode.Options(rules).LeftoverTileRule;
+        if (rule == LeftoverTileRule.Free) return new();
+        var hands = ReadScrabbleHands(room);
+        var points = hands.ToDictionary(
+            hand => hand.Key,
+            hand => -hand.Value.Sum(tile => TilePoints.GetValueOrDefault(tile.Consonant)));
+        // A hand can also be empty because the bag was, so only the player of the last word can have emptied it.
+        if (rule == LeftoverTileRule.DeductedAndAwarded
+            && lastWordPlayerId is not null
+            && hands.TryGetValue(lastWordPlayerId, out var lastHand)
+            && lastHand.Count == 0)
+            points[lastWordPlayerId] = -points.Values.Sum();
+        return points;
+    }
+
     private async Task<JsonElement> GameEndData(
         string code,
         TableEntity room,
         JsonElement endData,
-        HistoryEventDto? finalWord = null)
+        HistoryEventDto? lastTurn = null)
     {
         var historyEntries = await ReadHistory(code, room);
-        var scores = WordScores(finalWord is null ? historyEntries : historyEntries.Append(finalWord));
+        var scores = WordScores(lastTurn is null ? historyEntries : historyEntries.Append(lastTurn));
+        var leftovers = LeftoverPoints(room, lastTurn?.Type == "word" ? lastTurn.ActorId : null);
         var departed = ReadDepartedPlayers(room);
         var standings = new List<GameStandingDto>();
         await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
         {
             var displayName = Text(player, "DisplayName") ?? "";
             if (Text(player, "Role") == "player")
-                standings.Add(new(displayName, scores.GetValueOrDefault(player.RowKey).Total, player.RowKey));
+            {
+                var leftover = leftovers.GetValueOrDefault(player.RowKey);
+                var total = scores.GetValueOrDefault(player.RowKey).Total + leftover;
+                standings.Add(new(displayName, total, player.RowKey, LeftoverPoints: leftover));
+            }
             else if (Text(player, "Role") == "leaving" && Text(player, "LeftGameId") == Text(room, "GameId"))
                 departed.TryAdd(player.RowKey, displayName);
         }
@@ -129,7 +170,7 @@ public sealed partial class GameFunctions
 
     private static HistoryEventDto WithSystemAuthor(HistoryEventDto entry)
     {
-        if (entry.Type is not ("starter" or "timeout" or "scrabble_redeal" or "game_end")) return entry;
+        if (entry.Type is not ("starter" or "timeout" or "redeal" or "leg_start" or "leg_end" or "game_end")) return entry;
         if (entry.Type == "timeout"
             && entry.ActorId != SystemParticipant.Id
             && entry.Data.ValueKind == JsonValueKind.Object &&
@@ -193,7 +234,7 @@ public sealed partial class GameFunctions
         }
         if (publish) await PublishSignal(code, Version(room));
         if (type == "game_end" || followUp is { Type: "game_end" })
-            await AppendNpcWinComments(code, gameId ?? "temporary", ReadFinalStandings(room) ?? []);
+            await AppendNpcWinComments(code, ReadFinalStandings(room) ?? []);
         return entry;
     }
 }

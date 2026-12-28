@@ -13,7 +13,11 @@
         "url": "assets/avatars/chaqi.jpg"
       },
       "preferences": {
+        "strategy": "points",
+        "passChance": 0,
+        "thinkSeconds": 1.5,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
@@ -24,8 +28,15 @@
         "dice": "strong"
       },
       "messages": {
-          "gameWon": ["pItlh."],
-          "pass": ["I pass."]
+          "gameWon": ["pItlh.", "Victory" ],
+          "pass": [
+              "I pass.",
+              "These tiles are of no use to me.",
+              "pagh...",
+              "Useless...",
+              "Nothing...",
+              "I'll wait for next round..."
+          ]
       }
     },
     {
@@ -41,14 +52,23 @@
         "url": "assets/avatars/qitar.jpg"
       },
       "preferences": {
+        "strategy": "points",
+        "passChance": 0,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "noun"
         ],
         "allowNounSuffixes": true
       },
       "abilities": {
-        "scrabble": "medium"
+        "scrabble": "medium",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -64,14 +84,23 @@
         "url": "assets/avatars/qorvaq.jpg"
       },
       "preferences": {
+        "strategy": "points",
+        "passChance": 0,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": true
       },
       "abilities": {
-        "scrabble": "strong"
+        "scrabble": "strong",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -89,6 +118,7 @@
       "preferences": {
         "strategy": "tiles",
         "passChance": 0.2,
+        "thinkSeconds": 4,
         "wordScope": "stems",
         "preferredPartsOfSpeech": [
           "noun"
@@ -100,11 +130,19 @@
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": "easy"
       },
       "messages": {
-          "gameWon": ["I won? Heh, I won!"],
-          "pass": ["No words. I pass."]
+          "gameWon": ["I won? Heh, I won!", "I am smart."],
+          "pass": [
+              "No words. I pass.",
+              "You play now.",
+              "Wrong words.",
+              "Platzhalter 8",
+              "Platzhalter 9",
+              "Platzhalter 10"
+          ]
       }
     },
     {
@@ -120,15 +158,23 @@
         "url": "assets/avatars/qalon.jpg"
       },
       "preferences": {
+        "strategy": "points",
         "passChance": 0.1,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -144,15 +190,23 @@
         "url": "assets/avatars/tilaq.jpg"
       },
       "preferences": {
+        "strategy": "points",
         "passChance": 0.1,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     },
     {
@@ -168,15 +222,23 @@
         "url": "assets/avatars/tivar.jpg"
       },
       "preferences": {
+        "strategy": "points",
         "passChance": 0.1,
+        "thinkSeconds": 2,
         "wordScope": "dictionary",
+        "preferredPartsOfSpeech": [],
         "partsOfSpeech": [
           "any"
         ],
         "allowNounSuffixes": false
       },
       "abilities": {
-        "scrabble": "easy"
+        "scrabble": "easy",
+        "dice": null
+      },
+      "messages": {
+          "gameWon": [],
+          "pass": []
       }
     }
   ]

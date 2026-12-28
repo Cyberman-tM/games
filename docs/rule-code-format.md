@@ -1,7 +1,7 @@
 # Regelcode-Format
 
 Der Regelcode transportiert die Regelprofile eines Raums. Der
-Scrabble-Standardcode `AAAAAEAAQ` aktiviert die Handauffüllung und verwendet
+Scrabble-Standardcode `EAAAEAACj` aktiviert die Handauffüllung und verwendet
 die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
 
 ## Grundformat
@@ -24,33 +24,55 @@ höchstwertigen Bits. Innerhalb des Gesamtwerts gilt:
 
 ## Payload
 
-Die aktuell festgelegten Felder belegen 29 der 42 Payload-Bits. Die übrigen
-13 Bits bleiben für spätere Regeln und Siegbedingungen frei. Die
-Regelprofile in Bits 4–28 beschreiben normales Scrabble. Derzeit
-akzeptiert die API für Scrabble Dice ausschließlich den
-Standardcode `AAAAAAAFc`.
+Die Bits 0–20 haben in jedem Spiel dieselbe Bedeutung. Ab Bit 21 legt jedes
+Spiel seine Felder selbst fest.
+
+### Gemeinsamer Teil
 
 | Payload-Bits | Größe | Bedeutung |
 | --- | ---: | --- |
 | 0–3 | 4 Bit | Spielkennung |
-| 4–7 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
-| 8 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
-| 9–11 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
-| 12 | 1 Bit | Hand nach gültigem Zug auffüllen |
-| 13–15 | 3 Bit | Zugzeitprofil |
-| 16–18 | 3 Bit | Brett-/Punkte-Multiplikatorsatz |
-| 19–21 | 3 Bit | Gesamtzeitprofil |
-| 22–24 | 3 Bit | Punktezielprofil |
-| 25–27 | 3 Bit | Rundenzahlprofil |
-| 28 | 1 Bit | Passrunde beendet die Partie |
-| 29–41 | 13 Bit | Für spätere Regeln reserviert |
+| 4–6 | 3 Bit | Zugzeitprofil |
+| 7–9 | 3 Bit | Gesamtzeitprofil |
+| 10–12 | 3 Bit | Punktezielprofil |
+| 13–15 | 3 Bit | Rundenzahlprofil |
+| 16–17 | 2 Bit | Regel für die Passrunde |
+| 18 | 1 Bit | Hand auffüllen |
+| 19–20 | 2 Bit | Für weitere gemeinsame Regeln frei |
 
-Der Regelbildschirm speichert das Brettmultiplikator-Profil im Code.
-Die Spielwirkung der Multiplikatoren steht noch aus.
+### Scrabble
 
-Bei Bit `8 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
+| Payload-Bits | Größe | Bedeutung |
+| --- | ---: | --- |
+| 21–24 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
+| 25 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
+| 26–28 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
+| 29–31 | 3 Bit | Brett-/Punkte-Multiplikatorsatz, noch ohne Wirkung |
+| 32–34 | 3 Bit | [Bonus für die ganze Hand](#bonus-für-die-ganze-hand) |
+| 35–36 | 2 Bit | [Minuspunkte für Reststeine](#minuspunkte-für-reststeine) |
+| 37–41 | 5 Bit | Frei |
+
+Freie Bits müssen `0` sein. Codes mit gesetzten freien Bits oder reservierten
+Profilwerten sind ungültig.
+
+### Scrabble Dice
+
+| Payload-Bits | Größe | Bedeutung |
+| --- | ---: | --- |
+| 21–22 | 2 Bit | [Vokal einschließen](#vokal-einschließen) |
+| 23 | 1 Bit | Mindestens zwei Würfel legen |
+| 24–41 | 18 Bit | Frei |
+
+Im Standardcode `EAAAiQAHE` beginnt jeder Spieler zweimal, ein eingeschlossener
+Vokal kostet zwei Punkte und die Passrunde hat den Wert `2`. Alles andere ist
+aus oder unbegrenzt. Die Wirkung der Regeln steht unter
+[Scrabble Dice](scrabble-dice.md).
+
+### Einzelne Regeln
+
+Bei Bit `25 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
 liegen. Weitere waagerechte und senkrechte Wörter, die dabei entstehen,
-werden geprüft und gewertet. Bei `8 = 1` sind auch getrennte Wortgruppen
+werden geprüft und gewertet. Bei `25 = 1` sind auch getrennte Wortgruppen
 in einem Zug möglich. Bei belegtem Brett braucht jede Gruppe ihren eigenen
 orthogonalen Anschluss an bereits liegende Steine. Mehrere Gruppen dürfen
 an verschiedenen Stellen desselben Worts anlegen.
@@ -73,13 +95,12 @@ betreffenden Worts.
 | 3 | alle eigenen Steine |
 | 4 | alle eigenen Steine plus Starterstein |
 | 5 | alle eigenen Steine plus Starterstein und fremde Steine |
-| 6–7 | reserviert, derzeit wie Profil 0 gewertet |
+| 6–7 | reserviert |
 
 ### Spielkennung
 
-- `0`: klingonisches Scrabble mit Standardcode `AAAAAEAAQ`
-- `1`: Scrabble Dice mit Standardcode `AAAAAAAFc`. Im Payload ist
-  nur die Spielkennung gesetzt. Das Regelpanel zeigt den Code an.
+- `0`: klingonisches Scrabble mit Standardcode `EAAAEAACj`
+- `1`: Scrabble Dice mit Standardcode `EAAAiQAHE`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
@@ -103,36 +124,38 @@ dieses Profil eine Minute. Beim Kopieren des Regelcodes wird das Profil
 
 ### Gesamtzeitprofil
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Kein Gesamtzeitlimit |
-| 1 | 15 Minuten |
-| 2 | 30 Minuten |
-| 3 | 60 Minuten |
-| 4 | 90 Minuten |
-| 5 | 120 Minuten |
-| 6 | 180 Minuten |
-| 7 | Freier Wert aus dem Raum |
+| Wert | Scrabble | Scrabble Dice |
+| ---: | --- | --- |
+| 0 | Kein Gesamtzeitlimit | Kein Gesamtzeitlimit |
+| 1 | 15 Minuten | 5 Minuten |
+| 2 | 30 Minuten | 10 Minuten |
+| 3 | 60 Minuten | 15 Minuten |
+| 4 | 90 Minuten | 20 Minuten |
+| 5 | 120 Minuten | 30 Minuten |
+| 6 | 180 Minuten | 45 Minuten |
+| 7 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
 
 Die Gesamtzeit läuft ab Partiestart. Bei Ablauf endet die Partie mit
-dem erreichten Punktestand. Für Profil `7` speichert der Raum
-einen freien Wert von 1 bis 1440 Minuten separat vom Regelcode.
+dem erreichten Punktestand. Dice spielt vorher den laufenden Durchgang zu Ende.
+Zwischen zwei Durchgängen steht die Zeit still. Für Profil `7` speichert der Raum einen freien Wert von 1 bis 1440 Minuten
+separat vom Regelcode.
 
 ### Punktezielprofil
 
 Die Partie endet nach einem bestätigten Wortzug, sobald ein Spieler die
-festgelegte Gesamtpunktzahl erreicht oder überschreitet.
+festgelegte Gesamtpunktzahl erreicht oder überschreitet. Dice spielt vorher
+den laufenden Durchgang zu Ende.
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Kein Punkteziel |
-| 1 | 50 Punkte |
-| 2 | 100 Punkte |
-| 3 | 150 Punkte |
-| 4 | 250 Punkte |
-| 5 | 500 Punkte |
-| 6 | Freier Wert aus dem Raum |
-| 7 | Reserviert |
+| Wert | Scrabble | Scrabble Dice |
+| ---: | --- | --- |
+| 0 | Kein Punkteziel | Kein Punkteziel |
+| 1 | 50 Punkte | 25 Punkte |
+| 2 | 100 Punkte | 50 Punkte |
+| 3 | 150 Punkte | 75 Punkte |
+| 4 | 250 Punkte | 100 Punkte |
+| 5 | 500 Punkte | 150 Punkte |
+| 6 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
+| 7 | Reserviert | Reserviert |
 
 Für Profil `6` trägt der Spielführer vor dem Start eine positive ganze
 Punktzahl ein. Der Raum speichert sie separat. Der Regelcode enthält nur
@@ -140,23 +163,24 @@ die Profilnummer. Eine Revanche übernimmt die eingetragene Punktzahl.
 
 ### Rundenzahlprofil
 
-Das Rundenzahlprofil begrenzt die Anzahl vollständig gespielter Runden. Eine
+Bei Scrabble begrenzt das Profil die Anzahl vollständig gespielter Runden. Eine
 Runde umfasst dabei weiterhin genau einen Zug jedes teilnehmenden Spielers in
-der festgelegten Reihenfolge.
+der festgelegten Reihenfolge. Bei Dice legt es fest, wie oft jeder Spieler einen
+Durchgang beginnt. Mit vier Spielern und dem Wert `2` sind das acht Durchgänge.
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Keine Begrenzung |
-| 1 | 5 Runden |
-| 2 | 10 Runden |
-| 3 | 15 Runden |
-| 4 | 20 Runden |
-| 5 | 30 Runden |
-| 6 | Freie Rundenzahl aus dem Raum |
-| 7 | Reserviert |
+| Wert | Scrabble | Scrabble Dice |
+| ---: | --- | --- |
+| 0 | Keine Begrenzung | Keine Begrenzung |
+| 1 | 5 Runden | Jeder beginnt einmal |
+| 2 | 10 Runden | Jeder beginnt zweimal |
+| 3 | 15 Runden | Jeder beginnt dreimal |
+| 4 | 20 Runden | Jeder beginnt viermal |
+| 5 | 30 Runden | Jeder beginnt fünfmal |
+| 6 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
+| 7 | Reserviert | Reserviert |
 
-Für Profil `6` speichert der Raum eine positive ganze Rundenzahl
-separat vom Regelcode. Wortzug, Pass und abgelaufene Zugzeit zählen
+Für Profil `6` speichert der Raum eine positive ganze Zahl
+separat vom Regelcode. Bei Scrabble gilt: Wortzug, Pass und abgelaufene Zugzeit zählen
 jeweils als Zug. Verlässt der letzte Spieler der Zugfolge den Raum
 während seines Zugs, ist die Runde ebenfalls abgeschlossen, sofern
 noch Spieler im Raum sind.
@@ -164,17 +188,68 @@ noch Spieler im Raum sind.
 ### Passrunde
 
 Eine Passrunde liegt vor, wenn alle Spieler der Zugfolge nacheinander
-passen. Bei Bitwert `0` kommen die Handsteine zurück in den Vorrat und
-werden daraus neu verteilt. Bei Bitwert `1` endet die Partie. Ein Wortzug,
-ein Zeitablauf oder ein Spieleraustritt setzt die Passfolge zurück.
+passen. Bei Dice müssen dafür alle in derselben Runde passen, eine abgelaufene
+Zugzeit zählt dort als Passen. Statt der Partie endet bei Dice nur der
+Durchgang, gezählt wird in jedem Durchgang neu.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Jedes Mal neu verteilen |
+| 1 | Partie endet |
+| 2 | Neu verteilen, bei der zweiten Passrunde hintereinander endet die Partie |
+| 3 | Neu verteilen, bei der zweiten Passrunde insgesamt endet die Partie |
+
+Beim Neuverteilen kommen die Hände zurück in den Vorrat und werden daraus neu
+ausgegeben. „Hintereinander“ heißt, dass zwischen den Passrunden niemand ein
+Wort gelegt hat. Bei Scrabble unterbrechen ein Wortzug, ein Zeitablauf oder
+ein Spieleraustritt eine angefangene Passrunde.
+
+### Vokal einschließen
+
+Nur bei Dice. Die Regel greift, wenn ein Spieler in einem Zug direkt vor und
+direkt hinter einen Vokal legt, der schon auf dem Brett liegt.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Erlaubt |
+| 1 | 2 Punkte Abzug |
+| 2 | 4 Punkte Abzug |
+| 3 | Verboten |
+
+### Bonus für die ganze Hand
+
+Nur bei Scrabble. Wer alle Handsteine in einem Zug legt, bekommt für jeden Stein
+so viele Punkte dazu, wie der Wert angibt. Bei Handgröße 7 und Wert `2` sind das
+14 Punkte. Die Hand muss vor dem Zug voll gewesen sein.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Kein Bonus |
+| 1–7 | So viele Punkte je Stein |
+
+### Minuspunkte für Reststeine
+
+Nur bei Scrabble. Abgezogen werden am Ende der Partie die Punkte der Konsonanten,
+die ein Spieler noch auf der Hand hat. Wodurch die Partie endet, ist egal. Der
+Punktestand kann negativ werden.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Kein Abzug |
+| 1 | Abzug |
+| 2 | Abzug. Hat ein Spieler mit dem letzten Wortzug seine Hand geleert, erhält er die abgezogenen Punkte aller anderen |
+| 3 | Reserviert |
 
 ### Multiplikatorbereich
+
+Nur bei Scrabble. Die Bits sind für später reserviert und haben noch keine
+Wirkung. Das Regelpanel zeigt sie nicht an.
 
 | Wert | Bedeutung |
 | ---: | --- |
 | 0 | Keine Spezialbereiche |
 | 1–5 | Vordefinierte Bereichssätze |
-| 6 | Später vom Spielführer definierte Bereiche |
+| 6 | Vom Spielführer festgelegte Bereiche. Sie stehen im Raum, nicht im Regelcode |
 | 7 | Reserviert |
 
 Die Nutzungsart der Multiplikatoren gehört zum jeweiligen Bereichssatz und
@@ -183,7 +258,8 @@ wird nicht separat codiert.
 ## Schema-Version
 
 Die Schema-Version beschreibt die Struktur des Regelcodes. Sie ist unabhängig
-von der Spielkennung. Das aktuelle Format beginnt mit Schema-Version `0`.
+von der Spielkennung. Aktuell gilt Schema-Version `1`. Codes
+mit Version `0` stammen aus der früheren Bitaufteilung und sind ungültig.
 
 Bei einer späteren Änderung der Bitaufteilung wird die Schema-Version erhöht,
 statt alte und neue Bedeutungen derselben Bits zu vermischen.
@@ -194,11 +270,11 @@ Die Prüfsumme belegt acht Bit und wird aus Payload und Schema-Version berechnet
 Sie dient dazu, Tippfehler und beschädigte beziehungsweise unvollständige
 Regelcodes zu erkennen. Ein Code mit falscher Prüfsumme ist ungültig.
 
-Konkret wird zuerst der Payload byteweise gefaltet und anschließend mit den
-Spiel- und Schema-IDs vermischt:
+Konkret wird der Payload byteweise gefaltet und mit der Schema-Version
+vermischt. Damit fällt jedes einzelne falsche Zeichen auf:
 
 ```text
 checksum = (payload xor (payload >> 8) xor (payload >> 16)
             xor (payload >> 24) xor (payload >> 32)
-            xor (gameId * 0x5D) xor (schemaVersion * 0xA7)) & 0xFF
+            xor (payload >> 40) xor (schemaVersion * 0xA7)) & 0xFF
 ```

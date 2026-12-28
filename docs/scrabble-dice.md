@@ -5,8 +5,8 @@ entstanden. Zum Satz gehören zwölf normale Würfel und ein Starterwürfel. Rau
 Reihenfolge und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Derzeit gibt es nur den Standardregelcode `AAAAAAAFc`. Mit ihm lässt sich ein
-Raum auch direkt als Dice-Raum erstellen.
+Der Standardregelcode ist `EAAAiQAHE`. Mit ihm lässt sich ein Raum auch direkt
+als Dice-Raum erstellen.
 
 ## Seiten der normalen Würfel
 
@@ -36,15 +36,15 @@ Würfel erneut werfen.
 
 ## Starterwürfel
 
-Wer beginnt, erhält den Starterwürfel `00` einmalig beim Partiestart
-zusätzlich zu den normalen Würfeln. Damit stehen beim ersten Zug drei Würfel zur Verfügung,
+Wer einen Durchgang beginnt, erhält den Starterwürfel `00` zusätzlich zu den
+normalen Würfeln. Damit stehen beim ersten Zug drei Würfel zur Verfügung,
 weil ein klingonisches Wort üblicherweise drei Lautzeichen braucht.
-Jede Seite des Starterwürfels trägt zwei Konsonanten.
+Jede Seite des Starterwürfels trägt zwei Konsonanten. Punkte bringt er nie, er
+soll nur das erste Wort ermöglichen.
 
-Solange der Starterwürfel ungespielt ist, behält ihn der erste Spieler
-auch beim Rundenwechsel. Wird er gelegt, bleibt er bis zum Partieende
-auf dem Brett. Verlässt der erste Spieler den Raum mit dem Starterwürfel
-in der Hand, scheidet der Würfel aus der Partie aus.
+Solange der Starterwürfel ungespielt ist, behält ihn der Startspieler auch beim
+Rundenwechsel. Verlässt der Startspieler den Raum mit dem Starterwürfel in der
+Hand, fehlt der Würfel bis zum nächsten Durchgang.
 
 | Seite | Konsonanten |
 | ---: | --- |
@@ -55,23 +55,52 @@ in der Hand, scheidet der Würfel aus der Partie aus.
 | 5 | `n`, `Q` |
 | 6 | `S`, `ch` |
 
-## Runden und Wertung
+## Durchgänge
 
-Beim Start erhält jeder Spieler zwei normale Würfel. Bei sechs Spielern ist der
-Vorrat damit leer. Neben der Rundennummer steht, wie viele normale Würfel frei
-sind.
+Dice ist für vier bis sechs Spieler gedacht. Eine Partie besteht aus mehreren
+kurzen Durchgängen. Zu Beginn eines Durchgangs ist das Brett leer und jeder
+Spieler erhält zwei normale Würfel. War jeder einmal dran, endet der Durchgang:
+Das Brett bleibt liegen, bis der Spielführer **Nächster Durchgang** wählt. Dann
+wird es geleert, alle Würfel werden neu geworfen und der nächste Spieler der
+Reihenfolge beginnt. Die Punkte laufen über die ganze Partie weiter.
 
-Nach jeder Runde bleiben die gelegten Würfel auf dem Brett. Wer gelegt hat,
-erhält reihum bis zu zwei neue aus dem Rest. Wer gepasst hat, behält seine Würfel
-mit den bisherigen Seiten. Auch Spieler mit leerer Hand kommen dran und können
-passen.
+Passen alle Spieler, gilt die eingestellte
+[Regel für die Passrunde](rule-code-format.md#passrunde). Im Standardfall werden
+alle Würfel einmal neu geworfen und verteilt, auch der Starterwürfel. Passen
+danach wieder alle, endet der Durchgang.
 
-Die Partie endet, sobald alle Würfel aufgebraucht sind, oder wenn alle Spieler
-den Raum verlassen haben und noch Zuschauer da sind. Von Hand beenden lässt sie
-sich nicht.
+### Mit aufgefüllter Hand
+
+Ist **Hand auffüllen** eingeschaltet, geht der Durchgang nach einer Runde weiter,
+bis alle Würfel liegen oder die Passrunde ihn beendet. Das passt für zwei oder
+drei Spieler. Gelegte Würfel bleiben dabei auf dem Brett. Wer gelegt hat, erhält
+reihum bis zu zwei neue aus dem Rest. Wer gepasst hat, behält seine Würfel mit den
+bisherigen Seiten. Auch Spieler mit leerer Hand kommen dran und können passen.
+
+### Ende der Partie
+
+Im Standardfall endet die Partie, wenn jeder Spieler zweimal einen Durchgang
+begonnen hat. Zusätzlich sind ein Punkteziel und eine Gesamtzeit einstellbar. Ist
+eine Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt. Zwischen
+zwei Durchgängen steht die Gesamtzeit still. Die Partie endet sofort, wenn der
+Spielführer sie beendet oder kein menschlicher Spieler mehr im Raum ist. Alle
+Werte stehen im [Regelcode-Format](rule-code-format.md).
+
+## Züge und Wertung
+
+Ist eine Zugzeit eingestellt, zählt ihr Ablauf als Passen.
+
+- **Mindestens zwei Würfel legen** (im Standardfall aus): Wer keine zwei Würfel
+  legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.
+- **Vokal einschließen** (im Standardfall zwei Punkte Abzug): gilt, wenn jemand
+  in einem Zug direkt vor und direkt hinter einen liegenden Vokal legt, zum
+  Beispiel `SoS` quer durch das `o` von `SoS`. Danach kann kaum noch jemand
+  anlegen. Der Abzug nimmt höchstens die Punkte dieses Zugs weg. Die Regel gilt
+  für jeden Spieler im ganzen Durchgang.
 
 Gewertet werden nur die neu gelegten Buchstaben, mit denselben Werten wie beim
-[normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Alle neu
+[normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Der
+Starterwürfel zählt null Punkte. Alle neu
 gebildeten Wörter müssen gültig sein. Ein leerer Zug zählt als Passen.
 
 ## Brett und Bedienung

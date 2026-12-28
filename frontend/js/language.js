@@ -19,10 +19,6 @@ function setCheckText(id, text) {
 function updatePageNavigation() {
   const inRoom = !$('room').hidden;
   document.title = inRoom ? 'tlhIngan Quj wIQuj' : 'tlhIngan Quj';
-  const guide = $('howToPlayLink');
-  guide.href = inRoom ? 'how-to-play.html?from=room' : 'how-to-play.html';
-  if (inRoom) guide.target = '_blank';
-  else guide.removeAttribute('target');
 }
 
 function applyStaticLanguage() {
@@ -30,15 +26,6 @@ function applyStaticLanguage() {
   if (subtitle) subtitle.firstChild.textContent = uiText('Gemeinsam spielen. ', 'Play together. ');
   const revision = document.querySelector('.revision');
   if (revision) revision.firstChild.textContent = uiText('Revision: ', 'Revision: ');
-  const local = document.querySelector('main>details');
-  if (local) {
-    local.querySelector('summary').textContent = uiText('Lokale Daten', 'Local data');
-    local.querySelector('p').textContent = uiText(
-      'Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.',
-      'Only this application’s local data is deleted. Rooms on the server remain.'
-    );
-    local.querySelector('button').textContent = uiText('Lokale Daten löschen', 'Delete local data');
-  }
   $('privacyLink').textContent = uiText('Datenschutz und gespeicherte Daten', 'Privacy and stored data');
   $('howToPlayLink').textContent = uiText('Spielanleitung', 'How to play');
   updatePageNavigation();
@@ -82,14 +69,9 @@ function applyRoomEntryLanguage() {
 
 function applyGeneratedLanguage() {
   const text = (element, de, english) => {if (element) element.textContent = uiText(de, english);};
+  text($('rotateTile'), 'Stein drehen', 'Rotate tile');
   text($('checkTurn'), 'Zug prüfen', 'Check move');
   text($('endTurn'), 'Zug beenden', 'End turn');
-  text($('startRound'), 'Partie starten', 'Start game');
-  text($('endGame'), 'Partie beenden', 'End game');
-  text($('leaderActions')?.querySelector('h2'), 'Spielführung', 'Game management');
-  text($('addNpc'), 'NPC hinzufügen', 'Add NPC');
-  if (session?.state?.starter) text($('setStarter'), 'Starterstein ändern', 'Change starter tile');
-  else text($('setStarter'), 'Starterstein setzen', 'Set starter tile');
   text($('roomCodeLabel'), 'Raumcode:', 'Room code:');
   text($('rulesCodeLabel'), 'Regelcode:', 'Rules code:');
   updateRulesToggleLabel();
@@ -115,9 +97,8 @@ function applyGeneratedLanguage() {
   tileRack?.setAttribute('aria-label', rackLabel);
   const rackHeading = tileRack?.querySelector('h2');
   if (rackHeading) rackHeading.textContent = rackLabel;
-  document.querySelectorAll('.board-row').forEach((row, index) =>
-    row.setAttribute('aria-label', uiText(`Brettreihe ${index + 1}`, `Board row ${index + 1}`)));
   document.querySelectorAll('.rack-tile').forEach(updateTileLabel);
+  updateBoardKeys();
   text($('appRevision'), window.APP_REVISION || 'unbekannt', window.APP_REVISION || 'unknown');
 
   const rulesPanel = $('rulesPanel');
@@ -141,8 +122,6 @@ function applyAvatarLanguage() {
   setLabelText('initialsColor', uiText('Schriftfarbe', 'Text color'));
   setLabelText('avatarMotif', uiText('Motiv', 'Motif'));
   setLabelText('avatarBackground', uiText('Hintergrundfarbe', 'Background color'));
-  setLabelText('avatarDecoration', uiText('Dekoration', 'Decoration'));
-  setLabelText('avatarDecorationPosition', uiText('Deko-Position', 'Decoration position'));
   setLabelText('gravatarEmail', uiText('Gravatar-E-Mail', 'Gravatar email'));
   setLabelText('discord', uiText('Discord-Link', 'Discord link'));
   setLabelText('color', uiText('Kommentarfarbe', 'Comment color'));
@@ -155,8 +134,8 @@ function applyAvatarLanguage() {
   const hint = $('extraProfile')?.querySelector('p.hint');
   if (hint)
     hint.textContent = uiText(
-      'Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Dekoration werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.',
-      'Gravatar email is converted to an image ID only in this browser. Initials and decoration use controlled components. Managed avatars are imported through a private claim link.'
+      'Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Motive werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.',
+      'Gravatar email is converted to an image ID only in this browser. Initials and motifs use controlled components. Managed avatars are imported through a private claim link.'
     );
 }
 

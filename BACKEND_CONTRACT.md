@@ -20,30 +20,57 @@ Raumzustand.
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. Bei `409 leave_pending` mit derselben Sitzung wiederholen. |
 | `POST /rooms/{roomCode}/comments` | Chat: `{ "text": "Qapla'!" }`, höchstens 500 Zeichen. Antwort: `sequence`, `displayName`, `color`, `text`, `createdAt`. |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
+| `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
+| `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
 | `POST /managed/{id}/claim` | `{ "claimCode": "…" }` liefert `{ "profile": { … } }`. Siehe [Managed Avatars](docs/managed-avatars.md). |
 
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 `state`, `apiVersion` und `backendVersion`. Geschützte Aufrufe erwarten
 `Authorization: Bearer <sessionToken>`. Azure speichert nur einen Hash des
-Tokens. Ein Verbindungsabbruch beendet die Sitzung nicht, ein Austritt schon.
+Tokens. Ein kurzer Verbindungsabbruch beendet die Sitzung nicht, ein Austritt schon.
 Ein Beitritt ohne Token ergibt eine neue Teilnehmerkennung.
 
 Raum- und Teilnehmernamen sind unter aktiven Räumen und Teilnehmern
 eindeutig. Ohne Raumnamen erzeugt der Server einen aus dem sechsstelligen
 Raumcode. Spielernamen haben höchstens 20 Zeichen. Für die sechs
-Spielerplätze zählen Online-Spieler und NPCs.
+Spielerplätze zählen NPCs und Spieler, auch wenn sie kurz offline sind.
+
+### Entfernen und Rolle ändern
+
+Auf sich selbst kann der Spielführer beides nicht anwenden (`403 forbidden`).
+Für NPCs und unbekannte Kennungen folgt `404 participant_not_found`.
+
+Entfernte bekommen bei `/state` und `/heartbeat` `401 removed_by_leader` statt
+`invalid_session`. Der Client tritt dann nicht von selbst wieder bei. Der Raum
+merkt sich dafür die Token-Hashes der letzten 50 Entfernten.
+
+Beim Wechsel der Rolle bleiben Sitzung und Teilnehmerkennung gleich. Wer in einer
+laufenden Partie Zuschauer wird, steht danach in `departedPlayers` und mit
+derselben Kennung in `participants`. Spieler wird man nur vor dem Start und nach
+Partieende, sonst folgt `409 role_change_locked`, ohne freien Platz
+`409 player_slots_full`.
+
+### Offline-Spieler
+
+Wer als Spieler eine Minute lang keinen Kontakt hatte, wird bei `/state` und
+`/heartbeat` der anderen Teilnehmer wie bei einem Austritt entfernt. Sein Token
+liefert danach `401 invalid_session`. Der Client tritt dann mit demselben Profil
+neu bei und bekommt eine neue Teilnehmerkennung, in einer laufenden Partie als
+Zuschauer.
 
 ### Auflösen und Löschen
 
 Ein Raum bekommt `roomLifecycle: "expired"`, wenn nach einem Austritt kein
-Mensch mehr online ist oder 30 Minuten lang keiner online war. Teilnehmerdaten
+Mensch mehr online ist oder eine Minute lang keiner Kontakt hatte. Teilnehmerdaten
 werden dabei entfernt, alte Tokens liefern `invalid_session`, ein Beitritt
 `410 room_expired`.
 
 Ein Timer läuft dafür nicht. `GET /rooms` löst pro Anfrage höchstens fünf
 verlassene Räume auf und löscht die Inhalte eines aufgelösten Raums: Historie,
 Kommentare, Signal und Raumdaten. Übrig bleibt eine Zeile mit
-`ContentDeleted`. Scheitert das Löschen, versucht es der nächste Abruf erneut.
+`ContentDeleted`. Nach einem Tag wird auch sie gelöscht, höchstens fünf pro
+Anfrage. Der Raumcode liefert dann `404 room_not_found` statt `410 room_expired`.
+Scheitert das Löschen, versucht es der nächste Abruf erneut.
 
 ### Wechsel der Spielführung
 
@@ -68,9 +95,10 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer zieht für den NPC. Eingabe und Prüfung wie bei `/actions`. |
 
 Katalog und Wortliste liefern einen `ETag`, passendes `If-None-Match` ergibt
-`304`. Hinzufügen und Entfernen geht nur bei Scrabble und nur im Warteraum oder
-nach Spielende. Für andere Spiele folgt `npc_game_unsupported`. Ein Raum mit
-NPCs kann auf Dice wechseln, sie müssen aber vor dem Start entfernt werden.
+`304`. Hinzufügen und Entfernen geht nur im Warteraum oder nach Spielende. Kann
+ein NPC das Spiel nicht, folgt `npc_game_unsupported`. Das Spiel lässt sich mit
+NPCs im Raum wechseln. Wer das neue Spiel nicht kann, muss vor dem Start entfernt
+werden.
 Den Aufbau der Profile beschreibt [npc/README.md](npc/README.md).
 
 ## Raumzustand und Synchronisation
@@ -90,10 +118,11 @@ Spieltyp, `gameId` die einzelne Partie.
 | `boardTiles` | Belegtes Brett: `row`, `column`, `consonant`, `face`, `sequence` (Ereignisnummer), `isStarter`, `vowel`, `dieId`, `alternateConsonant`. |
 | `starter` | Starterentwurf vor dem Start. |
 | `remainingTiles` | Steine im Vorrat, bei Dice freie normale Würfel (vor dem Start `null`). |
-| `initialHandShortage` | `{ requiredTiles, availableTiles }`, wenn der Vorrat für die Anfangshände nicht reicht, sonst `null`. Zählt auch Offline-Spieler. |
-| `scrabbleRound`, `scrabbleRedealSequence` | Runde ab 1 und Ereignisnummer der letzten Neuverteilung. Ändert sich diese, fragt der Client die Hand neu ab. |
-| `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
-| `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. |
+| `initialHandShortage` | `{ requiredTiles, availableTiles }`, wenn der Vorrat für die Anfangshände nicht reicht, sonst `null`. Offline-Spieler zählen nicht. |
+| `scrabbleRound` | Runde ab 1, nur bei Scrabble. |
+| `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
+| `diceLeg`, `diceLegFinished`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
+| `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. `leftoverPoints` ist der Abzug oder Gewinn durch Reststeine und in `totalPoints` schon enthalten. |
 | `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. |
 
 Der virtuelle Zuschauer `system-beq` (`isSystem: true`) hat keine Sitzung und
@@ -136,8 +165,9 @@ gelten sie vor dem Start und nach Partieende.
 Ein Spieltypwechsel erzeugt eine neue `gameId`, setzt den Status auf `waiting`
 und lädt den Standardregelcode. `/rematch` übernimmt `nextRules`, sonst die
 bisherigen Regeln. In beiden Fällen beginnen Brett, Punkte, Hände, Starterwort
-und sichtbare Historie leer. Teilnehmer, Reihenfolge, Sitzungen und Chat
-bleiben.
+und sichtbare Historie leer. Nur ein Starterwort, das nach Partieende gesetzt
+wurde, übernimmt `/rematch` in die neue Partie. Teilnehmer, Reihenfolge,
+Sitzungen und Chat bleiben.
 
 `/player-order` antwortet während einer Partie mit `409 player_order_locked`,
 bei geänderter Besetzung mit `409 player_order_changed`. Eine veraltete
@@ -158,7 +188,8 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | --- | --- |
 | `GET /rooms/{roomCode}/hand` | Eigene Hand `{ tiles, granted }`. Ein Stein hat `id`, `consonant`, `points`. |
 | `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`) oder Würfel neu werfen (`reroll_die`). |
-| `POST /rooms/{roomCode}/end` | Spielführer beendet eine Scrabble-Partie. Bei Dice `409 dice_must_be_used`. |
+| `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
+| `POST /rooms/{roomCode}/next-leg` | Nur Dice: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist das Limit der Durchgänge erreicht, weil jemand gegangen ist, endet die Partie. |
 
 Ein Wortzug nennt jeden neu gelegten Stein einmal, mit der `id` aus `/hand`,
 und die aktuelle `gameId`:
@@ -176,7 +207,9 @@ und die aktuelle `gameId`:
 }
 ```
 
-`validate_turn` liefert `valid`, `word`, `words`, `points` und `dictionaries`.
+`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty`, `bonus` und
+`dictionaries`. Der Abzug `penalty` (Dice) und der `bonus` für die ganze Hand
+(Scrabble) sind in `points` schon berücksichtigt.
 `words` enthält je gebildetem Wort `word` und seine Steine in `tiles`.
 `dictionaries` enthält je Wort unter anderem `known`, `partOfSpeech`,
 `english`, `german`, `wikiUrlEn` und `wikiUrlDe`. Bei erlaubten
@@ -184,16 +217,24 @@ und die aktuelle `gameId`:
 
 `end_turn` prüft erneut, speichert ein `word`-Ereignis und liefert den
 Raumzustand. Passen ist `end_turn` mit `{ "emptyTurn": true }` als `payload` und
-speichert `empty_turn`.
+speichert `empty_turn`. `word`, `empty_turn` und `timeout` enthalten die Runde in
+`data.round` und bei Dice den Durchgang in `data.leg`.
 
 Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 `/heartbeat` und `/actions`. Ein Zugzeitablauf speichert `timeout` mit
-`reason: "time_expired"`, `skippedParticipantId` und `skippedDisplayName`.
+`reason: "time_expired"`, `skippedParticipantId` und `skippedDisplayName`. Ist
+der Spieler am Zug offline, wird er dabei ebenso übersprungen, mit
+`reason: "player_offline"`. Das zählt nicht als Passen. Jeder Aufruf mit gültigem
+Token gilt als Lebenszeichen.
 
 ### Folgeereignisse
 
-Folgen Neuverteilung oder Spielende auf einen Zug, steigt die Raumversion nur
-einmal. `scrabble_redeal` hat `reason: "all_passed"`. `game_end` enthält die
+Folgen Neuverteilung, Ende des Durchgangs oder Spielende auf einen Zug, steigt die
+Raumversion nur einmal. `redeal` hat `reason: "all_passed"`. `leg_end` nennt bei
+Dice `leg`, `round` und in `reason`, warum der Durchgang endete (`round_played`,
+`dice_exhausted` oder `all_passed`). `leg_start` folgt auf `/next-leg`, leert das
+Brett und nennt `leg`, `round` und den Namen des Startspielers in `starter`.
+`game_end` enthält die
 Rangliste in `data.standings` und einen dieser Gründe:
 
 | `reason` | Auslöser |
@@ -201,27 +242,33 @@ Rangliste in `data.standings` und einen dieser Gründe:
 | `score_target_reached` | Punkteziel erreicht, Vorrang vor leerer Hand und Rundenlimit |
 | `hand_emptied` | Hand nach einem Wortzug leer, Vorrang vor dem Rundenlimit |
 | `round_limit_reached` | Rundenlimit erreicht, Vorrang vor einer Neuverteilung |
-| `all_passed` | Alle haben gepasst und Bit `28` ist gesetzt |
+| `all_passed` | Nur Scrabble: Alle haben gepasst und die [Regel für die Passrunde](docs/rule-code-format.md#passrunde) beendet die Partie |
+| `leg_limit_reached` | Nur Dice: Jeder Spieler hat so oft begonnen wie eingestellt |
 | `total_time_expired` | Gesamtzeit abgelaufen |
 | `manual` | Vom Spielführer beendet |
-| `dice_exhausted` | Alle Würfel verbraucht |
 | `no_players` | Kein menschlicher Spieler mehr im Raum |
 
 ### Scrabble Dice
 
-Einziger Regelcode ist `AAAAAAAFc`. `/starter` antwortet mit
-`409 game_not_ready`, `/start` bei mehr als sechs geführten Spielern mit
+Standardregelcode ist `EAAAiQAHE`. `/starter` antwortet mit
+`409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
-1–13. Ein Zugzeitlimit gibt es nicht.
+1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required` oder
+`400 vowel_enclosed` ab. Punkteziel und Gesamtzeit beenden die Partie erst nach dem
+laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 
 - **Hand:** Würfel haben zusätzlich `dieId` und `vowel`. Beim Trefoil und beim
   Starterwürfel `00` ist `vowel` `null`. Der Starterwürfel hat seinen zweiten
   Konsonanten in `alternateConsonant`. `face` muss zur ausgeteilten Seite passen.
 - **`diceTurn`:** Der Client schickt den Wert aus dem Raumzustand bei `/actions`
   mit. Fehlt er oder ist er veraltet, folgt `409 version_conflict`. Er steigt
-  mit jedem Zugwechsel und beim Partieende.
-- **`diceRound`:** beginnt bei 1. `word` und `empty_turn` speichern sie in
-  `data.round`.
+  mit jedem Zugwechsel, am Ende eines Durchgangs und beim Partieende.
+- **`diceLeg`, `diceRound`:** Durchgang der Partie und Runde im Durchgang, beide ab
+  1. Ändert sich einer der Werte, fragt der Client die Hand neu ab.
+- **`diceLegFinished`:** `true` zwischen zwei Durchgängen. Dann ist niemand am Zug,
+  das Brett bleibt stehen und `/actions` antwortet mit `409 leg_finished`. Die
+  Gesamtzeit steht seit dem letzten `leg_end` still. Endet die Pause, rückt
+  `startedAt` um ihre Dauer nach hinten.
 - **`reroll_die`:** `payload: { "id": "<Hand-ID>" }` wirft einen eigenen
   Trefoil-Würfel neu und liefert die Hand. Die `dieId` bleibt, die Hand-ID ist
   neu. Für andere Würfel folgt `400 die_cannot_reroll`.
@@ -230,8 +277,14 @@ Einziger Regelcode ist `AAAAAAAFc`. `/starter` antwortet mit
 ## Fehler
 
 Fehlerantworten haben die Form `{ "error": "<code>" }`. Alle Texte dazu stehen
-in [error-texts.js](frontend/js/error-texts.js). Drei Codes brauchen eine
+in [error-texts.js](frontend/js/error-texts.js). Einige Codes brauchen eine
 Erklärung:
+
+- `429 too_many_requests`: mehr als 100 Anfragen in 10 Sekunden von derselben
+  Internetadresse. Das gilt für alle Endpunkte. Jede Instanz der API zählt für
+  sich und nur im Arbeitsspeicher. Bei IPv6 zählt das /64-Netz.
+- `409 room_limit_reached`: Beim Erstellen sind schon 50 Räume offen. Verlassene
+  Räume zählen nicht und werden dabei aufgelöst.
 
 - `unknown_word`: gültige Silben, aber weder bekanntes Wort noch erlaubte
   Ableitung.

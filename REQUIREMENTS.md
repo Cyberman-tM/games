@@ -17,20 +17,26 @@ und deren Wartezustand `WaitingRoom`.
 - Bis zu zehn offene Räume stehen in einer Liste mit **Als Spieler beitreten**
   und **Zuschauen**. Räume, in denen kein Mensch online ist, fehlen dort und
   blockieren ihren Namen nicht.
+- Höchstens 50 Räume sind gleichzeitig offen. Verlassene Räume zählen nicht.
 - Beitritt geht auch über Raumname oder sechsstelligen Raumcode. Die Rolle wird
   dann am Eingabefeld gewählt.
 - Angezeigt werden die Änderungshistorie mit Zeitpunkt und Kurzfassung je Push
   und, während der Entwicklung, die Frontend-Revision.
 - Eine Datenschutzseite nennt gespeicherte und nicht gespeicherte Daten. Dort
   lassen sich die lokalen Daten löschen.
+- Datenschutz und Spielanleitung öffnen sich als Popup, damit niemand dafür den
+  Raum verlässt.
 
 ## Profil
 
-- Öffentliche Felder sind Name, Kommunikationssprache, Land und Avatar.
+- Öffentliche Felder sind Name, Kommunikationssprache, Land, Avatar,
+  Kommentarfarbe und Discord-Link. Der Discord-Link wird noch nicht angezeigt,
+  geht aber mit dem Profil an alle im Raum.
 - Das Profil wird nur mit „Profildaten in diesem Browser merken“ lokal
   gespeichert. Der Import eines [Managed Avatars](docs/managed-avatars.md)
   schaltet die Option ein.
-- Session-Tokens werden nie dauerhaft gespeichert.
+- Session-Tokens werden nie dauerhaft gespeichert. Der Tab merkt sie sich im
+  `sessionStorage`, bis man den Raum verlässt oder den Tab schließt.
 
 ## Avatare
 
@@ -38,6 +44,8 @@ und deren Wartezustand `WaitingRoom`.
 - Initialen gibt es in Systemschrift, Lexend und pIqaD, mit bis zu zwölf
   Zeichen. Bei pIqaD sind es ein bis drei gültige klingonische Zeichen, wobei
   `ch`, `gh`, `ng` und `tlh` je als eines zählen.
+- Lexend liegt samt [Lizenz](frontend/assets/fonts/lexend-OFL.txt) im Projekt und
+  wird nicht von Google geladen.
 - Vorgeschlagen werden die Anfangszeichen des Namens, etwa `ML` für „Mara
   Lehmann“. Eigene Initialen bleiben erhalten.
 - Trefoil, Bird of Prey und Bat’leth übernehmen die Vordergrundfarbe. Faust,

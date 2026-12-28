@@ -16,9 +16,10 @@ Zugreihenfolge neue Hände bis zur eingestellten Handgröße, solange der Vorrat
 reicht. Im Verlauf meldet der System-Zuschauer **beq** die Neuverteilung.
 Der nächste Spieler ist wie üblich an der Reihe. Brett und Punkte
 bleiben erhalten. Ein Wortzug, ein Zeitablauf oder der Austritt eines
-Spielers unterbricht die Passfolge. Mit Bit `28` endet die Partie nach
-einer vollständigen Passfolge. Ist das Rundenlimit erreicht, entfällt
-die Neuverteilung.
+Spielers unterbricht die Passfolge. Die
+[Regel für die Passrunde](rule-code-format.md#passrunde) kann die Partie
+stattdessen sofort oder beim zweiten Mal beenden. Ist das Rundenlimit
+erreicht, entfällt die Neuverteilung.
 
 ## Steine, Vorrat und Hand
 
@@ -41,14 +42,15 @@ Spätere Spieler können eine kleinere oder leere Hand erhalten. Bei sechs
 Spielern mit Handgröße 16 fehlen zum Beispiel elf Steine: Fünf erhalten je 16,
 der sechste die restlichen fünf.
 
-Bit `12` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
+Bit `18` füllt nach einem gültigen Wortzug bis zur Handgröße auf, solange der
 Vorrat reicht. Die Neuverteilung nach einer Passfolge gilt unabhängig
-von Bit `12`.
+von Bit `18`.
 
 Das Mausrad wechselt über einem unbestätigten Stein zwischen Konsonant und
-Vokalen. In der Ablage lassen sich Steine ziehen und nach Punktwert oder
-Alphabet sortieren. Ein Doppelklick auf einen unbestätigten Stein auf dem Brett
-legt ihn zurück.
+Vokalen. Langes Drücken zeigt alle sechs Buchstaben zur Auswahl, **Stein
+drehen** schaltet den ausgewählten Stein weiter. In der Ablage lassen sich
+Steine ziehen und nach Punktwert oder Alphabet sortieren. Ein Doppelklick auf
+einen unbestätigten Stein auf dem Brett legt ihn zurück.
 
 ## Spielfeld und Starterwort
 
@@ -79,7 +81,7 @@ zu mindestens einem gebildeten Wort gehören. Ein neu gelegter Stein kann
 gleichzeitig ein waagerechtes und ein senkrechtes Wort bilden. Diagonale
 Berührungen sind erlaubt. Diagonale Folgen bilden keine Wörter.
 
-Ist Bit `8` ausgeschaltet, müssen die neu gelegten Steine in einem gemeinsamen
+Ist Bit `25` ausgeschaltet, müssen die neu gelegten Steine in einem gemeinsamen
 Wort liegen. Weitere Wörter, die dabei entstehen, zählen mit. Mit gesetztem
 Bit sind außerdem getrennte Wortgruppen in einem Zug möglich. Sie dürfen
 zum Beispiel an unterschiedlichen Stellen desselben Starterworts anliegen.
@@ -87,7 +89,7 @@ Alle dabei gebildeten Wörter müssen die Wortprüfung bestehen.
 
 Beispiel: Beim senkrechten Starterwort `tlhIngan` kann man ein `Q`
 links neben `I` und ein `ch` links neben `a` anlegen. Mit gesetztem
-Bit `8` sind `QI` und `cha` im selben Zug möglich. Beide Gruppen
+Bit `25` sind `QI` und `cha` im selben Zug möglich. Beide Gruppen
 berühren einen Starterstein. Eine zusätzliche Wortgruppe frei an einer
 anderen Stelle des Bretts wäre in diesem Zug ungültig.
 
@@ -112,6 +114,10 @@ jedem Profil das vollständige Wort `cha`. Im Standardprofil bringt
 der Zug null Punkte. Zählt der gewählte Punkteumfang das liegende
 `ch` mit, bringt der Zug drei Punkte.
 
+Als Regel wählbar ist ein
+[Bonus für die ganze Hand](rule-code-format.md#bonus-für-die-ganze-hand): Wer eine
+volle Hand in einem Zug legt, bekommt für jeden Stein zusätzliche Punkte.
+
 ## Spielenden
 
 Der Spielführer kann die Partie manuell beenden. Legt ein Spieler seine
@@ -129,17 +135,21 @@ Partie nach Ablauf der eingestellten Zeit seit Partiestart. Mit einem
 [Rundenlimit](rule-code-format.md#rundenzahlprofil) endet sie nach der
 letzten vollständigen Runde.
 
-Mit Bit `28` endet die Partie außerdem, wenn alle Spieler der Zugfolge
-nacheinander passen. Sie endet auch, wenn kein menschlicher Spieler mehr
-im Raum ist.
+Je nach [Regel für die Passrunde](rule-code-format.md#passrunde) endet die
+Partie außerdem, wenn alle Spieler der Zugfolge nacheinander passen. Sie endet
+auch, wenn kein menschlicher Spieler mehr im Raum ist.
+
+Als Regel wählbar sind
+[Minuspunkte für Reststeine](rule-code-format.md#minuspunkte-für-reststeine). Der
+Abzug kommt erst nach dem Ende der Partie, ein Spieler kann dadurch wieder unter das
+Punkteziel fallen. Wer die Partie vorher verlassen hat, bekommt keinen Abzug.
 
 Rangliste und Neustart beschreibt [Ergebnis und neue Partie](game-rules.md#ergebnis-und-neue-partie).
 
 ## Offene Entscheidungen
 
-- Minuspunkte für Reststeine.
-- Definition und Wirkung der Multiplikatorsätze.
-- Umgang mit länger getrennten Spielern während der Partie.
-- Wörterbuchprofile, Wörterbuchversion je Partie und Zulassung weiterer
-  abgeleiteter Wortformen.
-- Joker, Bonus für eine geleerte Hand und zusätzliche Wertungssonderfälle.
+- Wörterbuchversion je Partie und Zulassung weiterer abgeleiteter Wortformen.
+- Niedrige Priorität: Multiplikatoren. Das physische Brett hat vier Bereiche, die
+  die Punkte verändern, sie wurden aber noch nie genutzt. Festzulegen sind ihre
+  Wirkung und wie der Raum Bereiche speichert, die der Spielführer selbst bestimmt.
+  Im [Regelcode](rule-code-format.md#multiplikatorbereich) ist der Platz reserviert.

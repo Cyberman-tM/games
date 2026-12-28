@@ -8,9 +8,7 @@ public enum ScoringScope
     NewOwnTilesStarterAndForeign = 2,
     AllOwnTiles = 3,
     AllOwnTilesAndStarter = 4,
-    AllOwnTilesStarterAndForeign = 5,
-    Reserved6 = 6,
-    Reserved7 = 7
+    AllOwnTilesStarterAndForeign = 5
 }
 
 public enum BoardMultiplierSet
@@ -35,22 +33,78 @@ public readonly record struct RuleOptions(
     int TotalTimeProfile,
     int ScoreTargetProfile,
     int RoundCountProfile,
-    bool AllPassEndsGame);
+    AllPassRule AllPassRule,
+    EnclosedVowelRule EnclosedVowelRule,
+    bool MinimumTwoDice,
+    int FullHandBonusPerTile,
+    LeftoverTileRule LeftoverTileRule);
+
+// What happens when every player has passed. In Dice this ends the leg, not the whole game.
+public enum AllPassRule
+{
+    Redeal = 0,
+    EndGame = 1,
+    EndGameOnSecondInARow = 2,
+    EndGameOnSecondInTotal = 3
+}
+
+// Dice only: a player puts new dice on both sides of a vowel that is already on the board.
+public enum EnclosedVowelRule
+{
+    Allowed = 0,
+    TwoPointsOff = 1,
+    FourPointsOff = 2,
+    Forbidden = 3
+}
+
+// Scrabble only: what the tiles left in the hands cost at the end of the game.
+public enum LeftoverTileRule
+{
+    Free = 0,
+    Deducted = 1,
+    DeductedAndAwarded = 2,
+    Reserved = 3
+}
 
 public static class RuleCode
 {
     private const string Base64Url = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     private const long MaxPayload = (1L << 42) - 1;
 
+    // Position of each rule in the payload. The first group has the same place in every game,
+    // bits 19-20 are kept free for it. Each game uses the bits from 21 on for its own rules.
+    private const int TurnTimeShift = 4;
+    private const int TotalTimeShift = 7;
+    private const int ScoreTargetShift = 10;
+    private const int RoundCountShift = 13;
+    private const int AllPassShift = 16;
+    private const int RefillHandShift = 18;
+    private const int HandSizeShift = 21;
+    private const int MultipleWordsShift = 25;
+    private const int ScoringScopeShift = 26;
+    private const int BoardMultiplierShift = 29;
+    private const int FullHandBonusShift = 32;
+    private const int LeftoverTilesShift = 35;
+    private const long UnusedScrabbleBits = (3L << 19) | (MaxPayload & ~((1L << 37) - 1));
+    private const int EnclosedVowelShift = 21;
+    private const int MinimumTwoDiceShift = 23;
+    private const long UnusedDiceBits = (3L << 19) | (MaxPayload & ~((1L << 24) - 1));
+
     public const int ExtendedGameId = 0xF;
-    public const int CurrentSchemaVersion = 0;
-    public static string Default => Encode(0, CurrentSchemaVersion, 1L << 12);
-    public static string DiceDefault => Encode(1, CurrentSchemaVersion, 1);
+    public const int CurrentSchemaVersion = 1;
+    public static string Default => Encode(0, CurrentSchemaVersion, 1L << RefillHandShift);
+    public static string DiceDefault => Encode(
+        1,
+        CurrentSchemaVersion,
+        1
+            | (2L << RoundCountShift)
+            | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift)
+            | ((long)EnclosedVowelRule.TwoPointsOff << EnclosedVowelShift));
 
     public static string? GameKey(RuleCodeValue rules) => rules.GameId switch
     {
         0 => "scrabble",
-        1 when rules.Payload == 1 => "dice",
+        1 => "dice",
         _ => null
     };
 
@@ -59,7 +113,7 @@ public static class RuleCode
         if (gameId is < 0 or > 14) throw new ArgumentOutOfRangeException(nameof(gameId));
         if (schemaVersion is < 0 or > 15) throw new ArgumentOutOfRangeException(nameof(schemaVersion));
         if (payload is < 0 or > MaxPayload) throw new ArgumentOutOfRangeException(nameof(payload));
-        var checksum = Checksum(gameId, schemaVersion, payload);
+        var checksum = Checksum(schemaVersion, payload);
         ulong body = ((ulong)schemaVersion << 50) | ((ulong)payload << 8) | (uint)checksum;
         return string.Concat(Enumerable.Range(0, 9).Select(index => Base64Url[(int)((body >> (48 - index * 6)) & 63)]));
     }
@@ -80,56 +134,76 @@ public static class RuleCode
         var payload = (long)((body >> 8) & (ulong)MaxPayload);
         var gameId = (int)(payload & 15);
         if (gameId == ExtendedGameId || schemaVersion != CurrentSchemaVersion) return false;
-        if ((body & 255) != (ulong)Checksum(gameId, schemaVersion, payload)) return false;
-        value = new RuleCodeValue(gameId, schemaVersion, payload);
+        if ((body & 255) != (ulong)Checksum(schemaVersion, payload)) return false;
+        var decoded = new RuleCodeValue(gameId, schemaVersion, payload);
+        if (gameId is 0 or 1 && HasReservedValue(decoded)) return false;
+        value = decoded;
         return true;
+    }
+
+    // Unknown rules are refused, so that nobody plays with different rules than expected.
+    private static bool HasReservedValue(RuleCodeValue rules)
+    {
+        var options = Options(rules);
+        if (options.ScoreTargetProfile == 7 || options.RoundCountProfile == 7) return true;
+        if (rules.GameId == 1) return (rules.Payload & UnusedDiceBits) != 0;
+        return (rules.Payload & UnusedScrabbleBits) != 0
+            || options.ScoringScope > ScoringScope.AllOwnTilesStarterAndForeign
+            || options.BoardMultiplierSet == BoardMultiplierSet.Reserved
+            || options.LeftoverTileRule == LeftoverTileRule.Reserved;
     }
 
     public static RuleOptions Options(RuleCodeValue rules)
     {
-        var additionalTiles = (int)((rules.Payload >> 4) & 15);
+        int Profile(int shift) => (int)((rules.Payload >> shift) & 7);
+        bool IsSet(int shift) => (rules.Payload & (1L << shift)) != 0;
+        var dice = rules.GameId == 1;
+        var additionalTiles = dice ? 0 : (int)((rules.Payload >> HandSizeShift) & 15);
         return new(
             additionalTiles == 0 ? 0 : additionalTiles + 1,
-            (rules.Payload & (1L << 8)) != 0,
-            (ScoringScope)((rules.Payload >> 9) & 7),
-            (rules.Payload & (1L << 12)) != 0,
-            (int)((rules.Payload >> 13) & 7),
-            (BoardMultiplierSet)((rules.Payload >> 16) & 7),
-            (int)((rules.Payload >> 19) & 7),
-            (int)((rules.Payload >> 22) & 7),
-            (int)((rules.Payload >> 25) & 7),
-            (rules.Payload & (1L << 28)) != 0);
+            !dice && IsSet(MultipleWordsShift),
+            dice ? ScoringScope.NewOwnTiles : (ScoringScope)Profile(ScoringScopeShift),
+            IsSet(RefillHandShift),
+            Profile(TurnTimeShift),
+            dice ? BoardMultiplierSet.None : (BoardMultiplierSet)Profile(BoardMultiplierShift),
+            Profile(TotalTimeShift),
+            Profile(ScoreTargetShift),
+            Profile(RoundCountShift),
+            (AllPassRule)((rules.Payload >> AllPassShift) & 3),
+            dice ? (EnclosedVowelRule)((rules.Payload >> EnclosedVowelShift) & 3) : EnclosedVowelRule.Allowed,
+            dice && IsSet(MinimumTwoDiceShift),
+            dice ? 0 : Profile(FullHandBonusShift),
+            dice ? LeftoverTileRule.Free : (LeftoverTileRule)((rules.Payload >> LeftoverTilesShift) & 3));
     }
 
-    public static int? ScoreTargetPoints(RuleCodeValue rules, int? customPoints)
-        => Options(rules).ScoreTargetProfile switch
-    {
-        1 => 50,
-        2 => 100,
-        3 => 150,
-        4 => 250,
-        5 => 500,
-        6 when customPoints > 0 => customPoints,
-        _ => null
-    };
+    // Values of the limit profiles by game number, starting with profile 1. The same lists are in frontend/js/games.js.
+    private static readonly int[][] ScoreTargets = [[50, 100, 150, 250, 500], [25, 50, 75, 100, 150]];
+    private static readonly int[][] TotalTimeMinutes = [[15, 30, 60, 90, 120, 180], [5, 10, 15, 20, 30, 45]];
+    private static readonly int[][] RoundCounts = [[5, 10, 15, 20, 30], [1, 2, 3, 4, 5]];
 
-    public static int? TotalTimeLimitMinutes(RuleOptions options, int? customMinutes) => options.TotalTimeProfile switch
-    {
-        1 => 15, 2 => 30, 3 => 60, 4 => 90, 5 => 120, 6 => 180,
-        7 => customMinutes,
-        _ => null
-    };
+    public static int? ScoreTargetPoints(RuleCodeValue rules, int? customPoints) =>
+        LimitValue(ScoreTargets, rules, Options(rules).ScoreTargetProfile, customPoints);
 
-    public static int? RoundLimit(RuleOptions options, int? customRounds) => options.RoundCountProfile switch
-    {
-        1 => 5, 2 => 10, 3 => 15, 4 => 20, 5 => 30,
-        6 => customRounds,
-        _ => null
-    };
+    public static int? TotalTimeLimitMinutes(RuleCodeValue rules, int? customMinutes) =>
+        LimitValue(TotalTimeMinutes, rules, Options(rules).TotalTimeProfile, customMinutes);
 
-    private static int Checksum(int gameId, int schemaVersion, long payload)
+    // Scrabble: number of rounds. Dice: how often each player starts a leg.
+    public static int? RoundLimit(RuleCodeValue rules, int? customRounds) =>
+        LimitValue(RoundCounts, rules, Options(rules).RoundCountProfile, customRounds);
+
+    // The profile after the last listed value uses the custom value of the room.
+    private static int? LimitValue(int[][] valuesByGame, RuleCodeValue rules, int profile, int? custom)
     {
-        var value = payload ^ (payload >> 8) ^ (payload >> 16) ^ (payload >> 24) ^ (payload >> 32) ^ (gameId * 0x5D) ^ (schemaVersion * 0xA7);
+        if (profile == 0 || rules.GameId >= valuesByGame.Length) return null;
+        var values = valuesByGame[rules.GameId];
+        if (profile <= values.Length) return values[profile - 1];
+        return custom > 0 ? custom : null;
+    }
+
+    private static int Checksum(int schemaVersion, long payload)
+    {
+        var value = payload ^ (payload >> 8) ^ (payload >> 16) ^ (payload >> 24) ^ (payload >> 32) ^ (payload >> 40)
+            ^ (schemaVersion * 0xA7);
         return (int)(value & 255);
     }
 }

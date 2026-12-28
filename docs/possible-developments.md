@@ -7,7 +7,10 @@ offene Entscheidungen stehen in den Spielbeschreibungen für
 ## Spiele und Regeln
 
 - Konsonanten und Vokale aus den physischen Scrabble-Dice-/Scrabble-Sets als konfigurierbare Buchstabenkombinationen.
-- [Offene Wertungsfragen](scrabble-rules.md#offene-entscheidungen).
+- [Offene Regelfragen bei Scrabble](scrabble-rules.md#offene-entscheidungen).
+- Joker bei Scrabble. Das gedruckte Spiel enthält einige, vor allem um die Zahl der
+  Steine für die Schachtel aufzurunden. Denkbar sind zwei Verwendungen: als
+  beliebiger Stein oder als Abstandhalter zwischen Wörtern, um einen Satz zu bilden.
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
 - Verbleibende Buchstaben als optionale Spielhilfe anzeigen. Die Anzahl ist bereits zu sehen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
@@ -34,10 +37,9 @@ Wortpool hinzu.
 
 ## Räume und Rollen
 
-- Möglicher späterer Rollenwechsel in derselben Partie, etwa wenn ein
-  Spieler aufhört. Der aktuelle Beitritt als Zuschauer bleibt davon
-  unabhängig. Eine Übernahme laufender Spielerplätze ist noch offen.
-- Sitzung nach dem Neuladen fortsetzen.
+- Zuschauer übernehmen in einer laufenden Partie den Platz eines Spielers,
+  der aufhört. Umgekehrt kann der Spielführer Spieler schon jetzt jederzeit
+  zu Zuschauern machen.
 - Spielleiter-Funktionen zum Pausieren und Aufräumen.
 - Raumname zusätzlich zur Raumkennung im teilbaren Link übergeben.
 - Optional die aktiven Spieler eines Raums direkt in der Lobby anzeigen.
@@ -60,7 +62,6 @@ Wortpool hinzu.
 - Weitere Übersetzungssprachen über die bereits angezeigten deutschen und
   englischen Wörterbucheinträge hinaus.
 - Mehrdeutige Wörter mit der gemeinten Bedeutung versehen.
-- Unterschiedliche Wörterbuchprofile, zum Beispiel offiziell belegte Wörter oder zusätzlich akzeptierte Community-Wörter.
 - Regeloption, die nur Wörter aus ausgewählten Kategorien zulässt.
   Dafür braucht die Wortliste verlässliche Kategoriezuordnungen.
 - Wörterbuchversion pro Partie speichern.
@@ -114,7 +115,6 @@ Wortpool hinzu.
 
 ## Geräte und Barrierearmut
 
-- Tastatur- und Touch-Bedienung vervollständigen.
 - Gute Kontraste und Informationen nicht nur über Farben vermitteln.
 - Große Trefferflächen, Zoom-Unterstützung und umschaltbare Ansichten für kleine Bildschirme.
 - Umschaltbarer Darstellungsmodus zwischen animierter Grafik, statischen Grafiken und vollständig textbasierter Ansicht.
@@ -145,8 +145,6 @@ Wortpool hinzu.
 - Vollbildmodus.
 - Brett unabhängig vom restlichen Interface vergrößern.
 - Brett drehen oder spiegeln, ohne die Spielkoordinaten zu verändern.
-- Bedienungsanleitung während der Partie öffnen. Das Regelpanel ist
-  bereits verfügbar.
 - Nicht essentielle Bereiche dauerhaft ausblendbar machen.
 - Präsentationsansicht für Discord-Übertragung oder Beamer.
 
@@ -194,9 +192,8 @@ Partiedaten unterschiedlich darstellen.
 
 ## Mögliche Reihenfolge
 
-1. Sitzung nach dem Neuladen fortsetzen.
-2. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
-3. Rollenwechsel und vollständige Spielaufzeichnung ergänzen.
-4. Responsive und barrierearme Darstellung ausbauen.
-5. Animationen und Sounds hinzufügen.
-6. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.
+1. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
+2. Übernahme laufender Spielerplätze und vollständige Spielaufzeichnung ergänzen.
+3. Responsive und barrierearme Darstellung ausbauen.
+4. Animationen und Sounds hinzufügen.
+5. Replay, Statistiken, Discord und weitere soziale Funktionen prüfen.

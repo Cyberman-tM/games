@@ -10,39 +10,23 @@ function renderScrabbleBoard() {
   grid.className = 'board-grid';
   scrabbleBoardRowWidths.forEach((logicalSideCount, rowIndex) => {
     const sideCount = Math.floor(logicalSideCount);
-    const centerColumns = rowIndex === 0 ? 3 : 1;
     const row = document.createElement('div');
     row.className = 'board-row';
-    const leftStart = 11 - Math.floor(centerColumns / 2) - sideCount;
-    const rightStart = 11 + Math.ceil(centerColumns / 2);
-    for (let column = 0; column < sideCount; column += 1) {
-      const leftCell = document.createElement('span');
-      leftCell.className = 'board-cell';
-      leftCell.style.gridRow = '1';
-      leftCell.style.gridColumn = `${leftStart + column}`;
-      leftCell.dataset.boardRow = rowIndex;
-      leftCell.dataset.boardColumn = leftStart + column;
-      leftCell.setAttribute('aria-hidden', 'true');
-      row.append(leftCell);
-      const rightCell = document.createElement('span');
-      rightCell.className = 'board-cell';
-      rightCell.style.gridRow = '1';
-      rightCell.style.gridColumn = `${rightStart + column}`;
-      rightCell.dataset.boardRow = rowIndex;
-      rightCell.dataset.boardColumn = rightStart + column;
-      rightCell.setAttribute('aria-hidden', 'true');
-      row.append(rightCell);
+    // The middle of the first row shows the round instead of three squares.
+    const centerSide = rowIndex === 0 ? 1 : 0;
+    const firstColumn = 11 - centerSide - sideCount;
+    const lastColumn = 11 + centerSide + sideCount;
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      if (rowIndex === 0 && Math.abs(column - 11) <= centerSide) continue;
+      const cell = document.createElement('span');
+      cell.className = 'board-cell';
+      cell.style.gridRow = '1';
+      cell.style.gridColumn = `${column}`;
+      cell.dataset.boardRow = rowIndex;
+      cell.dataset.boardColumn = column;
+      row.append(cell);
     }
-    if (centerColumns === 1) {
-      const center = document.createElement('span');
-      center.className = 'board-cell board-center-cell';
-      center.style.gridRow = '1';
-      center.style.gridColumn = '11';
-      center.dataset.boardRow = rowIndex;
-      center.dataset.boardColumn = 11;
-      center.setAttribute('aria-hidden', 'true');
-      row.append(center);
-    } else {
+    if (rowIndex === 0) {
       const round = document.createElement('span');
       round.id = 'scrabbleRoundInfo';
       round.hidden = true;
@@ -56,6 +40,11 @@ function renderScrabbleBoard() {
   remaining.hidden = true;
   remaining.setAttribute('aria-live', 'polite');
   board.replaceChildren(grid, remaining);
+  // On a phone only a part of the board is visible. Play starts in the middle.
+  requestAnimationFrame(() => {
+    const view = board.closest('.board-scroll');
+    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+  });
 }
 
 function renderRemainingTiles(state) {
@@ -99,6 +88,7 @@ function renderBoardState({boardTiles = [], starter}) {
     tile.classList.toggle('starter-tile', data.isStarter);
     tile.classList.toggle('history-tile', data.sequence !== latestSequence);
   }
+  updateBoardKeys();
 }
 
 const tileVowels = ['a', 'e', 'I', 'o', 'u'];
@@ -132,10 +122,18 @@ let placedTiles = [];
 
 function tilePoints(tile) {return tilePointValues[tile.consonant] ?? 0;}
 
-function setTileVowel(tile, vowel) {
+// Face 0 is the consonant, the vowels follow in their order.
+function setTileFace(tile, faceIndex) {
   if (!tile || tile.classList.contains('committed-tile')) return;
-  tile.dataset.faceIndex = String(tileVowels.indexOf(vowel) + 1);
+  tile.dataset.faceIndex = String(faceIndex);
   updateTileFace(tile);
+}
+
+// Goes through all faces and starts again. step -1 goes backwards.
+function rotateTile(tile, step = 1) {
+  if (!tile) return;
+  const faces = tileVowels.length + 1;
+  setTileFace(tile, (Number(tile.dataset.faceIndex) + step + faces) % faces);
 }
 
 function updateTileFace(element) {
@@ -152,12 +150,22 @@ function updateTileLabel(element) {
   const points = element.querySelector('.tile-points').textContent;
   const label = uiText(`Spielstein: ${face}`, `Tile: ${face}`);
   const unit = points === '1' ? uiText('Punkt', 'point') : uiText('Punkte', 'points');
-  element.setAttribute('aria-label', points ? `${label}, ${points} ${unit}` : label);
+  const parts = points ? [label, `${points} ${unit}`] : [label];
+  const committed = element.classList.contains('committed-tile');
+  const cell = element.closest('.board-cell');
+  if (cell) parts.unshift(boardCellName(cell));
+  if (cell && !committed) parts.push(uiText('noch nicht bestätigt', 'not confirmed yet'));
+  element.setAttribute('aria-label', parts.join(', '));
+  if (committed) element.removeAttribute('aria-pressed');
+  else element.setAttribute('aria-pressed', String(element === selectedTile));
 }
 
 function clearTileSelection() {
-  selectedTile?.classList.remove('selected');
+  const tile = selectedTile;
   selectedTile = null;
+  tile?.classList.remove('selected');
+  if (tile) updateTileLabel(tile);
+  updateRotateButton();
   document
     .querySelectorAll('.board-cell.board-target,.board-cell.board-hover')
     .forEach(cell => cell.classList.remove('board-target', 'board-hover'));
@@ -179,6 +187,8 @@ function selectTile(tile) {
   clearTileSelection();
   selectedTile = tile;
   tile.classList.add('selected');
+  updateTileLabel(tile);
+  updateRotateButton();
   document.querySelectorAll('.board-cell').forEach(cell => cell.classList.add('board-target'));
 }
 
@@ -192,6 +202,7 @@ function placeTile(cell) {
   placedTiles.push({tile, row: Number(cell.dataset.boardRow), column: Number(cell.dataset.boardColumn)});
   rackTiles = rackTiles.filter(item => item !== tile._tileData);
   clearTileSelection();
+  updateBoardKeys();
   updateTurnButton();
 }
 
@@ -207,6 +218,7 @@ function returnTileToRack(tile, targetSlot = null) {
   tile.remove();
   clearTileSelection();
   renderRack(rackTiles);
+  updateBoardKeys();
   setMoveMessage('');
   updateTurnButton();
 }
@@ -224,10 +236,7 @@ function createRackTile(tileData) {
   tile.addEventListener('wheel', event => {
     if (tile.classList.contains('committed-tile')) return;
     event.preventDefault();
-    tile.dataset.faceIndex = String((Number(tile.dataset.faceIndex) + (event.deltaY > 0
-      ? 1
-      : -1) + tileVowels.length + 1) % (tileVowels.length + 1));
-    updateTileFace(tile);
+    rotateTile(tile, event.deltaY > 0 ? 1 : -1);
   }, {passive: false});
   tile.addEventListener('pointerenter', () => {hoveredTile = tile;});
   tile.addEventListener('pointerleave', () => {if (hoveredTile === tile) hoveredTile = null;});
@@ -279,7 +288,6 @@ function ensureRackSlots(count) {
   while (rack.children.length < count) {
     const slot = document.createElement('span');
     slot.className = 'rack-slot';
-    slot.setAttribute('aria-hidden', 'true');
     rack.append(slot);
   }
   while (rack.children.length > count) rack.lastElementChild.remove();
@@ -295,10 +303,36 @@ function renderRack(tiles) {
     .filter(tile => tile?.consonant);
   ensureRackControls();
   ensureRackSlots(configuredHandSize());
+  // Tiles already in the rack stay, so that a chat message, for example, does not undo a chosen letter or selection.
+  const existing = new Map([...document.querySelectorAll('.rack-slot .rack-tile')]
+    .map(tile => [`${tile._tileData.id}:${tile.dataset.consonant}`, tile]));
   document.querySelectorAll('.rack-slot').forEach((slot, index) => {
-    slot.replaceChildren();
-    if (rackTiles[index]) slot.append(createRackTile(rackTiles[index]));
+    const data = rackTiles[index];
+    if (!data) {
+      slot.replaceChildren();
+      return;
+    }
+    const tile = existing.get(`${data.id}:${data.consonant}`) ?? createRackTile(data);
+    tile._tileData = data;
+    tile.draggable = session?.state?.gameStatus !== 'ended';
+    updateTileLabel(tile);
+    if (tile.parentElement !== slot || slot.children.length !== 1) slot.replaceChildren(tile);
   });
+  if (selectedTile && !selectedTile.isConnected) clearTileSelection();
+}
+
+function moveSelectedTileToSlot(slot) {
+  if (selectedTile.classList.contains('placed-tile')) {
+    returnTileToRack(selectedTile, slot);
+    return;
+  }
+  const source = rackTiles.indexOf(selectedTile._tileData);
+  const target = [...document.querySelectorAll('.rack-slot')].indexOf(slot);
+  if (source < 0 || target < 0) return;
+  const [tile] = rackTiles.splice(source, 1);
+  rackTiles.splice(Math.min(target, rackTiles.length), 0, tile);
+  clearTileSelection();
+  renderRack(rackTiles);
 }
 
 function bindRackInteraction() {
@@ -312,17 +346,7 @@ function bindRackInteraction() {
     const slot = event.target.closest('.rack-slot');
     if (!slot || !selectedTile) return;
     event.preventDefault();
-    if (selectedTile.classList.contains('placed-tile')) {
-      returnTileToRack(selectedTile, slot);
-      return;
-    }
-    const source = rackTiles.indexOf(selectedTile._tileData);
-    const target = [...rack.querySelectorAll('.rack-slot')].indexOf(slot);
-    if (source < 0 || target < 0) return;
-    const [tile] = rackTiles.splice(source, 1);
-    rackTiles.splice(Math.min(target, rackTiles.length), 0, tile);
-    clearTileSelection();
-    renderRack(rackTiles);
+    moveSelectedTileToSlot(slot);
   });
 }
 
@@ -332,7 +356,6 @@ function bindBoardInteraction() {
   board.dataset.interactionBound = 'true';
   board.addEventListener('click', event => {
     const tile = event.target.closest('.rack-tile');
-    if (event.detail === 0 && tile?.classList.contains('placed-tile')) returnTileToRack(tile);
     const cell = event.target.closest('.board-cell');
     if (cell && !tile) placeTile(cell);
   });
@@ -373,16 +396,6 @@ function bindBoardInteraction() {
   });
 }
 
-document.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.altKey || event.metaKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName))
-    return;
-  const vowels = {a: 'a', e: 'e', i: 'I', o: 'o', u: 'u', '1': 'a', '2': 'e', '3': 'I', '4': 'o', '5': 'u'};
-  const vowel = vowels[event.key.toLowerCase()];
-  if (!vowel || !hoveredTile || hoveredTile.classList.contains('committed-tile')) return;
-  event.preventDefault();
-  setTileVowel(hoveredTile, vowel);
-});
-
 function discardPendingMove() {
   clearTileSelection();
   placedTiles.forEach(item => item.tile.remove());
@@ -419,6 +432,12 @@ function ensureTurnActions() {
   if ($('endTurn')) return;
   const actions = document.querySelector('.game-actions');
   if (!actions) return;
+  const rotateButton = document.createElement('button');
+  rotateButton.id = 'rotateTile';
+  rotateButton.type = 'button';
+  rotateButton.textContent = 'Stein drehen';
+  rotateButton.addEventListener('click', () => rotateTile(selectedTile));
+  actions.append(rotateButton);
   const checkButton = document.createElement('button');
   checkButton.id = 'checkTurn';
   checkButton.type = 'button';
@@ -433,9 +452,19 @@ function ensureTurnActions() {
   button.disabled = true;
   button.addEventListener('click', submitTurn);
   actions.append(button);
+  updateRotateButton();
+}
+
+// Scrabble Dice has its own button for this.
+function updateRotateButton() {
+  const button = $('rotateTile');
+  if (!button) return;
+  button.hidden = session?.state?.gameKey === 'dice';
+  button.disabled = !selectedTile;
 }
 
 function updateTurnButton() {
+  updateRotateButton();
   const button = $('endTurn');
   const state = session?.state;
   const dice = state?.gameKey === 'dice';
@@ -521,7 +550,7 @@ async function checkTurn() {
       })
     }, current);
     if (matchesMove())
-      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points)}`);
+      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result)}`);
   } catch (error) {
     if (run !== sessionRun) return;
     if (error.status === 401 || error.status === 410) {
@@ -569,11 +598,12 @@ async function submitTurn() {
       .reverse()
       .find(item => item.type === 'word' && item.actorId === session.participantId);
     const committedPoints = committedMove?.data?.points;
-    const redealt = state.scrabbleRedealSequence != null
-      && state.scrabbleRedealSequence !== current.state.scrabbleRedealSequence;
-    setMoveMessage(redealt ? uiText('Steine neu verteilt', 'Tiles redealt') : prepared.empty
-      ? uiText('Leerer Zug beendet', 'Empty turn ended')
-      : `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0)}`);
+    const redealt = state.redealSequence != null && state.redealSequence !== current.state.redealSequence;
+    let message = `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0, committedMove?.data)}`;
+    if (prepared.empty) message = uiText('Leerer Zug beendet', 'Empty turn ended');
+    if (redealt) message = redealText(state);
+    if (finishesLeg(current.state, state)) message = `${message}. ${legEndText(state)}`;
+    setMoveMessage(message);
     session = {...session, state, hand};
     placedTiles.forEach(item => {
       item.tile.classList.add('committed-tile');

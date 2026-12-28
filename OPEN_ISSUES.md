@@ -6,9 +6,17 @@ Erledigte Punkte hier löschen.
 
 - Wortprüfung: `QIng` muss abgelehnt werden, Ableitungen wie `tlhInganpu'`,
   `jIyaj` und `SuvwI'pu'` müssen gelten.
+- Gegen Azure: Überspringen, Entfernen nach einer Minute und Rückkehr von
+  Offline-Spielern, auch mit einem Tab im Hintergrund.
 - Gegen Azure: Züge und Passen der NPCs, Übergabe der Spielführung (Raum
   verlassen und offline), Auflösen von Räumen und Löschen ihrer Inhalte samt
   Altbeständen.
+- Gegen Azure: Anfragelimit. Erkennt der Server die richtige Adresse, und kommt
+  die Meldung im Browser an?
+- Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
+  das Browser-Menü, und das Brett lässt sich flüssig wischen.
+- Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
+  auch nach einer gespeicherten Spieler-Reihenfolge.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Import eines [Managed Avatars](docs/managed-avatars.md).
 - Layout der Spielerübersicht im Browser.
@@ -17,14 +25,12 @@ Erledigte Punkte hier löschen.
 
 - Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
   Functions Core Tools und Azurite.
-- Nach dem Neuladen lässt sich die Sitzung nicht fortsetzen. In einer laufenden
-  Partie wird man Zuschauer. [Verbindungsabbruch](docs/game-rules.md#verbindungsabbruch)
-- Offline-Spieler bekommen weiter Steine und Züge, bis sie den Raum verlassen.
-- Scrabble Dice startet nicht, wenn mit den Offline-Spielern mehr als sechs im
-  Raum geführt werden.
-- Raumzustand und Historie werden getrennt gespeichert. Eine Wiederherstellung
-  nach Teilausfällen in Azure fehlt.
-- Rate-Limits und Missbrauchsschutz fehlen.
-- Von aufgelösten Räumen bleibt eine leere Zeile zurück.
-- Offene Spielregeln: [Scrabble](docs/scrabble-rules.md#offene-entscheidungen),
-  darunter die Wirkung der Brettmultiplikatoren.
+- Missbrauchsschutz: Wer entfernt wurde, kann wieder beitreten. In Azure sind eine
+  Kostenwarnung und eine Höchstzahl an Instanzen einzustellen. Der Signal-Blob
+  wird an der API vorbei abgefragt und hat kein Limit.
+- Offene Spielregeln: [Scrabble](docs/scrabble-rules.md#offene-entscheidungen).
+  Die Multiplikatoren haben niedrige Priorität.
+- Niedrige Priorität: Fällt Azure genau beim Speichern eines Zuges aus, kann der
+  Zug verloren gehen. Die Steine sind dann verbraucht, Wort und Punkte fehlen.
+  Der Server erkennt und repariert das nicht. Mögliche Lösung: den letzten Zug
+  auch im Raumzustand ablegen und eine fehlende Historien-Datei daraus nachschreiben.

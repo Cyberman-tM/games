@@ -12,6 +12,8 @@ public sealed partial class GameFunctions
         var board = new Dictionary<(int Row, int Column), BoardLetter>();
         foreach (var entry in entries)
         {
+            // Each leg of Scrabble Dice starts with an empty board.
+            if (entry.Type == "leg_start") board.Clear();
             if (entry.Type is not ("word" or "starter") ||
                 !entry.Data.TryGetProperty("tiles", out var tiles) || tiles.ValueKind != JsonValueKind.Array) continue;
             foreach (var tile in tiles.EnumerateArray())
@@ -108,8 +110,10 @@ public sealed partial class GameFunctions
             : scope is ScoringScope.NewOwnTilesStarterAndForeign or ScoringScope.AllOwnTilesStarterAndForeign;
     }
 
+    // The starter die never scores, it only helps to form the first word.
     private static int ScoreTile(JsonElement tile)
     {
+        if (tile.TryGetProperty("dieId", out var dieId) && dieId.GetString() == "00") return 0;
         var face = tile.GetProperty("face").GetString();
         return face is not null && TilePoints.TryGetValue(face, out var points) ? points : 0;
     }

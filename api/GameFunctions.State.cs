@@ -19,9 +19,9 @@ public sealed partial class GameFunctions
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
-        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (participant is null) return await SessionError(req, code);
+        room = await RemoveOfflinePlayers(code, room);
         room = await ExpireTurnIfNeeded(code, room);
-        await Touch(participant);
         room = await ReplaceOfflineLeader(code, room, participant);
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
@@ -34,9 +34,9 @@ public sealed partial class GameFunctions
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
-        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (participant is null) return await SessionError(req, code);
+        room = await RemoveOfflinePlayers(code, room);
         room = await ExpireTurnIfNeeded(code, room);
-        await Touch(participant);
         room = await ReplaceOfflineLeader(code, room, participant);
         return await Json(
             req,
@@ -180,7 +180,7 @@ public sealed partial class GameFunctions
                 score.Total,
                 score.LastWord,
                 IsNpc: isNpc,
-                NpcDifficulty: Text(p, "NpcDifficulty"),
+                NpcDifficulty: NpcDifficulty(p, gameKey),
                 NpcCatalogId: Text(p, "NpcCatalogId"),
                 NpcPreferences: npcPreferences));
         }
@@ -196,7 +196,7 @@ public sealed partial class GameFunctions
             using (var document = JsonDocument.Parse(starterJson)) starter = document.RootElement.Clone();
         InitialHandShortageDto? shortage = null;
         if (gameStatus == "waiting" && ResolveTileSet(room) is { } tileSet)
-            shortage = GetInitialHandShortage(tileSet, list.Count(participant => participant.Role == "player"));
+            shortage = GetInitialHandShortage(tileSet, ActivePlayers(players).Count);
         else if (room.GetInt32("InitialHandRequiredTiles") is int required &&
                  room.GetInt32("InitialHandAvailableTiles") is int available)
             shortage = new(required, available);
@@ -232,12 +232,14 @@ public sealed partial class GameFunctions
             ReadFinalStandings(room),
             departed,
             playerOrder,
-            room.GetInt64("ScrabbleRedealSequence"),
+            room.GetInt64("RedealSequence"),
             ScoreTargetPoints(room),
             TotalTimeLimitSeconds(room),
-            gameKey == "scrabble" && gameStatus != "waiting" ? room.GetInt32("ScrabbleRound") ?? 1 : null,
+            gameKey == "scrabble" && gameStatus != "waiting" ? ScrabbleRound(room) : null,
             RoundLimit(room),
-            NextRules(room));
+            NextRules(room),
+            gameKey == "dice" ? room.GetInt32("DiceLeg") : null,
+            DiceLegFinished(room));
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -35,11 +36,17 @@ public sealed partial class GameFunctions
     private readonly BlobContainerClient? history;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan OfflinePlayerTimeout = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(1);
+    private const int MaxOpenRooms = 50;
     private const int MaxRoomsClosedPerRequest = 5;
     private const int MaxRoomsCleanedPerRequest = 1;
+    private static readonly TimeSpan ExpiredRoomRetention = TimeSpan.FromDays(1);
+    private const int MaxRoomRowsDeletedPerRequest = 5;
     private const string ApiVersion = "1.0";
-    private const string BackendVersion = "2026.12.15-dev";
+    // The build adds the Git commit to this version by itself.
+    private static readonly string BackendVersion = typeof(GameFunctions).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
     private const int MaxDisplayNameLength = 20;
 
     private static readonly ParticipantDto SystemParticipant = new("system-beq", "beq", "spectator", true, false,
@@ -85,14 +92,24 @@ public sealed partial class GameFunctions
 
     private async Task<TableEntity?> Authenticate(HttpRequestData req, string code, bool includeLeaving = false)
     {
-        if (!req.Headers.TryGetValues("Authorization", out var values)) return null;
-        var header = values.FirstOrDefault() ?? "";
-        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return null;
-        var hash = Hash(header[7..].Trim());
+        if (SessionTokenHash(req) is not { } hash) return null;
         await foreach (var p in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("SessionTokenHash") == hash))
-            if (includeLeaving || Text(p, "Role") != "leaving") return p;
+        {
+            var leaving = Text(p, "Role") == "leaving";
+            if (leaving && !includeLeaving) continue;
+            // Every request shows that the participant is online, before anything checks whose turn it is.
+            if (!leaving) await Touch(p);
+            return p;
+        }
         return null;
+    }
+
+    private static string? SessionTokenHash(HttpRequestData req)
+    {
+        if (!req.Headers.TryGetValues("Authorization", out var values)) return null;
+        var header = values.FirstOrDefault() ?? "";
+        return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? Hash(header[7..].Trim()) : null;
     }
 
     private async Task<TableEntity?> FindRoom(string code)
@@ -101,13 +118,19 @@ public sealed partial class GameFunctions
         return response.HasValue ? response.Value : null;
     }
 
-    private async Task<TableEntity> BumpRoom(string code, string? leaderIfNone = null)
+    // returningPlayer: plays again, no longer belongs to the departed players of the last game
+    // and loses the old place in the saved turn order.
+    private async Task<TableEntity> BumpRoom(string code, string? leaderIfNone = null, string? returningPlayer = null)
     {
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
             if (leaderIfNone is not null && string.IsNullOrEmpty(Text(room, "OwnerParticipantId")))
                 room["OwnerParticipantId"] = leaderIfNone;
+            var departed = ReadDepartedPlayers(room);
+            if (returningPlayer is not null && departed.Remove(returningPlayer))
+                room["DepartedPlayersJson"] = JsonSerializer.Serialize(departed, JsonOptions);
+            if (returningPlayer is not null) RemoveFromPlayerOrder(room, returningPlayer);
             room["Version"] = Version(room) + 1;
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try
@@ -125,12 +148,20 @@ public sealed partial class GameFunctions
         var lastSeen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
         if (DateTimeOffset.UtcNow - lastSeen < TimeSpan.FromSeconds(5)) return;
         participant["LastSeen"] = DateTimeOffset.UtcNow;
-        await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace);
+        try { await participants.UpdateEntityAsync(participant, participant.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status is 404 or 412) { } // Another request was faster.
     }
 
     private static bool IsOnline(TableEntity participant)
         => IsNpc(participant)
             || DateTimeOffset.UtcNow - (participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow;
+
+    private static bool HumanOnline(IEnumerable<TableEntity> players) =>
+        players.Any(player => !IsNpc(player) && IsOnline(player));
+
+    // Only these players get turns and tiles. Without a human online the game waits for all of them.
+    private static List<TableEntity> ActivePlayers(List<TableEntity> players) =>
+        HumanOnline(players) ? players.FindAll(IsOnline) : players;
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 

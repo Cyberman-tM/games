@@ -1,6 +1,6 @@
 # NPCs
 
-NPCs gibt es bisher nur für Scrabble. Ihre Züge sucht der Browser des
+NPCs spielen Scrabble und Scrabble Dice. Ihre Züge sucht der Browser des
 Spielführers, der Server prüft sie wie normale Spielzüge.
 
 ## Profile
@@ -8,19 +8,19 @@ Spielführers, der Server prüft sie wie normale Spielzüge.
 Alle Profile stehen in [npc-catalog.json](../api/data/npc-catalog.json).
 Auswählbar sind nur solche mit `isPublic: true`, derzeit chaqI' und Grobnar.
 Spezies, Geschlecht und Notizen werden noch nicht angezeigt. Einige Stärken und
-Notizen sind vorläufig.
+Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer sind.
 
 | Feld | Bedeutung |
 | --- | --- |
-| `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium" }`. Fehlt ein Spiel, kann der NPC es nicht. |
-| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. `preferredPartsOfSpeech` bevorzugt eine Wortart, ohne andere auszuschließen. |
-| `preferences.strategy` | `tiles`: Der NPC achtet auf die Zahl der Steine statt auf Punkte. Ohne Angabe zählen Punkte. |
-| `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Ohne Angabe nie. |
-| `messages` | Chat-Texte je Ereignis, als einzelner Text oder als Liste, aus der zufällig gewählt wird. |
+| `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Bei `null` kann der NPC das Spiel nicht. |
+| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. `preferredPartsOfSpeech` bevorzugt eine Wortart, ohne andere auszuschließen, und ist sonst `[]`. |
+| `preferences.strategy` | `points`: Der NPC achtet auf Punkte. `tiles`: Er achtet auf die Zahl der Steine. |
+| `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Bei `0` nie. |
+| `preferences.thinkSeconds` | Bedenkzeit pro Zug in Sekunden, zum Beispiel `1.5`. Ein schwacher NPC kann länger brauchen als ein starker. |
+| `messages` | Liste von Chat-Texten je Ereignis, aus der zufällig gewählt wird. Bei `[]` schreibt der NPC nichts. |
 
-Ereignisse sind derzeit `pass` beim Passen und `gameWon` beim Sieg, jeweils
-höchstens einmal pro NPC und Partie. Ein neues Ereignis braucht zusätzlich einen
-Aufruf von `AppendNpcEventComment` in der API.
+Ereignisse sind derzeit `pass` beim Passen, außer es beendet die Partie, und `gameWon` beim Sieg. Ein neues
+Ereignis braucht zusätzlich einen Aufruf von `AppendNpcEventComment` in der API.
 
 ## Stärke
 
@@ -43,6 +43,16 @@ Kreuzwörter müssen im Wörterbuch stehen, damit spielt der NPC
 vorsichtiger, als der Server verlangt. Ist kein Zug gültig, passt er. Bei
 Netzfehlern und Konflikten versucht er es alle drei Sekunden erneut und passt
 nach fünf Fehlversuchen, damit die Partie weitergeht.
+
+### Scrabble Dice
+
+Dice hat eine eigene Suche in [dice-npc.mjs](../frontend/npc/dice-npc.mjs). Sie
+probiert alle Anordnungen der höchstens drei Würfel durch. Vorlieben, Suffixe und
+Stärke wirken wie bei Scrabble. Einen Abzug für einen eingeschlossenen Vokal
+rechnet sie ein, verbotene Züge lässt sie aus. Findet der NPC keinen Zug, wirft er
+Würfel mit Trefoil neu und passt erst, wenn keiner mehr eines zeigt.
+
+### Worker und Wortliste
 
 Die Suche läuft in einem [Worker](../frontend/npc/word-npc-worker.mjs), damit die
 Oberfläche bedienbar bleibt. Die Wortliste liegt im `localStorage` und wird nur

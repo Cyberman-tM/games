@@ -16,26 +16,77 @@ function setRulesCodeError(error) {
   field.classList.add('rules-code-error');
 }
 
-function ruleCodeChecksum(gameId, schemaVersion, payload) {
-  const value = BigInt(payload)
-    ^ (BigInt(payload) >> 8n)
-    ^ (BigInt(payload) >> 16n)
-    ^ (BigInt(payload) >> 24n)
-    ^ (BigInt(payload) >> 32n)
-    ^ BigInt(gameId * 0x5D)
+const ruleSchemaVersion = 1;
+
+// Position and mask of each rule in the payload, see docs/rule-code-format.md.
+const ruleBits = {
+  turnTime: [4, 7],
+  totalTime: [7, 7],
+  scoreTarget: [10, 7],
+  roundCount: [13, 7],
+  allPass: [16, 3],
+  refillHand: [18, 1],
+  handSize: [21, 15],
+  multipleWords: [25, 1],
+  scoringScope: [26, 7],
+  // Reserved for later. The panel does not show it, because it has no effect yet.
+  boardMultipliers: [29, 7],
+  fullHandBonus: [32, 7],
+  leftoverTiles: [35, 3],
+  // From bit 21 on, every game has its own rules. These two belong to Scrabble Dice.
+  enclosedVowel: [21, 3],
+  minimumTwoDice: [23, 1]
+};
+const unusedScrabbleBits = (3n << 19n) | (((1n << 5n) - 1n) << 37n);
+const unusedDiceBits = (3n << 19n) | (((1n << 18n) - 1n) << 24n);
+// These profiles take their value from the room.
+const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
+
+// The payload is a BigInt, because >> on numbers only works for the lower 32 bits.
+function ruleValue(payload, rule) {
+  const [shift, mask] = ruleBits[rule];
+  return Number((payload >> BigInt(shift)) & BigInt(mask));
+}
+
+function withRuleValue(payload, rule, value) {
+  const [shift, mask] = ruleBits[rule].map(BigInt);
+  return (payload & ~(mask << shift)) | (BigInt(value) << shift);
+}
+
+function usesCustomValue(decoded, rule) {
+  return decoded !== null && ruleValue(decoded.payload, rule) === customRuleProfiles[rule];
+}
+
+function hasReservedRuleValue(gameId, payload) {
+  if (['scoreTarget', 'roundCount'].some(rule => ruleValue(payload, rule) === 7)) return true;
+  if (gameId === gameCatalog.dice.id) return (payload & unusedDiceBits) !== 0n;
+  return (payload & unusedScrabbleBits) !== 0n
+    || ruleValue(payload, 'scoringScope') > 5
+    || ruleValue(payload, 'boardMultipliers') === 7
+    || ruleValue(payload, 'leftoverTiles') === 3;
+}
+
+function ruleCodeChecksum(schemaVersion, payload) {
+  const value = payload
+    ^ (payload >> 8n)
+    ^ (payload >> 16n)
+    ^ (payload >> 24n)
+    ^ (payload >> 32n)
+    ^ (payload >> 40n)
     ^ BigInt(schemaVersion * 0xA7);
   return Number(value & 255n);
 }
 
-function encodeRulesCode(gameId, schemaVersion, payload) {
+function encodeRulesCode(schemaVersion, payload) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const body = (BigInt(schemaVersion) << 50n) | (BigInt(payload) << 8n) | BigInt(ruleCodeChecksum(gameId, schemaVersion, payload));
+  const body = (BigInt(schemaVersion) << 50n) | (payload << 8n)
+    | BigInt(ruleCodeChecksum(schemaVersion, payload));
   let code = '';
   for (let shift = 48n; shift >= 0n; shift -= 6n) code += alphabet[Number((body >> shift) & 63n)];
   return code;
 }
 
-const ruleCodeDefault = encodeRulesCode(0, 0, 1 << 12);
+const ruleCodeDefault = encodeRulesCode(ruleSchemaVersion, withRuleValue(0n, 'refillHand', 1));
 
 function wordScopeLabels() {
   return uiText([
@@ -61,68 +112,120 @@ function ruleFields() {
   const unlimited = uiText('Unbegrenzt', 'Unlimited');
   const custom = uiText('Freie Eingabe', 'Leader-defined');
   const minutes = value => `${value} min`;
+  const dice = session?.state?.gameKey === 'dice';
+  const {limits} = gameOf(session?.state);
+  const roundCountName = value => dice
+    ? uiText(`Jeder beginnt ${value}×`, `Everyone starts ${value}×`)
+    : `${value} ${uiText('Runden', 'rounds')}`;
+  const allPassNames = dice
+    ? uiText(
+      [
+        'Immer neu würfeln',
+        'Durchgang endet',
+        'Durchgang endet beim 2. Mal hintereinander',
+        'Durchgang endet beim 2. Mal insgesamt'
+      ],
+      ['Always reroll', 'Leg ends', 'Leg ends on the 2nd time in a row', 'Leg ends on the 2nd time in total']
+    )
+    : uiText(
+      ['Immer neu verteilen', 'Partie endet', 'Ende beim 2. Mal hintereinander', 'Ende beim 2. Mal insgesamt'],
+      ['Always redeal', 'Game ends', 'Ends on the 2nd time in a row', 'Ends on the 2nd time in total']
+    );
   return [
     [
       'ruleHandSize',
-      4,
-      15,
+      'handSize',
       uiText('Handgröße', 'Hand size'),
       [uiText('Spielstandard (7)', 'Game default (7)'), ...Array.from({length: 15}, (_, i) => String(i + 2))],
       'hand'
     ],
     [
       'ruleMultipleWords',
-      8,
-      1,
+      'multipleWords',
       uiText('Mehrere Wörter pro Zug erlauben', 'Allow multiple words per turn'),
       null,
       'multiple'
     ],
-    ['ruleScoringScope', 9, 7, uiText('Punkteumfang', 'Tiles that score'), wordScopeLabels(), 'scope'],
-    ['ruleRefillHand', 12, 1, uiText('Hand auffüllen', 'Refill hand'), null, 'refill'],
+    ['ruleScoringScope', 'scoringScope', uiText('Punkteumfang', 'Tiles that score'), wordScopeLabels(), 'scope'],
+    [
+      'ruleEnclosedVowel',
+      'enclosedVowel',
+      uiText('Vokal einschließen', 'Enclosing a vowel'),
+      uiText(
+        ['Erlaubt', '2 Punkte Abzug', '4 Punkte Abzug', 'Verboten'],
+        ['Allowed', '2 points off', '4 points off', 'Forbidden']
+      ),
+      'enclosedVowel'
+    ],
+    [
+      'ruleMinimumTwoDice',
+      'minimumTwoDice',
+      uiText('Mindestens zwei Würfel legen', 'Place at least two dice'),
+      null,
+      'minimumTwoDice'
+    ],
+    [
+      'ruleRefillHand',
+      'refillHand',
+      uiText('Hand auffüllen', 'Refill hand'),
+      null,
+      dice ? 'refillDice' : 'refill'
+    ],
     [
       'ruleTurnTimeLimit',
-      13,
-      7,
+      'turnTime',
       uiText('Zugzeitlimit', 'Turn time limit'),
       [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]
     ],
     [
       'ruleScoreTarget',
-      22,
-      7,
+      'scoreTarget',
       uiText('Punkteziel', 'Score target'),
-      [unlimited, ...[50, 100, 150, 250, 500].map(value => `${value} ${uiText('Punkte', 'points')}`), custom]
+      [unlimited, ...limits.scoreTarget.map(value => `${value} ${uiText('Punkte', 'points')}`), custom],
+      dice ? 'diceLimits' : undefined
     ],
     [
       'ruleAllPass',
-      28,
-      1,
+      'allPass',
       uiText('Wenn alle Spieler passen', 'When everyone passes'),
-      [uiText('Steine neu verteilen', 'Redeal tiles'), uiText('Partie beenden', 'End the game')]
+      allPassNames,
+      'allPass'
     ],
     [
       'ruleTotalTimeLimit',
-      19,
-      7,
+      'totalTime',
       uiText('Gesamtzeitlimit', 'Total time limit'),
-      [unlimited, ...[15, 30, 60, 90, 120, 180].map(minutes), custom]
+      [unlimited, ...limits.totalTime.map(minutes), custom],
+      dice ? 'diceLimits' : undefined
     ],
     [
       'ruleRoundCount',
-      25,
-      7,
-      uiText('Rundenlimit', 'Round limit'),
-      [unlimited, ...[5, 10, 15, 20, 30].map(value => `${value} ${uiText('Runden', 'rounds')}`), custom]
+      'roundCount',
+      dice ? uiText('Durchgänge', 'Legs') : uiText('Rundenlimit', 'Round limit'),
+      [unlimited, ...limits.roundCount.map(roundCountName), custom],
+      dice ? 'legs' : undefined
     ],
     [
-      'ruleBoardMultipliers',
-      16,
-      7,
-      uiText('Brettmultiplikatoren', 'Board multipliers'),
-      [uiText('Keine', 'None'), ...[1, 2, 3, 4, 5].map(value => `${uiText('Satz', 'Set')} ${value}`), custom]
+      'ruleFullHandBonus',
+      'fullHandBonus',
+      uiText('Bonus für die ganze Hand', 'Bonus for the whole hand'),
+      [
+        uiText('Kein Bonus', 'No bonus'),
+        ...[1, 2, 3, 4, 5, 6, 7].map(value => uiText(`${value} P je Stein`, `${value} pts per tile`))
+      ],
+      'fullHandBonus'
+    ],
+    [
+      'ruleLeftoverTiles',
+      'leftoverTiles',
+      uiText('Minuspunkte für Reststeine', 'Penalty for leftover tiles'),
+      uiText(
+        ['Nein', 'Abzug', 'Abzug, wer fertig ist, bekommt die Punkte'],
+        ['No', 'Deducted', 'Deducted, whoever finishes gets the points']
+      ),
+      'leftoverTiles'
     ]
-  ].map(([id, shift, mask, label, options, info]) => ({id, shift, mask, label, options, info}));
+  ].map(([id, rule, label, options, info]) => ({id, rule, label, options, info}));
 }
 
 function renderRuleField({id, label, options, info}) {
@@ -141,7 +244,13 @@ function renderRuleField({id, label, options, info}) {
   const custom = {
     ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, uiText('Punktzahl', 'Target points')],
     ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, uiText('Gesamtzeit in Minuten', 'Total time in minutes')],
-    ruleRoundCount: ['ruleCustomRoundLimit', 2147483647, uiText('Anzahl Runden', 'Number of rounds')]
+    ruleRoundCount: [
+      'ruleCustomRoundLimit',
+      2147483647,
+      session?.state?.gameKey === 'dice'
+        ? uiText('So oft beginnt jeder Spieler', 'How often each player starts')
+        : uiText('Anzahl Runden', 'Number of rounds')
+    ]
   }[id];
   const customInput = custom
     ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
@@ -157,12 +266,20 @@ function setRuleSelectEditable(select, editable) {
   else select.setAttribute('aria-readonly', 'true');
 }
 
-function updateRuleProfileKey(control, reservedValue) {
+function updateRuleProfileKey(control) {
   const key = control.nextElementSibling;
   if (!key?.classList.contains('rule-profile-key')) return;
-  key.textContent = control.value || (reservedValue ?? '–');
-  control.title = control.selectedOptions[0]?.textContent ??
-    (reservedValue == null ? '' : uiText(`Reservierter Wert ${reservedValue}`, `Reserved value ${reservedValue}`));
+  key.textContent = control.value;
+  control.title = control.selectedOptions[0]?.textContent ?? '';
+}
+
+// Not every game shows all rules. Fields missing in the panel keep their value from the code.
+function shownRuleFields() {
+  return ruleFields().filter(({id}) => $(id));
+}
+
+function isRoomGame(decoded) {
+  return decoded?.gameId === gameOf(session?.state).id;
 }
 
 function updateCustomRuleFields() {
@@ -174,6 +291,7 @@ function updateCustomRuleFields() {
     ['ruleRoundCount', 'ruleCustomRoundLimit', '6']
   ]) {
     const field = $(fieldId);
+    if (!field) continue;
     const enabled = $(selectId).value === profile;
     field.closest('[data-custom-rule-field]').hidden = !enabled;
     field.disabled = !enabled || readOnly;
@@ -184,14 +302,14 @@ function previewRulesCode() {
   clearRulesCodeError();
   const input = $('rulesCodeEditor');
   const decoded = decodeRulesCode(input.value.trim());
-  if (!decoded || decoded.gameId !== 0) return;
-  for (const {id, shift, mask, options} of ruleFields()) {
+  if (!isRoomGame(decoded)) return;
+  for (const {id, rule, options} of shownRuleFields()) {
     const control = $(id);
-    const value = (decoded.payload >> shift) & mask;
+    const value = ruleValue(decoded.payload, rule);
     if (options) {
       control.value = String(value);
       setRuleSelectEditable(control, !input.readOnly);
-      updateRuleProfileKey(control, value);
+      updateRuleProfileKey(control);
     } else {
       control.checked = Boolean(value);
       control.disabled = input.readOnly;
@@ -203,19 +321,15 @@ function previewRulesCode() {
 function ruleCodeFromControls() {
   const draft = decodeRulesCode($('rulesCodeEditor').value.trim());
   const savedRules = session.state.nextRules ?? session.state;
-  const current = draft?.gameId === 0
+  const current = isRoomGame(draft)
     ? draft
     : decodeRulesCode(savedRules.rulesCode) ?? decodeRulesCode(ruleCodeDefault);
-  let payload = BigInt(current.payload);
-  for (const {id, shift, mask, options} of ruleFields()) {
+  let payload = current.payload;
+  for (const {id, rule, options} of shownRuleFields()) {
     const control = $(id);
-    // A code can contain a reserved value with no matching dropdown option.
-    if (options && control.value === '') continue;
-    const bitOffset = BigInt(shift);
-    const value = BigInt(options ? control.value : Number(control.checked));
-    payload = (payload & ~(BigInt(mask) << bitOffset)) | (value << bitOffset);
+    payload = withRuleValue(payload, rule, options ? control.value : Number(control.checked));
   }
-  return encodeRulesCode(Number(payload & 15n), current.schemaVersion, payload);
+  return encodeRulesCode(current.schemaVersion, payload);
 }
 
 function updateRulesToggleLabel() {
@@ -242,11 +356,13 @@ function decodeRulesCode(code) {
     body = (body << 6n) | BigInt(digit);
   }
   const schemaVersion = Number((body >> 50n) & 15n);
-  const payload = Number((body >> 8n) & ((1n << 42n) - 1n));
-  const gameId = payload & 15;
-  if (schemaVersion !== 0 || gameId === 15) return null;
+  const payload = (body >> 8n) & ((1n << 42n) - 1n);
+  const gameId = Number(payload & 15n);
+  if (schemaVersion !== ruleSchemaVersion || gameId === 15) return null;
   const checksum = Number(body & 255n);
-  if (checksum !== ruleCodeChecksum(gameId, schemaVersion, payload)) return null;
+  if (checksum !== ruleCodeChecksum(schemaVersion, payload)) return null;
+  const knownGame = Object.values(gameCatalog).some(game => game.id === gameId);
+  if (knownGame && hasReservedRuleValue(gameId, payload)) return null;
   return {gameId, schemaVersion, payload};
 }
 
@@ -256,14 +372,6 @@ function ruleInfoButton(key, label) {
 
 function ruleInfoText(key) {
   const texts = {
-    global: {
-      de: 'Diese Regeln legen fest, wie Wörter auf dem Spielfeld gebildet und geprüft werden. Horizontale und vertikale Reihen können Wörter bilden; diagonale Reihen gelten nicht als Wörter.',
-      en: 'These rules define how words are formed and checked on the board. Horizontal and vertical rows can form words; diagonal rows do not count as words.'
-    },
-    game: {
-      de: 'Der Spieltyp bestimmt die grundlegenden Abläufe und den verfügbaren Regelsatz. Weitere Spieltypen können später eigene Optionen erhalten.',
-      en: 'The game type determines the basic flow and the available rule set. Additional game types may receive their own options later.'
-    },
     hand: {
       de: 'Legt fest, wie viele Spielsteine ein Spieler höchstens auf der Hand haben darf. Spielstandard verwendet die für diesen Spieltyp vorgesehene Größe.',
       en: 'Sets the maximum number of tiles a player may hold. Game default uses the hand size defined for this game type.'
@@ -273,12 +381,40 @@ function ruleInfoText(key) {
       en: 'When disabled, all newly placed tiles must belong to one word. Additional words formed horizontally or vertically still count.'
     },
     scope: {
-      de: 'Legt fest, welche Steine bei der Wortprüfung berücksichtigt werden. Damit kann zwischen einer Prüfung der neu gelegten Steine und einer umfassenderen Prüfung gewählt werden.',
-      en: 'Defines which tiles are considered during word validation. This can range from checking only newly placed tiles to checking a more comprehensive word area.'
+      de: 'Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.',
+      en: 'Sets which tiles in a word earn points. Every word is checked in full.'
     },
-    diagonal: {
-      de: 'Standardmäßig sind diagonale Berührungen erlaubt. Ist diese Option aktiviert, wird ein Zug abgelehnt, wenn dadurch diagonal benachbarte Buchstabenfolgen entstehen.',
-      en: 'Diagonal contacts are allowed by default. When enabled, a move is rejected if it creates diagonally adjacent letter sequences.'
+    allPass: {
+      de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen. Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben. „Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
+      en: 'Sets what happens when all players pass one after another. For a redeal, all hands go back into the supply and are dealt again. “In a row” means that nobody placed a word in between.'
+    },
+    enclosedVowel: {
+      de: 'Gilt, wenn ein Spieler in einem Zug direkt vor und direkt hinter einen Vokal legt, der schon auf dem Brett liegt, zum Beispiel SoS quer durch das o von SoS. Danach kann kaum noch jemand anlegen. Der Abzug nimmt höchstens die Punkte dieses Zugs weg.',
+      en: 'Applies when a player places dice directly before and after a vowel that is already on the board, for example SoS across the o of SoS. After that, hardly anyone can add a word. The penalty takes away the points of this turn at most.'
+    },
+    minimumTwoDice: {
+      de: 'Wer keine zwei Würfel legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.',
+      en: 'Players who cannot place two dice have to pass. With only one die in hand, one may be placed.'
+    },
+    fullHandBonus: {
+      de: 'Wer alle Steine der Hand in einem Zug legt, erhält für jeden Stein die eingestellten Punkte dazu. Das gilt nur, wenn die Hand vor dem Zug voll war.',
+      en: 'Players who place all tiles of their hand in one turn get the chosen points for each tile on top. This only applies if the hand was full before the turn.'
+    },
+    leftoverTiles: {
+      de: 'Am Ende der Partie werden jedem Spieler die Punkte der Konsonanten abgezogen, die er noch auf der Hand hat, egal wodurch die Partie endet. Der Punktestand kann dabei negativ werden. Auf Wunsch bekommt der Spieler, der mit seinem letzten Zug die Hand geleert hat, die abgezogenen Punkte aller anderen.',
+      en: 'At the end of the game, each player loses the points of the consonants still in their hand, however the game ends. Scores may become negative. Optionally, the player who emptied their hand with the last turn gets the points taken from all others.'
+    },
+    refillDice: {
+      de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
+      en: 'Off: A leg ends after everyone has had one turn. On: New dice are dealt after each round until all dice are on the board. This suits two or three players.'
+    },
+    diceLimits: {
+      de: 'Ist die Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt.',
+      en: 'When the limit is reached, the current leg is still played to its end.'
+    },
+    legs: {
+      de: 'Nach jedem Durchgang startet der Spielführer den nächsten. Dabei wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Es beginnt der nächste Spieler.',
+      en: 'After each leg, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
     },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',
@@ -293,12 +429,7 @@ function showRulesInfo(key, source) {
   if (!popup) return;
   popup.dataset.ruleInfo = key;
   $('rulesInfoTitle').textContent = uiText('Regelhinweis', 'Rule information');
-  $('rulesInfoText').textContent = key === 'scope'
-    ? uiText(
-      'Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.',
-      'Sets which tiles in a word earn points. Every word is checked in full.'
-    )
-    : ruleInfoText(key);
+  $('rulesInfoText').textContent = ruleInfoText(key);
   popup.hidden = false;
   document
     .querySelectorAll('.rule-info-button')
@@ -325,11 +456,14 @@ function ensureRulesPanel() {
   panel.className = 'rules-panel';
   panel.hidden = true;
   panel.setAttribute('aria-label', 'Regeln');
+  const gameChoices = Object.entries(gameCatalog)
+    .map(([key, {name}]) => `<option value="${key}">${name}</option>`)
+    .join('');
   panel.innerHTML = `
     <div class="rules-panel-header"><h2>Regeln</h2></div>
     <div class="rules-game-selection">
       <label id="gameSelectionLabel" for="gameSelection">Spieltyp</label>
-      <select id="gameSelection" disabled><option value="scrabble">Scrabble</option><option value="dice">Scrabble Dice</option></select>
+      <select id="gameSelection" disabled>${gameChoices}</select>
     </div>
     <div id="rulesContent"></div>
     <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
@@ -393,7 +527,7 @@ function updateRulesPanel(state) {
   const en = isEnglish();
   const dice = state.gameKey === 'dice';
   const ended = state.gameStatus === 'ended';
-  const editable = !dice && canConfigureGame(state);
+  const editable = canConfigureGame(state);
   const settings = state.nextRules ?? state;
   const code = settings.rulesCode || ruleCodeDefault;
   const content = $('rulesContent');
@@ -418,18 +552,28 @@ function updateRulesPanel(state) {
   input.readOnly = !editable;
   $('applyRulesCode').disabled = !editable || rulesSaveRun === sessionRun;
   $('applyRulesCode').textContent = uiText('Übernehmen', 'Apply');
-  if (dice) {
-    content.innerHTML = `<p class="hint">${uiText(
-      'Bis zu zwei Würfel pro Spieler. Der erste Spieler erhält den Starterwürfel einmalig. Gelegte Würfel bleiben beim Rundenwechsel liegen. Wer passt, behält seine Würfel.',
-      'Up to two dice per player. The first player receives the starter die once. Placed dice stay on the board between rounds. Players who pass keep their dice.'
-    )}</p>`;
-    clearRulesCodeError();
-    return;
-  }
-
   const fields = ruleFields();
-  content.innerHTML = `
-    ${ended ? `<p class="hint">${uiText('Regeln für die nächste Partie', 'Rules for the next game')}</p>` : ''}
+  const renderFields = rules => rules
+    .map(name => renderRuleField(fields.find(({rule}) => rule === name)))
+    .join('');
+  const customTurnTime = `<li class="rule-field" data-custom-rule-field hidden>
+    <label class="rule-field-label" for="ruleCustomTurnTime">${uiText('Minuten pro Zug', 'Minutes per turn')}</label>
+    <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>`;
+  const nextGameHint = ended
+    ? `<p class="hint">${uiText('Regeln für die nächste Partie', 'Rules for the next game')}</p>`
+    : '';
+  if (dice) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
+    'Jeder Spieler hat zwei Würfel. Wer den Durchgang beginnt, erhält den Starterwürfel dazu.',
+    'Each player has two dice. The player who starts the leg also receives the starter die.'
+  )}</p>
+    <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
+      <ul>${renderFields(['enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
+    </div>
+    <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
+      <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
+    </div>`;
+  else content.innerHTML = `
+    ${nextGameHint}
     <div class="rules-group"><h3>${uiText('Globale Regeln', 'Global rules')}</h3>
       <ul>
         <li>${uiText(
@@ -443,31 +587,21 @@ function updateRulesPanel(state) {
       </ul>
     </div>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${fields.slice(0, 5).map(field => renderRuleField(field)).join('')}
-        <li class="rule-field" data-custom-rule-field hidden><label class="rule-field-label" for="ruleCustomTurnTime">${uiText('Minuten pro Zug', 'Minutes per turn')}</label>
-          <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>
-      </ul>
+      <ul>${renderFields(['handSize', 'multipleWords', 'scoringScope', 'fullHandBonus', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
-      <ul>${fields.slice(5, 9).map(field => renderRuleField(field)).join('')}</ul>
-    </div>
-    <div class="rules-group planned-rules"><h3>${uiText('Vorbereitete Regeln', 'Prepared rules')}</h3>
-      <p class="hint">${uiText(
-    'Diese Profile werden im Code gespeichert. Ihre Spielwirkung und freie Werte folgen später.',
-    'These profiles are saved in the code. Their effects and custom values are pending.'
-  )}</p>
-      <ul>${fields.slice(9).map(field => renderRuleField(field)).join('')}</ul>
+      <ul>${renderFields(['scoreTarget', 'allPass', 'totalTime', 'roundCount', 'leftoverTiles'])}</ul>
     </div>`;
   const decoded = decodeRulesCode(code);
-  const customMinutes = ((decoded?.payload >> 13) & 7) === 7
+  const customMinutes = usesCustomValue(decoded, 'turnTime')
     ? Math.round((Number(settings.turnTimeLimitSeconds) || 0) / 60)
     : 1;
   $('ruleCustomTurnTime').value = Math.max(1, customMinutes);
-  $('ruleCustomScoreTarget').value = ((decoded?.payload >> 22) & 7) === 6 ? settings.scoreTargetPoints ?? '' : '';
-  $('ruleCustomTotalTime').value = ((decoded?.payload >> 19) & 7) === 7 && settings.totalTimeLimitSeconds != null
+  $('ruleCustomScoreTarget').value = usesCustomValue(decoded, 'scoreTarget') ? settings.scoreTargetPoints ?? '' : '';
+  $('ruleCustomTotalTime').value = usesCustomValue(decoded, 'totalTime') && settings.totalTimeLimitSeconds != null
     ? settings.totalTimeLimitSeconds / 60
     : '';
-  $('ruleCustomRoundLimit').value = ((decoded?.payload >> 25) & 7) === 6 ? settings.roundLimit ?? '' : '';
+  $('ruleCustomRoundLimit').value = usesCustomValue(decoded, 'roundCount') ? settings.roundLimit ?? '' : '';
   previewRulesCode();
 }
 
@@ -488,10 +622,10 @@ async function copyRulesPanel() {
 function readRulesDraft() {
   const rulesCode = $('rulesCodeEditor').value.trim();
   const decoded = decodeRulesCode(rulesCode);
-  const customTime = ((decoded?.payload >> 13) & 7) === 7 ? $('ruleCustomTurnTime') : null;
-  const customTarget = ((decoded?.payload >> 22) & 7) === 6 ? $('ruleCustomScoreTarget') : null;
-  const customTotalTime = ((decoded?.payload >> 19) & 7) === 7 ? $('ruleCustomTotalTime') : null;
-  const customRounds = ((decoded?.payload >> 25) & 7) === 6 ? $('ruleCustomRoundLimit') : null;
+  const customTime = usesCustomValue(decoded, 'turnTime') ? $('ruleCustomTurnTime') : null;
+  const customTarget = usesCustomValue(decoded, 'scoreTarget') ? $('ruleCustomScoreTarget') : null;
+  const customTotalTime = usesCustomValue(decoded, 'totalTime') ? $('ruleCustomTotalTime') : null;
+  const customRounds = usesCustomValue(decoded, 'roundCount') ? $('ruleCustomRoundLimit') : null;
   const optionalNumber = field => field && (field.value !== '' || field.validity.badInput) ? field.valueAsNumber : null;
   return {
     rulesCode, decoded, customTime, customTarget, customTotalTime, customRounds,
@@ -527,7 +661,7 @@ async function applyRulesCode() {
     rulesCode, decoded, customTime, customTarget, customTotalTime, customRounds,
     turnTimeLimitMinutes, scoreTargetPoints, totalTimeLimitMinutes, roundLimit
   } = readRulesDraft();
-  if (!decoded || decoded.gameId !== 0) {
+  if (!isRoomGame(decoded)) {
     setRulesCodeError(new Error('invalid_rules_code'));
     return false;
   }
@@ -536,8 +670,7 @@ async function applyRulesCode() {
   clearRulesCodeError();
   rulesSaveRun = run;
   button.disabled = true;
-  updateStartRoundButton(current.state);
-  updateRematchButtons(current.state);
+  updateStartButtons(current.state);
   try {
     const state = await call(
       `/api/rooms/${current.roomCode}/rules`,
@@ -556,8 +689,7 @@ async function applyRulesCode() {
     if (rulesSaveRun === run) rulesSaveRun = null;
     if (run === sessionRun) {
       button.disabled = input.readOnly;
-      updateStartRoundButton(session?.state);
-      if (session) updateRematchButtons(session.state);
+      if (session) updateStartButtons(session.state);
     }
   }
 }
@@ -597,12 +729,11 @@ async function copyRulesCode() {
 }
 
 function configuredHandSize() {
-  const payload = currentRulePayload();
-  const additionalTiles = (payload >> 4) & 15;
+  const additionalTiles = ruleValue(currentRulePayload(), 'handSize');
   return Math.min(16, Math.max(2, additionalTiles ? additionalTiles + 1 : 7));
 }
 
-function currentRulePayload() {return decodeRulesCode(session?.state?.rulesCode || ruleCodeDefault)?.payload ?? 0;}
+function currentRulePayload() {return decodeRulesCode(session?.state?.rulesCode || ruleCodeDefault)?.payload ?? 0n;}
 
 async function selectGame(event) {
   if (!session) return;

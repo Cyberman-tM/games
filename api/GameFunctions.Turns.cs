@@ -39,16 +39,22 @@ public sealed partial class GameFunctions
 
     private static int? TotalTimeLimitSeconds(TableEntity room) =>
         RuleCode.TryDecode(StoredRulesCode(room), out var rules)
-            ? RuleCode.TotalTimeLimitMinutes(RuleCode.Options(rules), room.GetInt32("CustomTotalTimeLimitMinutes")) * 60
+            ? RuleCode.TotalTimeLimitMinutes(rules, room.GetInt32("CustomTotalTimeLimitMinutes")) * 60
             : null;
 
     private static int? RoundLimit(TableEntity room) =>
         RuleCode.TryDecode(StoredRulesCode(room), out var rules)
-            ? RuleCode.RoundLimit(RuleCode.Options(rules), room.GetInt32("CustomRoundLimit"))
+            ? RuleCode.RoundLimit(rules, room.GetInt32("CustomRoundLimit"))
             : null;
 
+    private static int ScrabbleRound(TableEntity room) => room.GetInt32("ScrabbleRound") ?? 1;
+
+    // Scrabble ends as soon as the time is up. Dice finishes the current leg first, see FinishDiceLeg.
+    private static bool ScrabbleTimeExpired(TableEntity room, DateTimeOffset now) =>
+        RoomGameKey(room) == "scrabble" && TotalTimeExpired(room, now);
+
     private static bool TotalTimeExpired(TableEntity room, DateTimeOffset now) =>
-        RoomGameKey(room) == "scrabble" && TotalTimeLimitSeconds(room) is int seconds &&
+        TotalTimeLimitSeconds(room) is int seconds &&
         room.GetDateTimeOffset("StartedAt") is { } start && start.AddSeconds(seconds) <= now;
 
     private static (string Type, JsonElement Data) EndScrabbleGame(TableEntity room, string reason)
@@ -63,20 +69,63 @@ public sealed partial class GameFunctions
     {
         if (completedRound)
         {
-            var round = room.GetInt32("ScrabbleRound") ?? 1;
+            var round = ScrabbleRound(room);
             if (RoundLimit(room) is int limit && round >= limit) return EndScrabbleGame(room, "round_limit_reached");
             room["ScrabbleRound"] = round + 1;
         }
         room["CurrentTurnParticipantId"] = nextPlayerId;
+        DealMissingHand(room, nextPlayerId);
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
         return null;
+    }
+
+    // Saves a pass and returns the event that follows it, if any.
+    private static (string Type, JsonElement Data)? PassScrabbleTurn(
+        TableEntity room,
+        string playerId,
+        List<TableEntity> ordered,
+        AllPassRule rule,
+        int handSize)
+    {
+        var index = ordered.FindIndex(player => player.RowKey == playerId);
+        var nextPlayerId = ordered[(index + 1) % ordered.Count].RowKey;
+        var roundLimitEnd = AdvanceScrabbleTurn(room, nextPlayerId, index == ordered.Count - 1);
+        var passed = JsonSerializer.Deserialize<HashSet<string>>(
+            Text(room, "ScrabblePassedIdsJson") ?? "[]",
+            JsonOptions) ?? new();
+        passed.Add(playerId);
+        room.Remove("ScrabblePassedIdsJson");
+        if (roundLimitEnd is not null) return roundLimitEnd;
+        if (!ordered.All(player => passed.Contains(player.RowKey)))
+        {
+            room["ScrabblePassedIdsJson"] = JsonSerializer.Serialize(passed, JsonOptions);
+            return null;
+        }
+        if (AllPassEndsGame(room, rule)) return EndScrabbleGame(room, "all_passed");
+        RedealScrabbleHands(room, ordered, handSize);
+        return RedealEvent(room);
+    }
+
+    // Counts how often everyone has passed. A word resets the count if only passes in a row matter.
+    private static bool AllPassEndsGame(TableEntity room, AllPassRule rule)
+    {
+        var count = (room.GetInt32("AllPassCount") ?? 0) + 1;
+        room["AllPassCount"] = count;
+        return rule == AllPassRule.EndGame || (rule != AllPassRule.Redeal && count >= 2);
+    }
+
+    // The event follows the pass in the history, so its sequence is two after the current one.
+    private static (string Type, JsonElement Data) RedealEvent(TableEntity room)
+    {
+        room["RedealSequence"] = (room.GetInt64("HistorySequence") ?? 0) + 2;
+        return ("redeal", JsonSerializer.SerializeToElement(new { reason = "all_passed" }, JsonOptions));
     }
 
     private async Task<TableEntity> ExpireTurnIfNeeded(string code, TableEntity room)
     {
         if (GameStatus(room) != "active" || history is null) return room;
         var now = DateTimeOffset.UtcNow;
-        if (TotalTimeExpired(room, now))
+        if (ScrabbleTimeExpired(room, now))
         {
             var end = EndScrabbleGame(room, "total_time_expired");
             var savedEnd = await AppendHistory(
@@ -92,29 +141,42 @@ public sealed partial class GameFunctions
                 ? (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value
                 : room;
         }
-        var deadline = room.GetDateTimeOffset("TurnDeadline");
         var currentId = Text(room, "CurrentTurnParticipantId");
-        if (TurnTimeLimitSeconds(room) <= 0
-            || deadline is null
-            || deadline > now
-            || string.IsNullOrWhiteSpace(currentId))
-            return room;
+        if (string.IsNullOrWhiteSpace(currentId)) return room;
+        var timeExpired = TurnTimeLimitSeconds(room) > 0 && room.GetDateTimeOffset("TurnDeadline") <= now;
+        var current = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), currentId);
+        var offline = current.HasValue && !IsOnline(current.Value!);
+        if (!timeExpired && !offline) return room;
         var players = new List<TableEntity>();
         await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("Role") == "player"))
             players.Add(player);
-        var ordered = PlayersInTurnOrder(room, players);
+        if (!HumanOnline(players)) return room;
+        var active = ActivePlayers(players);
+        var ordered = PlayersInTurnOrder(room, players.Where(p => p.RowKey == currentId || active.Contains(p)));
         var currentIndex = ordered.FindIndex(p => p.RowKey == currentId);
-        if (currentIndex < 0 || ordered.Count == 0) return room;
-        var next = ordered[(currentIndex + 1) % ordered.Count];
-        room.Remove("ScrabblePassedIdsJson");
-        var followUp = AdvanceScrabbleTurn(room, next.RowKey, currentIndex == ordered.Count - 1);
+        if (currentIndex < 0) return room;
+        var dice = RoomGameKey(room) == "dice";
+        var round = dice ? room.GetInt32("DiceRound") : ScrabbleRound(room);
+        var leg = room.GetInt32("DiceLeg");
+        (string Type, JsonElement Data)? followUp;
+        // Being offline is no pass, so it neither completes nor breaks a round of passes.
+        if (dice)
+            followUp = offline ? AdvanceDiceTurn(room, currentId, active) : PassDiceTurn(room, currentId, active);
+        else
+        {
+            var next = ordered[(currentIndex + 1) % ordered.Count];
+            if (!offline) room.Remove("ScrabblePassedIdsJson");
+            followUp = AdvanceScrabbleTurn(room, next.RowKey, currentIndex == ordered.Count - 1);
+        }
         var data = JsonSerializer.SerializeToElement(new
         {
-            reason = "time_expired",
+            reason = offline ? "player_offline" : "time_expired",
             skippedParticipantId = currentId,
             skippedDisplayName = Text(ordered[currentIndex], "DisplayName"),
-            timeLimitSeconds = TurnTimeLimitSeconds(room)
+            timeLimitSeconds = TurnTimeLimitSeconds(room),
+            round,
+            leg
         }, JsonOptions);
         var saved = await AppendHistory(
             code,

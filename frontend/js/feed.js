@@ -46,15 +46,19 @@ function renderFeed(state) {
     return `<p${color ? ` style="color:${color}"` : ''}>`
       + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${escapeHtml(item.text || '')}</p>`;
   }).join('') : `<p class="empty">${uiText('Noch keine Chatnachrichten.', 'No chat messages yet.')}</p>`;
-  historyBox.innerHTML = history.length ? history.slice().reverse().map(item => {
+  const rounds = historyRounds(history);
+  historyBox.innerHTML = history.length ? history.map((item, index) => {
     const name = escapeHtml(item.displayName || '');
     const parts = [historyHeading(item), name].filter(Boolean);
     const label = historyLabelMarkup(item);
     const points = historyPointsMarkup(item);
-    return `<p class="history-entry">`
+    // The newest entry is shown first, so the heading goes above the last entry of a round.
+    const startsRound = rounds[index] !== '' && rounds[index] !== rounds[index + 1];
+    const heading = startsRound ? `<p class="history-round">${escapeHtml(rounds[index])}</p>` : '';
+    return `${heading}<p class="history-entry">`
       + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
       + `${points ? `<span class="history-entry-points">${points}</span>` : ''}</p>`;
-  }).join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
+  }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
   $('downloadHistory').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
@@ -88,18 +92,66 @@ function positionHistoryPopups() {
   }
 }
 
+// The heading of every entry. Entries without a round, such as the end of the game, belong to the round before them.
+function historyRounds(history) {
+  let heading = '';
+  return history.map(({data}) => {
+    if (data?.leg != null) heading = legLabel(data.leg, data.round);
+    else if (data?.round != null) heading = `${uiText('Runde', 'Round')} ${data.round}`;
+    return heading;
+  });
+}
+
+// Most legs have a single round, so the round is only named from the second one on.
+function legLabel(leg, round) {
+  const label = `${uiText('Durchgang', 'Leg')} ${leg}`;
+  return round > 1 ? `${label} · ${uiText('Runde', 'Round')} ${round}` : label;
+}
+
+function legStartText(state) {
+  const start = state.history?.findLast(item => item.type === 'leg_start');
+  return start ? `${historyLabel(start)}.` : '';
+}
+
+function legEndText(state) {
+  const end = state.history?.findLast(item => item.type === 'leg_end');
+  if (!end) return '';
+  const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
+  const next = isLeader
+    ? uiText('Weiter mit „Nächster Durchgang“.', 'Continue with “Next leg”.')
+    : uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.');
+  return `${historyLabel(end)}. ${next}`;
+}
+
 function historyHeading(item) {
   const move = item.data?.move ?? item.move;
-  const round = item.data?.round ?? item.round;
-  const labels = [];
-  if (move != null) labels.push(`${uiText('Zug', 'Turn')} ${escapeHtml(move)}`);
-  if (round != null) labels.push(`${uiText('Runde', 'Round')} ${escapeHtml(round)}`);
-  return labels.length ? `<strong>${labels.join(' · ')}</strong>` : '';
+  return move != null ? `<strong>${uiText('Zug', 'Turn')} ${escapeHtml(move)}</strong>` : '';
 }
 
 function recordedMovePoints(item) {return Number.isFinite(item.data?.points) ? item.data.points : 0;}
 
-function pointsText(points) {return `${points} ${uiText('P', 'pts')}`;}
+// Reasons for extra or missing points are named behind the total.
+function pointsText(points, {penalty = 0, bonus = 0, leftoverPoints = 0} = {}) {
+  const text = `${numberText(points)} ${uiText('P', 'pts')}`;
+  const reasons = [
+    penalty > 0 && `${uiText('Vokal eingeschlossen', 'vowel enclosed')}: ${signedPoints(-penalty)}`,
+    bonus > 0 && `${uiText('ganze Hand', 'whole hand')}: ${signedPoints(bonus)}`,
+    leftoverPoints !== 0 && `${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
+  ].filter(Boolean);
+  return reasons.length ? `${text} (${reasons.join(', ')})` : text;
+}
+
+// With a real minus sign instead of a hyphen.
+function numberText(value) {return value < 0 ? `−${-value}` : String(value);}
+
+function signedPoints(points) {return points > 0 ? `+${points}` : numberText(points);}
+
+function leftoverText(standings = []) {
+  const changes = standings
+    .filter(player => player.leftoverPoints)
+    .map(player => `${player.displayName} ${signedPoints(player.leftoverPoints)}`);
+  return changes.length ? `. ${uiText('Reststeine', 'Leftover tiles')}: ${changes.join(', ')}` : '';
+}
 
 function historyWordTiles(item) {
   const tiles = item.type === 'starter' ? item.data?.tiles : item.data?.words?.[0]?.tiles;
@@ -157,7 +209,7 @@ function historyLabelMarkup(item) {
 function historyPointsMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   if (item.type === 'starter') return uiText('Starterstein', 'Starter tile');
-  if (item.word || data.word) return pointsText(recordedMovePoints(item));
+  if (item.word || data.word) return pointsText(recordedMovePoints(item), data);
   return '';
 }
 
@@ -165,34 +217,50 @@ function historyLabel(item) {
   const data = item.data ?? {};
   if (item.type === 'word') {
     const words = Array.isArray(data.words) ? data.words.map(entry => entry.word).filter(Boolean).join(' · ') : '';
-    return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item))}`;
+    return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item), data)}`;
   }
   if (item.type === 'starter') return `${uiText('Starterwort', 'Starter word')}: ${data.word ?? ''}`;
+  if (item.type === 'timeout' && data.reason === 'player_offline')
+    return uiText(
+      `${data.skippedDisplayName} ist offline und wird übersprungen`,
+      `${data.skippedDisplayName} is offline and is skipped`
+    );
   if (item.type === 'timeout') {
     const label = uiText('Zeit abgelaufen', 'Time expired');
     return data.skippedDisplayName ? `${label} (${data.skippedDisplayName})` : label;
   }
   if (item.type === 'empty_turn') return uiText('Leerer Zug', 'Empty turn');
-  if (item.type === 'scrabble_redeal')
-    return uiText('Alle haben gepasst. Steine neu verteilt.', 'Everyone passed. Tiles redealt.');
-  if (item.type === 'game_end') {
-    if (data.reason === 'total_time_expired')
-      return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
-    if (data.reason === 'round_limit_reached')
-      return uiText('Partie beendet: Rundenlimit erreicht', 'Game ended: round limit reached');
-    if (data.reason === 'score_target_reached')
-      return uiText('Partie beendet: Punkteziel erreicht', 'Game ended: score target reached');
-    if (data.reason === 'hand_emptied') return uiText('Partie beendet: Hand leer', 'Game ended: hand emptied');
-    if (data.reason === 'all_passed')
-      return uiText('Partie beendet: Alle haben gepasst', 'Game ended: everyone passed');
-    if (data.reason === 'dice_exhausted')
-      return uiText('Partie beendet: Alle Würfel aufgebraucht', 'Game ended: all dice used');
-    if (data.reason === 'no_players')
-      return uiText('Partie beendet: Keine Spieler mehr im Raum', 'Game ended: no players left in the room');
-    if (data.reason === 'manual') return uiText('Partie manuell beendet', 'Game ended manually');
-    return uiText('Partie beendet', 'Game ended');
+  if (item.type === 'redeal') return `${uiText('Alle haben gepasst', 'Everyone passed')}. ${redealText(item)}.`;
+  if (item.type === 'leg_start')
+    return uiText(
+      `Durchgang ${data.leg} beginnt, Startspieler ist ${data.starter}`,
+      `Leg ${data.leg} begins, ${data.starter} starts`
+    );
+  if (item.type === 'leg_end') {
+    const label = uiText(`Durchgang ${data.leg} beendet`, `Leg ${data.leg} ended`);
+    if (data.reason === 'all_passed') return `${label}: ${uiText('Alle haben gepasst', 'everyone passed')}`;
+    if (data.reason === 'dice_exhausted') return `${label}: ${uiText('Alle Würfel liegen', 'all dice played')}`;
+    return label;
   }
+  if (item.type === 'game_end') return gameEndLabel(data.reason) + leftoverText(data.standings);
   return item.type || uiText('Ereignis', 'Event');
+}
+
+function gameEndLabel(reason) {
+  if (reason === 'leg_limit_reached')
+    return uiText('Partie beendet: Alle Durchgänge gespielt', 'Game ended: all legs played');
+  if (reason === 'total_time_expired')
+    return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
+  if (reason === 'round_limit_reached')
+    return uiText('Partie beendet: Rundenlimit erreicht', 'Game ended: round limit reached');
+  if (reason === 'score_target_reached')
+    return uiText('Partie beendet: Punkteziel erreicht', 'Game ended: score target reached');
+  if (reason === 'hand_emptied') return uiText('Partie beendet: Hand leer', 'Game ended: hand emptied');
+  if (reason === 'all_passed') return uiText('Partie beendet: Alle haben gepasst', 'Game ended: everyone passed');
+  if (reason === 'no_players')
+    return uiText('Partie beendet: Keine Spieler mehr im Raum', 'Game ended: no players left in the room');
+  if (reason === 'manual') return uiText('Partie manuell beendet', 'Game ended manually');
+  return uiText('Partie beendet', 'Game ended');
 }
 
 function selectFeedTab(tab) {

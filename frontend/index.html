@@ -82,7 +82,7 @@
           <label class="check"><input id="rememberProfile" type="checkbox"> Profildaten in diesem Browser merken
             <span class="hint">(Session wird nicht dauerhaft gespeichert)</span></label>
           <label class="check"><input id="piqadDecoration" type="checkbox"> Dekorative pIqaD-Schrift verwenden</label>
-          <p class="hint">Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Dekoration
+          <p class="hint">Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Motive
             werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link
             übernommen.</p>
         </details>
@@ -95,7 +95,7 @@
             <label>Raumname (optional) <input id="roomName" maxlength="60" placeholder="z. B. Abendrunde"></label>
             <div class="create-room-actions">
               <label>Regelcode
-                <input id="rulesCode" maxlength="9" pattern="[A-Za-z0-9_\-]{9}" placeholder="AAAAAEAAQ" autocapitalize="none" spellcheck="false"></label>
+                <input id="rulesCode" maxlength="9" pattern="[A-Za-z0-9_\-]{9}" placeholder="EAAAEAACj" autocapitalize="none" spellcheck="false"></label>
               <button id="createRoomButton" type="submit">Raum erstellen</button>
             </div>
           </form>
@@ -148,20 +148,22 @@
         </div>
       </aside>
       <section class="game-stage">
-        <div id="result" class="result board-surface"></div>
+        <div class="game-board-frame">
+          <div class="board-scroll"><div id="result" class="result board-surface"></div></div>
+        </div>
         <section class="tile-rack" aria-label="Eigene Spielsteine">
           <h2>Eigene Spielsteine</h2>
           <div class="rack-slots">
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
-            <span class="rack-slot" aria-hidden="true"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
+            <span class="rack-slot"></span>
           </div>
         </section>
         <div class="game-actions">
@@ -196,23 +198,28 @@
     </section>
     <footer class="site-footer">
       <a id="privacyLink" href="privacy.html">Datenschutz und gespeicherte Daten</a>
-      <a id="howToPlayLink" href="how-to-play.html" rel="noopener">Spielanleitung</a>
+      <a id="howToPlayLink" href="how-to-play.html">Spielanleitung</a>
     </footer>
   </main>
   <script src="config.js?v=__BUILD_REVISION__"></script>
   <script src="js/core.js?v=__BUILD_REVISION__"></script>
   <script src="js/error-texts.js?v=__BUILD_REVISION__"></script>
   <script src="js/language.js?v=__BUILD_REVISION__"></script>
+  <script src="js/games.js?v=__BUILD_REVISION__"></script>
   <script src="js/rules.js?v=__BUILD_REVISION__"></script>
   <script src="js/avatar.js?v=__BUILD_REVISION__"></script>
   <script src="js/profile.js?v=__BUILD_REVISION__"></script>
   <script src="js/players.js?v=__BUILD_REVISION__"></script>
   <script src="js/scrabble.js?v=__BUILD_REVISION__"></script>
+  <script src="js/board-keys.js?v=__BUILD_REVISION__"></script>
+  <script src="js/tile-press.js?v=__BUILD_REVISION__"></script>
   <script src="js/scrabble-dice.js?v=__BUILD_REVISION__"></script>
   <script src="js/npc.js?v=__BUILD_REVISION__"></script>
   <script src="js/feed.js?v=__BUILD_REVISION__"></script>
   <script src="js/results.js?v=__BUILD_REVISION__"></script>
+  <script src="js/help.js?v=__BUILD_REVISION__"></script>
   <script src="js/landing.js?v=__BUILD_REVISION__"></script>
+  <script src="js/leader-tools.js?v=__BUILD_REVISION__"></script>
   <script src="js/room.js?v=__BUILD_REVISION__"></script>
   <script src="js/app.js?v=__BUILD_REVISION__"></script>
 </body>

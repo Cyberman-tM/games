@@ -1,7 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Azure;
 using Azure.Data.Tables;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
@@ -20,77 +19,44 @@ public sealed partial class GameFunctions
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
-        if (RoomGameKey(room) == "dice")
-        {
-            var diceHand = GameStatus(room) == "waiting"
-                ? null
-                : ReadDiceHands(room).GetValueOrDefault(participant.RowKey);
-            return await Json(req, HttpStatusCode.OK, new PrivateHandDto(diceHand ?? [], diceHand is not null));
-        }
-        var tiles = GameStatus(room) == "waiting" ? null : ScrabbleHand(room, participant, ReadScrabbleHands(room));
-        return await Json(req, HttpStatusCode.OK, new PrivateHandDto(tiles ?? [], tiles is not null));
+        return await Json(req, HttpStatusCode.OK, PrivateHand(room, participant));
+    }
+
+    private static PrivateHandDto PrivateHand(TableEntity room, TableEntity participant)
+    {
+        if (GameStatus(room) == "waiting") return new([], false);
+        var hands = RoomGameKey(room) == "dice" ? ReadDiceHands(room) : ReadScrabbleHands(room);
+        var tiles = hands.GetValueOrDefault(participant.RowKey);
+        return new(tiles ?? [], tiles is not null);
     }
 
     private static List<string> CreateBag(TileSetDefinition tileSet)
         => tileSet.Counts.SelectMany(item => Enumerable.Repeat(item.Key, item.Value)).ToList();
 
-    private static List<TileDto> ReadHand(TableEntity participant) =>
-        JsonSerializer.Deserialize<List<TileDto>>(Text(participant, "HandJson") ?? "[]", JsonOptions) ?? new();
+    private static Dictionary<string, List<TileDto>> ReadScrabbleHands(TableEntity room) =>
+        JsonSerializer.Deserialize<Dictionary<string, List<TileDto>>>(
+            Text(room, "ScrabbleHandsJson") ?? "{}",
+            JsonOptions) ?? new();
 
-    private static Dictionary<string, List<TileDto>>? ReadScrabbleHands(TableEntity room) =>
-        Text(room, "ScrabbleHandsJson") is { } json
-            ? JsonSerializer.Deserialize<Dictionary<string, List<TileDto>>>(json, JsonOptions)
-            : null;
-
-    private static List<TileDto>? ScrabbleHand(
-        TableEntity room,
-        TableEntity participant,
-        Dictionary<string, List<TileDto>>? hands) =>
-        hands is not null ? hands.GetValueOrDefault(participant.RowKey) :
-        HasHandForGame(participant, Text(room, "GameId")) ? ReadHand(participant) : null;
-
-    private static void RedealScrabbleHands(TableEntity room, List<TableEntity> ordered, int handSize)
+    // A player who was offline when the hands were dealt gets one with the first turn after coming back.
+    private static void DealMissingHand(TableEntity room, string playerId)
     {
-        var oldHands = ReadScrabbleHands(room);
+        var hands = ReadScrabbleHands(room);
+        if (hands.ContainsKey(playerId) || ResolveTileSet(room) is not { } tileSet) return;
         var bag = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
-        foreach (var player in ordered)
-            if (ScrabbleHand(room, player, oldHands) is { } hand)
-                bag.AddRange(hand.Select(tile => tile.Consonant));
-        var hands = ordered.ToDictionary(player => player.RowKey, _ => DrawHand(bag, handSize));
+        hands[playerId] = [.. DrawHand(bag, tileSet.HandSize)];
         room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
         room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
     }
 
-    private static bool HasHandForGame(TableEntity participant, string? gameId) =>
-        (Text(participant, "HandGameId") ?? "") == (gameId ?? "") && participant.GetBoolean("HandGranted") == true;
-
-    private Task StoreHand(TableEntity participant, IReadOnlyList<TileDto> hand, string? gameId, ETag etag = default) =>
-        participants.UpdateEntityAsync(new TableEntity(participant.PartitionKey, participant.RowKey)
-        {
-            ["HandJson"] = JsonSerializer.Serialize(hand, JsonOptions),
-            ["HandGranted"] = true,
-            ["HandGameId"] = gameId ?? ""
-        }, etag == default ? ETag.All : etag, TableUpdateMode.Merge);
-
-    private async Task<bool> StoreTurnHand(TableEntity participant, IReadOnlyList<TileDto> hand, string? gameId)
+    // All hands go back into the bag, also those of offline players. Only the given players get new ones.
+    private static void RedealScrabbleHands(TableEntity room, List<TableEntity> ordered, int handSize)
     {
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            if (!HasHandForGame(participant, gameId)) return false;
-            try
-            {
-                await StoreHand(participant, hand, gameId, participant.ETag);
-                return true;
-            }
-            catch (RequestFailedException ex) when (ex.Status == 404) { return false; }
-            catch (RequestFailedException ex) when (ex.Status == 412)
-            {
-                var latest = await participants.GetEntityIfExistsAsync<TableEntity>(participant.PartitionKey, participant.RowKey);
-                if (!latest.HasValue) return false;
-                participant = latest.Value!;
-            }
-        }
-        throw new RequestFailedException(409, "Participant hand conflict.");
+        var bag = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
+        foreach (var hand in ReadScrabbleHands(room).Values) bag.AddRange(hand.Select(tile => tile.Consonant));
+        var hands = ordered.ToDictionary(player => player.RowKey, _ => DrawHand(bag, handSize));
+        room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
     }
 
     private static IReadOnlyList<TileDto> DrawHand(List<string> bag, int count)

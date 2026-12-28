@@ -30,6 +30,7 @@ public record CreateRoomRequest(
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
+public record RoleRequest(string Role = "");
 public record TileDto(
     string Id,
     string Consonant,
@@ -53,8 +54,6 @@ public record GameActionRequest(
     string GameId = "",
     string Type = "",
     JsonElement Payload = default,
-    long? ExpectedVersion = null,
-    string RequestId = "",
     long? DiceTurn = null);
 public record ParticipantDto(
     string Id,
@@ -102,12 +101,14 @@ public record RoomStateDto(
     IReadOnlyList<GameStandingDto>? FinalStandings = null,
     IReadOnlyList<DepartedPlayerDto>? DepartedPlayers = null,
     IReadOnlyList<string>? PlayerOrder = null,
-    long? ScrabbleRedealSequence = null,
+    long? RedealSequence = null,
     int? ScoreTargetPoints = null,
     int? TotalTimeLimitSeconds = null,
     int? ScrabbleRound = null,
     int? RoundLimit = null,
-    RuleSettingsDto? NextRules = null);
+    RuleSettingsDto? NextRules = null,
+    int? DiceLeg = null,
+    bool DiceLegFinished = false);
 public record CommentRequest(string Text = "");
 public record CommentDto(long Sequence, string DisplayName, string? Color, string Text, DateTimeOffset CreatedAt);
 public record HistoryEventDto(
@@ -157,5 +158,6 @@ public record GameStandingDto(
     string DisplayName,
     long TotalPoints,
     string? ParticipantId = null,
-    bool Departed = false);
+    bool Departed = false,
+    int LeftoverPoints = 0);
 public record DepartedPlayerDto(string Id, string DisplayName, long TotalPoints, int LastWordPoints);

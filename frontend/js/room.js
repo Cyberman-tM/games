@@ -3,7 +3,10 @@
 let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
 let startRoundRun = null;
+let nextLegRun = null;
 let connected = null;
+let heartbeatPending = null; // The run whose heartbeat has not been answered yet.
+let lastContact = 0;
 
 async function copyRoomLink() {
   if (!session) return;
@@ -34,30 +37,6 @@ function setConnected(value) {
 function renderConnection() {
   if (connected !== null)
     $('connection').textContent = connected ? uiText('verbunden', 'connected') : uiText('Fehler', 'Error');
-}
-
-function ensureLeaderActions() {
-  if ($('leaderActions')) return;
-  const panel = document.querySelector('.room-players');
-  if (!panel) return;
-  const leaderActions = document.createElement('div');
-  leaderActions.id = 'leaderActions';
-  leaderActions.className = 'room-leader-actions';
-  leaderActions.hidden = true;
-  leaderActions.innerHTML = `<h2>${uiText('Spielführung', 'Game management')}</h2>`
-    + `<button id="startRound" type="button">${uiText('Partie starten', 'Start game')}</button>`
-    + `<button id="startLeaderRematch" type="button" hidden></button>`
-    + `<button id="editPlayerOrder" type="button"></button><div class="npc-controls">`
-    + `<button id="addNpc" type="button">${uiText('NPC auswählen…', 'Choose NPC…')}</button></div>`
-    + `<button id="setStarter" type="button">${uiText('Starterstein setzen', 'Set starter tile')}</button>`
-    + `<button id="endGame" type="button">${uiText('Partie beenden', 'End game')}</button>`;
-  panel.append(leaderActions);
-  $('startRound').addEventListener('click', startRound);
-  $('startLeaderRematch').addEventListener('click', startRematch);
-  $('editPlayerOrder').addEventListener('click', openPlayerOrder);
-  $('addNpc').addEventListener('click', addNpc);
-  $('setStarter').addEventListener('click', setStarter);
-  $('endGame').addEventListener('click', endGame);
 }
 
 function ensureRoomControls() {
@@ -91,14 +70,28 @@ function formatDuration(seconds) {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 }
 
+function redealText({gameKey}) {
+  return gameKey === 'dice'
+    ? uiText('Würfel neu verteilt', 'Dice redealt')
+    : uiText('Steine neu verteilt', 'Tiles redealt');
+}
+
+function startsNewLeg(previous, next) {
+  return next.diceLeg > 1 && next.gameId === previous.gameId && next.diceLeg !== previous.diceLeg;
+}
+
+function finishesLeg(previous, next) {
+  return next.diceLegFinished && (!previous.diceLegFinished || next.diceLeg !== previous.diceLeg);
+}
+
 async function applyRoomState(next, run) {
   const current = session;
   if (!current || run !== sessionRun || next.version <= current.state.version) return;
   const isPlayer = next.participants.some(player => player.id === current.participantId && player.role === 'player');
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
-  const newDiceRound = next.gameKey === 'dice' && next.diceRound !== current.state.diceRound;
-  const redealt = next.scrabbleRedealSequence != null
-    && next.scrabbleRedealSequence !== current.state.scrabbleRedealSequence;
+  const newDiceRound = next.gameKey === 'dice'
+    && (next.diceRound !== current.state.diceRound || next.diceLeg !== current.state.diceLeg);
+  const redealt = next.redealSequence != null && next.redealSequence !== current.state.redealSequence;
   const initialHand = !current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null);
   const hand = isPlayer && (redealt || (next.gameStatus === 'active' && (newGame || newDiceRound || initialHand)))
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
@@ -110,43 +103,49 @@ async function applyRoomState(next, run) {
     setMoveMessage('');
     feedUnread.history = 0;
   }
-  if (redealt && isPlayer && next.scrabbleRedealSequence !== previous.scrabbleRedealSequence) {
+  if (redealt && isPlayer && next.redealSequence !== previous.redealSequence) {
     discardPendingMove();
-    setMoveMessage(uiText('Steine neu verteilt', 'Tiles redealt'));
+    setMoveMessage(redealText(next));
   }
+  if (finishesLeg(previous, next)) setMoveMessage(legEndText(next));
+  else if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
   if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
     (item.data?.skippedParticipantId ?? item.actorId) === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
-  session = {...session, state: next, hand: hand ?? (newGame ? null : session.hand)};
+  const wasPlayer = ownRole(session) === 'player';
+  session = {...session, state: next, hand: hand ?? (newGame || !isPlayer ? null : session.hand)};
+  if (wasPlayer !== isPlayer) {
+    discardPendingMove();
+    setMoveMessage(isPlayer
+      ? uiText('Der Spielführer hat dich zum Spieler gemacht.', 'The leader made you a player.')
+      : uiText('Der Spielführer hat dich zum Zuschauer gemacht.', 'The leader made you a spectator.'));
+    storeSession(session);
+  }
   show(next);
 }
 
 function renderRoomInfo(state) {
   ensureRoomControls();
   renderInitialHandNotice(state);
-  const visible = state?.gameKey !== 'dice';
+  const dice = state?.gameKey === 'dice';
   const left = $('turnInfo');
   const right = $('gameInfo');
   if (!left || !right) return;
-  left.hidden = right.hidden = !visible;
-  if (!visible) {
-    if (roomClockTimer) {
-      clearInterval(roomClockTimer);
-      roomClockTimer = null;
-    }
-    return;
-  }
+  left.hidden = right.hidden = dice;
   const players = state.participants?.filter(item => item.role === 'player') || [];
   const current = players.find(item => item.id === state.currentTurnParticipantId);
   const ended = state.gameStatus === 'ended';
   const endEvent = ended ? state.history?.findLast(item => item.type === 'game_end') : null;
+  // The game time stands still between two legs.
+  const clockStop = state.diceLegFinished ? state.history?.findLast(item => item.type === 'leg_end') : endEvent;
   const name = current?.displayName
     || (state.gameStatus === 'active'
       ? uiText('noch niemand', 'nobody yet')
       : uiText('Runde noch nicht gestartet', 'Round has not started'));
-  const totalDeadline = state.startedAt && state.totalTimeLimitSeconds
+  // In Dice, the current leg is finished after the total time, so nothing happens at that moment.
+  const totalDeadline = !dice && state.startedAt && state.totalTimeLimitSeconds
     ? new Date(state.startedAt).getTime() + state.totalTimeLimitSeconds * 1000 : 0;
   const render = () => {
     const deadline = state.turnDeadline ? new Date(state.turnDeadline).getTime() : 0;
@@ -162,19 +161,25 @@ function renderRoomInfo(state) {
       const run = sessionRun;
       call(`/api/rooms/${current.roomCode}/state`, {}, current).then(next => applyRoomState(next, run)).catch(() => {});
     }
-    const timer = state.gameStatus === 'active' && current && state.turnTimeLimitSeconds > 0 && deadline
-      ? `<span class="turn-remaining">· ${formatDuration(remaining)} ${uiText('übrig', 'remaining')}</span>`
+    const timeLeft = state.gameStatus === 'active' && current && state.turnTimeLimitSeconds > 0 && deadline
+      ? `${formatDuration(remaining)} ${uiText('übrig', 'remaining')}`
       : '';
-    left.innerHTML = ended
-      ? `<strong class="turn-ended">${escapeHtml(endEvent ? historyLabel(endEvent) : uiText('Partie beendet', 'Game ended'))}</strong>`
-      : `<span class="room-info-label">${uiText('Am Zug', 'Current turn')}</span><div class="turn-player">`
-        + `<strong>${escapeHtml(name)}</strong>${timer}</div>`;
-    const time = endEvent ? new Date(endEvent.createdAt).getTime() : Date.now();
+    const time = clockStop ? new Date(clockStop.createdAt).getTime() : Date.now();
     const elapsed = state.startedAt ? (time - new Date(state.startedAt).getTime()) / 1000 : 0;
     const limit = state.totalTimeLimitSeconds;
     const timeLabel = limit
       ? `${formatDuration(Math.min(elapsed, limit))} / ${formatDuration(limit)}`
       : formatDuration(elapsed);
+    if (dice) {
+      const gameTime = limit && state.startedAt ? `${uiText('Spielzeit', 'Game time')} ${timeLabel}` : '';
+      showDiceTime([timeLeft, gameTime].filter(Boolean).join(' · '));
+      return;
+    }
+    const timer = timeLeft ? `<span class="turn-remaining">· ${timeLeft}</span>` : '';
+    left.innerHTML = ended
+      ? `<strong class="turn-ended">${escapeHtml(gameEndLabel(endEvent?.data?.reason))}</strong>`
+      : `<span class="room-info-label">${uiText('Am Zug', 'Current turn')}</span><div class="turn-player">`
+        + `<strong>${escapeHtml(name)}</strong>${timer}</div>`;
     right.innerHTML = `<span class="room-info-label">${uiText('Spielinformation', 'Game information')}</span>`
       + `<span>${uiText('Spielzeit', 'Game time')} <strong>${timeLabel}</strong></span>`;
   };
@@ -209,7 +214,7 @@ function moveLeaveButtonToHeader() {
 
 function show(state) {
   ensureRoomControls();
-  ensureLeaderActions();
+  ensureLeaderTools();
   ensureTurnActions();
   ensureRackControls();
   moveLeaveButtonToHeader();
@@ -218,12 +223,11 @@ function show(state) {
   const dice = state.gameKey === 'dice';
   const player = state.participants.find(participant => participant.id === session?.participantId);
   const gameHeader = document.querySelector('.game-room-header');
-  if (gameHeader) gameHeader.dataset.gameTitle = dice ? 'SCRABBLE DICE' : 'SCRABBLE';
+  if (gameHeader) gameHeader.dataset.gameTitle = gameOf(state).name.toUpperCase();
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('roomCodeDisplay').textContent = state.roomCode || '';
   $('rulesCodeDisplay').textContent = state.rulesCode || '';
   updatePageNavigation();
-  renderRoomInfo(state);
   document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
   document.querySelector('.rack-slots').hidden = dice;
   $('checkTurn').hidden = $('endTurn').hidden = dice && player?.role !== 'player';
@@ -248,27 +252,13 @@ function show(state) {
     bindRackInteraction();
     bindBoardInteraction();
   }
+  renderRoomInfo(state); // After the board, because Dice shows the remaining time there.
   const isLeader = state.participants.some(participant =>
     participant.id === session?.participantId && participant.isLeader);
   updateRulesPanel(state);
   updateRulesToggleLabel();
   iconifyCopyButtons();
-  $('leaderActions').hidden = !isLeader;
-  $('editPlayerOrder').textContent = uiText('Spieler-Reihenfolge', 'Player order');
-  $('editPlayerOrder').disabled = !canConfigureGame(state);
   renderPlayerOrderDialog(state);
-  $('startRound').hidden = state.gameStatus === 'ended';
-  updateStartRoundButton(state);
-  const starterSet = (state.boardTiles || []).some(tile => tile.isStarter);
-  $('setStarter').hidden = dice;
-  $('setStarter').textContent = uiText(
-    (state.starter ? 'Starterstein ändern' : 'Starterstein setzen'),
-    (state.starter ? 'Change starter tile' : 'Set starter tile')
-  );
-  $('setStarter').disabled = !['waiting', 'ended'].includes(state.gameStatus)
-    || (state.gameStatus === 'waiting' && starterSet);
-  $('endGame').hidden = dice;
-  $('endGame').disabled = dice || state.gameStatus !== 'active';
   updateTurnButton();
   requestAnimationFrame(syncFeedHeight);
   const players = roomPlayersInTurnOrder(state);
@@ -278,7 +268,7 @@ function show(state) {
   $('spectatorsHeading').textContent = uiText('Zuschauer', 'Spectators');
   $('players').innerHTML = players.length
     ? players
-      .map(player => participantMarkup(player, state.gameKey === 'scrabble' ? state.scoreTargetPoints : null))
+      .map(player => participantMarkup(player, state.scoreTargetPoints))
       .join('')
     : `<li class="empty">${uiText('Keine aktiven Spieler', 'No active players')}</li>`;
   $('spectators').innerHTML = spectators.length
@@ -287,8 +277,6 @@ function show(state) {
   document
     .querySelectorAll('[data-remove-npc]')
     .forEach(button => button.addEventListener('click', () => removeNpc(button.dataset.removeNpc)));
-  $('addNpc').hidden = state.gameKey !== 'scrabble' || !['waiting', 'ended'].includes(state.gameStatus);
-  $('addNpc').disabled = state.participants.filter(item => item.role === 'player' && item.online).length >= 6;
   if (isLeader)
     ensureNpcWordCache()
       .then(() => maybeRunNpcTurn(state, isLeader))
@@ -301,7 +289,7 @@ function show(state) {
   markCurrentTurn(players, state);
   renderFeed(state);
   renderGameResults(state);
-  updateRematchButtons(state);
+  updateStartButtons(state);
   applyGeneratedLanguage();
 }
 
@@ -316,6 +304,11 @@ function stopPolling() {
 
 function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (run !== sessionRun) return;
+  const removed = error.message === 'removed_by_leader';
+  if (error.status === 401 && !removed && session && Date.now() - lastContact > LOST_PLACE_AFTER_MS) {
+    rejoin(session.roomCode, ownParticipant(session));
+    return;
+  }
   if (error.status === 401 || error.status === 410) {
     stopPolling();
     session = null;
@@ -396,34 +389,104 @@ async function enter(path, role, roomName = '') {
       body.rulesCode = $('rulesCode').value.trim();
     }
     const nextSession = await call(path, {method: 'POST', body: JSON.stringify(body)}, null);
-    const joinedRole = nextSession.state.participants.find(participant => participant.id === nextSession.participantId)?.role;
-    const waitingForDice = nextSession.state.gameKey === 'dice' && nextSession.state.gameStatus === 'waiting';
-    const hand = joinedRole === 'player' && !waitingForDice
-      ? await call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
-      : null;
-    session = {...nextSession, hand};
-    $('setup').hidden = true;
-    $('room').hidden = false;
-    document.querySelector('main').classList.add('game-room-active');
-    setError('');
-    show(session.state);
-    if (role === 'player' && joinedRole === 'spectator') {
+    openRoom({...nextSession, hand: await fetchOwnHand(nextSession)});
+    if (role === 'player' && ownRole(nextSession) === 'spectator') {
       setMoveMessage(uiText(
         'Die Partie läuft bereits. Du bist als Zuschauer beigetreten.',
         'The game has already started. You joined as a spectator.'
       ));
     }
-    startPolling();
   } catch (e) {
     fail(e);
     return false;
   }
 }
 
-function updateStartRoundButton(state) {
-  $('startRound').disabled = state?.gameStatus !== 'waiting'
-    || startRoundRun === sessionRun
-    || rulesSaveRun === sessionRun;
+// The server removes players who were offline for too long. They come back as new participants,
+// and as spectators while a game is running.
+async function rejoin(roomCode, {profile, role}) {
+  stopPolling();
+  const run = sessionRun;
+  session = null;
+  showLanding();
+  setError(uiText('Du wirst wieder mit dem Raum verbunden …', 'Reconnecting you to the room …'));
+  try {
+    const body = JSON.stringify({profile, role});
+    const joined = await call(`/api/rooms/${roomCode}/participants`, {method: 'POST', body}, null);
+    const hand = await fetchOwnHand(joined);
+    if (run !== sessionRun) return;
+    openRoom({...joined, hand});
+    setMoveMessage(ownRole(joined) === 'spectator'
+      ? uiText('Du warst zu lange offline und bist jetzt Zuschauer.', 'You were offline for too long and are now a spectator.')
+      : uiText('Du warst zu lange offline und bist neu beigetreten.', 'You were offline for too long and have joined again.'));
+  } catch (error) {
+    fail(error, run);
+  }
+}
+
+function ownParticipant({state, participantId}) {
+  return state.participants.find(participant => participant.id === participantId);
+}
+
+function ownRole(current) {
+  return ownParticipant(current)?.role;
+}
+
+async function fetchOwnHand(nextSession) {
+  const {gameKey, gameStatus} = nextSession.state;
+  const waitingForDice = gameKey === 'dice' && gameStatus === 'waiting';
+  return ownRole(nextSession) === 'player' && !waitingForDice
+    ? call(`/api/rooms/${nextSession.roomCode}/hand`, {}, nextSession)
+    : null;
+}
+
+function storeSession(current) {
+  const {roomCode, participantId, sessionToken} = current;
+  const {profile, role} = ownParticipant(current);
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({roomCode, participantId, sessionToken, profile, role}));
+}
+
+function openRoom(nextSession) {
+  session = nextSession;
+  storeSession(nextSession);
+  lastContact = Date.now();
+  $('setup').hidden = true;
+  $('room').hidden = false;
+  document.querySelector('main').classList.add('game-room-active');
+  setError('');
+  startPolling(); // Before show, because it starts a new run and show may start the turn of an NPC in it.
+  show(session.state);
+}
+
+// Returns to the room after a reload. Entering another room in the meantime ends the attempts.
+async function resumeSession() {
+  const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+  if (!stored) return;
+  const run = sessionRun;
+  setError(uiText('Du wirst wieder mit dem Raum verbunden …', 'Reconnecting you to the room …'));
+  let resumed = null;
+  while (!resumed) {
+    try {
+      const state = await call(`/api/rooms/${stored.roomCode}/state`, {}, stored);
+      const nextSession = {...stored, state};
+      resumed = {...nextSession, hand: await fetchOwnHand(nextSession)};
+    } catch (error) {
+      if (run !== sessionRun) return;
+      const removed = error.message === 'removed_by_leader';
+      if (error.status === 401 && !removed) {
+        rejoin(stored.roomCode, stored);
+        return;
+      }
+      if (removed || [404, 410].includes(error.status)) {
+        sessionStorage.removeItem(SESSION_KEY);
+        setError(errorText(error));
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, RESUME_INTERVAL_MS));
+    }
+    if (run !== sessionRun) return;
+  }
+  openRoom(resumed);
 }
 
 async function startRound() {
@@ -434,23 +497,34 @@ async function startRound() {
     session.state.gameStatus === 'waiting' && canConfigureGame(session.state);
   if (!canStart()) return;
   startRoundRun = run;
-  updateStartRoundButton(current.state);
+  updateStartButtons(current.state);
   try {
     if (!await confirmRulesBeforeStart(current.state, canStart) || !canStart()) return;
     const state = await call(`/api/rooms/${current.roomCode}/start`, {method: 'POST'}, session);
     await applyRoomState(state, run);
     if (run === sessionRun) setError('', true);
   } catch (error) {
-    if (run !== sessionRun) return;
-    if (current.state.gameKey === 'dice' && error.message === 'game_not_ready') {
-      setError(uiText('Der Dice-Partiestart ist auf dem verbundenen Server noch nicht verfügbar.',
-        'Starting Scrabble Dice is not available on the connected server yet.'), true);
-      return;
-    }
     fail(error, run);
   } finally {
     if (startRoundRun === run) startRoundRun = null;
-    if (run === sessionRun) updateStartRoundButton(session?.state);
+    if (run === sessionRun && session) updateStartButtons(session.state);
+  }
+}
+
+// The finished leg stays on the board until the leader goes on.
+async function startNextLeg() {
+  if (!session?.state.diceLegFinished || nextLegRun === sessionRun) return;
+  const run = nextLegRun = sessionRun;
+  updateLeaderTools(session.state);
+  try {
+    const state = await call(`/api/rooms/${session.roomCode}/next-leg`, {method: 'POST'}, session);
+    await applyRoomState(state, run);
+    if (run === sessionRun) setError('', true);
+  } catch (error) {
+    fail(error, run);
+  } finally {
+    if (nextLegRun === run) nextLegRun = null;
+    if (run === sessionRun && session) updateLeaderTools(session.state);
   }
 }
 
@@ -473,28 +547,31 @@ async function endGame() {
 
 async function heartbeat(run) {
   const current = session;
-  if (!current || run !== sessionRun) return;
+  if (!current || run !== sessionRun || heartbeatPending === run) return;
+  heartbeatPending = run;
   try {
     const info = await call(
       `/api/rooms/${current.roomCode}/heartbeat`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          roomVersion: current.state?.version ?? 0,
-          clientVersion: window.APP_REVISION || 'unknown'
-        })
-      },
+      {method: 'POST'},
       current
     );
     if (run !== sessionRun) return;
+    lastContact = Date.now();
+    if ($('error').textContent === errorText(new Error('too_many_requests'))) setError('', true);
     if (info.roomVersion > (current.state?.version ?? 0)) {
       const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current);
       await applyRoomState(state, run);
     }
     if (run !== sessionRun) return;
     setConnected(true);
-  } catch (e) {fail(e, run);}
-  if (run === sessionRun && session) setTimeout(() => heartbeat(run), HEARTBEAT_INTERVAL_MS);
+  } catch (e) {fail(e, run);} finally {heartbeatPending = null;}
+}
+
+// Runs as long as the page is open and only does something in a room.
+function startHeartbeatTimer() {
+  const timer = new Worker('js/heartbeat-worker.js');
+  timer.onmessage = () => heartbeat(sessionRun);
+  timer.postMessage(HEARTBEAT_INTERVAL_MS);
 }
 
 async function pollSignal(run) {

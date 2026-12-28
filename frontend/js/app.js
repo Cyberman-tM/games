@@ -1,4 +1,3 @@
-// Version: 2026.12.15.10
 // Startup: connects the controls and prepares the page. Loaded last.
 
 localStorage.removeItem('klingon-session');
@@ -37,6 +36,10 @@ bind('roomList', 'click', event => {
   const button = event.target.closest('[data-join]');
   if (button) joinRoom(button.dataset.join, button.dataset.role);
 });
+bind('participants', 'click', event => {
+  const button = event.target.closest('[data-change-role], [data-remove-participant]');
+  if (button) manageParticipant(button);
+});
 bind('participants', 'click', async event => {
   const button = event.target.closest('[data-transfer-leader]');
   if (!button || !session) return;
@@ -69,24 +72,11 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', syncFeedHeight);
 bind('leave', 'click', leaveRoom);
-bind('clearLocalData', 'click', () => {
-  if (!window.confirm(uiText(
-    'Lokale Daten dieser Anwendung löschen? Der Raum auf dem Server bleibt bestehen.',
-    'Delete this application’s local data? The room on the server will remain.'
-  )))
-    return;
-  stopPolling();
-  for (const key of Object.keys(localStorage)) if (key.startsWith('klingon-')) localStorage.removeItem(key);
-  session = null;
-  savedGravatarHash = null;
-  managedAvatar = null;
-  managedName = null;
-  fillProfile({});
-  $('name').disabled = false;
-  $('rememberProfile').checked = false;
-  $('piqadDecoration').checked = false;
-  renderPiqadDecoration();
-  showLanding();
+bind('privacyLink', 'click', openHelpPage);
+bind('howToPlayLink', 'click', openHelpPage);
+// Local data deleted in the privacy dialog must not be saved again when entering a room.
+window.addEventListener('storage', event => {
+  if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
 });
 bind('rememberProfile', 'change', async () => {
   if (!$('rememberProfile').checked) {
@@ -124,17 +114,13 @@ if (storedProfile) {
   'initialsFont',
   'initialsColor',
   'avatarMotif',
-  'avatarBackground',
-  'avatarDecoration',
-  'avatarDecorationPosition'
+  'avatarBackground'
 ].forEach(id => $(id)?.addEventListener('input', updateAvatarPreview));
 [
   'initialsFont',
   'initialsColor',
   'avatarMotif',
-  'avatarBackground',
-  'avatarDecoration',
-  'avatarDecorationPosition'
+  'avatarBackground'
 ].forEach(id => $(id)?.addEventListener('change', updateAvatarPreview));
 $('gravatarEmail')?.addEventListener('input', async event => {
   savedGravatarHash = event.target.value.trim() ? await gravatarHash(event.target.value) : null;
@@ -158,3 +144,5 @@ updateAvatarConfigurationVisibility();
 loadLandingChangelog();
 prepareRoomLink();
 ensureRoomControls();
+startHeartbeatTimer();
+resumeSession();

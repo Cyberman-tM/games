@@ -35,17 +35,23 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [core.js](../frontend/js/core.js) | Einstellungen, Sitzung, Hilfsfunktionen, API-Aufrufe |
 | [error-texts.js](../frontend/js/error-texts.js) | Fehlertexte Deutsch/Englisch |
 | [language.js](../frontend/js/language.js) | Sprachumschaltung bestehender Elemente |
+| [games.js](../frontend/js/games.js) | Was jedes Spiel anbietet, Gegenstück zu `GameCatalog.cs` |
 | [rules.js](../frontend/js/rules.js) | Regelcode, Regelbereich, Spielauswahl |
 | [avatar.js](../frontend/js/avatar.js) | Avatare, Initialen, pIqaD |
 | [profile.js](../frontend/js/profile.js) | Spielerprofil |
 | [players.js](../frontend/js/players.js) | Spielerliste und Reihenfolge |
 | [scrabble.js](../frontend/js/scrabble.js) | Scrabble-Brett, Ablage, Züge (Absenden auch für Dice) |
+| [board-keys.js](../frontend/js/board-keys.js) | Scrabble mit der Tastatur: Bewegen auf dem Brett, Buchstabenwahl, Beschriftung der Felder |
+| [tile-press.js](../frontend/js/tile-press.js) | Scrabble-Steine: langes Drücken und Ziehen mit dem Finger |
 | [scrabble-dice.js](../frontend/js/scrabble-dice.js) | Dice-Brett |
 | [npc.js](../frontend/js/npc.js) | NPCs auswählen und ziehen lassen |
 | [feed.js](../frontend/js/feed.js) | Chat und Historie |
 | [results.js](../frontend/js/results.js) | Endstand und neue Partie |
+| [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |
 | [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
+| [leader-tools.js](../frontend/js/leader-tools.js) | Werkzeuge der Spielführung |
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
+| [heartbeat-worker.js](../frontend/js/heartbeat-worker.js) | Takt für das Lebenszeichen, läuft auch in Hintergrund-Tabs |
 | [app.js](../frontend/js/app.js) | Start: verbindet die Bedienelemente, wird zuletzt geladen |
 
 Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien verteilt:
@@ -54,6 +60,7 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | --- | --- |
 | [GameFunctions.cs](../api/GameFunctions.cs) | Speicherzugriff, Einstellungen, kleine Hilfsfunktionen |
 | [GameFunctions.Rooms.cs](../api/GameFunctions.Rooms.cs) | Räume anlegen, auflisten, betreten, verlassen, auflösen |
+| [GameFunctions.Participants.cs](../api/GameFunctions.Participants.cs) | Spielführer entfernt Mitspieler oder ändert ihre Rolle |
 | [GameFunctions.State.cs](../api/GameFunctions.State.cs) | Raumzustand für die Clients, Heartbeat, Änderungssignal |
 | [GameFunctions.Profiles.cs](../api/GameFunctions.Profiles.cs) | Namen, Profile, Managed Avatare |
 | [GameFunctions.Npc.cs](../api/GameFunctions.Npc.cs) | NPCs und ihre Kommentare |
@@ -61,9 +68,10 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.Moves.cs](../api/GameFunctions.Moves.cs) | Züge prüfen und annehmen |
 | [GameFunctions.Turns.cs](../api/GameFunctions.Turns.cs) | Zugwechsel, Zeitlimits, Ende bei Scrabble |
 | [GameFunctions.Hands.cs](../api/GameFunctions.Hands.cs) | Steinvorrat und Hände |
-| [GameFunctions.Dice.cs](../api/GameFunctions.Dice.cs) | Runden und Würfel bei Scrabble Dice |
+| [GameFunctions.Dice.cs](../api/GameFunctions.Dice.cs) | Durchgänge, Runden und Würfel bei Scrabble Dice |
 | [GameFunctions.Board.cs](../api/GameFunctions.Board.cs) | Spielfeld, gebildete Wörter, Punkte je Stein |
 | [GameFunctions.History.cs](../api/GameFunctions.History.cs) | Chat, Historie, Punktestände |
 
-Daneben: [Regelcode](../api/RuleCode.cs), [Wortprüfung](../api/KlingonDictionary.cs),
-[Steinsätze](../api/TileSets.cs) und [Datentypen](../api/Models.cs).
+Daneben: [Spiele](../api/GameCatalog.cs), [Regelcode](../api/RuleCode.cs), [Wortprüfung](../api/KlingonDictionary.cs),
+[NPC-Katalog und Wortliste für den Browser](../api/DictionaryFunctions.cs), [Steinsätze](../api/TileSets.cs),
+[Anfragelimit](../api/RateLimit.cs) und [Datentypen](../api/Models.cs).
