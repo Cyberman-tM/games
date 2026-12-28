@@ -33,12 +33,13 @@ const ruleBits = {
   boardMultipliers: [29, 7],
   fullHandBonus: [32, 7],
   leftoverTiles: [35, 3],
-  // From bit 21 on, every game has its own rules. These two belong to Scrabble Dice.
+  // From bit 21 on, every game has its own rules. The last three belong to Scrabble Dice.
   enclosedVowel: [21, 3],
-  minimumTwoDice: [23, 1]
+  minimumTwoDice: [23, 1],
+  firstWordAllDice: [24, 1]
 };
 const unusedScrabbleBits = (3n << 19n) | (((1n << 5n) - 1n) << 37n);
-const unusedDiceBits = (3n << 19n) | (((1n << 18n) - 1n) << 24n);
+const unusedDiceBits = (3n << 19n) | (((1n << 17n) - 1n) << 25n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
 
@@ -163,6 +164,13 @@ function ruleFields() {
       uiText('Mindestens zwei Würfel legen', 'Place at least two dice'),
       null,
       'minimumTwoDice'
+    ],
+    [
+      'ruleFirstWordAllDice',
+      'firstWordAllDice',
+      uiText('Erstes Wort mit allen Würfeln', 'First word uses all dice'),
+      null,
+      'firstWordAllDice'
     ],
     [
       'ruleRefillHand',
@@ -386,6 +394,10 @@ function ruleInfoText(key) {
     },
     allPass: {
       de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen. Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben. „Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
+    firstWordAllDice: {
+      de: 'Wer das erste Wort eines Durchgangs legt, muss alle drei Würfel verwenden oder passen. Damit liegt genug auf dem Brett, um anzulegen. Der Starterwürfel geht beim Passen an den nächsten Spieler.',
+      en: 'Whoever places the first word of a set has to use all three dice or pass. This leaves enough on the board to build on. When a player passes, the starter die goes to the next player.'
+    },
       en: 'Sets what happens when all players pass one after another. For a redeal, all hands go back into the supply and are dealt again. “In a row” means that nobody placed a word in between.'
     },
     enclosedVowel: {
@@ -567,7 +579,7 @@ function updateRulesPanel(state) {
     'Each player has two dice. The player who starts the set also receives the starter die.'
   )}</p>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${renderFields(['enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
+      <ul>${renderFields(['firstWordAllDice', 'enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>

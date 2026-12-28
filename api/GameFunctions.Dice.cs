@@ -120,6 +120,7 @@ public sealed partial class GameFunctions
         {
             hands[opener].Add(RollStarterDie());
             room["StarterDieParticipantId"] = opener;
+            room["DiceLegOpenerId"] = opener;
         }
         else if (!unavailable.Contains("00") && Text(room, "StarterDieParticipantId") is { } starterId)
         {
@@ -137,6 +138,19 @@ public sealed partial class GameFunctions
         room.Remove("DicePassedIdsJson");
         room["DiceRound"] = round + 1;
         room["CurrentTurnParticipantId"] = playerIds.FirstOrDefault() ?? "";
+    }
+
+    // Whoever places the first word needs three dice. Until then, the starter die goes on with the turn.
+    private static void PassStarterDie(TableEntity room, string fromId, string? toId)
+    {
+        if (toId is null || toId == fromId || ReadUsedDice(room).Count > 0) return;
+        var hands = ReadDiceHands(room);
+        if (hands.GetValueOrDefault(fromId)?.Find(tile => tile.DieId == "00") is not { } starter) return;
+        hands[fromId].Remove(starter);
+        if (!hands.TryGetValue(toId, out var hand)) hands[toId] = hand = [];
+        hand.Add(starter);
+        room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room["StarterDieParticipantId"] = toId;
     }
 
     // The first active player opens the leg and receives the starter die.
@@ -230,7 +244,7 @@ public sealed partial class GameFunctions
         if (DiceGameEndReason(room, active.Count) is { } endReason) return EndDiceGame(room, endReason);
         // The order goes on after the player who opened the last leg.
         var order = ReadDiceOrder(room);
-        var next = Array.IndexOf(order, Text(room, "StarterDieParticipantId")) + 1;
+        var next = Array.IndexOf(order, Text(room, "DiceLegOpenerId")) + 1;
         var nextOrder = order.Skip(next).Concat(order.Take(next))
             .Where(id => players.Exists(player => player.RowKey == id)).ToArray();
         var activeIds = nextOrder.Where(id => active.Exists(player => player.RowKey == id)).ToArray();
@@ -267,6 +281,7 @@ public sealed partial class GameFunctions
         var active = order.Where(id => players.Any(player => player.RowKey == id)).ToArray();
         var withDice = active.Where(hands.ContainsKey).ToHashSet(StringComparer.Ordinal);
         var next = order.Skip(Array.IndexOf(order, currentId) + 1).FirstOrDefault(withDice.Contains);
+        PassStarterDie(room, currentId, next ?? active.FirstOrDefault());
         if (next is not null)
         {
             room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;

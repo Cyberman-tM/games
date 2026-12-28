@@ -1,6 +1,10 @@
 // Error codes of the API and their texts.
 
 const errorTexts = {
+  all_dice_required: {
+    de: 'Nach den eingestellten Regeln musst du für das erste Wort alle deine Würfel verwenden oder passen.',
+    en: 'With the current rules, you have to use all your dice for the first word or pass.'
+  },
   comment_invalid: {
     de: 'Die Nachricht muss zwischen 1 und 500 Zeichen lang sein.',
     en: 'The comment must be between 1 and 500 characters.'

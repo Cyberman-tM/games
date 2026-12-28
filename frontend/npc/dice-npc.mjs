@@ -13,7 +13,7 @@ export function createDiceNpc({words}) {
   // boardTiles[].points and hand[].points are the points a die adds to a word.
   // enclosedVowelPenalty: points lost for enclosing a vowel, null if that is forbidden.
   function findMoves({boardTiles = [], hand = [], difficulty = 'easy', preferences = {}, rules = {}} = {}) {
-    const {minimumTwoDice = false, enclosedVowelPenalty = 0} = rules;
+    const {minimumTwoDice = false, firstWordAllDice = false, enclosedVowelPenalty = 0} = rules;
     const board = new Map(boardTiles.map(tile => [key(tile.row, tile.column), tile]));
     const ownWords = preferences.wordScope === 'stems'
       ? stems
@@ -29,7 +29,8 @@ export function createDiceNpc({words}) {
       }
       return null;
     };
-    const fewestDice = minimumTwoDice && hand.length >= 2 ? 2 : 1;
+    const allDice = firstWordAllDice && !board.size;
+    const fewestDice = allDice ? hand.length : minimumTwoDice && hand.length >= 2 ? 2 : 1;
     const sequences = diceSequences(hand).filter(dice => dice.length >= fewestDice);
     const moves = new Map();
 

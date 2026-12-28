@@ -872,6 +872,15 @@ a {
   inset: 1.5px;
   background: linear-gradient(to bottom, #f8e6ab 0 calc(50% - .5px), #8a6537 calc(50% - .5px) calc(50% + .5px), #d0ad66 calc(50% + .5px));
 }
+.dice-die[data-starter]::before { background: #7a2f2a; }
+.dice-die[data-starter]::after {
+  background: linear-gradient(
+    to bottom,
+    #f6cfc4 0 calc(50% - .5px),
+    #7a2f2a calc(50% - .5px) calc(50% + .5px),
+    #cf8f83 calc(50% + .5px)
+  );
+}
 .dice-die[aria-pressed="true"]::before { background: #fff3bd; }
 .dice-die[aria-pressed="true"]::after { inset: 3px; }
 .dice-letter {

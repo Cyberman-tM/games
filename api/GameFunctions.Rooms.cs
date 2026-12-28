@@ -213,15 +213,19 @@ public sealed partial class GameFunctions
             (string Type, JsonElement Data)? gameEvent = null;
             if (RoomGameKey(room) == "dice")
             {
+                var usedDice = ReadUsedDice(room);
+                var legRunning = status == "active" && !noPlayersLeft && !DiceLegFinished(room);
+                // Before the first word the starter die goes on, so the turn has to end while the hand still exists.
+                var handsStarterOn = legRunning && wasTurn && usedDice.Count == 0;
+                if (handsStarterOn) gameEvent = AdvanceDiceTurn(room, playerId, active);
                 var hands = ReadDiceHands(room);
                 if (hands.Remove(playerId)) room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
                 if (status == "active")
                 {
-                    var usedDice = ReadUsedDice(room);
                     if (Text(room, "StarterDieParticipantId") == playerId && usedDice.Add("00"))
                         room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
                     if (noPlayersLeft) gameEvent = EndDiceGame(room, "no_players");
-                    else if (!DiceLegFinished(room))
+                    else if (legRunning && !handsStarterOn)
                     {
                         if (DiceExhausted(usedDice)) gameEvent = FinishDiceLeg(room, active, "dice_exhausted");
                         else if (wasTurn) gameEvent = AdvanceDiceTurn(room, playerId, active);

@@ -92,9 +92,12 @@ async function applyRoomState(next, run) {
   const newGame = next.gameId !== current.state.gameId || next.gameKey !== current.state.gameKey;
   const newDiceRound = next.gameKey === 'dice'
     && (next.diceRound !== current.state.diceRound || next.diceLeg !== current.state.diceLeg);
+  // Whoever passes before the first word hands the starter die on to the next player.
+  const starterMoved = next.starterDieParticipantId !== current.state.starterDieParticipantId;
   const redealt = next.redealSequence != null && next.redealSequence !== current.state.redealSequence;
   const initialHand = !current.hand?.granted && (next.gameKey !== 'dice' || next.diceRound != null);
-  const hand = isPlayer && (redealt || (next.gameStatus === 'active' && (newGame || newDiceRound || initialHand)))
+  const hand = isPlayer && (redealt || (next.gameStatus === 'active'
+    && (newGame || newDiceRound || starterMoved || initialHand)))
     ? await call(`/api/rooms/${current.roomCode}/hand`, {}, current)
     : null;
   if (!session || run !== sessionRun || next.version <= session.state.version) return;

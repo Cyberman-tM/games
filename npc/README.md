@@ -30,8 +30,9 @@ Die Stärke legt fest, wie nahe ein Zug am besten möglichen liegen soll: Anfän
 zielen auf etwa ein Drittel, Fortgeschrittene auf zwei Drittel, Experten auf den
 besten Zug. Gemessen wird in Punkten nach dem eingestellten
 [Punkteumfang](../docs/rule-code-format.md#punkteumfang), bei `strategy: "tiles"`
-in gelegten Steinen. Unter gleich guten Zügen entscheidet der Zufall. Die Werte
-stehen in `SHARE_OF_BEST` in [word-npc.mjs](../frontend/npc/word-npc.mjs).
+in gelegten Steinen. Unter gleich guten Zügen entscheidet der Zufall, bei Dice
+zuerst die größere Zahl der Würfel. Die Werte stehen in `SHARE_OF_BEST`
+in [word-npc.mjs](../frontend/npc/word-npc.mjs).
 
 Anfänger verwenden nur Wörterbucheinträge. Fortgeschrittene dürfen `-'a'` oder
 `-Hom` an ein Nomen anfügen, Experten bis zu zwei Nomensuffixe.
@@ -67,7 +68,8 @@ nach fünf Fehlversuchen, damit die Partie weitergeht.
 Dice hat eine eigene Suche in [dice-npc.mjs](../frontend/npc/dice-npc.mjs). Sie
 probiert alle Anordnungen der höchstens drei Würfel durch. Vorlieben, Suffixe und
 Stärke wirken wie bei Scrabble. Einen Abzug für einen eingeschlossenen Vokal
-rechnet sie ein, verbotene Züge lässt sie aus. Findet der NPC keinen Zug, wirft er
+rechnet sie ein, verbotene Züge lässt sie aus. Verlangt die Regel für das erste Wort
+alle Würfel, sucht sie nur solche Züge. Findet der NPC keinen Zug, wirft er
 Würfel mit Trefoil neu und passt erst, wenn keiner mehr eines zeigt.
 
 ### Worker und Wortliste

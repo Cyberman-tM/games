@@ -13,5 +13,7 @@ self.addEventListener('message', event => {
   }
   npcs[gameKey] ??= createNpc[gameKey](dictionary);
   const moves = npcs[gameKey].findMoves({...search, preferences: preferences ?? {}});
-  self.postMessage({requestId, moves: selectMoves(moves, {difficulty, preferences})});
+  // In Dice, vowels and the starter die are worth nothing. More dice still help the next player to add a word.
+  const preferMoreTiles = gameKey === 'dice';
+  self.postMessage({requestId, moves: selectMoves(moves, {difficulty, preferences, preferMoreTiles})});
 });

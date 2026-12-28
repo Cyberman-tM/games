@@ -267,12 +267,12 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Standardregelcode ist `EAAAiQAHE`. `/starter` antwortet mit
+Standardregelcode ist `EAAEiQAHF`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
-1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required` oder
-`400 vowel_enclosed` ab. Punkteziel und Gesamtzeit beenden die Partie erst nach dem
-laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
+1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required`,
+`400 all_dice_required` oder `400 vowel_enclosed` ab. Punkteziel und Gesamtzeit
+beenden die Partie erst nach dem laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 
 - **Hand:** Würfel haben zusätzlich `dieId` und `vowel`. Beim Trefoil und beim
   Starterwürfel `00` ist `vowel` `null`. Der Starterwürfel hat seinen zweiten
@@ -289,7 +289,9 @@ laufenden Durchgang. `roundLimit` zählt hier, wie oft jeder Spieler beginnt.
 - **`reroll_die`:** `payload: { "id": "<Hand-ID>" }` wirft einen eigenen
   Trefoil-Würfel neu und liefert die Hand. Die `dieId` bleibt, die Hand-ID ist
   neu. Für andere Würfel folgt `400 die_cannot_reroll`.
-- **`starterDieParticipantId`:** Empfänger des Starterwürfels, sonst `null`.
+- **`starterDieParticipantId`:** Empfänger des Starterwürfels, sonst `null`. Er
+  wechselt, solange im Durchgang noch kein Wort liegt. Dann fragt der Client die Hand
+  neu ab.
 
 ## Fehler
 

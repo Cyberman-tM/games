@@ -120,6 +120,7 @@ function npcDiceRules() {
   const payload = currentRulePayload();
   return {
     minimumTwoDice: ruleValue(payload, 'minimumTwoDice') === 1,
+    firstWordAllDice: ruleValue(payload, 'firstWordAllDice') === 1,
     enclosedVowelPenalty: [0, 2, 4, null][ruleValue(payload, 'enclosedVowel')]
   };
 }

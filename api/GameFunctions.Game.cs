@@ -297,8 +297,8 @@ public sealed partial class GameFunctions
                      "InitialHandRequiredTiles", "InitialHandAvailableTiles", "StarterDieParticipantId",
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
-                     "DiceLeg", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount", "RedealSequence",
-                     "ScrabbleRound", "NextRulesJson" })
+                     "DiceLeg", "DiceLegOpenerId", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount",
+                     "RedealSequence", "ScrabbleRound", "NextRulesJson" })
             room.Remove(field);
     }
 

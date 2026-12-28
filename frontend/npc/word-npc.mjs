@@ -60,7 +60,12 @@ const SHARE_OF_BEST = {easy: 0.35, medium: 0.65, strong: 1};
 const MAX_ATTEMPTS = 20;
 
 // strategy 'tiles' measures a move by its placed tiles, everything else by its points.
-export function selectMoves(moves, {difficulty = 'easy', preferences = null, random = Math.random} = {}) {
+// preferMoreTiles: among equally good moves, the ones with more tiles come first.
+export function selectMoves(
+  moves,
+  {difficulty = 'easy', preferences = null, preferMoreTiles = false, random = Math.random} = {}
+) {
+  const tileCount = move => preferMoreTiles ? move.tiles.length : 0;
   const preferredParts = preferences?.preferredPartsOfSpeech ?? [];
   const preferredKinds = preferredParts.map(part => KINDS_BY_PART[part] ?? '').join('');
   const preferred = moves.filter(move => hasKind(move.kinds, preferredKinds));
@@ -70,7 +75,7 @@ export function selectMoves(moves, {difficulty = 'easy', preferences = null, ran
   const target = best * (SHARE_OF_BEST[difficulty] ?? SHARE_OF_BEST.easy);
   return pool
     .map(move => ({move, distance: Math.abs(worth(move) - target), order: random()}))
-    .sort((a, b) => a.distance - b.distance || a.order - b.order)
+    .sort((a, b) => a.distance - b.distance || tileCount(b.move) - tileCount(a.move) || a.order - b.order)
     .slice(0, MAX_ATTEMPTS)
     .map(entry => entry.move);
 }

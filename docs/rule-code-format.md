@@ -61,10 +61,12 @@ Profilwerten sind ungültig.
 | --- | ---: | --- |
 | 21–22 | 2 Bit | [Vokal einschließen](#vokal-einschließen) |
 | 23 | 1 Bit | Mindestens zwei Würfel legen |
-| 24–41 | 18 Bit | Frei |
+| 24 | 1 Bit | Erstes Wort mit allen Würfeln |
+| 25–41 | 17 Bit | Frei |
 
-Im Standardcode `EAAAiQAHE` beginnt jeder Spieler zweimal, ein eingeschlossener
-Vokal kostet zwei Punkte und die Passrunde hat den Wert `2`. Alles andere ist
+Im Standardcode `EAAEiQAHF` beginnt jeder Spieler zweimal, das erste Wort braucht
+alle Würfel, ein eingeschlossener Vokal kostet zwei Punkte und die Passrunde hat
+den Wert `2`. Alles andere ist
 aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 [Scrabble Dice](scrabble-dice.md).
 
@@ -100,7 +102,7 @@ betreffenden Worts.
 ### Spielkennung
 
 - `0`: klingonisches Scrabble mit Standardcode `EAAAEAACj`
-- `1`: Scrabble Dice mit Standardcode `EAAAiQAHE`. Das Regelpanel zeigt den Code an.
+- `1`: Scrabble Dice mit Standardcode `EAAEiQAHF`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
