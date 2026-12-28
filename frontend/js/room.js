@@ -5,6 +5,7 @@ let roomTimerDeadlineRequested = null;
 let startRoundRun = null;
 let nextLegRun = null;
 let connected = null;
+let polling = false; // Off while leaving, because the server already rejects the session then.
 let heartbeatPending = null; // The run whose heartbeat has not been answered yet.
 let lastContact = 0;
 
@@ -295,6 +296,7 @@ function show(state) {
 
 function stopPolling() {
   sessionRun++;
+  polling = false;
   $('startRulesDialog')?.close();
   if (roomClockTimer) {
     clearInterval(roomClockTimer);
@@ -324,6 +326,7 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
 
 function startPolling() {
   const run = ++sessionRun;
+  polling = true;
   heartbeat(run);
   pollSignal(run);
 }
@@ -547,7 +550,7 @@ async function endGame() {
 
 async function heartbeat(run) {
   const current = session;
-  if (!current || run !== sessionRun || heartbeatPending === run) return;
+  if (!current || !polling || run !== sessionRun || heartbeatPending === run) return;
   heartbeatPending = run;
   try {
     const info = await call(
