@@ -216,9 +216,21 @@ und die aktuelle `gameId`:
 `dictionaries`. Der Abzug `penalty` (Dice) und der `bonus` für die ganze Hand
 (Scrabble) sind in `points` schon berücksichtigt.
 `words` enthält je gebildetem Wort `word` und seine Steine in `tiles`.
-`dictionaries` enthält je Wort unter anderem `known`, `partOfSpeech`,
-`english`, `german`, `wikiUrlEn` und `wikiUrlDe`. Bei erlaubten
-[Ableitungen](docs/word-validation.md#ableitungen) ist `known` `false`.
+`dictionaries` enthält je Wort `known`, `analyses`, `wikiUrlEn` und `wikiUrlDe`.
+Bei erlaubten [Ableitungen](docs/word-validation.md#ableitungen) ist `known`
+`false`, die Wiki-Links führen dann zum Stamm. `analyses` enthält höchstens drei
+Lesarten, jede als Liste ihrer Teile. Ein Teil hat `text` und höchstens drei
+`meanings` mit `partOfSpeech`, `english` und `german`. Für `qalegh`:
+
+```json
+[[
+  { "text": "qa-", "meanings": [{ "partOfSpeech": "v:pref,klcp1", "english": "I-you", "german": "ich-dich" }] },
+  { "text": "legh", "meanings": [{ "partOfSpeech": "v:t_c,klcp1", "english": "see", "german": "sehen" }] }
+]]
+```
+
+Ein Wort aus dem Wörterbuch hat eine Lesart mit einem Teil. Ist auch keine
+Ableitung bekannt, etwa bei Ausnahmen, ist `analyses` leer und die Links sind `null`.
 
 `end_turn` prüft erneut, speichert ein `word`-Ereignis und liefert den
 Raumzustand. Passen ist `end_turn` mit `{ "emptyTurn": true }` als `payload` und

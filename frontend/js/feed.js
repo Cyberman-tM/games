@@ -161,6 +161,30 @@ function historyWordTiles(item) {
   return tiles.map(tile => ({...tile, isNew: newPositions.has(boardPosition(tile))}));
 }
 
+// The meanings of a word or of its parts, one line per reading. See dictionaries in BACKEND_CONTRACT.md.
+function wordMeaningText(word, dictionary) {
+  const translate = meaning => uiText(meaning.german, meaning.english) || '';
+  const partOfSpeech = meaning => (meaning.partOfSpeech ?? '').split(':')[0];
+  return (dictionary?.analyses ?? []).map(parts => {
+    if (parts.length === 1) {
+      const meanings = parts[0].meanings.map(meaning => `${translate(meaning)} (${partOfSpeech(meaning)})`);
+      return `${word}: ${meanings.join(' / ')}`;
+    }
+    const described = parts.map(part => `${part.text} (${part.meanings.map(translate).join(' / ')})`);
+    return `${word} = ${described.join(' + ')}`;
+  }).join('\n');
+}
+
+// markup: the word as HTML. It becomes a link to the wiki with the meaning as a popup.
+function wordLinkMarkup(word, markup, dictionary) {
+  const url = uiText(dictionary?.wikiUrlDe, dictionary?.wikiUrlEn);
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return markup;
+  const meaning = wordMeaningText(word, dictionary);
+  const popup = meaning ? `<span class="history-word-popup" role="tooltip">${escapeHtml(meaning)}</span>` : '';
+  return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">`
+    + `${markup}${popup}</a>`;
+}
+
 function historyWordMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   const line = historyWordTiles(item);
@@ -170,14 +194,7 @@ function historyWordMarkup(item) {
       .map(tile => `<span class="history-letter${tile.isNew ? '' : ' history-letter-existing'}">${escapeHtml(tile.face || '')}</span>`)
       .join('')
     : escapeHtml(plainWord);
-  const dictionary = data.dictionary && typeof data.dictionary === 'object' ? data.dictionary : {};
-  const url = uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn);
-  const translation = uiText(dictionary.german, dictionary.english);
-  const partOfSpeech = typeof dictionary.partOfSpeech === 'string' ? dictionary.partOfSpeech.split(':')[0] : '';
-  const popupText = `${plainWord}${partOfSpeech ? ` (${partOfSpeech})` : ''}${translation ? `: ${translation}` : ''}`;
-  const popup = `<span class="history-word-popup" role="tooltip">${escapeHtml(popupText)}</span>`;
-  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return word;
-  return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`;
+  return wordLinkMarkup(plainWord, word, data.dictionaries?.[0]);
 }
 
 function historyMultipleWordMarkup(item) {
@@ -186,18 +203,9 @@ function historyMultipleWordMarkup(item) {
     ? data.words.filter(entry => entry && typeof entry.word === 'string' && entry.word)
     : [];
   const dictionaries = Array.isArray(data.dictionaries) ? data.dictionaries : [];
-  return words.map((entry, index) => {
-    const dictionary = dictionaries[index] && typeof dictionaries[index] === 'object' ? dictionaries[index] : {};
-    const url = uiText(dictionary.wikiUrlDe, dictionary.wikiUrlEn);
-    const translation = uiText(dictionary.german, dictionary.english);
-    const popup = translation
-      ? `<span class="history-word-popup" role="tooltip">${escapeHtml(`${entry.word}: ${translation}`)}</span>`
-      : '';
-    const word = escapeHtml(entry.word);
-    return typeof url === 'string' && /^https:\/\//i.test(url)
-      ? `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${word}${popup}</a>`
-      : `${word}${popup}`;
-  }).join(' · ');
+  return words
+    .map((entry, index) => wordLinkMarkup(entry.word, escapeHtml(entry.word), dictionaries[index]))
+    .join(' · ');
 }
 
 function historyLabelMarkup(item) {

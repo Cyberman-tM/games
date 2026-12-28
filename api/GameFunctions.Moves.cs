@@ -192,7 +192,6 @@ public sealed partial class GameFunctions
                 penalty,
                 bonus,
                 tiles,
-                dictionary = dictionaries.Length == 1 ? dictionaries[0] : null,
                 dictionaries,
                 round,
                 leg

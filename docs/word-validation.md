@@ -57,6 +57,15 @@ Nicht geprüft wird, ob ein Affix inhaltlich passt, etwa `pu'` nur für
 sprachfähige Wesen oder ein Präfix nur bei passendem Objekt. Zusammengesetzte
 Nomen und Zahlen gelten nur, wenn sie in der Datenbank stehen.
 
+## Anzeige in der Historie
+
+Die Historie zeigt zu jedem gelegten Wort die Übersetzung und verlinkt das
+Klingon-Wiki. Ableitungen zerlegt sie in ihre Teile und verlinkt den Stamm:
+`qalegh` erscheint als `qa- (ich-dich) + legh (sehen)`. Lässt sich ein Wort
+verschieden zerlegen, stehen höchstens drei Lesarten untereinander, die mit den
+wenigsten Teilen zuerst. Steht ein Wort selbst im Wörterbuch, zeigt sie nur
+diesen Eintrag. Ob eine Lesart inhaltlich passt, prüft sie nicht.
+
 ## Fehlermeldung
 
 Das Silbenmuster entscheidet nur, welche Meldung ein abgelehntes Wort
