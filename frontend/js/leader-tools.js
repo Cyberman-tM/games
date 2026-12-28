@@ -55,7 +55,7 @@ const leaderToolGroups = [
       },
       {
         id: 'nextLeg',
-        label: () => uiText('Nächster Durchgang', 'Next leg'),
+        label: () => uiText('Nächster Durchgang', 'Next set'),
         offered: game => game.hasLegs,
         enabled: state => state.diceLegFinished && nextLegRun !== sessionRun,
         run: () => startNextLeg()

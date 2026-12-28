@@ -125,7 +125,7 @@ function ruleFields() {
         'Durchgang endet beim 2. Mal hintereinander',
         'Durchgang endet beim 2. Mal insgesamt'
       ],
-      ['Always reroll', 'Leg ends', 'Leg ends on the 2nd time in a row', 'Leg ends on the 2nd time in total']
+      ['Always reroll', 'Set ends', 'Set ends on the 2nd time in a row', 'Set ends on the 2nd time in total']
     )
     : uiText(
       ['Immer neu verteilen', 'Partie endet', 'Ende beim 2. Mal hintereinander', 'Ende beim 2. Mal insgesamt'],
@@ -201,7 +201,7 @@ function ruleFields() {
     [
       'ruleRoundCount',
       'roundCount',
-      dice ? uiText('Durchgänge', 'Legs') : uiText('Rundenlimit', 'Round limit'),
+      dice ? uiText('Durchgänge', 'Sets') : uiText('Rundenlimit', 'Round limit'),
       [unlimited, ...limits.roundCount.map(roundCountName), custom],
       dice ? 'legs' : undefined
     ],
@@ -406,15 +406,15 @@ function ruleInfoText(key) {
     },
     refillDice: {
       de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
-      en: 'Off: A leg ends after everyone has had one turn. On: New dice are dealt after each round until all dice are on the board. This suits two or three players.'
+      en: 'Off: A set ends after everyone has had one turn. On: New dice are dealt after each round until all dice are on the board. This suits two or three players.'
     },
     diceLimits: {
       de: 'Ist die Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt.',
-      en: 'When the limit is reached, the current leg is still played to its end.'
+      en: 'When the limit is reached, the current set is still played to its end.'
     },
     legs: {
       de: 'Nach jedem Durchgang startet der Spielführer den nächsten. Dabei wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Es beginnt der nächste Spieler.',
-      en: 'After each leg, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
+      en: 'After each set, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
     },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',
@@ -564,7 +564,7 @@ function updateRulesPanel(state) {
     : '';
   if (dice) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
     'Jeder Spieler hat zwei Würfel. Wer den Durchgang beginnt, erhält den Starterwürfel dazu.',
-    'Each player has two dice. The player who starts the leg also receives the starter die.'
+    'Each player has two dice. The player who starts the set also receives the starter die.'
   )}</p>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
       <ul>${renderFields(['enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>

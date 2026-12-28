@@ -102,9 +102,10 @@ function historyRounds(history) {
   });
 }
 
+// The page calls a leg "Durchgang" in German and "set" in English.
 // Most legs have a single round, so the round is only named from the second one on.
 function legLabel(leg, round) {
-  const label = `${uiText('Durchgang', 'Leg')} ${leg}`;
+  const label = `${uiText('Durchgang', 'Set')} ${leg}`;
   return round > 1 ? `${label} · ${uiText('Runde', 'Round')} ${round}` : label;
 }
 
@@ -118,7 +119,7 @@ function legEndText(state) {
   if (!end) return '';
   const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
   const next = isLeader
-    ? uiText('Weiter mit „Nächster Durchgang“.', 'Continue with “Next leg”.')
+    ? uiText('Weiter mit „Nächster Durchgang“.', 'Continue with “Next set”.')
     : uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.');
   return `${historyLabel(end)}. ${next}`;
 }
@@ -234,10 +235,10 @@ function historyLabel(item) {
   if (item.type === 'leg_start')
     return uiText(
       `Durchgang ${data.leg} beginnt, Startspieler ist ${data.starter}`,
-      `Leg ${data.leg} begins, ${data.starter} starts`
+      `Set ${data.leg} begins, ${data.starter} starts`
     );
   if (item.type === 'leg_end') {
-    const label = uiText(`Durchgang ${data.leg} beendet`, `Leg ${data.leg} ended`);
+    const label = uiText(`Durchgang ${data.leg} beendet`, `Set ${data.leg} ended`);
     if (data.reason === 'all_passed') return `${label}: ${uiText('Alle haben gepasst', 'everyone passed')}`;
     if (data.reason === 'dice_exhausted') return `${label}: ${uiText('Alle Würfel liegen', 'all dice played')}`;
     return label;
@@ -248,7 +249,7 @@ function historyLabel(item) {
 
 function gameEndLabel(reason) {
   if (reason === 'leg_limit_reached')
-    return uiText('Partie beendet: Alle Durchgänge gespielt', 'Game ended: all legs played');
+    return uiText('Partie beendet: Alle Durchgänge gespielt', 'Game ended: all sets played');
   if (reason === 'total_time_expired')
     return uiText('Partie beendet: Gesamtzeit abgelaufen', 'Game ended: total time expired');
   if (reason === 'round_limit_reached')

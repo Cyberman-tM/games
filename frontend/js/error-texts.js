@@ -35,7 +35,7 @@ const errorTexts = {
   },
   game_limit_required: {
     de: 'Gib im Regelpanel den freien Wert für Gesamtzeit, Runden oder Durchgänge ein und übernimm die Regeln.',
-    en: 'Enter the custom total time, round limit or number of legs in the rules panel and apply the rules.'
+    en: 'Enter the custom total time, round limit or number of sets in the rules panel and apply the rules.'
   },
   game_not_active: {
     de: 'Die Partie ist bereits beendet.',
@@ -111,11 +111,11 @@ const errorTexts = {
   },
   leg_finished: {
     de: 'Der Durchgang ist beendet. Der Spielführer startet den nächsten.',
-    en: 'This leg has ended. The leader starts the next one.'
+    en: 'This set has ended. The leader starts the next one.'
   },
   leg_not_finished: {
     de: 'Der Durchgang läuft noch oder wurde bereits fortgesetzt.',
-    en: 'The leg is still running or the next one has already started.'
+    en: 'The set is still running or the next one has already started.'
   },
   not_your_turn: {
     de: 'Du bist noch nicht an der Reihe.',

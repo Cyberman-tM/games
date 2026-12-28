@@ -199,12 +199,12 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     if (state.gameStatus === 'active') gameLabel = currentPlayer
       ? (en ? `Current turn: ${currentPlayer.displayName}` : `Am Zug: ${currentPlayer.displayName}`)
       : (en ? 'Game started' : 'Partie gestartet');
-    if (state.diceLegFinished) gameLabel = en ? 'Leg ended' : 'Durchgang beendet';
+    if (state.diceLegFinished) gameLabel = en ? 'Set ended' : 'Durchgang beendet';
     const labels = [gameLabel];
     if (state.diceLeg != null) {
       const players = state.participants.filter(player => player.role === 'player' && player.online).length;
       const total = state.roundLimit ? ` / ${state.roundLimit * players}` : '';
-      labels.push(`${en ? 'Leg' : 'Durchgang'} ${state.diceLeg}${total}`);
+      labels.push(`${en ? 'Set' : 'Durchgang'} ${state.diceLeg}${total}`);
       if (state.diceRound > 1) labels.push(en ? `Round ${state.diceRound}` : `Runde ${state.diceRound}`);
     }
     if (state.remainingTiles != null)
