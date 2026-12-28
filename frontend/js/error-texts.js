@@ -173,6 +173,14 @@ const errorTexts = {
     de: 'Zuschauer können erst nach Partieende zu Spielern werden.',
     en: 'Spectators can only become players after the game ends.'
   },
+  room_closed_by_admin: {
+    de: 'Der Raum wurde von einem Administrator geschlossen.',
+    en: 'An administrator closed the room.'
+  },
+  room_closed_inactive: {
+    de: 'Der Raum wurde geschlossen, weil zwei Stunden lang nichts passiert ist.',
+    en: 'The room was closed because nothing happened for two hours.'
+  },
   room_expired: {
     de: 'Dieser Raum ist nicht mehr verfügbar.',
     en: 'This room is no longer available.'

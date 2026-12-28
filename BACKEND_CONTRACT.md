@@ -73,6 +73,23 @@ Kommentare, Signal und Raumdaten. Übrig bleibt eine Zeile mit
 Anfrage. Der Raumcode liefert dann `404 room_not_found` statt `410 room_expired`.
 Scheitert das Löschen, versucht es der nächste Abruf erneut.
 
+### Schließen trotz Anwesenheit
+
+In zwei Fällen schließt der Server einen Raum, obwohl noch jemand online ist:
+
+| Fehlercode | Auslöser |
+| --- | --- |
+| `410 room_closed_by_admin` | Ein Administrator hat den Raum geschlossen. |
+| `410 room_closed_inactive` | Zwei Stunden lang keine Aktivität. Das prüft `/heartbeat`. |
+
+Der Code kommt bei `/state`, `/heartbeat` und beim Beitritt, bis die Raumzeile
+gelöscht ist. Der Client geht zur Startseite, zeigt den Grund und tritt nicht von
+selbst wieder bei. Fehlt der Signal-Blob, fragt er `/state` nach dem Grund.
+
+Als Aktivität zählt, was Menschen tun: beitreten, austreten, ziehen, passen,
+schreiben, reagieren, Einstellungen ändern. Lebenszeichen, abgelaufene oder
+übersprungene Züge, Züge und Meldungen von NPCs sowie Admin-Nachrichten zählen nicht.
+
 ### Wechsel der Spielführung
 
 Geht der Spielführer, übernimmt der nächste menschliche Spieler in der
@@ -129,7 +146,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
 | `diceLeg`, `diceLegFinished`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
 | `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. `leftoverPoints` ist der Abzug oder Gewinn durch Reststeine und in `totalPoints` schon enthalten. |
-| `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. |
+| `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. `isAdmin: true` kennzeichnet Nachrichten von der Admin-Seite. |
 
 Der virtuelle Zuschauer `system-beq` (`isSystem: true`) hat keine Sitzung und
 zählt nirgends mit. Er ist Absender der Systemereignisse. Private Hände stehen
@@ -309,6 +326,27 @@ beenden die Partie erst nach dem laufenden Durchgang. `roundLimit` zählt hier, 
 - **`starterDieParticipantId`:** Empfänger des Starterwürfels, sonst `null`. Er
   wechselt, solange im Durchgang noch kein Wort liegt. Dann fragt der Client die Hand
   neu ab.
+
+## Verwaltung
+
+Einrichtung und Bedienung beschreibt [docs/admin.md](docs/admin.md). Die Pfade
+beginnen mit `manage`, weil Azure Functions `admin` selbst verwendet.
+
+| Methode und Pfad | Eingabe und Ergebnis |
+| --- | --- |
+| `GET /manage`, `GET /manage/assets/{name}` | Admin-Seite mit Script und Stylesheet, öffentlich |
+| `GET /manage/login` | Weiterleitung zu GitHub |
+| `GET /manage/callback` | Rücksprung von GitHub, setzt das Cookie der Sitzung. Fehler stehen als `?error=…` in der Adresse der Admin-Seite. |
+| `POST /manage/logout` | Löscht das Cookie. |
+| `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, inactiveRoomMinutes }` |
+| `POST /manage/rooms/{roomCode}/message` | `{ "text": "…" }`, höchstens 500 Zeichen, schreibt in den Chat des Raums. Antwort: `{ "ok": true }`. |
+| `POST /manage/rooms/{roomCode}/close` | Schließt einen Raum. |
+| `POST /manage/admins` | `{ "login": "<GitHub-Name>" }` trägt einen Administrator ein. |
+| `DELETE /manage/admins/{id}` | Entfernt einen Administrator. Beim Hauptadministrator folgt `409 main_admin_fixed`. |
+
+Die letzten fünf brauchen das Cookie, sonst folgt `401 admin_login_required`. Bis auf
+`message` antworten sie mit der Übersicht. Die Fehlertexte stehen in
+[admin.js](api/admin/admin.js).
 
 ## Fehler
 

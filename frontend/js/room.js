@@ -296,6 +296,7 @@ function show(state) {
   maybeRunNpcTurn(state, isLeader);
   markCurrentTurn(players, state);
   renderFeed(state);
+  renderAdminNotice(state);
   renderGameResults(state);
   updateStartButtons(state);
   applyGeneratedLanguage();
@@ -318,7 +319,7 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
     rejoin(session.roomCode, ownParticipant(session));
     return;
   }
-  if (error.status === 401 || error.status === 410) {
+  if ([401, 410].includes(error.status) || (session && error.message === 'room_not_found')) {
     stopPolling();
     session = null;
     showLanding();
@@ -399,7 +400,9 @@ async function enter(path, role, roomName = '') {
       body.rulesCode = $('rulesCode').value.trim();
     }
     const nextSession = await call(path, {method: 'POST', body: JSON.stringify(body)}, null);
-    openRoom({...nextSession, hand: await fetchOwnHand(nextSession)});
+    const hand = await fetchOwnHand(nextSession);
+    markAdminMessagesRead(nextSession.state); // Older messages were not meant for somebody who just comes in.
+    openRoom({...nextSession, hand});
     if (role === 'player' && ownRole(nextSession) === 'spectator') {
       setMoveMessage(uiText(
         'Die Partie läuft bereits. Du bist als Zuschauer beigetreten.',
@@ -589,15 +592,12 @@ async function pollSignal(run) {
   if (!current || run !== sessionRun) return;
   try {
     const response = await fetch(`${signalBase}/${encodeURIComponent(current.roomCode)}.json`, {cache: 'no-store'});
-    if (response.status === 404) {
-      const error = new Error('room_not_found');
-      error.status = 410;
-      throw error;
-    }
-    if (!response.ok) throw new Error('signal_unavailable');
-    const version = Number((await response.text()).trim());
+    // The signal of a closed room gets deleted. The API still knows why the room was closed.
+    const deleted = response.status === 404;
+    if (!deleted && !response.ok) throw new Error('signal_unavailable');
+    const version = deleted ? null : Number((await response.text()).trim());
     if (run !== sessionRun) return;
-    if (version > (current.state?.version ?? 0)) {
+    if (deleted || version > (current.state?.version ?? 0)) {
       const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current);
       await applyRoomState(state, run);
     }

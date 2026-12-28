@@ -30,6 +30,7 @@ bind('historyEntries', 'focusout', event => {
 document.addEventListener('click', event => highlightEntryOf(event.target), {capture: true});
 bind('downloadHistory', 'click', downloadHistory);
 bind('chatForm', 'submit', submitComment);
+bind('closeAdminNotice', 'click', closeAdminNotice);
 bind('avatarType', 'change', () => {
   const managed = $('avatarType').value === 'managed';
   if (!managed) {

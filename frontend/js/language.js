@@ -79,6 +79,7 @@ function applyGeneratedLanguage() {
   updateRulesToggleLabel();
   $('roomFeed')?.setAttribute('aria-label', uiText('Chat und Historie', 'Chat and history'));
   text($('chatForm')?.querySelector('button'), 'Senden', 'Send');
+  text($('closeAdminNotice'), 'Verstanden', 'Got it');
   text(document.querySelector('label[for="chatInput"]'), 'Nachricht', 'Message');
   text(document.querySelector('label[for="rackSort"]'), 'Hand sortieren', 'Sort hand');
   const rack = $('rackSort');

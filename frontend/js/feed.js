@@ -47,6 +47,10 @@ function renderFeed(state) {
       return `<p class="chat-event"><strong>${escapeHtml(item.displayName || '')}</strong>: `
         + `${escapeHtml(chatEventText(item.event))}</p>`;
     }
+    if (item.isAdmin) {
+      return `<p class="chat-admin"><strong>${escapeHtml(item.displayName)}</strong>: `
+        + `${escapeHtml(item.text)}</p>`;
+    }
     const color = /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : '';
     return `<p${color ? ` style="color:${color}"` : ''}>`
       + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${escapeHtml(item.text || '')}</p>`;
@@ -227,6 +231,35 @@ function legLabel(leg, round) {
 function legStartText(state) {
   const start = state.history?.findLast(item => item.type === 'leg_start');
   return start ? `${historyLabel(start)}.` : '';
+}
+
+// Messages of an administrator stay on top until they are confirmed, even after a reload.
+function renderAdminNotice(state) {
+  const read = JSON.parse(sessionStorage.getItem(ADMIN_NOTICE_KEY));
+  const readSequence = read?.roomCode === state.roomCode ? read.sequence : 0;
+  const texts = (state.comments ?? [])
+    .filter(item => item.isAdmin && item.sequence > readSequence)
+    .map(item => `<p>${escapeHtml(item.text)}</p>`)
+    .join('');
+  const box = $('adminNoticeText');
+  // Only when something changed, because screen readers read every change aloud.
+  if (box.dataset.shown !== texts) {
+    box.dataset.shown = texts;
+    box.innerHTML = texts;
+  }
+  $('adminNotice').hidden = !texts;
+}
+
+function markAdminMessagesRead(state) {
+  const last = state.comments?.findLast(item => item.isAdmin);
+  if (last)
+    sessionStorage.setItem(ADMIN_NOTICE_KEY, JSON.stringify({roomCode: state.roomCode, sequence: last.sequence}));
+}
+
+function closeAdminNotice() {
+  if (!session) return;
+  markAdminMessagesRead(session.state);
+  renderAdminNotice(session.state);
 }
 
 // Shows the end of a set above the rack until the leader goes on.

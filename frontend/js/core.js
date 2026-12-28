@@ -8,6 +8,7 @@ const ROOM_LIST_INTERVAL_MS = 10000;
 const RESUME_INTERVAL_MS = 3000;
 const LOST_PLACE_AFTER_MS = 45000; // A little less than on the server, which measures from an earlier contact.
 const SESSION_KEY = 'klingon-session'; // In sessionStorage, so it survives a reload but not closing the tab.
+const ADMIN_NOTICE_KEY = 'klingon-admin-notice'; // In sessionStorage: the last confirmed message of an administrator.
 const PROFILE_KEY = 'klingon-profile';
 const NPC_WORDS_KEY = 'klingon-npc-words';
 const PIQAD_KEY = 'klingon-piqad-decoration';

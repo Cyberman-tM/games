@@ -54,6 +54,27 @@ public sealed partial class GameFunctions
             .UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
     }
 
+    // Writes to the chat for somebody who is not a person in the room, so it does not count as activity.
+    // create: gets the number of the comment. False if the room is closed or changed too often in the meantime.
+    private async Task<bool> AppendComment(string code, Func<long, CommentDto> create)
+    {
+        if (comments is null) return false;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var room = await FindRoom(code);
+            if (room is null || Lifecycle(room) != "open") return false;
+            var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
+            room["CommentSequence"] = sequence;
+            room["Version"] = Version(room) + 1;
+            try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+            catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
+            await SaveComment(code, create(sequence));
+            await PublishSignal(code, Version(room));
+            return true;
+        }
+        return false;
+    }
+
     // The chat keeps the course of the games, because the history only shows the current one.
     // Takes the next number of the chat in the room, so the comment has to be saved after the room.
     private CommentDto? GameEventComment(TableEntity room, HistoryEventDto entry)
@@ -302,7 +323,9 @@ public sealed partial class GameFunctions
         comment ??= GameEventComment(room, nextEntry ?? entry);
         room["HistorySequence"] = followUp.HasValue ? sequence + 1 : sequence;
         room["Version"] = Version(room) + 1;
-        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        // Timeouts and NPC turns go on by themselves next to a forgotten tab, so they do not keep the room open.
+        if (type != "timeout" && actorId?.StartsWith("npc-", StringComparison.Ordinal) != true)
+            room["LastActivityAt"] = DateTimeOffset.UtcNow;
         try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
         catch (RequestFailedException ex) when (ex.Status == 412) { return null; }
         var gamePath = $"{gameKey ?? "unknown"}/{gameId ?? "unknown"}";

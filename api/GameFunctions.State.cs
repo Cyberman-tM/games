@@ -18,6 +18,7 @@ public sealed partial class GameFunctions
     {
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        if (ClosedReason(room) is { } reason) return Error(req, HttpStatusCode.Gone, reason);
         var participant = await Authenticate(req, code);
         if (participant is null) return await SessionError(req, code);
         room = await RemoveOfflinePlayers(code, room);
@@ -33,8 +34,12 @@ public sealed partial class GameFunctions
     {
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        if (ClosedReason(room) is { } reason) return Error(req, HttpStatusCode.Gone, reason);
         var participant = await Authenticate(req, code);
         if (participant is null) return await SessionError(req, code);
+        // An open tab reports forever, so its own heartbeat has to close the forgotten room.
+        if (InactiveTooLong(room) && await CloseRoom(code, ClosedInactive))
+            return Error(req, HttpStatusCode.Gone, ClosedInactive);
         room = await RemoveOfflinePlayers(code, room);
         room = await ExpireTurnIfNeeded(code, room);
         room = await ReplaceOfflineLeader(code, room, participant);

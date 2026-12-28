@@ -1159,6 +1159,28 @@ a {
 }
 .history-letter-existing { opacity: .48; }
 .chat-event { color: var(--gold); white-space: pre-line; }
+.chat-admin { padding: .35rem .5rem; border: 1px solid var(--gold); border-radius: .3rem; }
+.chat-admin strong, .admin-notice strong { color: var(--gold); }
+.admin-notice {
+  position: fixed;
+  z-index: 50;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: .5rem;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: .9rem 1rem;
+  background: var(--panel);
+  border: 2px solid var(--gold);
+  border-radius: .5rem;
+  box-shadow: 0 .5rem 2rem #000a;
+  overflow-wrap: anywhere;
+}
+.admin-notice p { margin: 0 0 .35rem; }
+.admin-notice button { justify-self: end; margin: 0; }
 .history-entry {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto auto;

@@ -19,6 +19,9 @@ Erledigte Punkte hier löschen.
   auch nach einer gespeicherten Spieler-Reihenfolge.
 - Gegen Azure: Meldungen von beq im Chat und Reaktionen in der Historie, auch wenn
   mehrere gleichzeitig reagieren.
+- Gegen Azure: [Admin-Seite](docs/admin.md) mit echter GitHub-Anmeldung, Eintragen
+  eines zweiten Administrators, Nachricht an einen Raum, Schließen eines Raums mit
+  offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Import eines [Managed Avatars](docs/managed-avatars.md).
 - Layout der Spielerübersicht im Browser.

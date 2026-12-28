@@ -141,5 +141,6 @@ laufenden Partie wird man dabei Zuschauer.
 
 Ist kein Mensch mehr online, verschwindet der Raum aus der Raumliste. NPCs
 halten ihn nicht offen. Nach einer Minute wird er aufgelöst, beim Austritt des
-letzten Menschen sofort. Verlauf und Chat werden dann gelöscht. Wer den Verlauf
+letzten Menschen sofort. Auch ein Raum, in dem zwei Stunden lang niemand etwas
+getan hat, wird geschlossen, selbst wenn noch ein Tab offen ist. Verlauf und Chat werden dann gelöscht. Wer den Verlauf
 behalten will, lädt ihn vorher im Raum herunter.

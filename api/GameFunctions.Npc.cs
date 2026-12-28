@@ -124,35 +124,15 @@ public sealed partial class GameFunctions
         }
     }
 
-    private async Task AppendNpcComment(string code, TableEntity npc, string text)
-    {
-        if (comments is null) return;
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            var room = await FindRoom(code);
-            if (room is null) return;
-            var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
-            room["CommentSequence"] = sequence;
-            room["Version"] = Version(room) + 1;
-            room["LastActivityAt"] = DateTimeOffset.UtcNow;
-            try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
-            catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
-            var comment = new CommentDto(
-                sequence,
-                Text(npc, "DisplayName") ?? "",
-                ProfileColor(npc),
-                text,
-                DateTimeOffset.UtcNow);
-            await SaveComment(code, comment);
-            await PublishSignal(code, Version(room));
-            return;
-        }
-    }
-
     private async Task AppendNpcEventComment(string code, TableEntity npc, string eventName)
     {
-        if (IsNpc(npc) && NpcMessage(npc, eventName) is { } text)
-            await AppendNpcComment(code, npc, text);
+        if (!IsNpc(npc) || NpcMessage(npc, eventName) is not { } text) return;
+        await AppendComment(code, sequence => new(
+            sequence,
+            Text(npc, "DisplayName") ?? "",
+            ProfileColor(npc),
+            text,
+            DateTimeOffset.UtcNow));
     }
 
     // An event has one text or a list of texts. One of them is chosen at random.
