@@ -21,8 +21,9 @@ Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer s
 | `preferences.thinkSeconds` | Bedenkzeit pro Zug in Sekunden, zum Beispiel `1.5`. Ein schwacher NPC kann länger brauchen als ein starker. |
 | `messages` | Liste von Chat-Texten je Ereignis, aus der zufällig gewählt wird. Bei `[]` schreibt der NPC nichts. |
 
-Ereignisse sind derzeit `pass` beim Passen, außer es beendet die Partie, und `gameWon` beim Sieg. Ein neues
-Ereignis braucht zusätzlich einen Aufruf von `AppendNpcEventComment` in der API.
+Ereignisse sind derzeit `pass` beim Passen, außer es beendet die Partie, `gameWon`
+beim Sieg und `gameTied`, wenn sich mehrere den ersten Platz teilen. Ein neues Ereignis
+braucht zusätzlich einen Aufruf von `AppendNpcEventComment` in der API.
 
 ## Stärke
 

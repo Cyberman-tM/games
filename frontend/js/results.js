@@ -66,6 +66,16 @@ function ensureGameResults() {
   return panel;
 }
 
+// Players with the same points share a rank.
+function rankedStandings(standings) {
+  return [...standings]
+    .sort((a, b) => b.totalPoints - a.totalPoints || a.displayName.localeCompare(b.displayName))
+    .map((player, index, sorted) => ({
+      ...player,
+      rank: sorted.findIndex(other => other.totalPoints === player.totalPoints) + 1
+    }));
+}
+
 function renderGameResults(state) {
   const ended = state.gameStatus === 'ended';
   const panel = $('gameResults') ?? (ended ? ensureGameResults() : null);
@@ -87,22 +97,19 @@ function renderGameResults(state) {
   const end = state.history?.findLast(event => event.type === 'game_end');
   const departedPlayers = state.departedPlayers ?? [];
   const departedIds = new Set(departedPlayers.map(player => player.id));
-  const standings = [...(state.finalStandings ?? end?.data?.standings ?? [
+  const standings = rankedStandings(state.finalStandings ?? end?.data?.standings ?? [
     ...state.participants.filter(player => player.role === 'player'),
     ...departedPlayers.map(player => ({...player, departed: true}))
-  ])]
-    .sort((a, b) => b.totalPoints - a.totalPoints || a.displayName.localeCompare(b.displayName));
-  const winners = standings.filter(player => player.totalPoints === standings[0].totalPoints);
+  ]);
+  const winners = standings.filter(player => player.rank === 1);
   const names = new Intl.ListFormat(document.documentElement.lang).format(winners.map(player => player.displayName));
   const title = $('gameResultsTitle');
   title.textContent = winners.length === 1 ? uiText(`Sieger ist ${names}`, `Winner: ${names}`)
     : winners.length ? uiText(`Gleichstand: ${names}`, `Tie: ${names}`) : uiText('Partie beendet', 'Game ended');
 
-  let rank = 0;
-  panel.querySelector('ol').replaceChildren(...standings.map((player, index) => {
-    if (index === 0 || player.totalPoints !== standings[index - 1].totalPoints) rank = index + 1;
+  panel.querySelector('ol').replaceChildren(...standings.map(player => {
     const row = document.createElement('li');
-    row.value = rank;
+    row.value = player.rank;
     const name = document.createElement('span');
     name.textContent = player.displayName;
     if (player.departed || departedIds.has(player.participantId))

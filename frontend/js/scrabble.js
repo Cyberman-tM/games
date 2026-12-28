@@ -267,12 +267,25 @@ function ensureRackControls() {
     + `<option value="alphabetical">${uiText('Alphabetisch', 'Alphabetically')}</select>`
     + `<input id="moveMessage" type="text" readonly aria-live="polite" placeholder="${uiText('Zugmeldung', 'Move message')}">`;
   rack.insertBefore(tools, slots);
+  const details = document.createElement('p');
+  details.id = 'moveDetails';
+  details.className = 'move-details';
+  details.setAttribute('aria-live', 'polite');
+  details.hidden = true;
+  rack.insertBefore(details, slots);
   $('rackSort').addEventListener('change', event => sortRack(event.target.value));
 }
 
-function setMoveMessage(message) {
+// details: more lines below the message, for example the translation of the checked words.
+function setMoveMessage(message, details = '') {
   const field = $('moveMessage');
-  if (field) field.value = message || '';
+  if (!field) return;
+  field.value = message || '';
+  const more = $('moveDetails');
+  if (more.textContent === details) return;
+  more.textContent = details;
+  more.hidden = !details;
+  requestAnimationFrame(syncFeedHeight);
 }
 
 function sortRack(mode) {
@@ -438,20 +451,20 @@ function ensureTurnActions() {
   rotateButton.textContent = 'Stein drehen';
   rotateButton.addEventListener('click', () => rotateTile(selectedTile));
   actions.append(rotateButton);
-  const checkButton = document.createElement('button');
-  checkButton.id = 'checkTurn';
-  checkButton.type = 'button';
-  checkButton.textContent = 'Zug prüfen';
-  checkButton.disabled = true;
-  checkButton.addEventListener('click', checkTurn);
-  actions.append(checkButton);
-  const button = document.createElement('button');
-  button.id = 'endTurn';
-  button.type = 'button';
-  button.textContent = 'Zug beenden';
-  button.disabled = true;
-  button.addEventListener('click', submitTurn);
-  actions.append(button);
+  for (const [id, label, run] of [
+    ['recallTiles', 'Zurückholen', recallTiles],
+    ['checkTurn', 'Zug prüfen', checkTurn],
+    ['passTurn', 'Passen', passTurn],
+    ['endTurn', 'Zug beenden', submitTurn]
+  ]) {
+    const button = document.createElement('button');
+    button.id = id;
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = true;
+    button.addEventListener('click', run);
+    actions.append(button);
+  }
   updateRotateButton();
 }
 
@@ -465,7 +478,7 @@ function updateRotateButton() {
 
 function updateTurnButton() {
   updateRotateButton();
-  const button = $('endTurn');
+  if (!$('endTurn')) return;
   const state = session?.state;
   const dice = state?.gameKey === 'dice';
   const players = session?.state?.participants?.filter(player => player.role === 'player') ?? [];
@@ -477,9 +490,16 @@ function updateTurnButton() {
   const ready = state?.gameStatus === 'active' && currentTurn === session?.participantId &&
     (!dice || (state.diceTurn != null && session.hand?.granted)) && !pending;
   dicePreviews.get($('result'))?.setBusy(!ready);
-  if (button) button.disabled = !ready;
-  const checkButton = $('checkTurn');
-  if (checkButton) checkButton.disabled = !ready || turnPayload().empty;
+  const {empty} = turnPayload();
+  $('passTurn').disabled = !ready;
+  $('checkTurn').disabled = $('endTurn').disabled = !ready || empty;
+  $('recallTiles').disabled = empty || pending;
+}
+
+// Takes everything back that is not confirmed yet.
+function recallTiles() {
+  if (session?.state?.gameKey === 'dice') dicePreviews.get($('result'))?.recall();
+  else for (const {tile} of [...placedTiles]) returnTileToRack(tile);
 }
 
 function turnPayload() {
@@ -550,7 +570,10 @@ async function checkTurn() {
       })
     }, current);
     if (matchesMove())
-      setMoveMessage(`${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result)}`);
+      setMoveMessage(
+        `${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result)}`,
+        result.words.map(({word}, index) => wordMeaningText(word, result.dictionaries[index])).filter(Boolean).join('\n')
+      );
   } catch (error) {
     if (run !== sessionRun) return;
     if (error.status === 401 || error.status === 410) {
@@ -568,19 +591,27 @@ async function checkTurn() {
   }
 }
 
-async function submitTurn() {
+function submitTurn() {
   if (!session || $('endTurn')?.disabled) return;
+  const {payload, empty} = turnPayload();
+  if (!empty) endTurn(payload);
+}
+
+function passTurn() {
+  if (!session || $('passTurn').disabled) return;
+  const question = turnPayload().empty
+    ? uiText('Wirklich passen?', 'Do you really want to pass?')
+    : uiText(
+      'Wirklich passen? Was du gelegt hast, kommt zurück auf die Hand.',
+      'Do you really want to pass? What you placed goes back to your hand.'
+    );
+  if (window.confirm(question)) endTurn({emptyTurn: true});
+}
+
+async function endTurn(payload) {
   const current = session;
   const run = sessionRun;
-  const prepared = turnPayload();
-  let payload = prepared.payload;
-  if (prepared.empty) {
-    if (!window.confirm(uiText('Diesen Zug ohne gelegte Steine beenden?', 'End this turn without placing a tile?'))) {
-      updateTurnButton();
-      return;
-    }
-    payload = {emptyTurn: true};
-  }
+  const passes = payload.emptyTurn === true;
   setError('', true);
   const request = turnRequest = {run};
   updateTurnButton();
@@ -600,11 +631,11 @@ async function submitTurn() {
     const committedPoints = committedMove?.data?.points;
     const redealt = state.redealSequence != null && state.redealSequence !== current.state.redealSequence;
     let message = `${uiText('Zug beendet', 'Turn ended')} · ${pointsText(committedPoints ?? 0, committedMove?.data)}`;
-    if (prepared.empty) message = uiText('Leerer Zug beendet', 'Empty turn ended');
+    if (passes) message = uiText('Gepasst', 'Passed');
     if (redealt) message = redealText(state);
-    if (finishesLeg(current.state, state)) message = `${message}. ${legEndText(state)}`;
     setMoveMessage(message);
     session = {...session, state, hand};
+    if (passes) discardPendingMove();
     placedTiles.forEach(item => {
       item.tile.classList.add('committed-tile');
       item.tile.draggable = false;

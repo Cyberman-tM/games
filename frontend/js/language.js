@@ -71,6 +71,8 @@ function applyGeneratedLanguage() {
   const text = (element, de, english) => {if (element) element.textContent = uiText(de, english);};
   text($('rotateTile'), 'Stein drehen', 'Rotate tile');
   text($('checkTurn'), 'Zug prüfen', 'Check move');
+  text($('recallTiles'), 'Zurückholen', 'Take back');
+  text($('passTurn'), 'Passen', 'Pass');
   text($('endTurn'), 'Zug beenden', 'End turn');
   text($('roomCodeLabel'), 'Raumcode:', 'Room code:');
   text($('rulesCodeLabel'), 'Regelcode:', 'Rules code:');

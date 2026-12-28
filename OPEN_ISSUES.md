@@ -17,6 +17,8 @@ Erledigte Punkte hier löschen.
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
 - Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
   auch nach einer gespeicherten Spieler-Reihenfolge.
+- Gegen Azure: Meldungen von beq im Chat und Reaktionen in der Historie, auch wenn
+  mehrere gleichzeitig reagieren.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Import eines [Managed Avatars](docs/managed-avatars.md).
 - Layout der Spielerübersicht im Browser.

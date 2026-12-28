@@ -14,6 +14,7 @@ bind('historyEntries', 'pointerover', positionHistoryPopups);
 bind('historyEntries', 'focusin', positionHistoryPopups);
 window.addEventListener('scroll', positionHistoryPopups, {capture: true, passive: true});
 window.addEventListener('resize', positionHistoryPopups);
+bind('historyEntries', 'click', handleReactionClick);
 bind('downloadHistory', 'click', downloadHistory);
 bind('chatForm', 'submit', submitComment);
 bind('avatarType', 'change', () => {

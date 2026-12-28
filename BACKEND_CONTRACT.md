@@ -19,6 +19,7 @@ Raumzustand.
 | `POST /rooms/{roomCode}/heartbeat` | Meldet Anwesenheit, liefert Versions- und Sequenzstände. |
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. Bei `409 leave_pending` mit derselben Sitzung wiederholen. |
 | `POST /rooms/{roomCode}/comments` | Chat: `{ "text": "Qapla'!" }`, höchstens 500 Zeichen. Antwort: `sequence`, `displayName`, `color`, `text`, `createdAt`. |
+| `POST /rooms/{roomCode}/history/{sequence}/reaction` | Reaktion auf ein Ereignis der laufenden oder zuletzt beendeten Partie, siehe [Reaktionen](#reaktionen). |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
 | `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
 | `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
@@ -152,6 +153,22 @@ comments/{roomCode}/{sequence}.json
 
 Historienereignisse haben `sequence`, `type`, `gameKey`, `gameId`, `actorId`,
 `createdAt` und das Objekt `data`. Die Sequenz läuft raumweit weiter.
+
+### Reaktionen
+
+Alle Teilnehmer dürfen reagieren, auch Zuschauer: `{ "gameId": "…", "reaction": "clap" }`.
+Erlaubt sind `like`, `clap`, `laugh`, `wow`, `think`, `klingon`, `qapla` und
+`batleth`. Jeder hat eine Reaktion pro Ereignis, eine neue ersetzt sie, `null` nimmt
+sie zurück. Das Ereignis enthält sie in `reactions` als
+`{ "<participantId>": "clap" }`. Ohne Reaktionen fehlt das Feld oder ist `null`.
+Fehler: `404 event_not_found`, `409 version_conflict`.
+
+### Meldungen im Chat
+
+Zu `game_start`, `leg_end` und `game_end` schreibt der Server einen Kommentar von beq.
+Sein `text` ist leer, `event` enthält das Ereignis, und der Client formuliert die
+Meldung in seiner Sprache. Bei anderen Kommentaren ist `event` `null`. `game_start`
+gibt es nur im Chat, mit `sequence: 0`.
 
 ## Partie vorbereiten und starten
 

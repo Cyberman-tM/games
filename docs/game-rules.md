@@ -62,6 +62,20 @@ Vor dem Start und nach Partieende kann der Spielführer sie unter
 **Spieler-Reihenfolge** per Ziehen oder Pfeil ändern, mischen oder nach Name
 sortieren. Die Übersicht links zeigt dieselbe Reihenfolge.
 
+## Zug beenden und passen
+
+**Zug beenden** geht nur mit gelegten Steinen oder Würfeln. **Passen** geht im
+eigenen Zug immer, nach einer Rückfrage. Was schon auf dem Brett liegt, kommt dabei
+zurück auf die Hand. **Zurückholen** nimmt alles Unbestätigte vom Brett, ohne den Zug
+zu beenden. **Zug prüfen** zeigt auch die Übersetzung der gebildeten Wörter.
+
+## Chat und Reaktionen
+
+Im Chat meldet beq den Start einer Partie, das Ende jedes Durchgangs und das Ende der
+Partie mit dem Ergebnis. Auf jeden Eintrag der Historie können Spieler und Zuschauer
+mit einem von acht Emojis reagieren. Jeder hat eine Reaktion pro Eintrag. Dieselbe
+noch einmal nimmt sie zurück.
+
 ## Ergebnis und neue Partie
 
 Nach Partieende gewinnt die höchste Punktzahl. Punktgleiche Spieler teilen sich

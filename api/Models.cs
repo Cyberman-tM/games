@@ -110,7 +110,15 @@ public record RoomStateDto(
     int? DiceLeg = null,
     bool DiceLegFinished = false);
 public record CommentRequest(string Text = "");
-public record CommentDto(long Sequence, string DisplayName, string? Color, string Text, DateTimeOffset CreatedAt);
+// Event: set instead of a text if the comment reports something about the game. The client words it in its language.
+public record CommentDto(
+    long Sequence,
+    string DisplayName,
+    string? Color,
+    string Text,
+    DateTimeOffset CreatedAt,
+    HistoryEventDto? Event = null);
+// Reactions: participant id and the name of the reaction.
 public record HistoryEventDto(
     long Sequence,
     string Type,
@@ -119,7 +127,9 @@ public record HistoryEventDto(
     string? ActorId,
     string? DisplayName,
     DateTimeOffset CreatedAt,
-    JsonElement Data);
+    JsonElement Data,
+    IReadOnlyDictionary<string, string>? Reactions = null);
+public record ReactionRequest(string? GameId = null, string? Reaction = null);
 public record SessionDto(
     string RoomCode,
     string ParticipantId,

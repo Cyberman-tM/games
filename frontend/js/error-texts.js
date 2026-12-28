@@ -33,6 +33,10 @@ const errorTexts = {
     de: 'Der Name darf höchstens 20 Zeichen haben.',
     en: 'The name can be up to 20 characters.'
   },
+  event_not_found: {
+    de: 'Dieser Eintrag ist nicht mehr vorhanden.',
+    en: 'This entry no longer exists.'
+  },
   forbidden: {
     de: 'Diese Aktion ist nicht erlaubt.',
     en: 'This action is not allowed.'

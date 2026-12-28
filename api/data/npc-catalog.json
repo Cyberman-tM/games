@@ -30,6 +30,7 @@
       },
       "messages": {
           "gameWon": ["pItlh.", "Victory" ],
+          "gameTied": ["A draw. Acceptable.", "Next time, I win."],
           "pass": [
               "I pass.",
               "These tiles are of no use to me.",
@@ -70,6 +71,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -103,6 +105,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -139,6 +142,7 @@
       },
       "messages": {
           "gameWon": ["I won? Heh, I won!", "I am smart."],
+          "gameTied": ["We both won? Good.", "You are smart too."],
           "pass": [
               "No words. I pass.",
               "You play now.",
@@ -179,6 +183,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -212,6 +217,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     },
@@ -245,6 +251,7 @@
       },
       "messages": {
           "gameWon": [],
+          "gameTied": [],
           "pass": []
       }
     }

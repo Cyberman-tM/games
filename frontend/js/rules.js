@@ -242,13 +242,7 @@ function renderRuleField({id, label, options, info}) {
     return `<li class="rule-field"><label class="inline-rule-control">`
       + `<input id="${id}" type="checkbox"> ${label}</label>${help}</li>`;
   const labelMarkup = `<span class="rule-field-label"><label for="${id}">${label}</label>${help}</span>`;
-  if (id === 'ruleHandSize') {
-    const choices = options.map((name, value) => `<option value="${value}">${escapeHtml(name)}</option>`).join('');
-    return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select></li>`;
-  }
-  const choices = options
-    .map((name, value) => `<option value="${value}">${value} – ${escapeHtml(name)}</option>`)
-    .join('');
+  const choices = options.map((name, value) => `<option value="${value}">${escapeHtml(name)}</option>`).join('');
   const custom = {
     ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, uiText('Punktzahl', 'Target points')],
     ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, uiText('Gesamtzeit in Minuten', 'Total time in minutes')],
@@ -263,9 +257,7 @@ function renderRuleField({id, label, options, info}) {
   const customInput = custom
     ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
     : '';
-  return `<li class="rule-field">${labelMarkup}<span class="rule-profile-select">`
-    + `<select id="${id}">${choices}</select>`
-    + `<span class="rule-profile-key" aria-hidden="true">0</span></span>${customInput}</li>`;
+  return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select>${customInput}</li>`;
 }
 
 function setRuleSelectEditable(select, editable) {
@@ -274,10 +266,8 @@ function setRuleSelectEditable(select, editable) {
   else select.setAttribute('aria-readonly', 'true');
 }
 
-function updateRuleProfileKey(control) {
-  const key = control.nextElementSibling;
-  if (!key?.classList.contains('rule-profile-key')) return;
-  key.textContent = control.value;
+// Long values are cut off in the panel.
+function updateRuleTitle(control) {
   control.title = control.selectedOptions[0]?.textContent ?? '';
 }
 
@@ -317,7 +307,7 @@ function previewRulesCode() {
     if (options) {
       control.value = String(value);
       setRuleSelectEditable(control, !input.readOnly);
-      updateRuleProfileKey(control);
+      updateRuleTitle(control);
     } else {
       control.checked = Boolean(value);
       control.disabled = input.readOnly;
@@ -394,10 +384,6 @@ function ruleInfoText(key) {
     },
     allPass: {
       de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen. Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben. „Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
-    firstWordAllDice: {
-      de: 'Wer das erste Wort eines Durchgangs legt, muss alle drei Würfel verwenden oder passen. Damit liegt genug auf dem Brett, um anzulegen. Der Starterwürfel geht beim Passen an den nächsten Spieler.',
-      en: 'Whoever places the first word of a set has to use all three dice or pass. This leaves enough on the board to build on. When a player passes, the starter die goes to the next player.'
-    },
       en: 'Sets what happens when all players pass one after another. For a redeal, all hands go back into the supply and are dealt again. “In a row” means that nobody placed a word in between.'
     },
     enclosedVowel: {
@@ -407,6 +393,10 @@ function ruleInfoText(key) {
     minimumTwoDice: {
       de: 'Wer keine zwei Würfel legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.',
       en: 'Players who cannot place two dice have to pass. With only one die in hand, one may be placed.'
+    },
+    firstWordAllDice: {
+      de: 'Wer das erste Wort eines Durchgangs legt, muss alle drei Würfel verwenden oder passen. Damit liegt genug auf dem Brett, um anzulegen. Der Starterwürfel geht beim Passen an den nächsten Spieler.',
+      en: 'Whoever places the first word of a set has to use all three dice or pass. This leaves enough on the board to build on. When a player passes, the starter die goes to the next player.'
     },
     fullHandBonus: {
       de: 'Wer alle Steine der Hand in einem Zug legt, erhält für jeden Stein die eingestellten Punkte dazu. Das gilt nur, wenn die Hand vor dem Zug voll war.',
@@ -503,7 +493,7 @@ function ensureRulesPanel() {
       previewRulesCode();
       return;
     }
-    if (event.target.matches('select')) updateRuleProfileKey(event.target);
+    if (event.target.matches('select')) updateRuleTitle(event.target);
     updateCustomRuleFields();
     $('rulesCodeEditor').value = ruleCodeFromControls();
     clearRulesCodeError();

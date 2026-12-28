@@ -81,8 +81,8 @@ function startsNewLeg(previous, next) {
   return next.diceLeg > 1 && next.gameId === previous.gameId && next.diceLeg !== previous.diceLeg;
 }
 
-function finishesLeg(previous, next) {
-  return next.diceLegFinished && (!previous.diceLegFinished || next.diceLeg !== previous.diceLeg);
+function startsNewRound(previous, next) {
+  return next.diceRound !== previous.diceRound || next.scrabbleRound !== previous.scrabbleRound;
 }
 
 async function applyRoomState(next, run) {
@@ -107,12 +107,14 @@ async function applyRoomState(next, run) {
     setMoveMessage('');
     feedUnread.history = 0;
   }
+  // The rules are out of the way during the game. They can be opened again at any time.
+  if (next.gameStatus === 'active' && (newGame || previous.gameStatus !== 'active')) $('rulesPanel').hidden = true;
+  if (startsNewRound(previous, next)) setMoveMessage('');
   if (redealt && isPlayer && next.redealSequence !== previous.redealSequence) {
     discardPendingMove();
     setMoveMessage(redealText(next));
   }
-  if (finishesLeg(previous, next)) setMoveMessage(legEndText(next));
-  else if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
+  if (startsNewLeg(previous, next)) setMoveMessage(legStartText(next));
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
@@ -133,6 +135,7 @@ async function applyRoomState(next, run) {
 function renderRoomInfo(state) {
   ensureRoomControls();
   renderInitialHandNotice(state);
+  renderLegBanner(state);
   const dice = state?.gameKey === 'dice';
   const left = $('turnInfo');
   const right = $('gameInfo');
@@ -234,7 +237,8 @@ function show(state) {
   updatePageNavigation();
   document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
   document.querySelector('.rack-slots').hidden = dice;
-  $('checkTurn').hidden = $('endTurn').hidden = dice && player?.role !== 'player';
+  for (const id of ['recallTiles', 'checkTurn', 'passTurn', 'endTurn'])
+    $(id).hidden = dice && player?.role !== 'player';
   $('result').classList.toggle('dice-board', dice);
   if (dice) {
     $('result').classList.remove('scrabble-board');

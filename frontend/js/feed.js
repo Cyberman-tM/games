@@ -30,6 +30,7 @@ function renderFeed(state) {
     feedRoomCode = state.roomCode;
     feedUnread = {chat: 0, history: 0};
     feedSequences = {chat: 0, history: 0};
+    openReactionPicker = null;
     feedTab = 'chat';
   }
   const comments = state.comments ?? [];
@@ -42,6 +43,10 @@ function renderFeed(state) {
   const chatBox = $('chatMessages');
   const historyBox = $('historyEntries');
   chatBox.innerHTML = comments.length ? comments.slice().reverse().map(item => {
+    if (item.event) {
+      return `<p class="chat-event"><strong>${escapeHtml(item.displayName || '')}</strong>: `
+        + `${escapeHtml(chatEventText(item.event))}</p>`;
+    }
     const color = /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : '';
     return `<p${color ? ` style="color:${color}"` : ''}>`
       + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${escapeHtml(item.text || '')}</p>`;
@@ -57,11 +62,98 @@ function renderFeed(state) {
     const heading = startsRound ? `<p class="history-round">${escapeHtml(rounds[index])}</p>` : '';
     return `${heading}<p class="history-entry">`
       + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
-      + `${points ? `<span class="history-entry-points">${points}</span>` : ''}</p>`;
+      + `<span class="history-entry-points">${points}</span>${reactionsMarkup(item)}</p>`;
   }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
   $('downloadHistory').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
+}
+
+const reactionImage = file => `<img class="reaction-image" src="assets/${file}" alt="">`;
+
+// The names are the same as in ReactionNames in the API.
+const reactionEmojis = {
+  like: ['👍', 'Gefällt mir', 'Like'],
+  clap: ['👏', 'Applaus', 'Applause'],
+  laugh: ['😂', 'Lustig', 'Funny'],
+  wow: ['😮', 'Erstaunlich', 'Wow'],
+  think: ['🤔', 'Fragwürdig', 'Questionable'],
+  klingon: [reactionImage('reaction-klingon.webp'), 'Klingonisch', 'Klingon'],
+  qapla: [reactionImage('language-tlh.svg'), "Qapla'!", "Qapla'!"],
+  batleth: [reactionImage('avatar-batleth.svg'), 'Kämpferisch', 'Fighting spirit']
+};
+let openReactionPicker = null; // The sequence of the entry whose choices are shown.
+
+// Existing reactions with their number, the button to react and, when opened, the choices.
+function reactionsMarkup({sequence, reactions}) {
+  const names = new Map([...session.state.participants, ...(session.state.departedPlayers ?? [])]
+    .map(person => [person.id, person.displayName]));
+  const own = reactions?.[session.participantId];
+  const button = (reaction, text, label, pressed) =>
+    `<button type="button" class="reaction" data-reaction="${reaction}" data-sequence="${sequence}"`
+      + ` aria-pressed="${pressed}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${text}</button>`;
+  const given = Object.entries(reactionEmojis).flatMap(([reaction, [emoji, german, english]]) => {
+    const people = Object.keys(reactions ?? {}).filter(id => reactions[id] === reaction);
+    if (!people.length) return [];
+    const who = people.map(id => names.get(id)).filter(Boolean).join(', ');
+    const label = `${uiText(german, english)}${who ? `: ${who}` : ''}`;
+    return button(reaction, `${emoji} ${people.length}`, label, own === reaction);
+  }).join('');
+  const open = openReactionPicker === sequence;
+  const choices = open
+    ? Object.entries(reactionEmojis).map(([reaction, [emoji, german, english]]) =>
+      button(reaction, emoji, uiText(german, english), own === reaction)).join('')
+    : '';
+  const label = uiText('Reagieren', 'React');
+  return `<button type="button" class="reaction-add" data-reaction-picker="${sequence}" aria-expanded="${open}"`
+    + ` aria-label="${label}" title="${label}">☺</button>`
+    + `${given ? `<span class="reactions">${given}</span>` : ''}`
+    + `${choices ? `<span class="reactions reaction-choices">${choices}</span>` : ''}`;
+}
+
+async function handleReactionClick(event) {
+  const add = event.target.closest('[data-reaction-picker]');
+  const chosen = event.target.closest('[data-reaction]');
+  if (!session || (!add && !chosen)) return;
+  const sequence = Number(add ? add.dataset.reactionPicker : chosen.dataset.sequence);
+  // Drawing the history again replaces the buttons, so the focus goes back to the one of this entry.
+  const redraw = () => {
+    renderFeed(session.state);
+    $('historyEntries').querySelector(`[data-reaction-picker="${sequence}"]`)?.focus({preventScroll: true});
+  };
+  if (add) {
+    openReactionPicker = openReactionPicker === sequence ? null : sequence;
+    redraw();
+    return;
+  }
+  openReactionPicker = null;
+  redraw();
+  const current = session;
+  const run = sessionRun;
+  const {reaction} = chosen.dataset;
+  const own = current.state.history.find(item => item.sequence === sequence)?.reactions?.[current.participantId];
+  try {
+    const state = await call(`/api/rooms/${current.roomCode}/history/${sequence}/reaction`, {
+      method: 'POST',
+      // The same reaction again takes it back.
+      body: JSON.stringify({gameId: current.state.gameId, reaction: own === reaction ? null : reaction})
+    }, current);
+    await applyRoomState(state, run);
+  } catch (error) {
+    fail(error, run);
+  }
+}
+
+// What the system reports in the chat about the course of the games.
+function chatEventText(event) {
+  if (event.type === 'game_start') {
+    const {name} = gameOf(event);
+    return uiText(`Neue Partie: ${name}`, `New game: ${name}`);
+  }
+  if (event.type !== 'game_end') return historyLabel(event);
+  const results = rankedStandings(event.data?.standings ?? [])
+    .map(player => `${player.rank}. ${player.displayName}: ${pointsText(player.totalPoints, player)}`);
+  return [gameEndLabel(event.data?.reason), ...results].join('\n');
 }
 
 function positionHistoryPopups() {
@@ -114,14 +206,43 @@ function legStartText(state) {
   return start ? `${historyLabel(start)}.` : '';
 }
 
-function legEndText(state) {
-  const end = state.history?.findLast(item => item.type === 'leg_end');
-  if (!end) return '';
+// Shows the end of a set above the rack until the leader goes on.
+function renderLegBanner(state) {
+  const end = state.diceLegFinished ? state.history?.findLast(item => item.type === 'leg_end') : null;
+  let banner = $('legBanner');
+  if (!banner && !end) return;
+  if (!banner) {
+    banner = document.createElement('section');
+    banner.id = 'legBanner';
+    banner.className = 'leg-banner';
+    banner.setAttribute('role', 'status');
+    banner.addEventListener('click', event => {if (event.target.closest('button')) startNextLeg();});
+    document.querySelector('.tile-rack').before(banner);
+  }
+  banner.hidden = !end;
+  if (!end) return;
   const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
   const next = isLeader
-    ? uiText('Weiter mit „Nächster Durchgang“.', 'Continue with “Next set”.')
-    : uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.');
-  return `${historyLabel(end)}. ${next}`;
+    ? `<button type="button">${uiText('Nächster Durchgang', 'Next set')}</button>`
+    : `<span>${uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.')}</span>`;
+  const points = legPoints(state.history, end.data.leg)
+    .map(([name, total]) => `${name} ${pointsText(total)}`).join(' · ');
+  const markup = `<strong>${escapeHtml(historyLabel(end))}</strong>`
+    + `${points ? `<span>${escapeHtml(points)}</span>` : ''}${next}`;
+  // Unchanged content stays, so that it is not read out again and the button keeps the focus.
+  if (banner.dataset.markup === markup) return;
+  banner.dataset.markup = markup;
+  banner.innerHTML = markup;
+}
+
+// Names and points of everyone who placed a word in this set, best first.
+function legPoints(history, leg) {
+  const totals = new Map();
+  for (const item of history) {
+    if (item.type !== 'word' || item.data?.leg !== leg) continue;
+    totals.set(item.displayName, (totals.get(item.displayName) ?? 0) + recordedMovePoints(item));
+  }
+  return [...totals].sort((a, b) => b[1] - a[1]);
 }
 
 function historyHeading(item) {

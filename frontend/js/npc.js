@@ -220,87 +220,95 @@ async function addNpc() {
   if (!current || !canConfigureGame(current.state) || !gameOf(current.state).supportsNpcs) return;
   try {
     const catalog = await call('/api/npc-catalog', {}, current);
-    const {participants} = session.state;
-    const existing = new Map(participants
-      .filter(player => player.isNpc)
-      .map(player => [player.npcCatalogId, player.id]));
-    const full = participants.filter(player => player.role === 'player').length >= maxPlayers;
+    if (!session || run !== sessionRun) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'npc-picker-dialog';
-    const cards = catalog.profiles.map(profile => {
-      const pref = profile.preferences || {};
-      const ability = profile.abilities?.[current.state.gameKey];
-      const scope = pref.wordScope === 'stems'
-        ? uiText('Nur Wortstämme', 'Word stems only')
-        : pref.partsOfSpeech?.includes('noun')
-          ? uiText('Nur Nomen', 'Nouns only')
-          : uiText('Alle Wörterbuchwörter', 'All dictionary words');
-      const preferred = {
-        noun: uiText('bevorzugt Nomen', 'prefers nouns'),
-        verb: uiText('bevorzugt Verben', 'prefers verbs'),
-        transitiveVerb: uiText('bevorzugt transitive Verben', 'prefers transitive verbs')
-      };
-      const prefixes = {
-        simple: uiText('einfache Verbpräfixe', 'simple verb prefixes'),
-        moderate: uiText('gängige Verbpräfixe', 'common verb prefixes'),
-        all: uiText('alle Verbpräfixe', 'all verb prefixes')
-      };
-      const summary = [
-        scope,
-        ...(pref.preferredPartsOfSpeech ?? []).map(part => preferred[part]),
-        pref.allowNounSuffixes ? uiText('Nominal-Suffixe', 'noun suffixes') : '',
-        prefixes[pref.verbPrefixes]
-      ].filter(Boolean).join(' · ');
-      const abilityLabel = {
-        easy: uiText('Anfänger', 'Beginner'),
-        medium: uiText('Fortgeschritten', 'Advanced'),
-        strong: uiText('Experte', 'Expert')
-      }[ability]
-        || uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
-      const npcId = existing.get(profile.id);
-      const button = npcId
-        ? `<button type="button" data-npc-id="${escapeHtml(npcId)}">${uiText('Entfernen', 'Remove')}</button>`
-        : `<button type="button" data-catalog-id="${escapeHtml(profile.id)}" ${!ability || full ? 'disabled' : ''}>`
-          + `${uiText('Hinzufügen', 'Add')}</button>`;
-      return `<article class="npc-picker-card">`
-        + `<div class="npc-picker-avatar">${avatarMarkup({avatar: profile.avatar})}</div>`
-        + `<div class="npc-picker-info">`
-        + `<strong>${escapeHtml(uiText(profile.name, profile.nameEn || profile.name))}</strong>`
-        + `<span>${abilityLabel}</span>`
-        + `<small>${summary}</small></div>`
-        + `${button}</article>`;
-    }).join('');
     dialog.innerHTML = `<header><h2>${uiText('NPC auswählen', 'Choose an NPC')}</h2>`
       + `<button type="button" class="npc-picker-close">${uiText('Schließen', 'Close')}</button></header>`
-      + `<div class="npc-picker-list">${cards || `<p>${uiText(
-      'Aktuell sind keine NPCs freigegeben.',
-      'No NPCs are currently available.'
-    )}</p>`}</div>`;
+      + `<div class="npc-picker-list"></div>`;
+    const list = dialog.querySelector('.npc-picker-list');
+    const renderCards = () => {
+      list.innerHTML = catalog.profiles.map(profile => npcCardMarkup(profile, session.state)).join('')
+        || `<p>${uiText('Aktuell sind keine NPCs freigegeben.', 'No NPCs are currently available.')}</p>`;
+    };
+    renderCards();
     document.body.append(dialog);
     dialog.querySelector('.npc-picker-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => dialog.remove());
-    dialog.querySelectorAll('[data-npc-id]').forEach(button => button.addEventListener('click', async () => {
-      button.disabled = true;
-      await removeNpc(button.dataset.npcId);
-      dialog.close();
-    }));
-    dialog.querySelectorAll('[data-catalog-id]').forEach(button => button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        const state = await call(
-          `/api/rooms/${current.roomCode}/npcs`,
-          {method: 'POST', body: JSON.stringify({catalogId: button.dataset.catalogId})},
-          current
-        );
-        await applyRoomState(state, run);
+    // Stays open, so that several NPCs can be added one after another.
+    list.addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const {profileId} = button.closest('[data-profile-id]').dataset;
+      list.querySelectorAll('button').forEach(item => {item.disabled = true;});
+      if (button.dataset.npcId) await removeNpc(button.dataset.npcId);
+      else await addNpcFromCatalog(profileId, run);
+      if (!session || run !== sessionRun || !canConfigureGame(session.state)) {
         dialog.close();
+        return;
       }
-      catch (error) {
-        button.disabled = false;
-        fail(error, run);
-      }
-    }));
+      renderCards();
+      list.querySelector(`[data-profile-id="${CSS.escape(profileId)}"] button:enabled`)?.focus();
+    });
     dialog.showModal();
+  } catch (error) {fail(error, run);}
+}
+
+function npcCardMarkup(profile, state) {
+  const players = state.participants.filter(player => player.role === 'player');
+  const npcId = players.find(player => player.npcCatalogId === profile.id)?.id;
+  const full = players.length >= maxPlayers;
+  const pref = profile.preferences || {};
+  const ability = profile.abilities?.[state.gameKey];
+  const scope = pref.wordScope === 'stems'
+    ? uiText('Nur Wortstämme', 'Word stems only')
+    : pref.partsOfSpeech?.includes('noun')
+      ? uiText('Nur Nomen', 'Nouns only')
+      : uiText('Alle Wörterbuchwörter', 'All dictionary words');
+  const preferred = {
+    noun: uiText('bevorzugt Nomen', 'prefers nouns'),
+    verb: uiText('bevorzugt Verben', 'prefers verbs'),
+    transitiveVerb: uiText('bevorzugt transitive Verben', 'prefers transitive verbs')
+  };
+  const prefixes = {
+    simple: uiText('einfache Verbpräfixe', 'simple verb prefixes'),
+    moderate: uiText('gängige Verbpräfixe', 'common verb prefixes'),
+    all: uiText('alle Verbpräfixe', 'all verb prefixes')
+  };
+  const summary = [
+    scope,
+    ...(pref.preferredPartsOfSpeech ?? []).map(part => preferred[part]),
+    pref.allowNounSuffixes ? uiText('Nominal-Suffixe', 'noun suffixes') : '',
+    prefixes[pref.verbPrefixes]
+  ].filter(Boolean).join(' · ');
+  const abilityLabel = {
+    easy: uiText('Anfänger', 'Beginner'),
+    medium: uiText('Fortgeschritten', 'Advanced'),
+    strong: uiText('Experte', 'Expert')
+  }[ability]
+    || uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
+  const button = npcId
+    ? `<button type="button" data-npc-id="${escapeHtml(npcId)}">${uiText('Entfernen', 'Remove')}</button>`
+    : `<button type="button" ${!ability || full ? 'disabled' : ''}>`
+      + `${uiText('Hinzufügen', 'Add')}</button>`;
+  return `<article class="npc-picker-card" data-profile-id="${escapeHtml(profile.id)}">`
+    + `<div class="npc-picker-avatar">${avatarMarkup({avatar: profile.avatar})}</div>`
+    + `<div class="npc-picker-info">`
+    + `<strong>${escapeHtml(uiText(profile.name, profile.nameEn || profile.name))}</strong>`
+    + `<span>${abilityLabel}</span>`
+    + `<small>${summary}</small></div>`
+    + `${button}</article>`;
+}
+
+async function addNpcFromCatalog(catalogId, run) {
+  const current = session;
+  try {
+    const state = await call(
+      `/api/rooms/${current.roomCode}/npcs`,
+      {method: 'POST', body: JSON.stringify({catalogId})},
+      current
+    );
+    await applyRoomState(state, run);
   } catch (error) {fail(error, run);}
 }
 

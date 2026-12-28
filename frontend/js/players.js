@@ -200,19 +200,12 @@ async function savePlayerOrder() {
   }
 }
 
-const languageFlags = {de: 'assets/language-de.png', en: 'assets/language-en.png', tlh: 'assets/language-tlh.svg'};
-
-function flag(code, language = false) {
-  const raw = String(code || '').trim().toLowerCase();
-  const url = language
-    ? (Object.hasOwn(languageFlags, raw) ? languageFlags[raw] : null)
-    : (/^[a-z]{2}$/.test(raw) ? `https://flagcdn.com/w40/${raw}.png` : null);
-  if (!url) return '';
-  const label = escapeHtml(language
-    ? uiText(`Sprache ${code}`, `Language ${code}`)
-    : uiText(`Land ${raw.toUpperCase()}`, `Country ${raw.toUpperCase()}`));
-  return `<span class="participant-flag" role="img" aria-label="${label}" title="${label}">`
-    + `<img class="language-flag" src="${url}" alt="${label}"></span>`;
+function countryFlag(country) {
+  const code = String(country || '').trim().toLowerCase();
+  if (!/^[a-z]{2}$/.test(code)) return '';
+  const label = uiText(`Land ${code.toUpperCase()}`, `Country ${code.toUpperCase()}`);
+  return `<span class="participant-flag" title="${label}">`
+    + `<img class="language-flag" src="https://flagcdn.com/w40/${code}.png" alt="${label}"></span>`;
 }
 
 function offlinePlayerMarkup() {
@@ -275,20 +268,12 @@ function participantMarkup(p, scoreTarget) {
   const profile = p.profile || {};
   const avatar = avatarMarkup(profile);
   const languageCode = profile.language === 'tlh' ? 'tlh' : String(profile.language || '').toUpperCase();
-  const language = profile.language
-    ? `<span class="participant-language" title="${uiText('Kommunikationssprache', 'Communication language')}: ${escapeHtml(languageCode)}">${escapeHtml(languageCode)}</span>`
+  const languageTitle = uiText('Gewünschte Sprache', 'Preferred language');
+  const languageLabel = p.role === 'player' ? `${uiText('Sprache', 'Language')}: ` : '';
+  const language = languageCode
+    ? `<span class="participant-language" title="${languageTitle}">${languageLabel}${escapeHtml(languageCode)}</span>`
     : '';
-  const languageNames = {
-    de: uiText('Deutsch', 'German'),
-    en: uiText('Englisch', 'English'),
-    tlh: uiText('Klingonisch', 'Klingon')
-  };
-  const languageKey = languageCode.toLowerCase();
-  const languageName = Object.hasOwn(languageNames, languageKey) ? languageNames[languageKey] : languageCode;
-  const languageFlag = flag(languageKey, true);
-  const spokenLanguage = languageName
-    ? `<span class="participant-spoken-language">${uiText('Spricht', 'Speaks')} ${escapeHtml(languageName)}${languageFlag ? ` <span aria-hidden="true">${languageFlag}</span>` : ''}</span>`
-    : '';
+  const origin = `${language}${countryFlag(profile.country)}`;
   const currentPoints = p.totalPoints ?? 0;
   const lastWordPoints = p.lastWordPoints ?? 0;
   const hasTarget = scoreTarget > 0;
@@ -301,15 +286,12 @@ function participantMarkup(p, scoreTarget) {
     ? `<span class="participant-points${hasTarget ? ' participant-points-target' : ''}" data-points-label="${uiText('Punkte:', 'Points:')}">${total}${detail}</span>`
     : '';
   const systemBadge = p.isSystem ? '<span class="participant-system-badge">System</span>' : '';
-  const country = flag(profile.country) || '<span>–</span>';
   const largeAvatar = avatar || '<span class="participant-placeholder" aria-hidden="true"></span>';
   const profileDetails = p.isSystem
     ? `<span>${uiText('Meldet automatische Spielereignisse.', 'Reports automatic game events.')}</span>`
-    : `<span>${uiText('Will sprechen', 'Wants to speak')}: ${escapeHtml(languageName || '–')}</span>`
-      + `<span>${uiText('Land', 'Country')}: ${country}</span>${p.role === 'player'
-      ? `<span>${uiText('Punkte aktuell', 'Current score')}: ${escapeHtml(currentPoints)}</span>`
-        + `<span>${uiText('Letzter Wortzug', 'Last word turn')}: ${escapeHtml(lastWordPoints)}</span>`
-      : ''}`;
+    : p.role === 'player'
+      ? `<span>${uiText('Letzter Wortzug', 'Last word turn')}: ${escapeHtml(lastWordPoints)}</span>`
+      : '';
   const currentIsLeader = session?.state?.participants?.some(item => item.id === session.participantId && item.isLeader);
   const transfer = currentIsLeader && p.role === 'player' && !p.isNpc && p.online && !p.isLeader && !p.departed
     ? `<button type="button" class="leader-transfer" data-transfer-leader="${escapeHtml(p.id)}">${uiText('Anführer übertragen', 'Make leader')}</button>`
@@ -323,13 +305,12 @@ function participantMarkup(p, scoreTarget) {
   const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
   const offline = p.departed ? departedPlayerMarkup(p.id) : p.online ? '' : offlinePlayerMarkup();
   const nameLine = `<span class="participant-name" title="${name}">${labelledName}</span>`;
-  // Keep the player name full-width; reserve the avatar column only for metadata.
   const summary = p.role === 'player'
-    ? `<span class="participant-summary-content participant-player-summary">${nameLine}`
-      + `<span class="participant-player-status">${avatarSlot}<span class="participant-player-meta">`
-      + `<span class="participant-turn-status">${offline}</span>${spokenLanguage}${points}</span></span></span>`
+    ? `<span class="participant-summary-content">${avatarSlot}<span class="participant-player-meta">${nameLine}`
+      + `<span class="participant-turn-status">${offline}</span>`
+      + `${origin ? `<span class="participant-origin">${origin}</span>` : ''}${points}</span></span>`
     : `<span class="participant-summary-content">${avatarSlot}<span class="participant-summary-text">`
-      + `<span class="participant-first-line">${nameLine}${systemBadge}${language}${offline}</span></span></span>`;
+      + `<span class="participant-first-line">${nameLine}${systemBadge}${origin}${offline}</span></span></span>`;
   const npcDifficulty = {
     easy: uiText('Anfänger', 'Beginner'),
     medium: uiText('Fortgeschritten', 'Advanced'),

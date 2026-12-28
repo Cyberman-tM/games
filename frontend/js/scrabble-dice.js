@@ -271,6 +271,14 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     if (focus) die.focus();
   }
 
+  // Returns all dice of the current move to the rack.
+  function recall() {
+    for (const die of element.querySelectorAll('.dice-die:not(.dice-committed)')) {
+      select(die);
+      place(rackTargets.find(target => !target.hidden), false);
+    }
+  }
+
   function onInteraction(type, handler, options) {
     element.addEventListener(type, handler, options);
     rack.addEventListener(type, handler, options);
@@ -444,5 +452,5 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     });
   }
 
-  return {element, rack, rotate, reroll, setLanguage, setStatus, setBusy, syncFaces, placements, cancelPress};
+  return {element, rack, rotate, reroll, setLanguage, setStatus, setBusy, syncFaces, placements, recall, cancelPress};
 }

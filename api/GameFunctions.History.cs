@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Azure;
 using Azure.Data.Tables;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 
@@ -39,11 +41,93 @@ public sealed partial class GameFunctions
             ProfileColor(participant),
             text,
             DateTimeOffset.UtcNow);
-        await comments
-            .GetBlobClient($"{code.ToUpperInvariant()}/{sequence}.json")
-            .UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
+        await SaveComment(code, comment);
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, comment);
+    }
+
+    private async Task SaveComment(string code, CommentDto? comment)
+    {
+        if (comments is null || comment is null) return;
+        await comments
+            .GetBlobClient($"{code.ToUpperInvariant()}/{comment.Sequence}.json")
+            .UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
+    }
+
+    // The chat keeps the course of the games, because the history only shows the current one.
+    // Takes the next number of the chat in the room, so the comment has to be saved after the room.
+    private CommentDto? GameEventComment(TableEntity room, HistoryEventDto entry)
+    {
+        if (comments is null || entry.Type is not ("game_start" or "leg_end" or "game_end")) return null;
+        var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
+        room["CommentSequence"] = sequence;
+        return new(sequence, SystemParticipant.DisplayName, null, "", entry.CreatedAt, entry);
+    }
+
+    private static readonly string[] ReactionNames =
+        ["like", "clap", "laugh", "wow", "think", "klingon", "qapla", "batleth"];
+
+    // Everyone in the room has one reaction per event. An empty reaction takes it back.
+    [Function("ReactToEvent")]
+    public async Task<HttpResponseData> ReactToEvent(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/history/{sequence:long}/reaction")]
+        HttpRequestData req,
+        string code,
+        long sequence)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var participant = await Authenticate(req, code);
+        if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        ReactionRequest input;
+        try { input = await JsonSerializer.DeserializeAsync<ReactionRequest>(req.Body, JsonOptions) ?? new(); }
+        catch (JsonException) { return Error(req, HttpStatusCode.BadRequest, "invalid_request"); }
+        var reaction = string.IsNullOrEmpty(input.Reaction) ? null : input.Reaction;
+        if (reaction is not null && !ReactionNames.Contains(reaction))
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
+        var gameId = Text(room, "GameId");
+        if (gameId is null || input.GameId != gameId) return Error(req, HttpStatusCode.Conflict, "version_conflict");
+        var blob = history.GetBlobClient($"{code.ToUpperInvariant()}/{RoomGameKey(room)}/{gameId}/{sequence}.json");
+        if (await StoreReaction(blob, participant.RowKey, reaction) is { } error)
+            return Error(req, error == "event_not_found" ? HttpStatusCode.NotFound : HttpStatusCode.Conflict, error);
+        room = await BumpRoom(code);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    // Returns an error code or null. The ETag keeps reactions that others send at the same time.
+    private static async Task<string?> StoreReaction(BlobClient blob, string participantId, string? reaction)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                var stored = (await blob.DownloadContentAsync()).Value;
+                if (stored.Content.ToObjectFromJson<HistoryEventDto>(JsonOptions) is not { } entry)
+                    return "event_not_found";
+                var updated = entry with { Reactions = WithReaction(entry.Reactions, participantId, reaction) };
+                await blob.UploadAsync(BinaryData.FromObjectAsJson(updated, JsonOptions), new BlobUploadOptions
+                {
+                    Conditions = new BlobRequestConditions { IfMatch = stored.Details.ETag }
+                });
+                return null;
+            }
+            catch (RequestFailedException ex) when (ex.Status == 404) { return "event_not_found"; }
+            catch (RequestFailedException ex) when (ex.Status == 412) { }
+        }
+        return "version_conflict";
+    }
+
+    private static Dictionary<string, string>? WithReaction(
+        IReadOnlyDictionary<string, string>? reactions,
+        string participantId,
+        string? reaction)
+    {
+        var result = new Dictionary<string, string>(reactions ?? new Dictionary<string, string>());
+        if (reaction is null) result.Remove(participantId);
+        else result[participantId] = reaction;
+        return result.Count > 0 ? result : null;
     }
 
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)
@@ -184,6 +268,7 @@ public sealed partial class GameFunctions
         return entry with { ActorId = SystemParticipant.Id, DisplayName = SystemParticipant.DisplayName };
     }
 
+    // comment: reports the event in the chat. Without it, the end of a leg or game is reported by itself.
     private async Task<HistoryEventDto?> AppendHistory(
         string code,
         TableEntity room,
@@ -194,7 +279,8 @@ public sealed partial class GameFunctions
         string? displayName,
         JsonElement data,
         bool publish = true,
-        (string Type, JsonElement Data)? followUp = null)
+        (string Type, JsonElement Data)? followUp = null,
+        CommentDto? comment = null)
     {
         if (history is null) return null;
         var sequence = (room.GetInt64("HistorySequence") ?? 0) + 1;
@@ -210,6 +296,10 @@ public sealed partial class GameFunctions
             data));
         if (followUp is { Type: "game_end" } end)
             followUp = (end.Type, await GameEndData(code, room, end.Data, entry));
+        var nextEntry = followUp is { } next
+            ? WithSystemAuthor(entry with { Sequence = sequence + 1, Type = next.Type, Data = next.Data })
+            : null;
+        comment ??= GameEventComment(room, nextEntry ?? entry);
         room["HistorySequence"] = followUp.HasValue ? sequence + 1 : sequence;
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;
@@ -220,18 +310,11 @@ public sealed partial class GameFunctions
         await history
             .GetBlobClient($"{prefix}/{sequence}.json")
             .UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
-        if (followUp is { } next)
-        {
-            var nextEntry = WithSystemAuthor(entry with
-            {
-                Sequence = sequence + 1,
-                Type = next.Type,
-                Data = next.Data
-            });
+        if (nextEntry is not null)
             await history
                 .GetBlobClient($"{prefix}/{nextEntry.Sequence}.json")
                 .UploadAsync(BinaryData.FromObjectAsJson(nextEntry, JsonOptions), overwrite: false);
-        }
+        await SaveComment(code, comment);
         if (publish) await PublishSignal(code, Version(room));
         if (type == "game_end" || followUp is { Type: "game_end" })
             await AppendNpcWinComments(code, ReadFinalStandings(room) ?? []);

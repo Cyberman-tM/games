@@ -115,12 +115,12 @@ public sealed partial class GameFunctions
     {
         if (comments is null || standings.Count == 0) return;
         var winningScore = standings.Max(standing => standing.TotalPoints);
-        foreach (var winner in standings.Where(standing => !standing.Departed
-            && standing.TotalPoints == winningScore
-            && standing.ParticipantId is not null))
+        var winners = standings.Where(standing => standing.TotalPoints == winningScore).ToArray();
+        var eventName = winners.Length > 1 ? "gameTied" : "gameWon";
+        foreach (var winner in winners.Where(winner => !winner.Departed && winner.ParticipantId is not null))
         {
             var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), winner.ParticipantId!);
-            if (result.HasValue) await AppendNpcEventComment(code, result.Value!, "gameWon");
+            if (result.HasValue) await AppendNpcEventComment(code, result.Value!, eventName);
         }
     }
 
@@ -143,9 +143,7 @@ public sealed partial class GameFunctions
                 ProfileColor(npc),
                 text,
                 DateTimeOffset.UtcNow);
-            await comments
-                .GetBlobClient($"{code.ToUpperInvariant()}/{sequence}.json")
-                .UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
+            await SaveComment(code, comment);
             await PublishSignal(code, Version(room));
             return;
         }
