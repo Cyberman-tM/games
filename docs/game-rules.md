@@ -76,6 +76,10 @@ Partie mit dem Ergebnis. Auf jeden Eintrag der Historie können Spieler und Zusc
 mit einem von acht Emojis reagieren. Jeder hat eine Reaktion pro Eintrag. Dieselbe
 noch einmal nimmt sie zurück.
 
+Bei Scrabble zeigt das Brett den Zug zu einem Eintrag der Historie, wenn man mit der
+Maus darüberfährt, ihn antippt oder mit der Tastatur ansteuert. Die gelegten Steine
+sind kräftig umrandet, die übrigen Steine der gebildeten Wörter dünner.
+
 ## Ergebnis und neue Partie
 
 Nach Partieende gewinnt die höchste Punktzahl. Punktgleiche Spieler teilen sich

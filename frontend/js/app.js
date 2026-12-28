@@ -15,6 +15,19 @@ bind('historyEntries', 'focusin', positionHistoryPopups);
 window.addEventListener('scroll', positionHistoryPopups, {capture: true, passive: true});
 window.addEventListener('resize', positionHistoryPopups);
 bind('historyEntries', 'click', handleReactionClick);
+// The move of a history entry is marked on the board: with the mouse, with the keyboard or by tapping the entry.
+bind('historyEntries', 'pointerover', event => {
+  if (event.pointerType === 'mouse') highlightEntryOf(event.target);
+});
+bind('historyEntries', 'pointerleave', event => {
+  if (event.pointerType === 'mouse') highlightHistoryMove(null);
+});
+bind('historyEntries', 'focusin', event => highlightEntryOf(event.target));
+bind('historyEntries', 'focusout', event => {
+  if (event.relatedTarget && !$('historyEntries').contains(event.relatedTarget)) highlightHistoryMove(null);
+});
+// Capturing, because the click on a reaction replaces the entries.
+document.addEventListener('click', event => highlightEntryOf(event.target), {capture: true});
 bind('downloadHistory', 'click', downloadHistory);
 bind('chatForm', 'submit', submitComment);
 bind('avatarType', 'change', () => {

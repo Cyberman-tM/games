@@ -1049,6 +1049,9 @@ a {
   background: var(--board-active-field);
 }
 .board-cell.board-hover { box-shadow: inset 0 0 0 3px var(--red),inset 0 0 0 5px var(--gold); }
+/* The move of the history entry under the mouse: its own tiles, and the older ones in the same words. */
+.board-cell.history-placed { outline: 4px solid var(--red); background: var(--red); }
+.board-cell.history-in-word { outline: 2px solid var(--red); }
 .board-cell:focus-visible, .board-cell .rack-tile:focus-visible {
   outline: 3px solid var(--red);
   outline-offset: -1px;
@@ -1178,12 +1181,20 @@ a {
   white-space: normal;
   padding-bottom: .1rem;
 }
+#historyEntries { padding-right: .5rem; }
 .history-entry-points {
-  min-width: 5rem;
   text-align: right;
   white-space: nowrap;
   color: var(--gold);
 }
+.history-entry-reasons {
+  grid-column: 1 / -1;
+  text-align: right;
+  color: var(--muted);
+  font-size: .8rem;
+}
+/* The first line, even when the reasons for the points come before the button. */
+.history-entry .reaction-add { grid-row: 1; grid-column: 3; }
 .reactions {
   display: flex;
   flex-wrap: wrap;

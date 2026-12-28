@@ -57,16 +57,39 @@ function renderFeed(state) {
     const parts = [historyHeading(item), name].filter(Boolean);
     const label = historyLabelMarkup(item);
     const points = historyPointsMarkup(item);
+    const reasons = pointReasons(item.data ?? {}).join(', ');
     // The newest entry is shown first, so the heading goes above the last entry of a round.
     const startsRound = rounds[index] !== '' && rounds[index] !== rounds[index + 1];
     const heading = startsRound ? `<p class="history-round">${escapeHtml(rounds[index])}</p>` : '';
-    return `${heading}<p class="history-entry">`
+    return `${heading}<p class="history-entry" data-sequence="${item.sequence}">`
       + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
-      + `<span class="history-entry-points">${points}</span>${reactionsMarkup(item)}</p>`;
+      + `<span class="history-entry-points">${points}</span>`
+      + `${reasons ? `<span class="history-entry-reasons">${escapeHtml(reasons)}</span>` : ''}`
+      + `${reactionsMarkup(item)}</p>`;
   }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
   $('downloadHistory').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
+  highlightHistoryMove();
+}
+
+let highlightedSequence = null; // The history entry whose move is marked on the Scrabble board.
+
+function highlightHistoryMove(sequence = highlightedSequence) {
+  highlightedSequence = sequence;
+  const move = session?.state?.history?.find(item => item.sequence === sequence);
+  const placed = new Set((move?.data?.tiles ?? []).map(boardPosition));
+  const inWord = new Set((move?.data?.words ?? []).flatMap(word => word.tiles ?? []).map(boardPosition));
+  for (const cell of document.querySelectorAll('.board-cell')) {
+    const position = `${cell.dataset.boardRow}:${cell.dataset.boardColumn}`;
+    cell.classList.toggle('history-placed', placed.has(position));
+    cell.classList.toggle('history-in-word', inWord.has(position) && !placed.has(position));
+  }
+}
+
+function highlightEntryOf(element) {
+  const entry = element.closest('.history-entry');
+  highlightHistoryMove(entry ? Number(entry.dataset.sequence) : null);
 }
 
 const reactionImage = file => `<img class="reaction-image" src="assets/${file}" alt="">`;
@@ -253,14 +276,18 @@ function historyHeading(item) {
 function recordedMovePoints(item) {return Number.isFinite(item.data?.points) ? item.data.points : 0;}
 
 // Reasons for extra or missing points are named behind the total.
-function pointsText(points, {penalty = 0, bonus = 0, leftoverPoints = 0} = {}) {
+function pointsText(points, details = {}) {
   const text = `${numberText(points)} ${uiText('P', 'pts')}`;
-  const reasons = [
+  const reasons = pointReasons(details);
+  return reasons.length ? `${text} (${reasons.join(', ')})` : text;
+}
+
+function pointReasons({penalty = 0, bonus = 0, leftoverPoints = 0}) {
+  return [
     penalty > 0 && `${uiText('Vokal eingeschlossen', 'vowel enclosed')}: ${signedPoints(-penalty)}`,
     bonus > 0 && `${uiText('ganze Hand', 'whole hand')}: ${signedPoints(bonus)}`,
     leftoverPoints !== 0 && `${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
   ].filter(Boolean);
-  return reasons.length ? `${text} (${reasons.join(', ')})` : text;
 }
 
 // With a real minus sign instead of a hyphen.
@@ -339,7 +366,7 @@ function historyLabelMarkup(item) {
 function historyPointsMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   if (item.type === 'starter') return uiText('Starterstein', 'Starter tile');
-  if (item.word || data.word) return pointsText(recordedMovePoints(item), data);
+  if (item.word || data.word) return pointsText(recordedMovePoints(item));
   return '';
 }
 
