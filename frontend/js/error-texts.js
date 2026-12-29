@@ -61,6 +61,10 @@ const errorTexts = {
     de: 'Beende zuerst die laufende Partie.',
     en: 'End the current game before switching.'
   },
+  hint_not_allowed: {
+    de: 'Die Worthilfe ist nach den eingestellten Regeln nicht erlaubt.',
+    en: 'The current rules do not allow the word help.'
+  },
   history_unavailable: {
     de: 'Der Spielverlauf ist nicht verfügbar.',
     en: 'The game history is unavailable.'
@@ -97,6 +101,10 @@ const errorTexts = {
     de: 'Der Austritt wird noch verarbeitet. Bitte klicke erneut auf „Raum verlassen“.',
     en: 'Your departure is still being processed. Please select “Leave room” again.'
   },
+  managed_avatar_disabled: {
+    de: 'Dieser Managed Avatar ist gesperrt oder gelöscht. Bitte wähle einen anderen Avatar und Namen.',
+    en: 'This managed avatar has been blocked or deleted. Please choose another avatar and name.'
+  },
   managed_claim_invalid: {
     de: 'Der Managed-Avatar-Link ist ungültig.',
     en: 'The managed-avatar link is invalid.'
@@ -104,6 +112,10 @@ const errorTexts = {
   managed_profile_invalid: {
     de: 'Das Managed-Profil ist momentan nicht verfügbar.',
     en: 'The managed profile is currently unavailable.'
+  },
+  motif_not_found: {
+    de: 'Dieses Motiv gibt es nicht mehr. Bitte wähle ein anderes.',
+    en: 'This motif no longer exists. Please choose another one.'
   },
   multiple_words_not_allowed: {
     de: 'In diesem Regelset müssen alle neu gelegten Steine zu einem Wort gehören.',

@@ -46,6 +46,7 @@
                 <span class="avatar-preview-placeholder" aria-hidden="true"></span>
               </div>
             </div>
+            <p id="avatarHint" class="hint" hidden></p>
             <details id="avatarCustomize">
               <summary>Avatar anpassen</summary>
               <div class="grid">
@@ -74,17 +75,18 @@
               </div>
             </details>
           </fieldset>
+          <fieldset class="avatar-block comment-color">
+            <legend id="commentColorLegend">Kommentarfarbe</legend>
+            <label class="check"><input id="colorEnabled" type="checkbox"> Farbe verwenden</label>
+            <input id="color" type="color" value="#e5b84b" aria-labelledby="commentColorLegend">
+          </fieldset>
           <div class="grid">
             <label>Discord-Link <input id="discord" type="url" placeholder="optional"></label>
-            <label>Kommentarfarbe <input id="color" type="text" maxlength="20" placeholder="optional"></label>
             <label>Land <input id="country" maxlength="2" placeholder="optional"></label>
           </div>
           <label class="check"><input id="rememberProfile" type="checkbox"> Profildaten in diesem Browser merken
             <span class="hint">(Session wird nicht dauerhaft gespeichert)</span></label>
           <label class="check"><input id="piqadDecoration" type="checkbox"> Dekorative pIqaD-Schrift verwenden</label>
-          <p class="hint">Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Motive
-            werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link
-            übernommen.</p>
         </details>
       </div>
       <p id="landingError" class="error landing-error" role="alert"></p>
@@ -95,7 +97,7 @@
             <label>Raumname (optional) <input id="roomName" maxlength="60" placeholder="z. B. Abendrunde"></label>
             <div class="create-room-actions">
               <label>Regelcode
-                <input id="rulesCode" maxlength="9" pattern="[A-Za-z0-9_\-]{9}" placeholder="EAAAEAACj" autocapitalize="none" spellcheck="false"></label>
+                <input id="rulesCode" maxlength="20" placeholder="XXXX-XXXX-XXXX" autocapitalize="none" spellcheck="false"></label>
               <button id="createRoomButton" type="submit">Raum erstellen</button>
             </div>
           </form>
@@ -196,7 +198,7 @@
           <div id="historyEntries" class="feed-scroll">
             <p class="empty">Noch keine Historieneinträge.</p>
           </div>
-          <button id="downloadHistory" class="history-download" type="button">Historie herunterladen</button>
+          <button id="downloadGame" class="history-download" type="button">Partie herunterladen</button>
         </section>
       </aside>
       <p id="error" class="error" role="alert"></p>
@@ -220,6 +222,7 @@
   <script src="js/tile-press.js?v=__BUILD_REVISION__"></script>
   <script src="js/scrabble-dice.js?v=__BUILD_REVISION__"></script>
   <script src="js/npc.js?v=__BUILD_REVISION__"></script>
+  <script src="js/word-hint.js?v=__BUILD_REVISION__"></script>
   <script src="js/feed.js?v=__BUILD_REVISION__"></script>
   <script src="js/results.js?v=__BUILD_REVISION__"></script>
   <script src="js/help.js?v=__BUILD_REVISION__"></script>

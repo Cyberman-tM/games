@@ -42,7 +42,7 @@ function applyUiLanguage() {
   $('copyRoomLink').textContent = uiText('Raumcode kopieren', 'Copy room code');
   feedTabLabel('chatTab', uiText('Chat', 'Chat'));
   feedTabLabel('historyTab', uiText('Historie', 'History'));
-  $('downloadHistory').textContent = uiText('Historie herunterladen', 'Download history');
+  $('downloadGame').textContent = uiText('Partie herunterladen', 'Download game');
   $('chatInput').placeholder = uiText('Nachricht eingeben', 'Enter message');
   const extraSummary = $('extraProfile')?.querySelector('summary');
   if (extraSummary) extraSummary.textContent = uiText('Weitere Profildaten', 'Additional profile data');
@@ -69,11 +69,7 @@ function applyRoomEntryLanguage() {
 
 function applyGeneratedLanguage() {
   const text = (element, de, english) => {if (element) element.textContent = uiText(de, english);};
-  text($('rotateTile'), 'Stein drehen', 'Rotate tile');
-  text($('checkTurn'), 'Zug prüfen', 'Check move');
-  text($('recallTiles'), 'Zurückholen', 'Take back');
-  text($('passTurn'), 'Passen', 'Pass');
-  text($('endTurn'), 'Zug beenden', 'End turn');
+  applyTurnActionLanguage();
   text($('roomCodeLabel'), 'Raumcode:', 'Room code:');
   text($('rulesCodeLabel'), 'Regelcode:', 'Rules code:');
   updateRulesToggleLabel();
@@ -127,19 +123,12 @@ function applyAvatarLanguage() {
   setLabelText('avatarBackground', uiText('Hintergrundfarbe', 'Background color'));
   setLabelText('gravatarEmail', uiText('Gravatar-E-Mail', 'Gravatar email'));
   setLabelText('discord', uiText('Discord-Link', 'Discord link'));
-  setLabelText('color', uiText('Kommentarfarbe', 'Comment color'));
   setLabelText('country', uiText('Land', 'Country'));
   setCheckText(
     'rememberProfile',
     uiText('Profildaten in diesem Browser merken', 'Remember profile data in this browser')
   );
   setCheckText('piqadDecoration', uiText('Dekorative pIqaD-Schrift verwenden', 'Use decorative pIqaD font'));
-  const hint = $('extraProfile')?.querySelector('p.hint');
-  if (hint)
-    hint.textContent = uiText(
-      'Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Motive werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.',
-      'Gravatar email is converted to an image ID only in this browser. Initials and motifs use controlled components. Managed avatars are imported through a private claim link.'
-    );
 }
 
 function applyAvatarOptions() {
@@ -152,24 +141,15 @@ function applyAvatarOptions() {
       'Managed Avatar'
     ], ['No avatar', 'Initials', 'Motif', 'Gravatar', 'Managed avatar']),
     initialsFont: ['Normal', 'Lexend', 'pIqaD'],
-    avatarMotif: uiText([
-      'Trefoil',
-      'Bird of Prey',
-      'Faust',
-      'Buch',
-      'Würfel',
-      'Bat’leth'
-    ], ['Trefoil', 'Bird of Prey', 'Fist', 'Book', 'Dice', 'Bat’leth']),
     avatarBackground: uiText(['Stahl', 'Karmesin', 'Gold', 'Dunkel'], ['Steel', 'Crimson', 'Gold', 'Dark'])
   };
   for (const [id, texts] of Object.entries(options)) {
     const select = $(id);
     if (!select) continue;
-    const values = id === 'avatarMotif' ? ['trefoil', 'bop', 'fist', 'book', 'dice', 'batleth'] : null;
     const current = select.value;
     select.replaceChildren(...texts.map((text, index) => {
       const option = document.createElement('option');
-      option.value = values ? values[index] : select.options[index]?.value || '';
+      option.value = select.options[index]?.value || '';
       option.textContent = text;
       return option;
     }));
@@ -182,6 +162,7 @@ function applyAvatarOptions() {
     }
     if ([...select.options].some(option => option.value === current)) select.value = current;
   }
+  renderMotifOptions();
   const select = $('avatarBackground');
   if (select && !select.querySelector('option[value="military"]')) {
     const option = new Option(uiText('Militärgrün', 'Military green'), 'military');
@@ -200,7 +181,8 @@ function applyProfileHints() {
 }
 
 function applyCommentColorLanguage() {
-  setCheckText('colorEnabled', uiText('Kommentarfarbe verwenden', 'Use comment color'));
+  $('commentColorLegend').textContent = uiText('Kommentarfarbe', 'Comment color');
+  setCheckText('colorEnabled', uiText('Farbe verwenden', 'Use color'));
 }
 
 function applyAvatarColorLanguage() {

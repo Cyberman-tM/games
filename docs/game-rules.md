@@ -80,6 +80,9 @@ Bei Scrabble zeigt das Brett den Zug zu einem Eintrag der Historie, wenn man mit
 Maus darüberfährt, ihn antippt oder mit der Tastatur ansteuert. Die gelegten Steine
 sind kräftig umrandet, die übrigen Steine der gebildeten Wörter dünner.
 
+**Partie herunterladen** unter der Historie speichert die ganze Partie als JSON-Datei.
+Nach Partieende enthält sie auch, was jeder vor seinen Zügen auf der Hand hatte.
+
 ## Ergebnis und neue Partie
 
 Nach Partieende gewinnt die höchste Punktzahl. Punktgleiche Spieler teilen sich

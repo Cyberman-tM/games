@@ -34,6 +34,7 @@ public readonly record struct RuleOptions(
     int ScoreTargetProfile,
     int RoundCountProfile,
     AllPassRule AllPassRule,
+    WordHintRule WordHintRule,
     EnclosedVowelRule EnclosedVowelRule,
     bool MinimumTwoDice,
     bool FirstWordAllDice,
@@ -47,6 +48,15 @@ public enum AllPassRule
     EndGame = 1,
     EndGameOnSecondInARow = 2,
     EndGameOnSecondInTotal = 3
+}
+
+// Whether players may ask for words that fit their hand. The chat reports it in any case.
+public enum WordHintRule
+{
+    Forbidden = 0,
+    HalfPoints = 1,
+    Free = 2,
+    Reserved = 3
 }
 
 // Dice only: a player puts new dice on both sides of a vowel that is already on the board.
@@ -69,38 +79,49 @@ public enum LeftoverTileRule
 
 public static class RuleCode
 {
-    private const string Base64Url = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    private const long MaxPayload = (1L << 42) - 1;
+    // Not Base64: "~" replaces "-", so that a hyphen always separates the groups of a code.
+    private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789~_";
+    private const int CodeLength = 12;
+    private const int GroupLength = 4;
+    private const int PayloadBits = 60;
+    private const int ChecksumBits = 8;
+    private const long MaxPayload = (1L << PayloadBits) - 1;
 
     // Position of each rule in the payload. The first group has the same place in every game,
-    // bits 19-20 are kept free for it. Each game uses the bits from 21 on for its own rules.
+    // bits 21-31 are kept free for it. Each game uses the bits from 32 on for its own rules.
     private const int TurnTimeShift = 4;
     private const int TotalTimeShift = 7;
     private const int ScoreTargetShift = 10;
     private const int RoundCountShift = 13;
     private const int AllPassShift = 16;
     private const int RefillHandShift = 18;
-    private const int HandSizeShift = 21;
-    private const int MultipleWordsShift = 25;
-    private const int ScoringScopeShift = 26;
-    private const int BoardMultiplierShift = 29;
-    private const int FullHandBonusShift = 32;
-    private const int LeftoverTilesShift = 35;
-    private const long UnusedScrabbleBits = (3L << 19) | (MaxPayload & ~((1L << 37) - 1));
-    private const int EnclosedVowelShift = 21;
-    private const int MinimumTwoDiceShift = 23;
-    private const int FirstWordAllDiceShift = 24;
-    private const long UnusedDiceBits = (3L << 19) | (MaxPayload & ~((1L << 25) - 1));
+    private const int WordHintShift = 19;
+    private const long UnusedSharedBits = ((1L << 11) - 1) << 21;
+    private const int HandSizeShift = 32;
+    private const int MultipleWordsShift = 36;
+    private const int ScoringScopeShift = 37;
+    private const int BoardMultiplierShift = 40;
+    private const int FullHandBonusShift = 43;
+    private const int LeftoverTilesShift = 46;
+    private const long UnusedScrabbleBits = UnusedSharedBits | (MaxPayload & ~((1L << 48) - 1));
+    private const int EnclosedVowelShift = 32;
+    private const int MinimumTwoDiceShift = 34;
+    private const int FirstWordAllDiceShift = 35;
+    private const long UnusedDiceBits = UnusedSharedBits | (MaxPayload & ~((1L << 36) - 1));
 
     public const int ExtendedGameId = 0xF;
-    public const int CurrentSchemaVersion = 1;
-    public static string Default => Encode(0, CurrentSchemaVersion, 1L << RefillHandShift);
+    public const int CurrentSchemaVersion = 2;
+    public static string Default => Encode(
+        0,
+        CurrentSchemaVersion,
+        (1L << RefillHandShift) | ((long)WordHintRule.Free << WordHintShift));
     public static string DiceDefault => Encode(
         1,
         CurrentSchemaVersion,
         1
             | (2L << RoundCountShift)
             | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift)
+            | ((long)WordHintRule.Free << WordHintShift)
             | ((long)EnclosedVowelRule.TwoPointsOff << EnclosedVowelShift)
             | (1L << FirstWordAllDiceShift));
 
@@ -117,27 +138,42 @@ public static class RuleCode
         if (schemaVersion is < 0 or > 15) throw new ArgumentOutOfRangeException(nameof(schemaVersion));
         if (payload is < 0 or > MaxPayload) throw new ArgumentOutOfRangeException(nameof(payload));
         var checksum = Checksum(schemaVersion, payload);
-        ulong body = ((ulong)schemaVersion << 50) | ((ulong)payload << 8) | (uint)checksum;
-        return string.Concat(Enumerable.Range(0, 9).Select(index => Base64Url[(int)((body >> (48 - index * 6)) & 63)]));
+        // The whole code has 72 bits, too many for a ulong.
+        var body = ((UInt128)schemaVersion << (PayloadBits + ChecksumBits))
+            | ((UInt128)payload << ChecksumBits)
+            | (uint)checksum;
+        return string.Concat(Enumerable.Range(1, CodeLength)
+            .Select(position => Alphabet[(int)((body >> ((CodeLength - position) * 6)) & 63)]));
+    }
+
+    // The code without separators, as rooms store it. Null if the length or the separators are wrong.
+    // Codes may be written in one piece or as three groups of four: XXXX-XXXX-XXXX.
+    public static string? WithoutSeparators(string? code)
+    {
+        code = code?.Trim() ?? "";
+        if (code.Length == CodeLength) return code;
+        if (code.Length != CodeLength + 2) return null;
+        const int second = GroupLength + 1, third = second * 2;
+        if (code[second - 1] is not ('-' or ' ') || code[third - 1] is not ('-' or ' ')) return null;
+        return code[..GroupLength] + code.Substring(second, GroupLength) + code[third..];
     }
 
     public static bool TryDecode(string? code, out RuleCodeValue value)
     {
         value = default;
-        if (string.IsNullOrWhiteSpace(code) || code.Trim().Length != 9) return false;
-        code = code.Trim();
-        ulong body = 0;
-        foreach (var character in code)
+        if (WithoutSeparators(code) is not { } characters) return false;
+        UInt128 body = 0;
+        foreach (var character in characters)
         {
-            var digit = Base64Url.IndexOf(character);
+            var digit = Alphabet.IndexOf(character);
             if (digit < 0) return false;
             body = (body << 6) | (uint)digit;
         }
-        var schemaVersion = (int)((body >> 50) & 15);
-        var payload = (long)((body >> 8) & (ulong)MaxPayload);
+        var schemaVersion = (int)(body >> (PayloadBits + ChecksumBits));
+        var payload = (long)((body >> ChecksumBits) & (UInt128)MaxPayload);
         var gameId = (int)(payload & 15);
         if (gameId == ExtendedGameId || schemaVersion != CurrentSchemaVersion) return false;
-        if ((body & 255) != (ulong)Checksum(schemaVersion, payload)) return false;
+        if ((int)(body & 255) != Checksum(schemaVersion, payload)) return false;
         var decoded = new RuleCodeValue(gameId, schemaVersion, payload);
         if (gameId is 0 or 1 && HasReservedValue(decoded)) return false;
         value = decoded;
@@ -148,7 +184,10 @@ public static class RuleCode
     private static bool HasReservedValue(RuleCodeValue rules)
     {
         var options = Options(rules);
-        if (options.ScoreTargetProfile == 7 || options.RoundCountProfile == 7) return true;
+        if (options.ScoreTargetProfile == 7
+            || options.RoundCountProfile == 7
+            || options.WordHintRule == WordHintRule.Reserved)
+            return true;
         if (rules.GameId == 1) return (rules.Payload & UnusedDiceBits) != 0;
         return (rules.Payload & UnusedScrabbleBits) != 0
             || options.ScoringScope > ScoringScope.AllOwnTilesStarterAndForeign
@@ -173,6 +212,7 @@ public static class RuleCode
             Profile(ScoreTargetShift),
             Profile(RoundCountShift),
             (AllPassRule)((rules.Payload >> AllPassShift) & 3),
+            (WordHintRule)((rules.Payload >> WordHintShift) & 3),
             dice ? (EnclosedVowelRule)((rules.Payload >> EnclosedVowelShift) & 3) : EnclosedVowelRule.Allowed,
             dice && IsSet(MinimumTwoDiceShift),
             dice && IsSet(FirstWordAllDiceShift),
@@ -206,8 +246,8 @@ public static class RuleCode
 
     private static int Checksum(int schemaVersion, long payload)
     {
-        var value = payload ^ (payload >> 8) ^ (payload >> 16) ^ (payload >> 24) ^ (payload >> 32) ^ (payload >> 40)
-            ^ (schemaVersion * 0xA7);
+        long value = schemaVersion * 0xA7;
+        for (var shift = 0; shift < PayloadBits; shift += 8) value ^= payload >> shift;
         return (int)(value & 255);
     }
 }

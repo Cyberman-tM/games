@@ -16,7 +16,10 @@ function setRulesCodeError(error) {
   field.classList.add('rules-code-error');
 }
 
-const ruleSchemaVersion = 1;
+const ruleSchemaVersion = 2;
+// Not Base64: "~" replaces "-", so that a hyphen always separates the groups of a code.
+const ruleCodeAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789~_';
+const rulePayloadBits = 60n;
 
 // Position and mask of each rule in the payload, see docs/rule-code-format.md.
 const ruleBits = {
@@ -26,20 +29,22 @@ const ruleBits = {
   roundCount: [13, 7],
   allPass: [16, 3],
   refillHand: [18, 1],
-  handSize: [21, 15],
-  multipleWords: [25, 1],
-  scoringScope: [26, 7],
+  wordHint: [19, 3],
+  // From bit 32 on, every game has its own rules. The last three belong to Scrabble Dice.
+  handSize: [32, 15],
+  multipleWords: [36, 1],
+  scoringScope: [37, 7],
   // Reserved for later. The panel does not show it, because it has no effect yet.
-  boardMultipliers: [29, 7],
-  fullHandBonus: [32, 7],
-  leftoverTiles: [35, 3],
-  // From bit 21 on, every game has its own rules. The last three belong to Scrabble Dice.
-  enclosedVowel: [21, 3],
-  minimumTwoDice: [23, 1],
-  firstWordAllDice: [24, 1]
+  boardMultipliers: [40, 7],
+  fullHandBonus: [43, 7],
+  leftoverTiles: [46, 3],
+  enclosedVowel: [32, 3],
+  minimumTwoDice: [34, 1],
+  firstWordAllDice: [35, 1]
 };
-const unusedScrabbleBits = (3n << 19n) | (((1n << 5n) - 1n) << 37n);
-const unusedDiceBits = (3n << 19n) | (((1n << 17n) - 1n) << 25n);
+const unusedSharedBits = ((1n << 11n) - 1n) << 21n;
+const unusedScrabbleBits = unusedSharedBits | (((1n << 12n) - 1n) << 48n);
+const unusedDiceBits = unusedSharedBits | (((1n << 24n) - 1n) << 36n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
 
@@ -60,6 +65,7 @@ function usesCustomValue(decoded, rule) {
 
 function hasReservedRuleValue(gameId, payload) {
   if (['scoreTarget', 'roundCount'].some(rule => ruleValue(payload, rule) === 7)) return true;
+  if (ruleValue(payload, 'wordHint') === 3) return true;
   if (gameId === gameCatalog.dice.id) return (payload & unusedDiceBits) !== 0n;
   return (payload & unusedScrabbleBits) !== 0n
     || ruleValue(payload, 'scoringScope') > 5
@@ -68,26 +74,36 @@ function hasReservedRuleValue(gameId, payload) {
 }
 
 function ruleCodeChecksum(schemaVersion, payload) {
-  const value = payload
-    ^ (payload >> 8n)
-    ^ (payload >> 16n)
-    ^ (payload >> 24n)
-    ^ (payload >> 32n)
-    ^ (payload >> 40n)
-    ^ BigInt(schemaVersion * 0xA7);
+  let value = BigInt(schemaVersion * 0xA7);
+  for (let shift = 0n; shift < rulePayloadBits; shift += 8n) value ^= payload >> shift;
   return Number(value & 255n);
 }
 
 function encodeRulesCode(schemaVersion, payload) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const body = (BigInt(schemaVersion) << 50n) | (payload << 8n)
+  const body = (BigInt(schemaVersion) << (rulePayloadBits + 8n)) | (payload << 8n)
     | BigInt(ruleCodeChecksum(schemaVersion, payload));
   let code = '';
-  for (let shift = 48n; shift >= 0n; shift -= 6n) code += alphabet[Number((body >> shift) & 63n)];
+  for (let shift = 66n; shift >= 0n; shift -= 6n) code += ruleCodeAlphabet[Number((body >> shift) & 63n)];
   return code;
 }
 
-const ruleCodeDefault = encodeRulesCode(ruleSchemaVersion, withRuleValue(0n, 'refillHand', 1));
+// Codes may be written in one piece or as three groups of four: XXXX-XXXX-XXXX.
+// Returns the code without separators, or null if the length or the separators are wrong.
+function withoutCodeSeparators(code) {
+  const text = String(code ?? '').trim();
+  const groups = /^(.{4})[- ]?(.{4})[- ]?(.{4})$/.exec(text);
+  return groups && [12, 14].includes(text.length) ? groups.slice(1).join('') : null;
+}
+
+// How players see a code. Anything that is not a code stays as it is.
+function formatRulesCode(code) {
+  return withoutCodeSeparators(code)?.replace(/(.{4})(.{4})/, '$1-$2-') ?? code ?? '';
+}
+
+const ruleCodeDefault = encodeRulesCode(
+  ruleSchemaVersion,
+  withRuleValue(withRuleValue(0n, 'refillHand', 1), 'wordHint', 2)
+);
 
 function wordScopeLabels() {
   return uiText([
@@ -178,6 +194,13 @@ function ruleFields() {
       uiText('Hand auffüllen', 'Refill hand'),
       null,
       dice ? 'refillDice' : 'refill'
+    ],
+    [
+      'ruleWordHint',
+      'wordHint',
+      uiText('Worthilfe', 'Word help'),
+      uiText(['Nicht erlaubt', 'Erlaubt, halbe Punkte', 'Erlaubt'], ['Not allowed', 'Allowed, half points', 'Allowed']),
+      'wordHint'
     ],
     [
       'ruleTurnTimeLimit',
@@ -345,16 +368,16 @@ document.addEventListener('click', event => {
 });
 
 function decodeRulesCode(code) {
-  if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{9}$/.test(code)) return null;
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const characters = withoutCodeSeparators(code);
+  if (!characters) return null;
   let body = 0n;
-  for (const character of code) {
-    const digit = alphabet.indexOf(character);
+  for (const character of characters) {
+    const digit = ruleCodeAlphabet.indexOf(character);
     if (digit < 0) return null;
     body = (body << 6n) | BigInt(digit);
   }
-  const schemaVersion = Number((body >> 50n) & 15n);
-  const payload = (body >> 8n) & ((1n << 42n) - 1n);
+  const schemaVersion = Number(body >> (rulePayloadBits + 8n));
+  const payload = (body >> 8n) & ((1n << rulePayloadBits) - 1n);
   const gameId = Number(payload & 15n);
   if (schemaVersion !== ruleSchemaVersion || gameId === 15) return null;
   const checksum = Number(body & 255n);
@@ -405,6 +428,10 @@ function ruleInfoText(key) {
     leftoverTiles: {
       de: 'Am Ende der Partie werden jedem Spieler die Punkte der Konsonanten abgezogen, die er noch auf der Hand hat, egal wodurch die Partie endet. Der Punktestand kann dabei negativ werden. Auf Wunsch bekommt der Spieler, der mit seinem letzten Zug die Hand geleert hat, die abgezogenen Punkte aller anderen.',
       en: 'At the end of the game, each player loses the points of the consonants still in their hand, however the game ends. Scores may become negative. Optionally, the player who emptied their hand with the last turn gets the points taken from all others.'
+    },
+    wordHint: {
+      de: 'Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. Der Chat meldet das jedes Mal. Bei „halbe Punkte“ zählt der Zug danach nur halb, auch wenn man ein anderes Wort legt. Findet die Hilfe nichts, kostet sie nichts.',
+      en: 'The player on turn can ask for possible words with their translation. The chat reports this every time. With “half points”, the turn then counts only half, even if another word is placed. If no word is found, it costs nothing.'
     },
     refillDice: {
       de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
@@ -474,7 +501,7 @@ function ensureRulesPanel() {
     </div>
     <div class="rules-code-editor">
       <label for="rulesCodeEditor">Regelcode</label>
-      <div><input id="rulesCodeEditor" maxlength="9" pattern="[A-Za-z0-9_\\-]{9}" autocapitalize="none" spellcheck="false">
+      <div><input id="rulesCodeEditor" maxlength="20" autocapitalize="none" spellcheck="false">
         <button id="applyRulesCode" type="button">Übernehmen</button><button id="copyRulesPanel" type="button">Code kopieren</button></div>
       <p id="rulesEditHint"></p>
     </div>`;
@@ -495,7 +522,7 @@ function ensureRulesPanel() {
     }
     if (event.target.matches('select')) updateRuleTitle(event.target);
     updateCustomRuleFields();
-    $('rulesCodeEditor').value = ruleCodeFromControls();
+    $('rulesCodeEditor').value = formatRulesCode(ruleCodeFromControls());
     clearRulesCodeError();
   });
   $('rulesContent').addEventListener('click', event => {
@@ -550,7 +577,7 @@ function updateRulesPanel(state) {
   content.dataset.renderKey = renderKey;
   hideRulesInfo();
   const input = $('rulesCodeEditor');
-  input.value = code;
+  input.value = formatRulesCode(code);
   input.readOnly = !editable;
   $('applyRulesCode').disabled = !editable || rulesSaveRun === sessionRun;
   $('applyRulesCode').textContent = uiText('Übernehmen', 'Apply');
@@ -569,7 +596,7 @@ function updateRulesPanel(state) {
     'Each player has two dice. The player who starts the set also receives the starter die.'
   )}</p>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${renderFields(['firstWordAllDice', 'enclosedVowel', 'minimumTwoDice', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
+      <ul>${renderFields(['firstWordAllDice', 'enclosedVowel', 'minimumTwoDice', 'refillHand', 'wordHint', 'turnTime'])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
@@ -589,7 +616,15 @@ function updateRulesPanel(state) {
       </ul>
     </div>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${renderFields(['handSize', 'multipleWords', 'scoringScope', 'fullHandBonus', 'refillHand', 'turnTime'])}${customTurnTime}</ul>
+      <ul>${renderFields([
+    'handSize',
+    'multipleWords',
+    'scoringScope',
+    'fullHandBonus',
+    'refillHand',
+    'wordHint',
+    'turnTime'
+  ])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['scoreTarget', 'allPass', 'totalTime', 'roundCount', 'leftoverTiles'])}</ul>
@@ -622,7 +657,8 @@ async function copyRulesPanel() {
 }
 
 function readRulesDraft() {
-  const rulesCode = $('rulesCodeEditor').value.trim();
+  const entered = $('rulesCodeEditor').value;
+  const rulesCode = withoutCodeSeparators(entered) ?? entered.trim();
   const decoded = decodeRulesCode(rulesCode);
   const customTime = usesCustomValue(decoded, 'turnTime') ? $('ruleCustomTurnTime') : null;
   const customTarget = usesCustomValue(decoded, 'scoreTarget') ? $('ruleCustomScoreTarget') : null;
@@ -711,7 +747,7 @@ function ensureRulesCodeDisplay() {
 }
 
 async function copyRulesCode() {
-  const code = session?.state?.rulesCode;
+  const code = formatRulesCode(session?.state?.rulesCode);
   if (!code) return;
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(code); else {

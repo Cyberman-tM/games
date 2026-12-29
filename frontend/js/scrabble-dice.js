@@ -28,11 +28,13 @@ function renderDicePreview(board, state, participantId, language, hand, onChange
     board.replaceChildren(preview.element);
     const stage = board.closest('.game-stage');
     stage.querySelector('.tile-rack').append(preview.rack);
-    stage.querySelector('.game-actions').append(preview.rotate, preview.reroll);
+    // The rotate button takes the place of the one for Scrabble.
+    $('rotateTile').after(preview.rotate);
+    stage.querySelector('.game-specific-actions').append(preview.reroll);
   }
   preview.setLanguage(language);
   preview.syncFaces(faces);
-  preview.reroll.hidden = !isPlayer;
+  preview.rotate.hidden = preview.reroll.hidden = !isPlayer;
   preview.setStatus(state);
 }
 
@@ -81,7 +83,6 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
   let press = null;
   let suppressClick = null;
   rack.hidden = faces.length === 0;
-  rotate.hidden = !canMove;
   grid.style.setProperty('--dice-columns', dicePreviewColumns);
 
   function createSlot(parent, targets) {
@@ -181,7 +182,13 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     grid.setAttribute('aria-label', en ? 'Scrabble Dice board' : 'Scrabble-Dice-Spielfeld');
     rack.setAttribute('aria-label', en ? 'Dice rack' : 'Würfelablage');
     rotate.textContent = en ? 'Rotate die' : 'Würfel drehen';
+    rotate.title = en
+      ? 'Turns the selected die so that its other letter is on top (R key)'
+      : 'Dreht den ausgewählten Würfel, sodass der andere Buchstabe oben liegt (Taste R)';
     reroll.textContent = en ? 'Reroll die' : 'Neu würfeln';
+    reroll.title = en
+      ? 'Rolls the selected Trefoil die again'
+      : 'Wirft den ausgewählten Trefoil-Würfel erneut';
     gridTargets.forEach((target, index) => {
       const row = Math.floor(index / dicePreviewColumns) + 1;
       const column = index % dicePreviewColumns + 1;
@@ -276,6 +283,16 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     for (const die of element.querySelectorAll('.dice-die:not(.dice-committed)')) {
       select(die);
       place(rackTargets.find(target => !target.hidden), false);
+    }
+  }
+
+  // Puts dice from the rack on the board, with the given letters on top.
+  function placeAll(tiles) {
+    for (const {id, face, row, column} of tiles) {
+      const die = [...handDice.values()].find(item => item.dataset.dieId === id);
+      if (topFace(die) !== face) rotateDie(die);
+      select(die);
+      place(gridTargets[row * dicePreviewColumns + column - 1], false);
     }
   }
 
@@ -452,5 +469,18 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     });
   }
 
-  return {element, rack, rotate, reroll, setLanguage, setStatus, setBusy, syncFaces, placements, recall, cancelPress};
+  return {
+    element,
+    rack,
+    rotate,
+    reroll,
+    setLanguage,
+    setStatus,
+    setBusy,
+    syncFaces,
+    placements,
+    placeAll,
+    recall,
+    cancelPress
+  };
 }

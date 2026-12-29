@@ -28,7 +28,7 @@ bind('historyEntries', 'focusout', event => {
 });
 // Capturing, because the click on a reaction replaces the entries.
 document.addEventListener('click', event => highlightEntryOf(event.target), {capture: true});
-bind('downloadHistory', 'click', downloadHistory);
+bind('downloadGame', 'click', downloadGame);
 bind('chatForm', 'submit', submitComment);
 bind('closeAdminNotice', 'click', closeAdminNotice);
 bind('avatarType', 'change', () => {
@@ -93,6 +93,7 @@ bind('howToPlayLink', 'click', openHelpPage);
 window.addEventListener('storage', event => {
   if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
 });
+bind('color', 'input', () => {$('colorEnabled').checked = true;});
 bind('rememberProfile', 'change', async () => {
   if (!$('rememberProfile').checked) {
     localStorage.removeItem(PROFILE_KEY);
@@ -148,7 +149,6 @@ $('piqadDecoration').checked = storedPiqad;
 renderPiqadDecoration();
 startRoomListPolling();
 claimManagedAvatar();
-ensureCommentColorPicker();
 applyUiLanguage();
 applyAvatarLanguage();
 applyCommentColorLanguage();

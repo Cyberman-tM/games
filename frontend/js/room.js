@@ -233,7 +233,7 @@ function show(state) {
   if (gameHeader) gameHeader.dataset.gameTitle = gameOf(state).name.toUpperCase();
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
   $('roomCodeDisplay').textContent = state.roomCode || '';
-  $('rulesCodeDisplay').textContent = state.rulesCode || '';
+  $('rulesCodeDisplay').textContent = formatRulesCode(state.rulesCode);
   updatePageNavigation();
   document.querySelector('label[for="rackSort"]').hidden = $('rackSort').hidden = dice;
   document.querySelector('.rack-slots').hidden = dice;

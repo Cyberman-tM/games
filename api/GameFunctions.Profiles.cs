@@ -41,7 +41,7 @@ public sealed partial class GameFunctions
         var name = profile.Name;
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            if (await IsBlockedName(name, profile.Avatar?.ManagedId)) return false;
+            if (await IsBlockedName(name, ClaimedManagedId(profile))) return false;
             await foreach (var participant in participants.QueryAsync<TableEntity>())
             {
                 var seen = participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
@@ -126,7 +126,6 @@ public sealed partial class GameFunctions
         if (avatar is null) return true;
         var types = new[] { "none", "initials", "motif", "gravatar", "managed" };
         var fonts = new[] { "normal", "lexend", "piqad" };
-        var motifs = new[] { "trefoil", "bop", "fist", "book", "dice", "batleth" };
         var backgrounds = new[] { "steel", "crimson", "gold", "void", "military" };
         var hex = IsHexColor(avatar.InitialsColor);
         return types.Contains(avatar.Type)
@@ -134,7 +133,7 @@ public sealed partial class GameFunctions
             && (backgrounds.Contains(avatar.Background) || IsHexColor(avatar.Background))
             && hex &&
             (avatar.Type != "initials" || (avatar.Initials?.Length is <= 12 && avatar.Initials is not null)) &&
-            (avatar.Type != "motif" || motifs.Contains(avatar.Motif)) &&
+            (avatar.Type != "motif" || ValidMotif(avatar.Motif)) &&
             (avatar.Type != "gravatar"
                 || (avatar.GravatarHash?.Length == 64 && avatar.GravatarHash.All(Uri.IsHexDigit)));
     }
@@ -150,6 +149,18 @@ public sealed partial class GameFunctions
             && Uri.TryCreate(avatar.Url, UriKind.Absolute, out var url)
             && url.Scheme == Uri.UriSchemeHttps
             && CryptographicEquals(avatar.Proof, ManagedProof(profile.Name, avatar.ManagedId!, avatar.Url!));
+    }
+
+    // Only a managed avatar with a valid proof may use the reserved name. For other types the ID proves nothing.
+    private static string? ClaimedManagedId(ParticipantProfile profile)
+        => profile.Avatar is { Type: "managed" } avatar ? avatar.ManagedId : null;
+
+    // False if an admin has blocked or deleted the managed avatar since it was claimed.
+    private async Task<bool> ManagedAvatarAllowed(ParticipantProfile profile)
+    {
+        if (ClaimedManagedId(profile) is not { } id) return true;
+        var row = await managedAvatars.GetEntityIfExistsAsync<TableEntity>("managed", id);
+        return row.HasValue && Text(row.Value!, "Status") != "disabled";
     }
 
     private static string ManagedProof(string name, string id, string url)

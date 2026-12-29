@@ -130,6 +130,16 @@ function npcFullHandBonus(hand) {
   return hand.length === configuredHandSize() ? ruleValue(currentRulePayload(), 'fullHandBonus') * hand.length : 0;
 }
 
+// What the search needs to know about the game, for an NPC or for a player who asks for help.
+function moveSearch(state, playerId, hand) {
+  return {
+    gameKey: state.gameKey,
+    boardTiles: npcBoardTiles(state, playerId),
+    hand,
+    ...(state.gameKey === 'dice' ? {rules: npcDiceRules()} : {fullHandBonus: npcFullHandBonus(hand)})
+  };
+}
+
 async function maybeRunNpcTurn(state, isLeader) {
   const npc = state.participants?.find(player => player.id === state.currentTurnParticipantId && player.isNpc);
   if (!isLeader || !npc || !gameOf(state).supportsNpcs || state.gameStatus !== 'active') return;
@@ -184,12 +194,9 @@ async function playNpcTurn(npc, run, giveUp) {
   if (!stillOnTurn()) return;
   const dice = current.state.gameKey === 'dice';
   const search = hand => findNpcMoves(dictionary, {
-    gameKey: current.state.gameKey,
-    boardTiles: npcBoardTiles(session.state, npc.id),
-    hand,
+    ...moveSearch(session.state, npc.id, hand),
     difficulty: npc.npcDifficulty ?? 'easy',
-    preferences: npc.npcPreferences,
-    ...(dice ? {rules: npcDiceRules()} : {fullHandBonus: npcFullHandBonus(hand)})
+    preferences: npc.npcPreferences
   });
   let hand = privateHand.tiles ?? [];
   let moves = await search(hand);

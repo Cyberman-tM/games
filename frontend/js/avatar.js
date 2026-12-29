@@ -13,6 +13,56 @@ const avatarColorPresets = {
   military: {background: '#30452f', text: '#f1ead0'}
 };
 
+const builtInMotifs = [
+  {id: 'trefoil', nameDe: 'Trefoil', nameEn: 'Trefoil'},
+  {id: 'bop', nameDe: 'Bird of Prey', nameEn: 'Bird of Prey'},
+  {id: 'fist', nameDe: 'Faust', nameEn: 'Fist'},
+  {id: 'book', nameDe: 'Buch', nameEn: 'Book'},
+  {id: 'dice', nameDe: 'Würfel', nameEn: 'Dice'},
+  {id: 'batleth', nameDe: 'Bat’leth', nameEn: 'Bat’leth'}
+];
+// Uploaded on the admin page. Loaded when a player first chooses the avatar type "motif".
+let uploadedMotifs = [];
+let motifsRequest = null;
+
+// The address also goes into the style of a tinted motif, so nothing may end the text there.
+const isPictureUrl = url => /^https:\/\/[^\s"'()<>\\]+$/.test(url || '');
+
+const motifLabel = motif => uiText(motif.nameDe, motif.nameEn);
+
+// Hidden motifs can only be kept by players who already use one.
+function renderMotifOptions(selected = $('avatarMotif').value) {
+  const uploaded = uploadedMotifs.filter(motif => !motif.hidden || motif.id === selected);
+  $('avatarMotif').replaceChildren(
+    ...[...builtInMotifs, ...uploaded].map(motif => new Option(motifLabel(motif), motif.id))
+  );
+  $('avatarMotif').value = selected;
+}
+
+// A saved profile may use an uploaded motif before the list is loaded.
+function selectMotif({motif, url, tinted}) {
+  if (motif && isPictureUrl(url) && ![...builtInMotifs, ...uploadedMotifs].some(known => known.id === motif))
+    uploadedMotifs.push({id: motif, nameDe: 'Eigenes Motiv', nameEn: 'Custom motif', url, tinted, hidden: true});
+  renderMotifOptions(motif || 'trefoil');
+}
+
+// Without the list the built-in motifs still work, and the next choice of "motif" tries again.
+function loadMotifs() {
+  motifsRequest ??= call('/api/avatar-motifs', {}, null).then(({motifs}) => {
+    const known = new Set(motifs.map(motif => motif.id));
+    uploadedMotifs = [...motifs, ...uploadedMotifs.filter(motif => !known.has(motif.id))];
+    renderMotifOptions();
+    updateAvatarPreview();
+  }).catch(() => {motifsRequest = null;});
+}
+
+// Url and color mode are only for the preview and the saved profile. The server looks them up itself.
+function selectedMotif() {
+  const id = $('avatarMotif').value;
+  const uploaded = uploadedMotifs.find(motif => motif.id === id);
+  return {motif: id, url: uploaded?.url ?? null, tinted: uploaded ? Boolean(uploaded.tinted) : null};
+}
+
 function toXifanHol(text) {
   let converted = text;
   for (const [source, replacement] of [['tlh', 'x'], ['ch', 'c'], ['gh', 'g'], ['ng', 'f']])
@@ -192,8 +242,27 @@ function ensureAvatarColorControls() {
   setAvatarColorTarget('background');
 }
 
+// Explains where the picture comes from. The other types need no explanation.
+function updateAvatarHint(type) {
+  const text = {
+    gravatar: uiText(
+      'Die Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt.',
+      'The Gravatar email is converted to an image ID only in this browser.'
+    ),
+    managed: uiText(
+      'Managed Avatare werden über einen privaten Claim-Link übernommen.',
+      'Managed avatars are imported through a private claim link.'
+    )
+  }[type];
+  $('avatarHint').textContent = text ?? '';
+  $('avatarHint').hidden = !text;
+}
+
 function updateAvatarConfigurationVisibility() {
   const type = $('avatarType')?.value;
+  updateAvatarHint(type);
+  if (type === 'motif') loadMotifs();
+  if ($('managedAvatarStatus')) $('managedAvatarStatus').hidden = true;
   const detail = $('avatarCustomize');
   if (!detail) return;
   const ids = ['initials', 'initialsFont', 'initialsColor', 'avatarMotif', 'gravatarEmail'];
@@ -259,6 +328,20 @@ function ensureAvatarControls() {
   updateAvatarConfigurationVisibility();
 }
 
+function motifMarkup({motif, url, tinted}) {
+  if (['trefoil', 'bop', 'batleth'].includes(motif))
+    return `<span class="avatar-motif-svg avatar-motif-svg-${motif}" aria-hidden="true"></span>`;
+  const files = {fist: 'avatar-fist.png', book: 'avatar-book.png', dice: 'avatar-dice.png'};
+  if (!files[motif] && isPictureUrl(url)) {
+    const address = escapeHtml(url);
+    return tinted
+      ? `<span class="avatar-motif-svg" style="mask-image:url('${address}');-webkit-mask-image:url('${address}')"`
+        + ' aria-hidden="true"></span>'
+      : `<img class="avatar-motif-image" src="${address}" alt="">`;
+  }
+  return `<img class="avatar-motif-image" src="assets/${files[motif] || files.fist}" alt="">`;
+}
+
 function avatarMarkup(profile) {
   const avatar = profile?.avatar || {};
   if (avatar.type === 'system' && avatar.url === 'assets/avatar-beq.png')
@@ -266,7 +349,7 @@ function avatarMarkup(profile) {
   if (avatar.type === 'image' && /^assets\/avatars\/[a-z0-9._-]+$/i.test(avatar.url || ''))
     return `<img class="avatar" src="${escapeHtml(avatar.url)}" alt="">`;
   if ((avatar.type === 'gravatar' && /^[a-f0-9]{64}$/.test(avatar.gravatarHash || ''))
-    || (avatar.type === 'managed' && /^https:\/\//.test(avatar.url || '')))
+    || (avatar.type === 'managed' && isPictureUrl(avatar.url)))
     return `<img class="avatar" src="${escapeHtml(avatar.type === 'managed' ? avatar.url : `https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`;
   if (!['initials', 'motif'].includes(avatar.type)) return '';
   const backgrounds = ['steel', 'crimson', 'gold', 'void'];
@@ -280,13 +363,8 @@ function avatarMarkup(profile) {
   const color = /^#[0-9a-f]{6}$/i.test(avatar.initialsColor || '')
     ? avatar.initialsColor
     : (preset?.text || avatarColorPresets.steel.text);
-  const motifFiles = {fist: 'avatar-fist.png', book: 'avatar-book.png', dice: 'avatar-dice.png'};
-  const svgMotif = ['trefoil', 'bop', 'batleth'].includes(avatar.motif)
-    ? `<span class="avatar-motif-svg avatar-motif-svg-${avatar.motif}" aria-hidden="true"></span>`
-    : '';
-  const motifFile = motifFiles[avatar.motif] || motifFiles.fist;
   const content = avatar.type === 'motif'
-    ? (svgMotif || `<img class="avatar-motif-image" src="assets/${motifFile}" alt="">`)
+    ? motifMarkup(avatar)
     : escapeHtml(font === 'piqad' ? klingonToPiqad(avatar.initials || '') : avatar.initials || '');
   return `<span class="avatar-badge ${backgrounds.includes(background) ? `avatar-bg-${background}` : ''}`
     + ` ${avatar.type === 'motif' ? 'avatar-motif' : ''} avatar-font-${font}"`
@@ -319,7 +397,7 @@ function currentAvatarPreview() {
     : {
       type,
       initials: $('initials')?.value.trim().slice(0, 12),
-      motif: type === 'motif' ? $('avatarMotif')?.value : 'trefoil',
+      ...selectedMotif(),
       font: $('initialsFont')?.value || 'normal',
       initialsColor: $('initialsColor')?.value || '#ffffff',
       background: $('avatarBackground')?.value || 'steel',

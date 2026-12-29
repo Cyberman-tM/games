@@ -223,7 +223,7 @@ public sealed partial class GameFunctions
         if (input.TurnTimeLimitMinutes is < 0 or > 60 || input.ScoreTargetPoints is <= 0 ||
             input.TotalTimeLimitMinutes is < 1 or > 1440 || input.RoundLimit is <= 0)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        var rulesCode = (input.RulesCode ?? "").Trim();
+        var rulesCode = RuleCode.WithoutSeparators(input.RulesCode) ?? "";
         if (!RuleCode.TryDecode(rulesCode, out var decodedRules) || RuleCode.GameKey(decodedRules) != RoomGameKey(room))
             return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var options = RuleCode.Options(decodedRules);

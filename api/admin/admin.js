@@ -15,7 +15,17 @@ const errorTexts = {
   comments_unavailable: 'Der Chat ist momentan nicht verfügbar.',
   room_not_found: 'Diesen Raum gibt es nicht mehr. Bitte aktualisiere die Liste.',
   version_conflict: 'Im Raum ist gerade viel los. Bitte sende die Nachricht noch einmal.',
-  too_many_requests: 'Zu viele Anfragen. Bitte warte ein paar Sekunden.'
+  managed_name_invalid: 'Der Name muss 1 bis 20 Zeichen lang sein.',
+  managed_avatar_not_found: 'Diesen Avatar gibt es nicht mehr. Bitte aktualisiere die Seite.',
+  name_blocked: 'Dieser Name ist gesperrt oder gehört schon zu einem anderen Managed Avatar.',
+  motif_name_invalid: 'Die Namen des Motivs müssen 1 bis 40 Zeichen lang sein.',
+  motif_not_found: 'Dieses Motiv gibt es nicht mehr. Bitte aktualisiere die Seite.',
+  image_invalid: 'Dieses Bild kann der Server nicht annehmen.',
+  images_unavailable: 'Der Speicher nimmt keine Bilder an. Ist in Azure der öffentliche Zugriff auf Blobs erlaubt?',
+  picture_unreadable: 'Diese Datei lässt sich nicht als Bild öffnen.',
+  picture_not_transparent: 'Ein einfärbbares Motiv braucht einen transparenten Hintergrund. '
+    + 'Wähle sonst „Feste Farben behalten“.',
+  too_many_requests:'Zu viele Anfragen. Bitte warte ein paar Sekunden.'
 };
 
 function showMessage(text, isError = false) {
@@ -31,6 +41,7 @@ function showLogin() {
   $('loginArea').hidden = false;
   $('adminArea').hidden = true;
   $('account').hidden = true;
+  clearClaimLink();
 }
 
 async function call(path, method = 'GET', body = null) {
@@ -155,7 +166,8 @@ function mainAdminEntry(mainAdminId, me) {
   return entry;
 }
 
-function show({me, mainAdminId, rooms, admins, inactiveRoomMinutes}) {
+function show(overview) {
+  const {me, mainAdminId, rooms, admins, inactiveRoomMinutes} = overview;
   $('loginArea').hidden = true;
   $('adminArea').hidden = false;
   $('account').hidden = false;
@@ -167,6 +179,7 @@ function show({me, mainAdminId, rooms, admins, inactiveRoomMinutes}) {
     mainAdminEntry(mainAdminId, me),
     ...admins.map(admin => adminEntry(admin, me))
   );
+  showImages(overview);
 }
 
 // Runs an action once at a time and shows what went wrong.
@@ -186,6 +199,7 @@ async function run(button, action) {
 }
 
 async function start() {
+  startImages();
   $('refresh').addEventListener('click', () => run($('refresh'), async () => show(await call('overview'))));
   $('logout').addEventListener('click', () => run($('logout'), async () => {
     await call('logout', 'POST');

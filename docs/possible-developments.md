@@ -48,7 +48,6 @@ Wortpool hinzu.
 
 - Übernahme und Aufbereitung der Wortliste aus dem quja-Projekt.
 - Prüfstatus: sicher gültig, regelbasiert ableitbar, unbekannt/manuell zu prüfen oder ungültig.
-- Option „mit boQwI'“: mögliche Wörter anzeigen, immer zusammen mit Übersetzung.
 - Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.
 - Lernmodus mit einer Liste aller gelegten Wörter und ihrer Übersetzungen.
 - Wortbestandteile und Begründung der Gültigkeit anzeigen.
@@ -69,7 +68,6 @@ Wortpool hinzu.
 
 ### Individuelle Hilfestufen
 
-- Mögliche Wörter anzeigen.
 - Übersetzungen anzeigen.
 - Grammatische Prüfung vor dem Zug.
 - Automatische Punktevorschau während des Legens. „Zug prüfen“ liefert
@@ -127,7 +125,12 @@ Wortpool hinzu.
 ## Spielverlauf und Statistiken
 
 - Replay mit Schritt-für-Schritt-Navigation.
-- Export und Import von Partien.
+- Import von Partien. Den [Export](../BACKEND_CONTRACT.md#export) gibt es schon.
+- Niedrige Priorität: „Sportvideo“ aus einer exportierten Partie. Eine Zusammenfassung
+  von 60 bis 90 Sekunden mit den besten Momenten, dem peinlichsten Zug und dem Finale,
+  kommentiert von zwei Sportreportern. Ein Script berechnet Spielstand und verpasste
+  Züge, eine KI formuliert nur den Kommentar. Erster Schritt: den Kommentar zu einer
+  echten Partie als Text ausprobieren.
 - Persönliche Statistiken wie längstes Wort, höchste Runde und beste Punktzahl.
 - Lernbericht mit den in einer Partie verwendeten Wörtern.
 - Auswertung nach Runde oder Partie mit theoretisch erreichbarer Punktzahl, übersehenen Wörtern, erstmals verwendeten Wörtern und Wortvielfalt.
@@ -192,7 +195,7 @@ Partiedaten unterschiedlich darstellen.
 
 ## Mögliche Reihenfolge
 
-1. Wortprüfung und Übersetzungen vertiefen und einen boQwI'-Modus prüfen.
+1. Wortprüfung und Übersetzungen vertiefen.
 2. Übernahme laufender Spielerplätze und vollständige Spielaufzeichnung ergänzen.
 3. Responsive und barrierearme Darstellung ausbauen.
 4. Animationen und Sounds hinzufügen.

@@ -441,6 +441,7 @@ async function setStarter() {
   }
 }
 
+// Both games show these buttons in the same order. Actions of a single game follow behind a separator.
 function ensureTurnActions() {
   if ($('endTurn')) return;
   const actions = document.querySelector('.game-actions');
@@ -448,24 +449,67 @@ function ensureTurnActions() {
   const rotateButton = document.createElement('button');
   rotateButton.id = 'rotateTile';
   rotateButton.type = 'button';
-  rotateButton.textContent = 'Stein drehen';
   rotateButton.addEventListener('click', () => rotateTile(selectedTile));
   actions.append(rotateButton);
-  for (const [id, label, run] of [
-    ['recallTiles', 'Zurückholen', recallTiles],
-    ['checkTurn', 'Zug prüfen', checkTurn],
-    ['passTurn', 'Passen', passTurn],
-    ['endTurn', 'Zug beenden', submitTurn]
+  for (const [id, run] of [
+    ['recallTiles', recallTiles],
+    ['wordHint', showWordHints],
+    ['checkTurn', checkTurn],
+    ['endTurn', submitTurn],
+    ['passTurn', passTurn]
   ]) {
     const button = document.createElement('button');
     button.id = id;
     button.type = 'button';
-    button.textContent = label;
     button.disabled = true;
     button.addEventListener('click', run);
     actions.append(button);
   }
+  const gameSpecific = document.createElement('div');
+  gameSpecific.className = 'game-specific-actions';
+  actions.append(gameSpecific);
+  applyTurnActionLanguage();
   updateRotateButton();
+}
+
+function applyTurnActionLanguage() {
+  if (!$('endTurn')) return;
+  const texts = {
+    rotateTile: [
+      uiText('Stein drehen', 'Rotate tile'),
+      uiText('Dreht den ausgewählten Stein um eine Seite weiter (Taste R)', 'Turns the selected tile to its next side (R key)')
+    ],
+    recallTiles: [
+      uiText('Zurückholen', 'Take back'),
+      uiText('Holt alles Unbestätigte vom Brett in die Ablage zurück', 'Returns everything you have not submitted to your rack')
+    ],
+    wordHint: [
+      uiText('Worthilfe', 'Word help'),
+      uiText(
+        'Zeigt mögliche Wörter mit Übersetzung. Der Chat meldet das.',
+        'Shows possible words with their translation. The chat reports this.'
+      )
+    ],
+    checkTurn: [
+      uiText('Zug prüfen', 'Check move'),
+      uiText(
+        'Prüft die gelegten Wörter und zeigt Punkte und Übersetzung, ohne den Zug zu beenden',
+        'Checks the placed words and shows points and translation without ending your turn'
+      )
+    ],
+    endTurn: [
+      uiText('Zug beenden', 'End turn'),
+      uiText('Bestätigt die gelegten Wörter und beendet deinen Zug', 'Submits the placed words and ends your turn')
+    ],
+    passTurn: [
+      uiText('Passen', 'Pass'),
+      uiText('Beendet deinen Zug, ohne ein Wort zu legen', 'Ends your turn without placing a word')
+    ]
+  };
+  for (const [id, [label, hint]] of Object.entries(texts)) {
+    $(id).textContent = label;
+    $(id).title = hint;
+  }
 }
 
 // Scrabble Dice has its own button for this.
@@ -491,7 +535,8 @@ function updateTurnButton() {
     (!dice || (state.diceTurn != null && session.hand?.granted)) && !pending;
   dicePreviews.get($('result'))?.setBusy(!ready);
   const {empty} = turnPayload();
-  $('passTurn').disabled = !ready;
+  $('passTurn').disabled = $('wordHint').disabled = !ready;
+  $('wordHint').hidden = wordHintRule() === 0 || !players.some(player => player.id === session?.participantId);
   $('checkTurn').disabled = $('endTurn').disabled = !ready || empty;
   $('recallTiles').disabled = empty || pending;
 }
@@ -500,6 +545,23 @@ function updateTurnButton() {
 function recallTiles() {
   if (session?.state?.gameKey === 'dice') dicePreviews.get($('result'))?.recall();
   else for (const {tile} of [...placedTiles]) returnTileToRack(tile);
+}
+
+// Puts the tiles of a suggested move on the board. Whatever was placed before goes back first.
+function placeMove(tiles) {
+  recallTiles();
+  if (session.state.gameKey === 'dice') {
+    dicePreviews.get($('result')).placeAll(tiles);
+    return;
+  }
+  for (const {id, consonant, face, row, column} of tiles) {
+    const tile = [...document.querySelectorAll('.rack-slot .rack-tile')].find(item => item._tileData.id === id);
+    const cell = document.querySelector(`.board-cell[data-board-row="${row}"][data-board-column="${column}"]`);
+    setTileFace(tile, [consonant, ...tileVowels].indexOf(face));
+    clearTileSelection();
+    selectTile(tile);
+    placeTile(cell);
+  }
 }
 
 function turnPayload() {
@@ -572,7 +634,7 @@ async function checkTurn() {
     if (matchesMove())
       setMoveMessage(
         `${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result)}`,
-        result.words.map(({word}, index) => wordMeaningText(word, result.dictionaries[index])).filter(Boolean).join('\n')
+        moveMeaningText(result)
       );
   } catch (error) {
     if (run !== sessionRun) return;

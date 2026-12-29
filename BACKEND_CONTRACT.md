@@ -20,10 +20,12 @@ Raumzustand.
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. Bei `409 leave_pending` mit derselben Sitzung wiederholen. |
 | `POST /rooms/{roomCode}/comments` | Chat: `{ "text": "Qapla'!" }`, höchstens 500 Zeichen. Antwort: `sequence`, `displayName`, `color`, `text`, `createdAt`. |
 | `POST /rooms/{roomCode}/history/{sequence}/reaction` | Reaktion auf ein Ereignis der laufenden oder zuletzt beendeten Partie, siehe [Reaktionen](#reaktionen). |
+| `GET /rooms/{roomCode}/export` | Die ganze Partie zum Herunterladen, siehe [Export](#export). |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
 | `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
 | `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
 | `POST /managed/{id}/claim` | `{ "claimCode": "…" }` liefert `{ "profile": { … } }`. Siehe [Managed Avatars](docs/managed-avatars.md). |
+| `GET /avatar-motifs` | Öffentlich. `{ motifs }` mit den hochgeladenen Motiven: `id`, `nameDe`, `nameEn`, `url`, `tinted`, `hidden`. Ausgeblendete bietet der Client nur dem an, der sie schon verwendet. |
 
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 `state`, `apiVersion` und `backendVersion`. Geschützte Aufrufe erwarten
@@ -35,6 +37,11 @@ Raum- und Teilnehmernamen sind unter aktiven Räumen und Teilnehmern
 eindeutig. Ohne Raumnamen erzeugt der Server einen aus dem sechsstelligen
 Raumcode. Spielernamen haben höchstens 20 Zeichen. Für die sechs
 Spielerplätze zählen NPCs und Spieler, auch wenn sie kurz offline sind.
+
+Bei einem hochgeladenen Motiv steht in `profile.avatar.motif` seine `id`. `url` und
+`tinted` ergänzt der Server selbst. Gibt es das Motiv nicht, folgt
+`409 motif_not_found`. Ein gesperrter oder gelöschter Managed Avatar ergibt
+`409 managed_avatar_disabled`.
 
 ### Entfernen und Rolle ändern
 
@@ -159,8 +166,7 @@ Sekunden und liefert unter anderem `roomVersion`, `historySequence` und
 offline.
 
 Brett, Punkte und Zugprüfung beruhen immer auf der vollständigen Historie, auch
-wenn die Anzeige nur einen Ausschnitt lädt. Der CSV-Export enthält diesen
-Ausschnitt.
+wenn die Anzeige nur einen Ausschnitt lädt. Der [Export](#export) enthält alles.
 
 ```text
 signals/{roomCode}.json
@@ -180,12 +186,33 @@ sie zurück. Das Ereignis enthält sie in `reactions` als
 `{ "<participantId>": "clap" }`. Ohne Reaktionen fehlt das Feld oder ist `null`.
 Fehler: `404 event_not_found`, `409 version_conflict`.
 
+### Export
+
+`GET /rooms/{roomCode}/export` liefert allen Teilnehmern die laufende oder zuletzt
+beendete Partie als JSON, solange der Raum besteht. Der Client speichert sie als Datei.
+
+| Feld | Bedeutung |
+| --- | --- |
+| `formatVersion`, `exportedAt` | Version des Formats (`1`) und Zeitpunkt des Exports. |
+| `roomName`, `gameKey`, `gameId`, `gameStatus`, `startedAt` | Wie im Raumzustand. Bei Dice ist `startedAt` um die Pausen zwischen den Durchgängen verschoben. |
+| `rules` | `rulesCode`, seine Einstellungen mit Namen in `options` und die wirksamen Limits. |
+| `tilePoints` | Punkte je Konsonant. |
+| `participants` | `id`, `displayName`, `role`, `departed`, `color`, `avatar`. Bei NPCs zusätzlich `npc` mit `catalogId`, `difficulty`, `species`, `gender`, `notes`. Zuschauer sind dabei, weil auch sie reagieren. |
+| `playerOrder` | Zugreihenfolge. |
+| `events` | Alle Historienereignisse. `word`, `empty_turn` und `timeout` haben zusätzlich `hand`, die Hand vor dem Zug. |
+| `finalStandings` | Rangliste nach Partieende. |
+| `remainingHands` | Hände am Ende der Partie, je Teilnehmerkennung. |
+
+`hand` und `remainingHands` sind bis zum Partieende `null`, sonst sähe man die Steine
+der anderen. Im Raumzustand ist `hand` immer `null`. Der Chat fehlt im Export, ebenso
+Discord, Land und Gravatar-Kennung, weil die Datei weitergegeben werden kann.
+
 ### Meldungen im Chat
 
-Zu `game_start`, `leg_end` und `game_end` schreibt der Server einen Kommentar von beq.
+Zu `game_start`, `hint_used`, `leg_end` und `game_end` schreibt der Server einen Kommentar von beq.
 Sein `text` ist leer, `event` enthält das Ereignis, und der Client formuliert die
 Meldung in seiner Sprache. Bei anderen Kommentaren ist `event` `null`. `game_start`
-gibt es nur im Chat, mit `sequence: 0`.
+und `hint_used` gibt es nur im Chat, mit `sequence: 0`.
 
 ## Partie vorbereiten und starten
 
@@ -226,7 +253,7 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
 | `GET /rooms/{roomCode}/hand` | Eigene Hand `{ tiles, granted }`. Ein Stein hat `id`, `consonant`, `points`. |
-| `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`) oder Würfel neu werfen (`reroll_die`). |
+| `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`), [Worthilfe](#worthilfe) melden (`use_hint`) oder Würfel neu werfen (`reroll_die`). |
 | `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
 | `POST /rooms/{roomCode}/next-leg` | Nur Dice: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist das Limit der Durchgänge erreicht, weil jemand gegangen ist, endet die Partie. |
 
@@ -246,9 +273,10 @@ und die aktuelle `gameId`:
 }
 ```
 
-`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty`, `bonus` und
-`dictionaries`. Der Abzug `penalty` (Dice) und der `bonus` für die ganze Hand
-(Scrabble) sind in `points` schon berücksichtigt.
+`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty`, `bonus`,
+`hintPenalty` und `dictionaries`. Der Abzug `penalty` (Dice), der `bonus` für die
+ganze Hand (Scrabble) und der Abzug `hintPenalty` für die Worthilfe sind in `points`
+schon berücksichtigt.
 `words` enthält je gebildetem Wort `word` und seine Steine in `tiles`.
 `dictionaries` enthält je Wort `known`, `analyses`, `wikiUrlEn` und `wikiUrlDe`.
 Bei erlaubten [Ableitungen](docs/word-validation.md#ableitungen) ist `known`
@@ -278,6 +306,16 @@ der Spieler am Zug offline, wird er dabei ebenso übersprungen, mit
 `reason: "player_offline"`. Das zählt nicht als Passen. Jeder Aufruf mit gültigem
 Token gilt als Lebenszeichen.
 
+### Worthilfe
+
+Der Browser sucht die Wörter selbst und prüft sie mit `validate_turn`. Mit
+`"hint": true` im `payload` rechnet der Server dabei so, als wäre die Hilfe schon
+verwendet. Bevor der Client die Wörter zeigt, meldet er sie mit `use_hint` und leerem
+`payload`. Die Antwort ist der Raumzustand. Ab dann gilt der Abzug aus dem
+[Regelcode](docs/rule-code-format.md#worthilfe) für diesen Zug. beq meldet
+`hint_used` mit `player` und `halfPoints` in `data`. Ein zweiter Aufruf im selben Zug
+ändert nichts. Verbieten die Regeln die Hilfe, kommt `409 hint_not_allowed`.
+
 ### Folgeereignisse
 
 Folgen Neuverteilung, Ende des Durchgangs oder Spielende auf einen Zug, steigt die
@@ -301,7 +339,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Standardregelcode ist `EAAEiQAHF`. `/starter` antwortet mit
+Standardregelcode ist `IAAA-CQAS-QAEU`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required`,
@@ -338,15 +376,25 @@ beginnen mit `manage`, weil Azure Functions `admin` selbst verwendet.
 | `GET /manage/login` | Weiterleitung zu GitHub |
 | `GET /manage/callback` | Rücksprung von GitHub, setzt das Cookie der Sitzung. Fehler stehen als `?error=…` in der Adresse der Admin-Seite. |
 | `POST /manage/logout` | Löscht das Cookie. |
-| `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, inactiveRoomMinutes }` |
+| `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, avatars, motifs, inactiveRoomMinutes }` |
 | `POST /manage/rooms/{roomCode}/message` | `{ "text": "…" }`, höchstens 500 Zeichen, schreibt in den Chat des Raums. Antwort: `{ "ok": true }`. |
 | `POST /manage/rooms/{roomCode}/close` | Schließt einen Raum. |
 | `POST /manage/admins` | `{ "login": "<GitHub-Name>" }` trägt einen Administrator ein. |
 | `DELETE /manage/admins/{id}` | Entfernt einen Administrator. Beim Hauptadministrator folgt `409 main_admin_fixed`. |
+| `POST /manage/avatars` | `{ name, language, image }` legt einen Managed Avatar an. |
+| `POST /manage/avatars/{id}` | Dieselben Felder ändern ihn. Ohne `image` bleibt das Bild. |
+| `POST /manage/avatars/{id}/link` | Erstellt einen neuen Link, der alte gilt nicht mehr. |
+| `POST /manage/avatars/{id}/status` | `{ "disabled": true }` sperrt, `false` gibt frei. |
+| `DELETE /manage/avatars/{id}` | Löscht den Avatar samt Bildern. |
+| `POST /manage/motifs` | `{ nameDe, nameEn, tinted, image }` legt ein Motiv an. |
+| `POST /manage/motifs/{id}/status` | `{ "hidden": true }` blendet es aus, `false` wieder ein. |
 
-Die letzten fünf brauchen das Cookie, sonst folgt `401 admin_login_required`. Bis auf
-`message` antworten sie mit der Übersicht. Die Fehlertexte stehen in
-[admin.js](api/admin/admin.js).
+Alle ab `overview` brauchen das Cookie, sonst folgt `401 admin_login_required`. Bis auf
+`message` antworten sie mit der Übersicht. `image` ist ein PNG in Base64, höchstens
+300 KB und 256 × 256 Pixel, sonst folgt `400 image_invalid`. Nur nach dem Anlegen eines
+Avatars und nach `/link` enthält die Übersicht `newClaim` mit `id`, `link` und
+`complete`. Ohne `GAME_URL` ist `complete` `false`, dem Link fehlt dann die Adresse.
+Die Fehlertexte stehen in [admin.js](api/admin/admin.js).
 
 ## Fehler
 

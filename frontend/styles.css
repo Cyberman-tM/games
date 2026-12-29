@@ -499,8 +499,9 @@ a { color: var(--gold); }
 }
 .room-codes {
   display: inline-flex;
-  align-items: center;
-  gap: .65rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .3rem;
   color: var(--muted);
   font-size: .85rem;
 }
@@ -583,12 +584,17 @@ a { color: var(--gold); }
   white-space: nowrap;
   border: 0;
 }
-.comment-color-toggle { margin: .25rem 0; }
-.comment-color-toggle input {
-  width: auto;
-  display: inline;
-  margin: 0 .35rem 0 0;
+/* Same swatch as for the avatar colors. It is pale as long as the color is not used. */
+#color {
+  width: 2.4rem;
+  height: 2rem;
+  margin: 0;
+  padding: .1rem;
 }
+.comment-color { display: flex; align-items: center; gap: 1rem; }
+.comment-color .check { margin: .35rem 0; }
+#avatarHint { margin: .5rem 0; }
+.comment-color:has(#colorEnabled:not(:checked)) #color { opacity: .35; }
 .game-room-active {
   max-width: 1520px;
   min-height: 0;
@@ -619,6 +625,7 @@ a { color: var(--gold); }
 }
 .game-room-header p { margin: .2rem 0; }
 .game-room-meta {
+  order: 2;
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -705,6 +712,16 @@ a { color: var(--gold); }
   flex-wrap: wrap;
 }
 .game-actions button { margin: 0; }
+/* Taking tiles back stands apart, so that it is not hit by mistake. */
+.game-actions #recallTiles { margin-inline: .6rem; }
+/* Actions that only one game has. */
+.game-specific-actions {
+  display: flex;
+  gap: .5rem;
+  padding-left: .6rem;
+  border-left: 1px solid var(--line);
+}
+.game-specific-actions:not(:has(> button:not([hidden]))) { display: none; }
 .game-room>#error { grid-area: error; }
 .game-room #roomFeed {
   grid-area: feed;
@@ -1328,7 +1345,7 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 .landing-room-panel .room-list-actions button { width: auto; font-size: .82rem; padding: .4rem .55rem; }
 .join-room-form, .create-room-actions { display: grid; align-items: end; gap: .5rem; }
 .join-room-form { grid-template-columns: minmax(0, 1fr) minmax(6.5rem, auto) auto; }
-.create-room-actions { grid-template-columns: minmax(0, 8.5rem) auto; justify-content: start; }
+.create-room-actions { grid-template-columns: minmax(0, 11rem) auto; justify-content: start; }
 .join-room-form label, .create-room-actions label { margin: 0; min-width: 0; }
 .landing-error:empty { display: none; }
 @media (max-width: 800px) {
@@ -1341,10 +1358,8 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 }
 .game-room-header::after {
   content: attr(data-game-title);
-  position: absolute;
-  left: 50%;
-  top: calc(50% - .4rem);
-  transform: translate(-50%,-50%);
+  flex-shrink: 100; /* The title wraps before anything else in the header gets narrower. */
+  order: 1;
   color: var(--gold);
   font-size: clamp(1.35rem,3vw,2.4rem);
   font-weight: 800;
@@ -1356,8 +1371,6 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 }
 @media (max-width:700px) {
   .game-room-header::after {
-    position: static;
-    transform: none;
     order: -1;
     align-self: center;
   }
@@ -1559,7 +1572,8 @@ body>main>header { border-bottom: 0; }
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding-right: .25rem;
+  /* Some browsers draw the scrollbar over the content. The space keeps it off the dropdowns. */
+  padding-right: 1rem;
 }
 .rules-panel .rules-group { margin-bottom: .7rem; }
 .rules-panel .rules-group h3 { font-size: .92rem; color: var(--gold); }
@@ -1752,7 +1766,7 @@ body>main>header { border-bottom: 0; }
   color: var(--gold);
   font-size: .72rem;
 }
-.rules-panel #rulesCodeEditor { width: 12ch; font-family: monospace; }
+.rules-panel #rulesCodeEditor { width: 18ch; font-family: monospace; }
 .initial-hand-notice { margin: .35rem 0; padding: .5rem .65rem; border: 1px solid var(--gold); border-radius: .3rem; }
 .leg-banner {
   display: flex;
@@ -1813,6 +1827,15 @@ body>main>header { border-bottom: 0; }
 .npc-picker-avatar .avatar-badge, .npc-picker-avatar .avatar { width: 2.7rem; height: 2.7rem; }
 .npc-picker-info { display: grid; gap: .15rem; min-width: 0; }
 .npc-picker-info small { color: var(--muted); }
+/* A word of the word help: word and points in one line, the meaning below. */
+.word-hint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .7rem;
+  margin: 0;
+  text-align: left;
+}
+.word-hint small { grid-column: 1 / -1; font-weight: 400; white-space: pre-line; }
 @media (max-width: 32rem) {
   .npc-picker-card { grid-template-columns: 2.5rem minmax(0,1fr); }
   .npc-picker-card > button { grid-column: 2; justify-self: start; }

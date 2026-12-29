@@ -71,7 +71,7 @@ function renderFeed(state) {
       + `${reasons ? `<span class="history-entry-reasons">${escapeHtml(reasons)}</span>` : ''}`
       + `${reactionsMarkup(item)}</p>`;
   }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
-  $('downloadHistory').disabled = !history.length;
+  $('downloadGame').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
   highlightHistoryMove();
@@ -176,6 +176,11 @@ function chatEventText(event) {
   if (event.type === 'game_start') {
     const {name} = gameOf(event);
     return uiText(`Neue Partie: ${name}`, `New game: ${name}`);
+  }
+  if (event.type === 'hint_used') {
+    const {player, halfPoints} = event.data;
+    const text = uiText(`${player} hat die Worthilfe verwendet`, `${player} used the word help`);
+    return halfPoints ? `${text} ${uiText('(halbe Punkte)', '(half points)')}` : text;
   }
   if (event.type !== 'game_end') return historyLabel(event);
   const results = rankedStandings(event.data?.standings ?? [])
@@ -315,11 +320,12 @@ function pointsText(points, details = {}) {
   return reasons.length ? `${text} (${reasons.join(', ')})` : text;
 }
 
-function pointReasons({penalty = 0, bonus = 0, leftoverPoints = 0}) {
+function pointReasons({penalty = 0, bonus = 0, hintPenalty = 0, leftoverPoints = 0}) {
   return [
     penalty > 0 && `${uiText('Vokal eingeschlossen', 'vowel enclosed')}: ${signedPoints(-penalty)}`,
     bonus > 0 && `${uiText('ganze Hand', 'whole hand')}: ${signedPoints(bonus)}`,
-    leftoverPoints !== 0 && `${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
+    hintPenalty > 0 && `${uiText('Worthilfe', 'word help')}: ${signedPoints(-hintPenalty)}`,
+    leftoverPoints !== 0 &&`${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
   ].filter(Boolean);
 }
 
@@ -354,6 +360,11 @@ function wordMeaningText(word, dictionary) {
     const described = parts.map(part => `${part.text} (${part.meanings.map(translate).join(' / ')})`);
     return `${word} = ${described.join(' + ')}`;
   }).join('\n');
+}
+
+// The meanings of all words of a move that the server has checked.
+function moveMeaningText({words, dictionaries}) {
+  return words.map(({word}, index) => wordMeaningText(word, dictionaries[index])).filter(Boolean).join('\n');
 }
 
 // markup: the word as HTML. It becomes a link to the wiki with the meaning as a popup.
@@ -485,19 +496,21 @@ async function submitComment(event) {
   }
 }
 
-function downloadHistory() {
-  const history = Array.isArray(session?.state?.history) ? session.state.history : [];
-  if (!history.length) return;
-  const rows = [
-    uiText(['Sequenz', 'Absender', 'Ereignis'], ['Sequence', 'Author', 'Event']),
-    ...history.map(item => [item.sequence ?? '', item.displayName ?? '', historyLabel(item)])
-  ];
-  const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], {type: 'text/csv;charset=utf-8'}));
-  link.download = `${session.roomCode}-${uiText('historie', 'history')}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+// Saves the whole game as JSON. The server adds the hands once the game has ended.
+async function downloadGame() {
+  if (!session) return;
+  const current = session;
+  const run = sessionRun;
+  try {
+    const game = await call(`/api/rooms/${current.roomCode}/export`, {}, current);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(game, null, 2)], {type: 'application/json'}));
+    link.download = `${current.roomCode}-${game.gameKey}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) {
+    fail(error, run);
+  }
 }
 
 function syncFeedHeight() {

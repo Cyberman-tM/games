@@ -50,6 +50,8 @@ und deren Wartezustand `WaitingRoom`.
   Lehmann“. Eigene Initialen bleiben erhalten.
 - Trefoil, Bird of Prey und Bat’leth übernehmen die Vordergrundfarbe. Faust,
   Buch und Würfel haben feste Farben.
+- Administratoren können [weitere Motive](docs/admin.md#motive) hochladen, einfärbbar
+  oder mit festen Farben. Ausgeblendete behält nur, wer sie schon verwendet.
 - Initialen und Motive haben frei wählbare Farben für Hintergrund und
   Vordergrund sowie Vorgaben.
 - Bei Gravatar wandelt der Browser die E-Mail in eine Bild-ID um. Nur diese
