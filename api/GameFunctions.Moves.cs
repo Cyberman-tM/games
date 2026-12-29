@@ -116,103 +116,28 @@ public sealed partial class GameFunctions
         if (!input.Payload.TryGetProperty("tiles", out var submittedTileList)
             || submittedTileList.ValueKind != JsonValueKind.Array)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        var tiles = submittedTileList.Clone();
+        var tileSetForTurn = dice ? null : GameRuleCatalog.Resolve(activeRules);
+        if (!dice && tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+        var options = RuleCode.Options(activeRules);
         var gameHistory = await ReadHistory(code, room);
-        var board = BuildBoard(gameHistory);
-        var placedPositions = new HashSet<(int Row, int Column)>();
         var gameId = Text(room, "GameId");
         var hands = dice ? ReadDiceHands(room) : ReadScrabbleHands(room);
         var handTiles = hands.GetValueOrDefault(participant.RowKey) ?? [];
-        var tilesById = handTiles.ToDictionary(tile => tile.Id, StringComparer.Ordinal);
-        var playedIds = new HashSet<string>(StringComparer.Ordinal);
-        var diceTiles = new List<object>();
-        foreach (var tile in tiles.EnumerateArray())
-        {
-            if (!TryGetBoardPosition(tile, out var position)
-                || !IsPlayableBoardField(position, dice)
-                || board.ContainsKey(position) ||
-                !tile.TryGetProperty("consonant", out var consonant) || consonant.ValueKind != JsonValueKind.String ||
-                consonant.GetString() is not string letter || !TilePoints.ContainsKey(letter) ||
-                !tile.TryGetProperty("face", out var face) || face.ValueKind != JsonValueKind.String ||
-                (!dice && face.GetString() != letter && !BoardVowels.Contains(face.GetString())) ||
-                !placedPositions.Add(position))
-                return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-            if (!tile.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String ||
-                id.GetString() is not string tileId || !tilesById.TryGetValue(tileId, out var handTile) ||
-                handTile.Consonant != letter || !playedIds.Add(tileId))
-                return Error(req, HttpStatusCode.BadRequest, "tile_not_in_hand");
-            if (dice)
-            {
-                if (face.GetString() is not string chosenFace ||
-                    (chosenFace != letter && chosenFace != handTile.Vowel && chosenFace != handTile.AlternateConsonant))
-                    return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-                diceTiles.Add(new { id = tileId, row = position.Row, column = position.Column, consonant = letter,
-                    face = chosenFace, vowel = handTile.Vowel, dieId = handTile.DieId, alternateConsonant = handTile.AlternateConsonant });
-            }
-        }
-        if (dice) tiles = JsonSerializer.SerializeToElement(diceTiles, JsonOptions);
-        if (placedPositions.Count == 0) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        if (board.Count != 0 && !PlacementConnectsToBoard(board, placedPositions))
-            return Error(req, HttpStatusCode.BadRequest, "word_must_connect");
-        var options = RuleCode.Options(activeRules);
-        if (options.MinimumTwoDice && placedPositions.Count < 2 && handTiles.Count >= 2)
-            return Error(req, HttpStatusCode.BadRequest, "two_dice_required");
-        if (options.FirstWordAllDice && board.Count == 0 && placedPositions.Count < handTiles.Count)
-            return Error(req, HttpStatusCode.BadRequest, "all_dice_required");
-        var enclosesVowel = dice && EnclosesVowel(board, placedPositions);
-        if (enclosesVowel && options.EnclosedVowelRule == EnclosedVowelRule.Forbidden)
-            return Error(req, HttpStatusCode.BadRequest, "vowel_enclosed");
-        foreach (var tile in tiles.EnumerateArray())
-            if (TryGetBoardPosition(tile, out var position)) board[position] = new(tile, participant.RowKey, false);
-
-        var formedWords = FormedWords(board, placedPositions);
-        if (!placedPositions.IsSubsetOf(formedWords.SelectMany(word => word)))
-            return Error(req, HttpStatusCode.BadRequest, "tile_must_form_word");
-        if (!options.AllowMultipleWords && !formedWords.Any(word => placedPositions.IsSubsetOf(word)))
-            return Error(req, HttpStatusCode.BadRequest, "multiple_words_not_allowed");
-        var words = formedWords.Select(word => new
-        {
-            word = string.Concat(word.Select(position => board[position].Tile.GetProperty("face").GetString())),
-            tiles = word.Select(position => board[position].Tile).ToArray()
-        }).ToArray();
-        if (words.Any(item => item.word.Length > 200))
-            return Error(req, HttpStatusCode.BadRequest, "payload_too_large");
-        foreach (var item in words)
-            if (KlingonDictionary.WordError(item.word) is { } wordError)
-                return Error(req, HttpStatusCode.BadRequest, wordError);
-        var dictionaries = words.Select(item => KlingonDictionary.Lookup(item.word)).ToArray();
-        var wordPoints = formedWords.Sum(word => word
-            .Where(position => placedPositions.Contains(position)
-                || ScoresExistingTile(board[position], participant.RowKey, options.ScoringScope))
-            .Sum(position => ScoreTile(board[position].Tile)));
-        // A penalty never takes away points of earlier turns.
-        var penalty = enclosesVowel ? Math.Min(wordPoints, EnclosedVowelPenalty(options.EnclosedVowelRule)) : 0;
-        var tileSetForTurn = dice ? null : GameRuleCatalog.Resolve(activeRules);
-        if (!dice && tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
-        var bonus = FullHandBonus(options, placedPositions.Count, handTiles.Count, tileSetForTurn?.HandSize ?? 0);
-        var fullPoints = wordPoints - penalty + bonus;
         // The client also checks the words it is about to suggest, before the player has seen them.
         var withHint = HintUsed(room, participant.RowKey)
             || (input.Type == "validate_turn"
                 && input.Payload.TryGetProperty("hint", out var hint)
                 && hint.ValueKind == JsonValueKind.True);
-        var hintPenalty = withHint ? HintPenalty(options.WordHintRule, fullPoints) : 0;
-        var points = fullPoints - hintPenalty;
-        var data = JsonSerializer.SerializeToElement(
-            new
-            {
-                word = string.Join(" ", words.Select(item => item.word)),
-                words,
-                points,
-                penalty,
-                bonus,
-                hintPenalty,
-                tiles,
-                dictionaries,
-                round,
-                leg
-            },
-            JsonOptions);
+        var (move, moveError) = EvaluateMove(
+            submittedTileList,
+            BuildBoard(gameHistory),
+            handTiles,
+            options,
+            tileSetForTurn?.HandSize ?? 0,
+            dice,
+            participant.RowKey,
+            withHint);
+        if (move is null) return Error(req, HttpStatusCode.BadRequest, moveError!);
         if (input.Type == "validate_turn")
             return await Json(
                 req,
@@ -220,18 +145,34 @@ public sealed partial class GameFunctions
                 new
                 {
                     valid = true,
-                    word = data.GetProperty("word"),
-                    words,
-                    points,
-                    penalty,
-                    bonus,
-                    hintPenalty,
-                    dictionaries
+                    move.Word,
+                    move.Words,
+                    move.Points,
+                    move.Penalty,
+                    move.Bonus,
+                    move.HintPenalty,
+                    move.Dictionaries
                 });
 
+        var data = JsonSerializer.SerializeToElement(
+            new
+            {
+                move.Word,
+                move.Words,
+                move.Points,
+                move.Penalty,
+                move.Bonus,
+                move.HintPenalty,
+                move.Tiles,
+                move.Dictionaries,
+                round,
+                leg
+            },
+            JsonOptions);
+        var playedIds = move.PlayedIds;
         var handBefore = handTiles.ToArray();
         var reachedTarget = ScoreTargetPoints(room) is int target
-            && WordScores(gameHistory).GetValueOrDefault(participant.RowKey).Total + points >= target;
+            && WordScores(gameHistory).GetValueOrDefault(participant.RowKey).Total + move.Points >= target;
         if (options.AllPassRule == AllPassRule.EndGameOnSecondInARow) room.Remove("AllPassCount");
         if (dice)
         {
@@ -326,12 +267,4 @@ public sealed partial class GameFunctions
 
     private static bool HintUsed(TableEntity room, string playerId) =>
         Text(room, "HintTurn") == HintTurn(room, playerId);
-
-    // Half of the points of the turn. With an odd number, the player keeps the larger half.
-    private static int HintPenalty(WordHintRule rule, int points) =>
-        rule == WordHintRule.HalfPoints ? points / 2 : 0;
-
-    // Only a hand that was full before the turn counts, not the last few tiles at the end of a game.
-    private static int FullHandBonus(RuleOptions options, int placedTiles, int handTiles, int handSize) =>
-        placedTiles == handTiles && handTiles == handSize ? options.FullHandBonusPerTile * placedTiles : 0;
 }

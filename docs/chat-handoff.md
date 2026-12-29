@@ -69,7 +69,8 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.Profiles.cs](../api/GameFunctions.Profiles.cs) | Namen und Profile prüfen, Managed Avatare übernehmen |
 | [GameFunctions.Npc.cs](../api/GameFunctions.Npc.cs) | NPCs und ihre Kommentare |
 | [GameFunctions.Game.cs](../api/GameFunctions.Game.cs) | Partie starten, beenden, Regeln, Spielauswahl |
-| [GameFunctions.Moves.cs](../api/GameFunctions.Moves.cs) | Züge prüfen und annehmen |
+| [GameFunctions.Moves.cs](../api/GameFunctions.Moves.cs) | Züge annehmen: wer dran ist, passen, speichern |
+| [GameFunctions.MoveCheck.cs](../api/GameFunctions.MoveCheck.cs) | Zug prüfen und Punkte berechnen, ohne Speicherzugriff |
 | [GameFunctions.Turns.cs](../api/GameFunctions.Turns.cs) | Zugwechsel, Zeitlimits, Ende bei Scrabble |
 | [GameFunctions.Hands.cs](../api/GameFunctions.Hands.cs) | Steinvorrat und Hände |
 | [GameFunctions.Dice.cs](../api/GameFunctions.Dice.cs) | Durchgänge, Runden und Würfel bei Scrabble Dice |
