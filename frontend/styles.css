@@ -705,6 +705,16 @@ a { color: var(--gold); }
   flex-wrap: wrap;
 }
 .game-actions button { margin: 0; }
+/* Taking tiles back stands apart, so that it is not hit by mistake. */
+.game-actions #recallTiles { margin-inline: .6rem; }
+/* Actions that only one game has. */
+.game-specific-actions {
+  display: flex;
+  gap: .5rem;
+  padding-left: .6rem;
+  border-left: 1px solid var(--line);
+}
+.game-specific-actions:not(:has(> button:not([hidden]))) { display: none; }
 .game-room>#error { grid-area: error; }
 .game-room #roomFeed {
   grid-area: feed;
@@ -1559,7 +1569,8 @@ body>main>header { border-bottom: 0; }
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding-right: .25rem;
+  /* Some browsers draw the scrollbar over the content. The space keeps it off the dropdowns. */
+  padding-right: 1rem;
 }
 .rules-panel .rules-group { margin-bottom: .7rem; }
 .rules-panel .rules-group h3 { font-size: .92rem; color: var(--gold); }

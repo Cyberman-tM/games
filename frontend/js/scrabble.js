@@ -441,6 +441,7 @@ async function setStarter() {
   }
 }
 
+// Both games show these buttons in the same order. Actions of a single game follow behind a separator.
 function ensureTurnActions() {
   if ($('endTurn')) return;
   const actions = document.querySelector('.game-actions');
@@ -448,24 +449,59 @@ function ensureTurnActions() {
   const rotateButton = document.createElement('button');
   rotateButton.id = 'rotateTile';
   rotateButton.type = 'button';
-  rotateButton.textContent = 'Stein drehen';
   rotateButton.addEventListener('click', () => rotateTile(selectedTile));
   actions.append(rotateButton);
-  for (const [id, label, run] of [
-    ['recallTiles', 'Zurückholen', recallTiles],
-    ['checkTurn', 'Zug prüfen', checkTurn],
-    ['passTurn', 'Passen', passTurn],
-    ['endTurn', 'Zug beenden', submitTurn]
+  for (const [id, run] of [
+    ['recallTiles', recallTiles],
+    ['checkTurn', checkTurn],
+    ['endTurn', submitTurn],
+    ['passTurn', passTurn]
   ]) {
     const button = document.createElement('button');
     button.id = id;
     button.type = 'button';
-    button.textContent = label;
     button.disabled = true;
     button.addEventListener('click', run);
     actions.append(button);
   }
+  const gameSpecific = document.createElement('div');
+  gameSpecific.className = 'game-specific-actions';
+  actions.append(gameSpecific);
+  applyTurnActionLanguage();
   updateRotateButton();
+}
+
+function applyTurnActionLanguage() {
+  if (!$('endTurn')) return;
+  const texts = {
+    rotateTile: [
+      uiText('Stein drehen', 'Rotate tile'),
+      uiText('Dreht den ausgewählten Stein um eine Seite weiter (Taste R)', 'Turns the selected tile to its next side (R key)')
+    ],
+    recallTiles: [
+      uiText('Zurückholen', 'Take back'),
+      uiText('Holt alles Unbestätigte vom Brett in die Ablage zurück', 'Returns everything you have not submitted to your rack')
+    ],
+    checkTurn: [
+      uiText('Zug prüfen', 'Check move'),
+      uiText(
+        'Prüft die gelegten Wörter und zeigt Punkte und Übersetzung, ohne den Zug zu beenden',
+        'Checks the placed words and shows points and translation without ending your turn'
+      )
+    ],
+    endTurn: [
+      uiText('Zug beenden', 'End turn'),
+      uiText('Bestätigt die gelegten Wörter und beendet deinen Zug', 'Submits the placed words and ends your turn')
+    ],
+    passTurn: [
+      uiText('Passen', 'Pass'),
+      uiText('Beendet deinen Zug, ohne ein Wort zu legen', 'Ends your turn without placing a word')
+    ]
+  };
+  for (const [id, [label, hint]] of Object.entries(texts)) {
+    $(id).textContent = label;
+    $(id).title = hint;
+  }
 }
 
 // Scrabble Dice has its own button for this.
