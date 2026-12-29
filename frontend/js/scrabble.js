@@ -453,6 +453,7 @@ function ensureTurnActions() {
   actions.append(rotateButton);
   for (const [id, run] of [
     ['recallTiles', recallTiles],
+    ['wordHint', showWordHints],
     ['checkTurn', checkTurn],
     ['endTurn', submitTurn],
     ['passTurn', passTurn]
@@ -481,6 +482,13 @@ function applyTurnActionLanguage() {
     recallTiles: [
       uiText('Zurückholen', 'Take back'),
       uiText('Holt alles Unbestätigte vom Brett in die Ablage zurück', 'Returns everything you have not submitted to your rack')
+    ],
+    wordHint: [
+      uiText('Worthilfe', 'Word help'),
+      uiText(
+        'Zeigt mögliche Wörter mit Übersetzung. Der Chat meldet das.',
+        'Shows possible words with their translation. The chat reports this.'
+      )
     ],
     checkTurn: [
       uiText('Zug prüfen', 'Check move'),
@@ -527,7 +535,8 @@ function updateTurnButton() {
     (!dice || (state.diceTurn != null && session.hand?.granted)) && !pending;
   dicePreviews.get($('result'))?.setBusy(!ready);
   const {empty} = turnPayload();
-  $('passTurn').disabled = !ready;
+  $('passTurn').disabled = $('wordHint').disabled = !ready;
+  $('wordHint').hidden = wordHintRule() === 0 || !players.some(player => player.id === session?.participantId);
   $('checkTurn').disabled = $('endTurn').disabled = !ready || empty;
   $('recallTiles').disabled = empty || pending;
 }
@@ -536,6 +545,23 @@ function updateTurnButton() {
 function recallTiles() {
   if (session?.state?.gameKey === 'dice') dicePreviews.get($('result'))?.recall();
   else for (const {tile} of [...placedTiles]) returnTileToRack(tile);
+}
+
+// Puts the tiles of a suggested move on the board. Whatever was placed before goes back first.
+function placeMove(tiles) {
+  recallTiles();
+  if (session.state.gameKey === 'dice') {
+    dicePreviews.get($('result')).placeAll(tiles);
+    return;
+  }
+  for (const {id, consonant, face, row, column} of tiles) {
+    const tile = [...document.querySelectorAll('.rack-slot .rack-tile')].find(item => item._tileData.id === id);
+    const cell = document.querySelector(`.board-cell[data-board-row="${row}"][data-board-column="${column}"]`);
+    setTileFace(tile, [consonant, ...tileVowels].indexOf(face));
+    clearTileSelection();
+    selectTile(tile);
+    placeTile(cell);
+  }
 }
 
 function turnPayload() {
@@ -608,7 +634,7 @@ async function checkTurn() {
     if (matchesMove())
       setMoveMessage(
         `${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result)}`,
-        result.words.map(({word}, index) => wordMeaningText(word, result.dictionaries[index])).filter(Boolean).join('\n')
+        moveMeaningText(result)
       );
   } catch (error) {
     if (run !== sessionRun) return;

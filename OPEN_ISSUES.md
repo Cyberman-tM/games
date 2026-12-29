@@ -22,6 +22,8 @@ Erledigte Punkte hier löschen.
 - Gegen Azure: [Admin-Seite](docs/admin.md) mit echter GitHub-Anmeldung, Eintragen
   eines zweiten Administrators, Nachricht an einen Raum, Schließen eines Raums mit
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
+- Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
+  Historie.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Gegen Azure: [Managed Avatar](docs/managed-avatars.md) anlegen, übernehmen, sperren und
   löschen. [Motiv](docs/admin.md#motive) hochladen, und prüfen, ob ein einfärbbares im Spiel

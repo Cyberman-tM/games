@@ -80,6 +80,28 @@ export function selectMoves(
     .map(entry => entry.move);
 }
 
+// The word help shows words of different worth, not only the best ones.
+// Each word appears once, with its best move, at a random one of equally good places. The moves are sorted by points
+// and cut into as many parts as words are shown. The result takes one random move of each part in turn, the rest are
+// spares for the server check.
+export function selectHints(moves, {count, random = Math.random}) {
+  const shuffle = list => list
+    .map(move => ({move, order: random()}))
+    .sort((a, b) => a.order - b.order)
+    .map(entry => entry.move);
+  const bestByWord = new Map();
+  for (const move of shuffle(moves))
+    if (!(bestByWord.get(move.word)?.points >= move.points)) bestByWord.set(move.word, move);
+  const ranked = [...bestByWord.values()].sort((a, b) => b.points - a.points);
+  const parts = Array.from({length: count}, (_, index) => shuffle(ranked
+    .slice(Math.floor(index * ranked.length / count), Math.floor((index + 1) * ranked.length / count))));
+  const longest = Math.max(...parts.map(part => part.length));
+  return Array.from({length: longest}, (_, index) => parts.map(part => part[index]))
+    .flat()
+    .filter(Boolean)
+    .slice(0, MAX_ATTEMPTS);
+}
+
 // words: every word with its kinds, for example {legh: 't', maS: 'nt'}.
 export function readWords(words) {
   const lexicon = new Map(Object.entries(words));

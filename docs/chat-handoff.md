@@ -46,6 +46,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [tile-press.js](../frontend/js/tile-press.js) | Scrabble-Steine: langes Drücken und Ziehen mit dem Finger |
 | [scrabble-dice.js](../frontend/js/scrabble-dice.js) | Dice-Brett |
 | [npc.js](../frontend/js/npc.js) | NPCs auswählen und ziehen lassen |
+| [word-hint.js](../frontend/js/word-hint.js) | Worthilfe: Wörter suchen, zeigen und legen |
 | [feed.js](../frontend/js/feed.js) | Chat und Historie |
 | [results.js](../frontend/js/results.js) | Endstand und neue Partie |
 | [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |

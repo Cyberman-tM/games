@@ -188,10 +188,10 @@ Fehler: `404 event_not_found`, `409 version_conflict`.
 
 ### Meldungen im Chat
 
-Zu `game_start`, `leg_end` und `game_end` schreibt der Server einen Kommentar von beq.
+Zu `game_start`, `hint_used`, `leg_end` und `game_end` schreibt der Server einen Kommentar von beq.
 Sein `text` ist leer, `event` enthält das Ereignis, und der Client formuliert die
 Meldung in seiner Sprache. Bei anderen Kommentaren ist `event` `null`. `game_start`
-gibt es nur im Chat, mit `sequence: 0`.
+und `hint_used` gibt es nur im Chat, mit `sequence: 0`.
 
 ## Partie vorbereiten und starten
 
@@ -232,7 +232,7 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
 | `GET /rooms/{roomCode}/hand` | Eigene Hand `{ tiles, granted }`. Ein Stein hat `id`, `consonant`, `points`. |
-| `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`) oder Würfel neu werfen (`reroll_die`). |
+| `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`), [Worthilfe](#worthilfe) melden (`use_hint`) oder Würfel neu werfen (`reroll_die`). |
 | `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
 | `POST /rooms/{roomCode}/next-leg` | Nur Dice: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist das Limit der Durchgänge erreicht, weil jemand gegangen ist, endet die Partie. |
 
@@ -252,9 +252,10 @@ und die aktuelle `gameId`:
 }
 ```
 
-`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty`, `bonus` und
-`dictionaries`. Der Abzug `penalty` (Dice) und der `bonus` für die ganze Hand
-(Scrabble) sind in `points` schon berücksichtigt.
+`validate_turn` liefert `valid`, `word`, `words`, `points`, `penalty`, `bonus`,
+`hintPenalty` und `dictionaries`. Der Abzug `penalty` (Dice), der `bonus` für die
+ganze Hand (Scrabble) und der Abzug `hintPenalty` für die Worthilfe sind in `points`
+schon berücksichtigt.
 `words` enthält je gebildetem Wort `word` und seine Steine in `tiles`.
 `dictionaries` enthält je Wort `known`, `analyses`, `wikiUrlEn` und `wikiUrlDe`.
 Bei erlaubten [Ableitungen](docs/word-validation.md#ableitungen) ist `known`
@@ -283,6 +284,16 @@ Abgelaufene Zug- und Gesamtzeiten verarbeitet der Server bei `/state`,
 der Spieler am Zug offline, wird er dabei ebenso übersprungen, mit
 `reason: "player_offline"`. Das zählt nicht als Passen. Jeder Aufruf mit gültigem
 Token gilt als Lebenszeichen.
+
+### Worthilfe
+
+Der Browser sucht die Wörter selbst und prüft sie mit `validate_turn`. Mit
+`"hint": true` im `payload` rechnet der Server dabei so, als wäre die Hilfe schon
+verwendet. Bevor der Client die Wörter zeigt, meldet er sie mit `use_hint` und leerem
+`payload`. Die Antwort ist der Raumzustand. Ab dann gilt der Abzug aus dem
+[Regelcode](docs/rule-code-format.md#worthilfe) für diesen Zug. beq meldet
+`hint_used` mit `player` und `halfPoints` in `data`. Ein zweiter Aufruf im selben Zug
+ändert nichts. Verbieten die Regeln die Hilfe, kommt `409 hint_not_allowed`.
 
 ### Folgeereignisse
 

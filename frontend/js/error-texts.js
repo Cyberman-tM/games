@@ -61,6 +61,10 @@ const errorTexts = {
     de: 'Beende zuerst die laufende Partie.',
     en: 'End the current game before switching.'
   },
+  hint_not_allowed: {
+    de: 'Die Worthilfe ist nach den eingestellten Regeln nicht erlaubt.',
+    en: 'The current rules do not allow the word help.'
+  },
   history_unavailable: {
     de: 'Der Spielverlauf ist nicht verfügbar.',
     en: 'The game history is unavailable.'

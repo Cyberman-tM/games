@@ -79,7 +79,7 @@ public sealed partial class GameFunctions
     // Takes the next number of the chat in the room, so the comment has to be saved after the room.
     private CommentDto? GameEventComment(TableEntity room, HistoryEventDto entry)
     {
-        if (comments is null || entry.Type is not ("game_start" or "leg_end" or "game_end")) return null;
+        if (comments is null || entry.Type is not ("game_start" or "hint_used" or "leg_end" or "game_end")) return null;
         var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
         room["CommentSequence"] = sequence;
         return new(sequence, SystemParticipant.DisplayName, null, "", entry.CreatedAt, entry);

@@ -1827,6 +1827,15 @@ body>main>header { border-bottom: 0; }
 .npc-picker-avatar .avatar-badge, .npc-picker-avatar .avatar { width: 2.7rem; height: 2.7rem; }
 .npc-picker-info { display: grid; gap: .15rem; min-width: 0; }
 .npc-picker-info small { color: var(--muted); }
+/* A word of the word help: word and points in one line, the meaning below. */
+.word-hint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .7rem;
+  margin: 0;
+  text-align: left;
+}
+.word-hint small { grid-column: 1 / -1; font-weight: 400; white-space: pre-line; }
 @media (max-width: 32rem) {
   .npc-picker-card { grid-template-columns: 2.5rem minmax(0,1fr); }
   .npc-picker-card > button { grid-column: 2; justify-self: start; }

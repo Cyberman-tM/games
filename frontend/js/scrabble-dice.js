@@ -286,6 +286,16 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     }
   }
 
+  // Puts dice from the rack on the board, with the given letters on top.
+  function placeAll(tiles) {
+    for (const {id, face, row, column} of tiles) {
+      const die = [...handDice.values()].find(item => item.dataset.dieId === id);
+      if (topFace(die) !== face) rotateDie(die);
+      select(die);
+      place(gridTargets[row * dicePreviewColumns + column - 1], false);
+    }
+  }
+
   function onInteraction(type, handler, options) {
     element.addEventListener(type, handler, options);
     rack.addEventListener(type, handler, options);
@@ -459,5 +469,18 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     });
   }
 
-  return {element, rack, rotate, reroll, setLanguage, setStatus, setBusy, syncFaces, placements, recall, cancelPress};
+  return {
+    element,
+    rack,
+    rotate,
+    reroll,
+    setLanguage,
+    setStatus,
+    setBusy,
+    syncFaces,
+    placements,
+    placeAll,
+    recall,
+    cancelPress
+  };
 }

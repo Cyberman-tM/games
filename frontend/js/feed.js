@@ -177,6 +177,11 @@ function chatEventText(event) {
     const {name} = gameOf(event);
     return uiText(`Neue Partie: ${name}`, `New game: ${name}`);
   }
+  if (event.type === 'hint_used') {
+    const {player, halfPoints} = event.data;
+    const text = uiText(`${player} hat die Worthilfe verwendet`, `${player} used the word help`);
+    return halfPoints ? `${text} ${uiText('(halbe Punkte)', '(half points)')}` : text;
+  }
   if (event.type !== 'game_end') return historyLabel(event);
   const results = rankedStandings(event.data?.standings ?? [])
     .map(player => `${player.rank}. ${player.displayName}: ${pointsText(player.totalPoints, player)}`);
@@ -315,11 +320,12 @@ function pointsText(points, details = {}) {
   return reasons.length ? `${text} (${reasons.join(', ')})` : text;
 }
 
-function pointReasons({penalty = 0, bonus = 0, leftoverPoints = 0}) {
+function pointReasons({penalty = 0, bonus = 0, hintPenalty = 0, leftoverPoints = 0}) {
   return [
     penalty > 0 && `${uiText('Vokal eingeschlossen', 'vowel enclosed')}: ${signedPoints(-penalty)}`,
     bonus > 0 && `${uiText('ganze Hand', 'whole hand')}: ${signedPoints(bonus)}`,
-    leftoverPoints !== 0 && `${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
+    hintPenalty > 0 && `${uiText('Worthilfe', 'word help')}: ${signedPoints(-hintPenalty)}`,
+    leftoverPoints !== 0 &&`${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
   ].filter(Boolean);
 }
 
@@ -354,6 +360,11 @@ function wordMeaningText(word, dictionary) {
     const described = parts.map(part => `${part.text} (${part.meanings.map(translate).join(' / ')})`);
     return `${word} = ${described.join(' + ')}`;
   }).join('\n');
+}
+
+// The meanings of all words of a move that the server has checked.
+function moveMeaningText({words, dictionaries}) {
+  return words.map(({word}, index) => wordMeaningText(word, dictionaries[index])).filter(Boolean).join('\n');
 }
 
 // markup: the word as HTML. It becomes a link to the wiki with the meaning as a popup.

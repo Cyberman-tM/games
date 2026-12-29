@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Azure;
 using Azure.Data.Tables;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
@@ -57,7 +58,9 @@ public sealed partial class GameFunctions
         // A turn that ran out of time above may have started a new round.
         var round = dice ? room.GetInt32("DiceRound") : ScrabbleRound(room);
         var leg = room.GetInt32("DiceLeg");
-        if (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object)
+        var usesHint = input.Type == "use_hint" && npcId is null;
+        if (!usesHint
+            && (input.Type is not ("end_turn" or "validate_turn") || input.Payload.ValueKind != JsonValueKind.Object))
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
         var turnPlayers = new List<TableEntity>();
@@ -69,6 +72,7 @@ public sealed partial class GameFunctions
         if (currentIndex < 0 && turnPlayers.Count == 1) currentIndex = 0;
         if (currentIndex < 0 || ordered[currentIndex].RowKey != participant.RowKey)
             return Error(req, HttpStatusCode.Conflict, "not_your_turn");
+        if (usesHint) return await UseHint(req, code, room, participant);
         var nextPlayerId = ordered[(currentIndex + 1) % ordered.Count].RowKey;
         if (input.Type == "end_turn"
             && input.Payload.TryGetProperty("emptyTurn", out var emptyTurn)
@@ -184,7 +188,14 @@ public sealed partial class GameFunctions
         var tileSetForTurn = dice ? null : GameRuleCatalog.Resolve(activeRules);
         if (!dice && tileSetForTurn is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var bonus = FullHandBonus(options, placedPositions.Count, handTiles.Count, tileSetForTurn?.HandSize ?? 0);
-        var points = wordPoints - penalty + bonus;
+        var fullPoints = wordPoints - penalty + bonus;
+        // The client also checks the words it is about to suggest, before the player has seen them.
+        var withHint = HintUsed(room, participant.RowKey)
+            || (input.Type == "validate_turn"
+                && input.Payload.TryGetProperty("hint", out var hint)
+                && hint.ValueKind == JsonValueKind.True);
+        var hintPenalty = withHint ? HintPenalty(options.WordHintRule, fullPoints) : 0;
+        var points = fullPoints - hintPenalty;
         var data = JsonSerializer.SerializeToElement(
             new
             {
@@ -193,6 +204,7 @@ public sealed partial class GameFunctions
                 points,
                 penalty,
                 bonus,
+                hintPenalty,
                 tiles,
                 dictionaries,
                 round,
@@ -203,7 +215,17 @@ public sealed partial class GameFunctions
             return await Json(
                 req,
                 HttpStatusCode.OK,
-                new { valid = true, word = data.GetProperty("word"), words, points, penalty, bonus, dictionaries });
+                new
+                {
+                    valid = true,
+                    word = data.GetProperty("word"),
+                    words,
+                    points,
+                    penalty,
+                    bonus,
+                    hintPenalty,
+                    dictionaries
+                });
 
         var reachedTarget = ScoreTargetPoints(room) is int target
             && WordScores(gameHistory).GetValueOrDefault(participant.RowKey).Total + points >= target;
@@ -259,6 +281,50 @@ public sealed partial class GameFunctions
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
+
+    // The browser searches for the words itself. Before it shows them, it reports here that the player used the help.
+    // Asking again in the same turn changes nothing.
+    private async Task<HttpResponseData> UseHint(HttpRequestData req, string code, TableEntity room, TableEntity player)
+    {
+        var rule = RuleCode.TryDecode(StoredRulesCode(room), out var rules)
+            ? RuleCode.Options(rules).WordHintRule
+            : WordHintRule.Forbidden;
+        if (rule == WordHintRule.Forbidden) return Error(req, HttpStatusCode.Conflict, "hint_not_allowed");
+        if (HintUsed(room, player.RowKey)) return await Json(req, HttpStatusCode.OK, await State(code, room));
+        room["HintTurn"] = HintTurn(room, player.RowKey);
+        var comment = GameEventComment(room, new HistoryEventDto(
+            0,
+            "hint_used",
+            RoomGameKey(room),
+            Text(room, "GameId"),
+            SystemParticipant.Id,
+            SystemParticipant.DisplayName,
+            DateTimeOffset.UtcNow,
+            JsonSerializer.SerializeToElement(
+                new { player = Text(player, "DisplayName"), halfPoints = rule == WordHintRule.HalfPoints },
+                JsonOptions)));
+        room["Version"] = Version(room) + 1;
+        room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412)
+        {
+            return Error(req, HttpStatusCode.Conflict, "version_conflict");
+        }
+        await SaveComment(code, comment);
+        await PublishSignal(code, Version(room));
+        return await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    // Every turn ends with an event in the history, so its number stays the same during a turn.
+    private static string HintTurn(TableEntity room, string playerId) =>
+        $"{Text(room, "GameId")}:{room.GetInt64("HistorySequence") ?? 0}:{playerId}";
+
+    private static bool HintUsed(TableEntity room, string playerId) =>
+        Text(room, "HintTurn") == HintTurn(room, playerId);
+
+    // Half of the points of the turn. With an odd number, the player keeps the larger half.
+    private static int HintPenalty(WordHintRule rule, int points) =>
+        rule == WordHintRule.HalfPoints ? points / 2 : 0;
 
     // Only a hand that was full before the turn counts, not the last few tiles at the end of a game.
     private static int FullHandBonus(RuleOptions options, int placedTiles, int handTiles, int handSize) =>
