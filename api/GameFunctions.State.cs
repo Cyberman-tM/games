@@ -166,6 +166,8 @@ public sealed partial class GameFunctions
             if (role == "leaving") continue;
             if (role == "player") players.Add(p);
             var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(p, "ProfileJson") ?? "{}", JsonOptions);
+            // With the proof, others in the room could use the managed avatar themselves.
+            if (profile?.Avatar is { } avatar) profile = profile with { Avatar = avatar with { Proof = null } };
             var seen = p.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
             var score = scores.GetValueOrDefault(p.RowKey);
             var isNpc = IsNpc(p);

@@ -17,7 +17,7 @@ function fillProfile(profile) {
   managedName = managedAvatar ? profile.name || null : null;
   $('name').value = profile.name || '';
   $('avatarType').value = avatar.type || 'none';
-  $('avatarMotif').value = avatar.motif || 'trefoil';
+  selectMotif(avatar);
   $('initials').value = avatar.initials || '';
   initialsCustomized = Boolean(avatar.initials);
   $('initialsFont').value = avatar.font || 'normal';
@@ -45,7 +45,7 @@ async function profile() {
       type,
       gravatarHash: hash || null,
       initials: type === 'initials' ? $('initials').value.trim().slice(0, 12) : null,
-      motif: type === 'motif' ? $('avatarMotif').value : null,
+      ...(type === 'motif' ? selectedMotif() : {motif: null}),
       font: $('initialsFont')?.value || 'normal',
       initialsColor: $('initialsColor')?.value || '#ffffff',
       background: $('avatarBackground').value

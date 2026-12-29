@@ -1,22 +1,22 @@
 # Managed Avatars
 
-Managed avatars are created by us and claimed through a private link. There is no public upload endpoint.
+A managed avatar has a fixed name and picture. Administrators create it on the
+[admin page](admin.md#managed-avatare) and pass it on through a private link. Players cannot
+upload anything themselves.
 
-## Azure storage
+## Storage
 
-The API reads the private `ManagedProfiles` table from the storage account
-configured in `AzureWebJobsStorage`. Store the image in the public
-`managed-avatars` blob container. The API accepts an absolute HTTPS image
-URL. Browsers load the image directly from that URL.
+The table `ManagedProfiles` is in the storage account configured in `AzureWebJobsStorage`. Each
+avatar has the partition key `managed`, its ID as row key and these properties:
 
-Each profile uses partition key `managed` and a managed ID as row key. Set these properties when provisioning a profile.
-
-- `ProfileJson`: a `ParticipantProfile` JSON object, normally containing the managed display name and language
-- `AvatarUrl`: an HTTPS URL to the public avatar blob
+- `ProfileJson`: a `ParticipantProfile` JSON object with the managed display name and language
+- `AvatarUrl`: the HTTPS URL of the picture
 - `ClaimCodeHash`: uppercase SHA-256 hash of the claim code
-- `Status`: set `active` for newly issued links. The API rejects claims when the value is `disabled`.
+- `Status`: `active` or `disabled`
+- `AddedBy`, `AddedAt`: who created the avatar, and when
 
-The image is uploaded manually by an administrator. The application never accepts avatar uploads.
+The pictures are in the blob container `avatars`, see [Bilder in Azure](admin.md#bilder-in-azure).
+Browsers load them directly from there.
 
 ## Claim link
 
@@ -32,7 +32,17 @@ profile, enables **Remember profile data in this browser**, saves the profile
 in local storage and removes the fragment from the address bar. With the
 imported avatar selected, the form locks the managed display name.
 
-Anyone who has the link can claim the profile while the row is enabled.
-Setting the row to `disabled` blocks subsequent claims. The current Azure
-room-entry check validates the imported avatar without rechecking the
-row status, so previously imported profiles can still join.
+The returned avatar contains a `proof`, which the browser sends when entering a room. The room
+state leaves it out, so that others in the room cannot copy the avatar.
+
+Anyone who has the link can claim the profile, as often as they like, until the avatar is
+blocked or gets a new link.
+
+## Blocking and changing
+
+- When entering a room, the API checks the row again. A blocked or deleted avatar gets
+  `409 managed_avatar_disabled`, even if it was claimed before. Whoever is already in a room stays
+  there until they leave.
+- After a new name or picture, everyone who has already claimed the avatar keeps the old version
+  until they open the link again. The old pictures are kept for that and are deleted with the avatar.
+- The name is reserved. Without the avatar, nobody can enter a room with it.

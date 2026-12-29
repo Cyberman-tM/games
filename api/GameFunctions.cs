@@ -79,6 +79,7 @@ public sealed partial class GameFunctions
         nameClaims.CreateIfNotExists();
         blockedNames.CreateIfNotExists();
         managedAvatars.CreateIfNotExists();
+        motifs.CreateIfNotExists();
         var connection = Environment.GetEnvironmentVariable("SignalStorageConnection");
         if (!string.IsNullOrWhiteSpace(connection))
         {

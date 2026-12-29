@@ -38,7 +38,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [language.js](../frontend/js/language.js) | Sprachumschaltung bestehender Elemente |
 | [games.js](../frontend/js/games.js) | Was jedes Spiel anbietet, Gegenstück zu `GameCatalog.cs` |
 | [rules.js](../frontend/js/rules.js) | Regelcode, Regelbereich, Spielauswahl |
-| [avatar.js](../frontend/js/avatar.js) | Avatare, Initialen, pIqaD |
+| [avatar.js](../frontend/js/avatar.js) | Avatare, Motive, Initialen, pIqaD |
 | [profile.js](../frontend/js/profile.js) | Spielerprofil |
 | [players.js](../frontend/js/players.js) | Spielerliste und Reihenfolge |
 | [scrabble.js](../frontend/js/scrabble.js) | Scrabble-Brett, Ablage, Züge (Absenden auch für Dice) |
@@ -62,9 +62,10 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.cs](../api/GameFunctions.cs) | Speicherzugriff, Einstellungen, kleine Hilfsfunktionen |
 | [GameFunctions.Rooms.cs](../api/GameFunctions.Rooms.cs) | Räume anlegen, auflisten, betreten, verlassen, auflösen |
 | [GameFunctions.Admin.cs](../api/GameFunctions.Admin.cs) | Verwaltung: Anmeldung mit GitHub, Admin-Liste, Räume schließen, Nachrichten senden. Die Seite liegt in `api/admin/`, die signierte Sitzung in [AdminSession.cs](../api/AdminSession.cs) |
+| [GameFunctions.Images.cs](../api/GameFunctions.Images.cs) | Managed Avatare und Motive anlegen und verwalten, Bilder speichern |
 | [GameFunctions.Participants.cs](../api/GameFunctions.Participants.cs) | Spielführer entfernt Mitspieler oder ändert ihre Rolle |
 | [GameFunctions.State.cs](../api/GameFunctions.State.cs) | Raumzustand für die Clients, Heartbeat, Änderungssignal |
-| [GameFunctions.Profiles.cs](../api/GameFunctions.Profiles.cs) | Namen, Profile, Managed Avatare |
+| [GameFunctions.Profiles.cs](../api/GameFunctions.Profiles.cs) | Namen und Profile prüfen, Managed Avatare übernehmen |
 | [GameFunctions.Npc.cs](../api/GameFunctions.Npc.cs) | NPCs und ihre Kommentare |
 | [GameFunctions.Game.cs](../api/GameFunctions.Game.cs) | Partie starten, beenden, Regeln, Spielauswahl |
 | [GameFunctions.Moves.cs](../api/GameFunctions.Moves.cs) | Züge prüfen und annehmen |

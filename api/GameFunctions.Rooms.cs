@@ -426,6 +426,11 @@ public sealed partial class GameFunctions
             return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
         if (!ValidProfile(profile) || input.Role is not ("player" or "spectator"))
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        if (!await ManagedAvatarAllowed(profile))
+            return Error(req, HttpStatusCode.Conflict, "managed_avatar_disabled");
+        if (await WithMotifImage(profile) is not { } completeProfile)
+            return Error(req, HttpStatusCode.Conflict, "motif_not_found");
+        profile = completeProfile;
         if (code is null)
         {
             if (input.Role != "player")
@@ -435,7 +440,7 @@ public sealed partial class GameFunctions
             var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
             if (!ValidRoomName(roomName)) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
             if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
-            if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId))
+            if (await IsBlockedName(profile.Name, ClaimedManagedId(profile)))
                 return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (await RoomLimitReached()) return Error(req, HttpStatusCode.Conflict, "room_limit_reached");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
@@ -473,7 +478,7 @@ public sealed partial class GameFunctions
         if (Lifecycle(room) is "expired" or "deleted")
             return Error(req, HttpStatusCode.Gone, ClosedReason(room) ?? "room_expired");
         var participantId = Guid.NewGuid().ToString("N");
-        if (await IsBlockedName(profile.Name, profile.Avatar?.ManagedId))
+        if (await IsBlockedName(profile.Name, ClaimedManagedId(profile)))
             return Error(req, HttpStatusCode.Conflict, "name_blocked");
         if (!await ReserveName(profile, code, participantId)) return Error(req, HttpStatusCode.Conflict, "name_taken");
         var role = IsRoundStarted(room) && GameStatus(room) != "ended" ? "spectator" : input.Role;

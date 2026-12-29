@@ -13,6 +13,7 @@ using Microsoft.Azure.Functions.Worker.Http;
 namespace KlingonGames.Api;
 
 // Admin page: login with GitHub, list of admins, closing rooms and sending messages to them.
+// Managed avatars and motifs are in GameFunctions.Images.cs.
 // The routes start with "manage", because Azure Functions uses "admin" itself.
 public sealed partial class GameFunctions
 {
@@ -54,6 +55,7 @@ public sealed partial class GameFunctions
         string name) => name switch
         {
             "admin.js" => AdminFile(req, "admin.js", "text/javascript"),
+            "images.js" => AdminFile(req, "images.js", "text/javascript"),
             "admin.css" => AdminFile(req, "admin.css", "text/css"),
             _ => Task.FromResult(Error(req, HttpStatusCode.NotFound, "not_found"))
         };
@@ -210,7 +212,10 @@ public sealed partial class GameFunctions
 
     private static string AdminKey(long id) => id.ToString(CultureInfo.InvariantCulture);
 
-    private async Task<HttpResponseData> AdminOverviewResult(HttpRequestData req, AdminUser me)
+    private async Task<HttpResponseData> AdminOverviewResult(
+        HttpRequestData req,
+        AdminUser me,
+        AdminClaimDto? newClaim = null)
     {
         var openRooms = new List<AdminRoomDto>();
         await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
@@ -227,7 +232,10 @@ public sealed partial class GameFunctions
             AdminKey(MainAdminId!.Value),
             openRooms.OrderBy(room => room.LastActivityAt).ToArray(),
             list.OrderBy(entry => entry.Login, StringComparer.OrdinalIgnoreCase).ToArray(),
-            (int)InactiveRoomTimeout.TotalMinutes));
+            await ReadManagedAvatars(),
+            await ReadMotifs(),
+            (int)InactiveRoomTimeout.TotalMinutes,
+            newClaim));
     }
 
     private async Task<AdminRoomDto> AdminRoom(TableEntity room)
@@ -365,9 +373,10 @@ public sealed partial class GameFunctions
         response.Headers.Add("Content-Type", $"{contentType}; charset=utf-8");
         response.Headers.Add("Cache-Control", "no-cache");
         response.Headers.Add("X-Content-Type-Options", "nosniff");
+        // Pictures come from the blob storage. "blob:" is a file the admin has just chosen.
         response.Headers.Add(
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src https: blob:; "
                 + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
         await response.WriteStringAsync(content);
         return response;

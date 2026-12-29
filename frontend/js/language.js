@@ -141,24 +141,15 @@ function applyAvatarOptions() {
       'Managed Avatar'
     ], ['No avatar', 'Initials', 'Motif', 'Gravatar', 'Managed avatar']),
     initialsFont: ['Normal', 'Lexend', 'pIqaD'],
-    avatarMotif: uiText([
-      'Trefoil',
-      'Bird of Prey',
-      'Faust',
-      'Buch',
-      'Würfel',
-      'Bat’leth'
-    ], ['Trefoil', 'Bird of Prey', 'Fist', 'Book', 'Dice', 'Bat’leth']),
     avatarBackground: uiText(['Stahl', 'Karmesin', 'Gold', 'Dunkel'], ['Steel', 'Crimson', 'Gold', 'Dark'])
   };
   for (const [id, texts] of Object.entries(options)) {
     const select = $(id);
     if (!select) continue;
-    const values = id === 'avatarMotif' ? ['trefoil', 'bop', 'fist', 'book', 'dice', 'batleth'] : null;
     const current = select.value;
     select.replaceChildren(...texts.map((text, index) => {
       const option = document.createElement('option');
-      option.value = values ? values[index] : select.options[index]?.value || '';
+      option.value = select.options[index]?.value || '';
       option.textContent = text;
       return option;
     }));
@@ -171,6 +162,7 @@ function applyAvatarOptions() {
     }
     if ([...select.options].some(option => option.value === current)) select.value = current;
   }
+  renderMotifOptions();
   const select = $('avatarBackground');
   if (select && !select.querySelector('option[value="military"]')) {
     const option = new Option(uiText('Militärgrün', 'Military green'), 'military');

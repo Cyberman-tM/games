@@ -23,7 +23,9 @@ Erledigte Punkte hier löschen.
   eines zweiten Administrators, Nachricht an einen Raum, Schließen eines Raums mit
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Mehrbrowser-Abnahmetest gegen Azure.
-- Import eines [Managed Avatars](docs/managed-avatars.md).
+- Gegen Azure: [Managed Avatar](docs/managed-avatars.md) anlegen, übernehmen, sperren und
+  löschen. [Motiv](docs/admin.md#motive) hochladen, und prüfen, ob ein einfärbbares im Spiel
+  sichtbar ist (CORS).
 - Layout der Spielerübersicht im Browser.
 
 ## Lücken

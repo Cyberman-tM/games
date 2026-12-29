@@ -24,6 +24,7 @@ Raumzustand.
 | `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
 | `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
 | `POST /managed/{id}/claim` | `{ "claimCode": "…" }` liefert `{ "profile": { … } }`. Siehe [Managed Avatars](docs/managed-avatars.md). |
+| `GET /avatar-motifs` | Öffentlich. `{ motifs }` mit den hochgeladenen Motiven: `id`, `nameDe`, `nameEn`, `url`, `tinted`, `hidden`. Ausgeblendete bietet der Client nur dem an, der sie schon verwendet. |
 
 Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 `state`, `apiVersion` und `backendVersion`. Geschützte Aufrufe erwarten
@@ -35,6 +36,11 @@ Raum- und Teilnehmernamen sind unter aktiven Räumen und Teilnehmern
 eindeutig. Ohne Raumnamen erzeugt der Server einen aus dem sechsstelligen
 Raumcode. Spielernamen haben höchstens 20 Zeichen. Für die sechs
 Spielerplätze zählen NPCs und Spieler, auch wenn sie kurz offline sind.
+
+Bei einem hochgeladenen Motiv steht in `profile.avatar.motif` seine `id`. `url` und
+`tinted` ergänzt der Server selbst. Gibt es das Motiv nicht, folgt
+`409 motif_not_found`. Ein gesperrter oder gelöschter Managed Avatar ergibt
+`409 managed_avatar_disabled`.
 
 ### Entfernen und Rolle ändern
 
@@ -338,15 +344,25 @@ beginnen mit `manage`, weil Azure Functions `admin` selbst verwendet.
 | `GET /manage/login` | Weiterleitung zu GitHub |
 | `GET /manage/callback` | Rücksprung von GitHub, setzt das Cookie der Sitzung. Fehler stehen als `?error=…` in der Adresse der Admin-Seite. |
 | `POST /manage/logout` | Löscht das Cookie. |
-| `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, inactiveRoomMinutes }` |
+| `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, avatars, motifs, inactiveRoomMinutes }` |
 | `POST /manage/rooms/{roomCode}/message` | `{ "text": "…" }`, höchstens 500 Zeichen, schreibt in den Chat des Raums. Antwort: `{ "ok": true }`. |
 | `POST /manage/rooms/{roomCode}/close` | Schließt einen Raum. |
 | `POST /manage/admins` | `{ "login": "<GitHub-Name>" }` trägt einen Administrator ein. |
 | `DELETE /manage/admins/{id}` | Entfernt einen Administrator. Beim Hauptadministrator folgt `409 main_admin_fixed`. |
+| `POST /manage/avatars` | `{ name, language, image }` legt einen Managed Avatar an. |
+| `POST /manage/avatars/{id}` | Dieselben Felder ändern ihn. Ohne `image` bleibt das Bild. |
+| `POST /manage/avatars/{id}/link` | Erstellt einen neuen Link, der alte gilt nicht mehr. |
+| `POST /manage/avatars/{id}/status` | `{ "disabled": true }` sperrt, `false` gibt frei. |
+| `DELETE /manage/avatars/{id}` | Löscht den Avatar samt Bildern. |
+| `POST /manage/motifs` | `{ nameDe, nameEn, tinted, image }` legt ein Motiv an. |
+| `POST /manage/motifs/{id}/status` | `{ "hidden": true }` blendet es aus, `false` wieder ein. |
 
-Die letzten fünf brauchen das Cookie, sonst folgt `401 admin_login_required`. Bis auf
-`message` antworten sie mit der Übersicht. Die Fehlertexte stehen in
-[admin.js](api/admin/admin.js).
+Alle ab `overview` brauchen das Cookie, sonst folgt `401 admin_login_required`. Bis auf
+`message` antworten sie mit der Übersicht. `image` ist ein PNG in Base64, höchstens
+300 KB und 256 × 256 Pixel, sonst folgt `400 image_invalid`. Nur nach dem Anlegen eines
+Avatars und nach `/link` enthält die Übersicht `newClaim` mit `id`, `link` und
+`complete`. Ohne `GAME_URL` ist `complete` `false`, dem Link fehlt dann die Adresse.
+Die Fehlertexte stehen in [admin.js](api/admin/admin.js).
 
 ## Fehler
 

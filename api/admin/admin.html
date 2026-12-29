@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex">
   <title>Klingonische Spiele – Verwaltung</title>
   <link rel="stylesheet" href="/api/manage/assets/admin.css">
+  <script src="/api/manage/assets/images.js" defer></script>
   <script src="/api/manage/assets/admin.js" defer></script>
 </head>
 <body>
@@ -33,6 +34,35 @@
         </div>
         <p class="hint">Räume ohne Spielaktivität schließen sich nach <span id="inactiveTime"></span> von selbst.</p>
         <ul id="rooms"></ul>
+      </section>
+
+      <section>
+        <h2>Managed Avatare</h2>
+        <p class="hint">Name und Bild sind fest vergeben. Wer den privaten Link öffnet, übernimmt den Avatar.</p>
+        <div id="claimArea" class="notice" hidden>
+          <label for="claimLink">Privater Link für <strong id="claimName"></strong>, er wird nur jetzt
+            angezeigt</label>
+          <div class="input-row">
+            <input id="claimLink" readonly>
+            <button type="button" id="copyClaim">Kopieren</button>
+          </div>
+          <p id="claimIncomplete" class="hint">Setze die Adresse des Spiels davor. Ist in Azure
+            <code>GAME_URL</code> eingetragen, steht sie von selbst da.</p>
+        </div>
+        <ul id="avatars"></ul>
+        <details id="newAvatar">
+          <summary>Neuer Managed Avatar</summary>
+        </details>
+      </section>
+
+      <section>
+        <h2>Motive</h2>
+        <p class="hint">Hochgeladene Motive stehen allen Spielern zusätzlich zu den eingebauten zur Auswahl.
+          Ein einfärbbares Motiv braucht einen transparenten Hintergrund.</p>
+        <ul id="motifs"></ul>
+        <details id="newMotif">
+          <summary>Neues Motiv</summary>
+        </details>
       </section>
 
       <section>
