@@ -125,7 +125,12 @@ Wortpool hinzu.
 ## Spielverlauf und Statistiken
 
 - Replay mit Schritt-für-Schritt-Navigation.
-- Export und Import von Partien.
+- Import von Partien. Den [Export](../BACKEND_CONTRACT.md#export) gibt es schon.
+- Niedrige Priorität: „Sportvideo“ aus einer exportierten Partie. Eine Zusammenfassung
+  von 60 bis 90 Sekunden mit den besten Momenten, dem peinlichsten Zug und dem Finale,
+  kommentiert von zwei Sportreportern. Ein Script berechnet Spielstand und verpasste
+  Züge, eine KI formuliert nur den Kommentar. Erster Schritt: den Kommentar zu einer
+  echten Partie als Text ausprobieren.
 - Persönliche Statistiken wie längstes Wort, höchste Runde und beste Punktzahl.
 - Lernbericht mit den in einer Partie verwendeten Wörtern.
 - Auswertung nach Runde oder Partie mit theoretisch erreichbarer Punktzahl, übersehenen Wörtern, erstmals verwendeten Wörtern und Wortvielfalt.

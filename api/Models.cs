@@ -122,6 +122,7 @@ public record CommentDto(
     HistoryEventDto? Event = null,
     bool IsAdmin = false);
 // Reactions: participant id and the name of the reaction.
+// Hand: what the player held before the turn. Only the export of a finished game shows it.
 public record HistoryEventDto(
     long Sequence,
     string Type,
@@ -131,7 +132,40 @@ public record HistoryEventDto(
     string? DisplayName,
     DateTimeOffset CreatedAt,
     JsonElement Data,
-    IReadOnlyDictionary<string, string>? Reactions = null);
+    IReadOnlyDictionary<string, string>? Reactions = null,
+    IReadOnlyList<TileDto>? Hand = null);
+// The whole game as a file. The fields are described in BACKEND_CONTRACT.md.
+public record GameExportDto(
+    int FormatVersion,
+    DateTimeOffset ExportedAt,
+    string RoomName,
+    string GameKey,
+    string? GameId,
+    string GameStatus,
+    DateTimeOffset? StartedAt,
+    ExportRulesDto Rules,
+    IReadOnlyDictionary<string, int> TilePoints,
+    IReadOnlyList<ExportParticipantDto> Participants,
+    IReadOnlyList<string> PlayerOrder,
+    IReadOnlyList<HistoryEventDto> Events,
+    IReadOnlyList<GameStandingDto>? FinalStandings,
+    IReadOnlyDictionary<string, List<TileDto>>? RemainingHands);
+public record ExportRulesDto(
+    string RulesCode,
+    JsonElement? Options,
+    int TurnTimeLimitSeconds,
+    int? TotalTimeLimitSeconds,
+    int? ScoreTargetPoints,
+    int? RoundLimit);
+public record ExportParticipantDto(
+    string Id,
+    string DisplayName,
+    string Role,
+    bool Departed,
+    string? Color = null,
+    AvatarConfig? Avatar = null,
+    ExportNpcDto? Npc = null);
+public record ExportNpcDto(string? CatalogId, string? Difficulty, string? Species, string? Gender, string? Notes);
 public record ReactionRequest(string? GameId = null, string? Reaction = null);
 public record SessionDto(
     string RoomCode,

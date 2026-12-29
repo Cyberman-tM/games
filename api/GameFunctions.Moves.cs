@@ -83,6 +83,7 @@ public sealed partial class GameFunctions
                 JsonOptions);
             if (!RuleCode.TryDecode(StoredRulesCode(room), out var passRules))
                 return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
+            var passedHand = PrivateHand(room, participant).Tiles;
             (string Type, JsonElement Data)? followUp;
             if (dice) followUp = PassDiceTurn(room, participant.RowKey, ordered);
             else if (GameRuleCatalog.Resolve(passRules) is { } tileSet)
@@ -102,7 +103,8 @@ public sealed partial class GameFunctions
                 participant.RowKey,
                 Text(participant, "DisplayName"),
                 emptyTurnData,
-                followUp: followUp) is null)
+                followUp: followUp,
+                hand: passedHand) is null)
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
             // The comment changes the room, so it has to follow the saved turn.
             if (GameStatus(room) == "active")
@@ -227,6 +229,7 @@ public sealed partial class GameFunctions
                     dictionaries
                 });
 
+        var handBefore = handTiles.ToArray();
         var reachedTarget = ScoreTargetPoints(room) is int target
             && WordScores(gameHistory).GetValueOrDefault(participant.RowKey).Total + points >= target;
         if (options.AllPassRule == AllPassRule.EndGameOnSecondInARow) room.Remove("AllPassCount");
@@ -252,7 +255,8 @@ public sealed partial class GameFunctions
                 participant.RowKey,
                 Text(participant, "DisplayName"),
                 data,
-                followUp: diceFollowUp) is null)
+                followUp: diceFollowUp,
+                hand: handBefore) is null)
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
             return await Json(req, HttpStatusCode.OK, await State(code, room));
         }
@@ -277,7 +281,8 @@ public sealed partial class GameFunctions
             participant.RowKey,
             Text(participant, "DisplayName"),
             data,
-            followUp: gameEnd) is null)
+            followUp: gameEnd,
+            hand: handBefore) is null)
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }

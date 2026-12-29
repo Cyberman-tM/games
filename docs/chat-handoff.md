@@ -75,6 +75,7 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.Dice.cs](../api/GameFunctions.Dice.cs) | Durchgänge, Runden und Würfel bei Scrabble Dice |
 | [GameFunctions.Board.cs](../api/GameFunctions.Board.cs) | Spielfeld, gebildete Wörter, Punkte je Stein |
 | [GameFunctions.History.cs](../api/GameFunctions.History.cs) | Chat, Historie, Punktestände |
+| [GameFunctions.Export.cs](../api/GameFunctions.Export.cs) | Partie als Datei zum Herunterladen |
 
 Daneben: [Spiele](../api/GameCatalog.cs), [Regelcode](../api/RuleCode.cs), [Wortprüfung](../api/KlingonDictionary.cs),
 [NPC-Katalog und Wortliste für den Browser](../api/DictionaryFunctions.cs), [Steinsätze](../api/TileSets.cs),

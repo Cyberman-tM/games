@@ -71,7 +71,7 @@ function renderFeed(state) {
       + `${reasons ? `<span class="history-entry-reasons">${escapeHtml(reasons)}</span>` : ''}`
       + `${reactionsMarkup(item)}</p>`;
   }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
-  $('downloadHistory').disabled = !history.length;
+  $('downloadGame').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
   highlightHistoryMove();
@@ -496,19 +496,21 @@ async function submitComment(event) {
   }
 }
 
-function downloadHistory() {
-  const history = Array.isArray(session?.state?.history) ? session.state.history : [];
-  if (!history.length) return;
-  const rows = [
-    uiText(['Sequenz', 'Absender', 'Ereignis'], ['Sequence', 'Author', 'Event']),
-    ...history.map(item => [item.sequence ?? '', item.displayName ?? '', historyLabel(item)])
-  ];
-  const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], {type: 'text/csv;charset=utf-8'}));
-  link.download = `${session.roomCode}-${uiText('historie', 'history')}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+// Saves the whole game as JSON. The server adds the hands once the game has ended.
+async function downloadGame() {
+  if (!session) return;
+  const current = session;
+  const run = sessionRun;
+  try {
+    const game = await call(`/api/rooms/${current.roomCode}/export`, {}, current);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(game, null, 2)], {type: 'application/json'}));
+    link.download = `${current.roomCode}-${game.gameKey}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) {
+    fail(error, run);
+  }
 }
 
 function syncFeedHeight() {

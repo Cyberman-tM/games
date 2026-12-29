@@ -42,7 +42,7 @@ function applyUiLanguage() {
   $('copyRoomLink').textContent = uiText('Raumcode kopieren', 'Copy room code');
   feedTabLabel('chatTab', uiText('Chat', 'Chat'));
   feedTabLabel('historyTab', uiText('Historie', 'History'));
-  $('downloadHistory').textContent = uiText('Historie herunterladen', 'Download history');
+  $('downloadGame').textContent = uiText('Partie herunterladen', 'Download game');
   $('chatInput').placeholder = uiText('Nachricht eingeben', 'Enter message');
   const extraSummary = $('extraProfile')?.querySelector('summary');
   if (extraSummary) extraSummary.textContent = uiText('Weitere Profildaten', 'Additional profile data');

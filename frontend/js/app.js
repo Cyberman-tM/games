@@ -28,7 +28,7 @@ bind('historyEntries', 'focusout', event => {
 });
 // Capturing, because the click on a reaction replaces the entries.
 document.addEventListener('click', event => highlightEntryOf(event.target), {capture: true});
-bind('downloadHistory', 'click', downloadHistory);
+bind('downloadGame', 'click', downloadGame);
 bind('chatForm', 'submit', submitComment);
 bind('closeAdminNotice', 'click', closeAdminNotice);
 bind('avatarType', 'change', () => {

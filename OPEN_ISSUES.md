@@ -24,6 +24,7 @@ Erledigte Punkte hier löschen.
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
   Historie.
+- Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Gegen Azure: [Managed Avatar](docs/managed-avatars.md) anlegen, übernehmen, sperren und
   löschen. [Motiv](docs/admin.md#motive) hochladen, und prüfen, ob ein einfärbbares im Spiel

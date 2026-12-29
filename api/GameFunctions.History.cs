@@ -290,6 +290,7 @@ public sealed partial class GameFunctions
     }
 
     // comment: reports the event in the chat. Without it, the end of a leg or game is reported by itself.
+    // hand: what the player held before the turn. It has to be read before the turn changes the hands.
     private async Task<HistoryEventDto?> AppendHistory(
         string code,
         TableEntity room,
@@ -301,7 +302,8 @@ public sealed partial class GameFunctions
         JsonElement data,
         bool publish = true,
         (string Type, JsonElement Data)? followUp = null,
-        CommentDto? comment = null)
+        CommentDto? comment = null,
+        IReadOnlyList<TileDto>? hand = null)
     {
         if (history is null) return null;
         var sequence = (room.GetInt64("HistorySequence") ?? 0) + 1;
@@ -314,11 +316,12 @@ public sealed partial class GameFunctions
             actorId,
             displayName,
             DateTimeOffset.UtcNow,
-            data));
+            data,
+            Hand: hand));
         if (followUp is { Type: "game_end" } end)
             followUp = (end.Type, await GameEndData(code, room, end.Data, entry));
         var nextEntry = followUp is { } next
-            ? WithSystemAuthor(entry with { Sequence = sequence + 1, Type = next.Type, Data = next.Data })
+            ? WithSystemAuthor(entry with { Sequence = sequence + 1, Type = next.Type, Data = next.Data, Hand = null })
             : null;
         comment ??= GameEventComment(room, nextEntry ?? entry);
         room["HistorySequence"] = followUp.HasValue ? sequence + 1 : sequence;

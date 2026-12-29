@@ -159,6 +159,7 @@ public sealed partial class GameFunctions
         var dice = RoomGameKey(room) == "dice";
         var round = dice ? room.GetInt32("DiceRound") : ScrabbleRound(room);
         var leg = room.GetInt32("DiceLeg");
+        var hand = PrivateHand(room, ordered[currentIndex]).Tiles;
         (string Type, JsonElement Data)? followUp;
         // Being offline is no pass, so it neither completes nor breaks a round of passes.
         if (dice)
@@ -187,7 +188,8 @@ public sealed partial class GameFunctions
             currentId,
             Text(ordered[currentIndex], "DisplayName"),
             data,
-            followUp: followUp);
+            followUp: followUp,
+            hand: hand);
         return saved is null ? (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value : room;
     }
 }

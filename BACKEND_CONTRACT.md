@@ -20,6 +20,7 @@ Raumzustand.
 | `POST /rooms/{roomCode}/leave` | Beendet die eigene Teilnahme. Bei `409 leave_pending` mit derselben Sitzung wiederholen. |
 | `POST /rooms/{roomCode}/comments` | Chat: `{ "text": "Qapla'!" }`, höchstens 500 Zeichen. Antwort: `sequence`, `displayName`, `color`, `text`, `createdAt`. |
 | `POST /rooms/{roomCode}/history/{sequence}/reaction` | Reaktion auf ein Ereignis der laufenden oder zuletzt beendeten Partie, siehe [Reaktionen](#reaktionen). |
+| `GET /rooms/{roomCode}/export` | Die ganze Partie zum Herunterladen, siehe [Export](#export). |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
 | `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
 | `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
@@ -165,8 +166,7 @@ Sekunden und liefert unter anderem `roomVersion`, `historySequence` und
 offline.
 
 Brett, Punkte und Zugprüfung beruhen immer auf der vollständigen Historie, auch
-wenn die Anzeige nur einen Ausschnitt lädt. Der CSV-Export enthält diesen
-Ausschnitt.
+wenn die Anzeige nur einen Ausschnitt lädt. Der [Export](#export) enthält alles.
 
 ```text
 signals/{roomCode}.json
@@ -185,6 +185,27 @@ Erlaubt sind `like`, `clap`, `laugh`, `wow`, `think`, `klingon`, `qapla` und
 sie zurück. Das Ereignis enthält sie in `reactions` als
 `{ "<participantId>": "clap" }`. Ohne Reaktionen fehlt das Feld oder ist `null`.
 Fehler: `404 event_not_found`, `409 version_conflict`.
+
+### Export
+
+`GET /rooms/{roomCode}/export` liefert allen Teilnehmern die laufende oder zuletzt
+beendete Partie als JSON, solange der Raum besteht. Der Client speichert sie als Datei.
+
+| Feld | Bedeutung |
+| --- | --- |
+| `formatVersion`, `exportedAt` | Version des Formats (`1`) und Zeitpunkt des Exports. |
+| `roomName`, `gameKey`, `gameId`, `gameStatus`, `startedAt` | Wie im Raumzustand. Bei Dice ist `startedAt` um die Pausen zwischen den Durchgängen verschoben. |
+| `rules` | `rulesCode`, seine Einstellungen mit Namen in `options` und die wirksamen Limits. |
+| `tilePoints` | Punkte je Konsonant. |
+| `participants` | `id`, `displayName`, `role`, `departed`, `color`, `avatar`. Bei NPCs zusätzlich `npc` mit `catalogId`, `difficulty`, `species`, `gender`, `notes`. Zuschauer sind dabei, weil auch sie reagieren. |
+| `playerOrder` | Zugreihenfolge. |
+| `events` | Alle Historienereignisse. `word`, `empty_turn` und `timeout` haben zusätzlich `hand`, die Hand vor dem Zug. |
+| `finalStandings` | Rangliste nach Partieende. |
+| `remainingHands` | Hände am Ende der Partie, je Teilnehmerkennung. |
+
+`hand` und `remainingHands` sind bis zum Partieende `null`, sonst sähe man die Steine
+der anderen. Im Raumzustand ist `hand` immer `null`. Der Chat fehlt im Export, ebenso
+Discord, Land und Gravatar-Kennung, weil die Datei weitergegeben werden kann.
 
 ### Meldungen im Chat
 
