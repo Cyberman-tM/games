@@ -301,6 +301,7 @@ a { color: var(--gold); }
 }
 .avatar-settings-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .avatar-settings-grid input[type=color] { height: 2.55rem; padding: .15rem; }
+.avatar-settings-grid label:has(#gravatarEmail) { grid-column: 1 / -1; }
 .avatar-motif { font-size: 2.2rem; }
 @media (max-width:600px) {
   .avatar-settings-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -722,6 +723,16 @@ a { color: var(--gold); }
   border-left: 1px solid var(--line);
 }
 .game-specific-actions:not(:has(> button:not([hidden]))) { display: none; }
+/* Both buttons end the turn. They stand on the right in their own colors. */
+.turn-end-actions {
+  display: flex;
+  gap: .5rem;
+  margin-left: auto;
+}
+#endTurn { background: #2c7a4b; border-color: #55b37b; }
+#endTurn:hover:not(:disabled) { background: #35915a; }
+#passTurn { background: var(--gold); border-color: #f5d88f; color: #101820; }
+#passTurn:hover:not(:disabled) { background: #f2cd70; }
 .game-room>#error { grid-area: error; }
 .game-room #roomFeed {
   grid-area: feed;
@@ -1156,7 +1167,7 @@ a {
 .dice-grid .dice-die:not(.dice-committed, [aria-pressed="true"])::before { background: var(--pending-tile); }
 .dice-grid .dice-die:not(.dice-committed, [aria-pressed="true"])::after { inset: 3px; }
 .board-cell .rack-tile .tile-points { display: none; }
-.board-cell .rack-tile:hover .tile-points {
+.board-cell .rack-tile:hover .tile-points:not(:empty) {
   display: block;
   right: auto;
   left: 50%;
@@ -1827,6 +1838,8 @@ body>main>header { border-bottom: 0; }
 .npc-picker-avatar .avatar-badge, .npc-picker-avatar .avatar { width: 2.7rem; height: 2.7rem; }
 .npc-picker-info { display: grid; gap: .15rem; min-width: 0; }
 .npc-picker-info small { color: var(--muted); }
+/* The title of the word help is as high as the close button next to it. */
+.npc-picker-dialog #wordHintTitle { padding: 0; border: 0; font-size: 2rem; line-height: 1.2; }
 /* A word of the word help: word and points in one line, the meaning below. */
 .word-hint {
   display: grid;

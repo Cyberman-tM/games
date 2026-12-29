@@ -162,7 +162,10 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     const en = language === 'en';
     const top = topFace(die);
     const points = 'starter' in die.dataset ? 0 : tilePoints({consonant: top});
-    die.parentElement.dataset.dicePoints = en ? `${points} pts` : `${points} P`;
+    // Vowels never count, so they show no points.
+    const vowel = tileVowels.includes(top);
+    if (vowel) delete die.parentElement.dataset.dicePoints;
+    else die.parentElement.dataset.dicePoints = en ? `${points} pts` : `${points} P`;
     const pointsLabel = en ? (points === 1 ? 'point' : 'points') : (points === 1 ? 'Punkt' : 'Punkte');
     let label = 'starter' in die.dataset ? (en ? 'Starter die' : 'Starterwürfel') : (en ? 'Die' : 'Würfel');
     label += en ? `, top ${top}` : `, oben ${top}`;
@@ -172,7 +175,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
       const bottom = top === consonant ? alternate : consonant;
       label += en ? `, bottom ${bottom}` : `, unten ${bottom}`;
     }
-    die.setAttribute('aria-label', `${label}, ${points} ${pointsLabel}`);
+    die.setAttribute('aria-label', vowel ? label : `${label}, ${points} ${pointsLabel}`);
   }
 
   function setLanguage(nextLanguage) {
