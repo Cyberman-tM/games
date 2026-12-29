@@ -2,13 +2,17 @@
 
 Auf der Admin-Seite sieht man alle offenen Räume, kann sie schließen, ihnen
 Nachrichten senden, Managed Avatare und Motive anlegen und weitere Administratoren
-eintragen. Die API liefert die Seite selbst aus:
+eintragen. Man erreicht sie über die Adresse des Spiels:
 
 ```text
-https://<Adresse der API>/api/manage
+https://<Adresse des Spiels>/loh
 ```
 
-Die Adresse der API steht als `API_BASE_URL` in
+*loH* heißt auf Klingonisch „verwalten“. In der Adresse muss es kleingeschrieben sein.
+Im Spiel führt absichtlich kein Link dorthin.
+
+[loh.html](../frontend/loh.html) leitet nur weiter. Die Seite selbst liefert die API unter
+`https://<Adresse der API>/api/manage` aus. Die Adresse der API steht als `API_BASE_URL` in
 [config.js](../frontend/config.js). Angemeldet wird man über GitHub. Alle
 Administratoren dürfen dasselbe. Nur der Hauptadministrator steht fest in Azure
 und lässt sich auf der Seite nicht entfernen.
