@@ -307,7 +307,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Standardregelcode ist `EAAEiQAHF`. `/starter` antwortet mit
+Standardregelcode ist `IAAA-CQAS-QAEU`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required`,

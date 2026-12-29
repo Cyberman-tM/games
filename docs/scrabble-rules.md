@@ -81,7 +81,7 @@ zu mindestens einem gebildeten Wort gehören. Ein neu gelegter Stein kann
 gleichzeitig ein waagerechtes und ein senkrechtes Wort bilden. Diagonale
 Berührungen sind erlaubt. Diagonale Folgen bilden keine Wörter.
 
-Ist Bit `25` ausgeschaltet, müssen die neu gelegten Steine in einem gemeinsamen
+Ist Bit `36` ausgeschaltet, müssen die neu gelegten Steine in einem gemeinsamen
 Wort liegen. Weitere Wörter, die dabei entstehen, zählen mit. Mit gesetztem
 Bit sind außerdem getrennte Wortgruppen in einem Zug möglich. Sie dürfen
 zum Beispiel an unterschiedlichen Stellen desselben Starterworts anliegen.
@@ -89,7 +89,7 @@ Alle dabei gebildeten Wörter müssen die Wortprüfung bestehen.
 
 Beispiel: Beim senkrechten Starterwort `tlhIngan` kann man ein `Q`
 links neben `I` und ein `ch` links neben `a` anlegen. Mit gesetztem
-Bit `25` sind `QI` und `cha` im selben Zug möglich. Beide Gruppen
+Bit `36` sind `QI` und `cha` im selben Zug möglich. Beide Gruppen
 berühren einen Starterstein. Eine zusätzliche Wortgruppe frei an einer
 anderen Stelle des Bretts wäre in diesem Zug ungültig.
 

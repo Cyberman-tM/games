@@ -1,30 +1,36 @@
 # Regelcode-Format
 
 Der Regelcode transportiert die Regelprofile eines Raums. Der
-Scrabble-Standardcode `EAAAEAACj` aktiviert die Handauffüllung und verwendet
-die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
+Scrabble-Standardcode `IAAA-AAAU-AABa` aktiviert die Handauffüllung, erlaubt die
+Worthilfe und verwendet die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
 
 ## Grundformat
 
-- Der Regelcode ist neun Zeichen lang.
-- Verwendet wird das URL-sichere Base64-Alphabet:
-  `A-Z`, `a-z`, `0-9`, `-`, `_`.
+- Der Regelcode ist zwölf Zeichen lang.
+- Das Alphabet lautet `A-Z`, `a-z`, `0-9`, `~`, `_`, mit den Werten 0 bis 63 in
+  dieser Reihenfolge. Es ist URL-sicher, aber kein Base64: Statt `-` steht `~`,
+  damit ein Bindestrich immer ein Trennzeichen ist.
+- Angezeigt und kopiert wird er in drei Gruppen: `XXXX-XXXX-XXXX`. Der Raum
+  speichert ihn ohne Trennzeichen.
+- Beim Einlesen gelten zwölf Zeichen ohne Trennzeichen oder vierzehn Zeichen mit
+  Bindestrich oder Leerzeichen an fünfter und zehnter Stelle. Leerraum am Rand
+  zählt nicht. Alles andere ist ungültig.
 - Groß- und Kleinschreibung sind relevant.
 - Der Code enthält keinen separaten Präfix für die Spielkennung.
 - Die Spielkennung liegt als Feld im Payload.
 
-Die neun Zeichen codieren 54 Bit. Die Zeichen beginnen mit den
+Die zwölf Zeichen codieren 72 Bit. Die Zeichen beginnen mit den
 höchstwertigen Bits. Innerhalb des Gesamtwerts gilt:
 
 | Bits | Breite | Inhalt |
 | --- | ---: | --- |
-| 50–53 | 4 | Schema-Version |
-| 8–49 | 42 | Payload |
+| 68–71 | 4 | Schema-Version |
+| 8–67 | 60 | Payload |
 | 0–7 | 8 | Prüfsumme |
 
 ## Payload
 
-Die Bits 0–20 haben in jedem Spiel dieselbe Bedeutung. Ab Bit 21 legt jedes
+Die Bits 0–31 haben in jedem Spiel dieselbe Bedeutung. Ab Bit 32 legt jedes
 Spiel seine Felder selbst fest.
 
 ### Gemeinsamer Teil
@@ -38,19 +44,20 @@ Spiel seine Felder selbst fest.
 | 13–15 | 3 Bit | Rundenzahlprofil |
 | 16–17 | 2 Bit | Regel für die Passrunde |
 | 18 | 1 Bit | Hand auffüllen |
-| 19–20 | 2 Bit | Für weitere gemeinsame Regeln frei |
+| 19–20 | 2 Bit | [Worthilfe](#worthilfe) |
+| 21–31 | 11 Bit | Für weitere gemeinsame Regeln frei |
 
 ### Scrabble
 
 | Payload-Bits | Größe | Bedeutung |
 | --- | ---: | --- |
-| 21–24 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
-| 25 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
-| 26–28 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
-| 29–31 | 3 Bit | Brett-/Punkte-Multiplikatorsatz, noch ohne Wirkung |
-| 32–34 | 3 Bit | [Bonus für die ganze Hand](#bonus-für-die-ganze-hand) |
-| 35–36 | 2 Bit | [Minuspunkte für Reststeine](#minuspunkte-für-reststeine) |
-| 37–41 | 5 Bit | Frei |
+| 32–35 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
+| 36 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
+| 37–39 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
+| 40–42 | 3 Bit | Brett-/Punkte-Multiplikatorsatz, noch ohne Wirkung |
+| 43–45 | 3 Bit | [Bonus für die ganze Hand](#bonus-für-die-ganze-hand) |
+| 46–47 | 2 Bit | [Minuspunkte für Reststeine](#minuspunkte-für-reststeine) |
+| 48–59 | 12 Bit | Frei |
 
 Freie Bits müssen `0` sein. Codes mit gesetzten freien Bits oder reservierten
 Profilwerten sind ungültig.
@@ -59,22 +66,21 @@ Profilwerten sind ungültig.
 
 | Payload-Bits | Größe | Bedeutung |
 | --- | ---: | --- |
-| 21–22 | 2 Bit | [Vokal einschließen](#vokal-einschließen) |
-| 23 | 1 Bit | Mindestens zwei Würfel legen |
-| 24 | 1 Bit | Erstes Wort mit allen Würfeln |
-| 25–41 | 17 Bit | Frei |
+| 32–33 | 2 Bit | [Vokal einschließen](#vokal-einschließen) |
+| 34 | 1 Bit | Mindestens zwei Würfel legen |
+| 35 | 1 Bit | Erstes Wort mit allen Würfeln |
+| 36–59 | 24 Bit | Frei |
 
-Im Standardcode `EAAEiQAHF` beginnt jeder Spieler zweimal, das erste Wort braucht
-alle Würfel, ein eingeschlossener Vokal kostet zwei Punkte und die Passrunde hat
-den Wert `2`. Alles andere ist
-aus oder unbegrenzt. Die Wirkung der Regeln steht unter
+Im Standardcode `IAAA-CQAS-QAEU` beginnt jeder Spieler zweimal, das erste Wort
+braucht alle Würfel, ein eingeschlossener Vokal kostet zwei Punkte, die Passrunde
+hat den Wert `2` und die Worthilfe ist erlaubt. Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 [Scrabble Dice](scrabble-dice.md).
 
 ### Einzelne Regeln
 
-Bei Bit `25 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
+Bei Bit `36 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
 liegen. Weitere waagerechte und senkrechte Wörter, die dabei entstehen,
-werden geprüft und gewertet. Bei `25 = 1` sind auch getrennte Wortgruppen
+werden geprüft und gewertet. Bei `36 = 1` sind auch getrennte Wortgruppen
 in einem Zug möglich. Bei belegtem Brett braucht jede Gruppe ihren eigenen
 orthogonalen Anschluss an bereits liegende Steine. Mehrere Gruppen dürfen
 an verschiedenen Stellen desselben Worts anlegen.
@@ -101,8 +107,8 @@ betreffenden Worts.
 
 ### Spielkennung
 
-- `0`: klingonisches Scrabble mit Standardcode `EAAAEAACj`
-- `1`: Scrabble Dice mit Standardcode `EAAEiQAHF`. Das Regelpanel zeigt den Code an.
+- `0`: klingonisches Scrabble mit Standardcode `IAAA-AAAU-AABa`
+- `1`: Scrabble Dice mit Standardcode `IAAA-CQAS-QAEU`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
@@ -206,6 +212,23 @@ ausgegeben. „Hintereinander“ heißt, dass zwischen den Passrunden niemand ei
 Wort gelegt hat. Bei Scrabble unterbrechen ein Wortzug, ein Zeitablauf oder
 ein Spieleraustritt eine angefangene Passrunde.
 
+### Worthilfe
+
+Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. beq meldet
+das einmal pro Zug im Chat.
+
+| Wert | Bedeutung |
+| ---: | --- |
+| 0 | Nicht erlaubt |
+| 1 | Erlaubt, der Zug zählt nur die halben Punkte |
+| 2 | Erlaubt, ohne Abzug |
+| 3 | Reserviert |
+
+Bei Wert `1` geht die Hälfte der Zugpunkte ab, nach Bonus und Abzügen. Bei ungerader
+Zahl bleibt dem Spieler die größere Hälfte: Von 7 Punkten bleiben 4. Das gilt für
+den ganzen Zug, auch wenn der Spieler ein anderes Wort legt. Findet die Suche nichts,
+wird nichts gemeldet und nichts abgezogen.
+
 ### Vokal einschließen
 
 Nur bei Dice. Die Regel greift, wenn ein Spieler in einem Zug direkt vor und
@@ -260,8 +283,8 @@ wird nicht separat codiert.
 ## Schema-Version
 
 Die Schema-Version beschreibt die Struktur des Regelcodes. Sie ist unabhängig
-von der Spielkennung. Aktuell gilt Schema-Version `1`. Codes
-mit Version `0` stammen aus der früheren Bitaufteilung und sind ungültig.
+von der Spielkennung. Aktuell gilt Schema-Version `2`. Codes
+mit anderen Versionen sind ungültig.
 
 Bei einer späteren Änderung der Bitaufteilung wird die Schema-Version erhöht,
 statt alte und neue Bedeutungen derselben Bits zu vermischen.
@@ -278,5 +301,6 @@ vermischt. Damit fällt jedes einzelne falsche Zeichen auf:
 ```text
 checksum = (payload xor (payload >> 8) xor (payload >> 16)
             xor (payload >> 24) xor (payload >> 32)
-            xor (payload >> 40) xor (schemaVersion * 0xA7)) & 0xFF
+            xor (payload >> 40) xor (payload >> 48)
+            xor (payload >> 56) xor (schemaVersion * 0xA7)) & 0xFF
 ```

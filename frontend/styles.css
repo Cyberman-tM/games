@@ -499,8 +499,9 @@ a { color: var(--gold); }
 }
 .room-codes {
   display: inline-flex;
-  align-items: center;
-  gap: .65rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .3rem;
   color: var(--muted);
   font-size: .85rem;
 }
@@ -624,6 +625,7 @@ a { color: var(--gold); }
 }
 .game-room-header p { margin: .2rem 0; }
 .game-room-meta {
+  order: 2;
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -1343,7 +1345,7 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 .landing-room-panel .room-list-actions button { width: auto; font-size: .82rem; padding: .4rem .55rem; }
 .join-room-form, .create-room-actions { display: grid; align-items: end; gap: .5rem; }
 .join-room-form { grid-template-columns: minmax(0, 1fr) minmax(6.5rem, auto) auto; }
-.create-room-actions { grid-template-columns: minmax(0, 8.5rem) auto; justify-content: start; }
+.create-room-actions { grid-template-columns: minmax(0, 11rem) auto; justify-content: start; }
 .join-room-form label, .create-room-actions label { margin: 0; min-width: 0; }
 .landing-error:empty { display: none; }
 @media (max-width: 800px) {
@@ -1356,10 +1358,8 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 }
 .game-room-header::after {
   content: attr(data-game-title);
-  position: absolute;
-  left: 50%;
-  top: calc(50% - .4rem);
-  transform: translate(-50%,-50%);
+  flex-shrink: 100; /* The title wraps before anything else in the header gets narrower. */
+  order: 1;
   color: var(--gold);
   font-size: clamp(1.35rem,3vw,2.4rem);
   font-weight: 800;
@@ -1371,8 +1371,6 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 }
 @media (max-width:700px) {
   .game-room-header::after {
-    position: static;
-    transform: none;
     order: -1;
     align-self: center;
   }
@@ -1768,7 +1766,7 @@ body>main>header { border-bottom: 0; }
   color: var(--gold);
   font-size: .72rem;
 }
-.rules-panel #rulesCodeEditor { width: 12ch; font-family: monospace; }
+.rules-panel #rulesCodeEditor { width: 18ch; font-family: monospace; }
 .initial-hand-notice { margin: .35rem 0; padding: .5rem .65rem; border: 1px solid var(--gold); border-radius: .3rem; }
 .leg-banner {
   display: flex;

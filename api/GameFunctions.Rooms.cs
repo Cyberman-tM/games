@@ -416,7 +416,9 @@ public sealed partial class GameFunctions
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
     {
         var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
-        var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode) ? RuleCode.Default : input.RulesCode.Trim();
+        var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode)
+            ? RuleCode.Default
+            : RuleCode.WithoutSeparators(input.RulesCode);
         var gameKey = RuleCode.TryDecode(rulesCode, out var initialRules) ? RuleCode.GameKey(initialRules) : null;
         if (code is null && gameKey is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
         var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
