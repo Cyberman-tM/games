@@ -93,6 +93,7 @@ bind('howToPlayLink', 'click', openHelpPage);
 window.addEventListener('storage', event => {
   if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
 });
+bind('color', 'input', () => {$('colorEnabled').checked = true;});
 bind('rememberProfile', 'change', async () => {
   if (!$('rememberProfile').checked) {
     localStorage.removeItem(PROFILE_KEY);
@@ -148,7 +149,6 @@ $('piqadDecoration').checked = storedPiqad;
 renderPiqadDecoration();
 startRoomListPolling();
 claimManagedAvatar();
-ensureCommentColorPicker();
 applyUiLanguage();
 applyAvatarLanguage();
 applyCommentColorLanguage();

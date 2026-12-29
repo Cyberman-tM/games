@@ -583,12 +583,17 @@ a { color: var(--gold); }
   white-space: nowrap;
   border: 0;
 }
-.comment-color-toggle { margin: .25rem 0; }
-.comment-color-toggle input {
-  width: auto;
-  display: inline;
-  margin: 0 .35rem 0 0;
+/* Same swatch as for the avatar colors. It is pale as long as the color is not used. */
+#color {
+  width: 2.4rem;
+  height: 2rem;
+  margin: 0;
+  padding: .1rem;
 }
+.comment-color { display: flex; align-items: center; gap: 1rem; }
+.comment-color .check { margin: .35rem 0; }
+#avatarHint { margin: .5rem 0; }
+.comment-color:has(#colorEnabled:not(:checked)) #color { opacity: .35; }
 .game-room-active {
   max-width: 1520px;
   min-height: 0;

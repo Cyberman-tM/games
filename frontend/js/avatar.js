@@ -192,8 +192,26 @@ function ensureAvatarColorControls() {
   setAvatarColorTarget('background');
 }
 
+// Explains where the picture comes from. The other types need no explanation.
+function updateAvatarHint(type) {
+  const text = {
+    gravatar: uiText(
+      'Die Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt.',
+      'The Gravatar email is converted to an image ID only in this browser.'
+    ),
+    managed: uiText(
+      'Managed Avatare werden über einen privaten Claim-Link übernommen.',
+      'Managed avatars are imported through a private claim link.'
+    )
+  }[type];
+  $('avatarHint').textContent = text ?? '';
+  $('avatarHint').hidden = !text;
+}
+
 function updateAvatarConfigurationVisibility() {
   const type = $('avatarType')?.value;
+  updateAvatarHint(type);
+  if ($('managedAvatarStatus')) $('managedAvatarStatus').hidden = true;
   const detail = $('avatarCustomize');
   if (!detail) return;
   const ids = ['initials', 'initialsFont', 'initialsColor', 'avatarMotif', 'gravatarEmail'];

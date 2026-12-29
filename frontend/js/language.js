@@ -123,19 +123,12 @@ function applyAvatarLanguage() {
   setLabelText('avatarBackground', uiText('Hintergrundfarbe', 'Background color'));
   setLabelText('gravatarEmail', uiText('Gravatar-E-Mail', 'Gravatar email'));
   setLabelText('discord', uiText('Discord-Link', 'Discord link'));
-  setLabelText('color', uiText('Kommentarfarbe', 'Comment color'));
   setLabelText('country', uiText('Land', 'Country'));
   setCheckText(
     'rememberProfile',
     uiText('Profildaten in diesem Browser merken', 'Remember profile data in this browser')
   );
   setCheckText('piqadDecoration', uiText('Dekorative pIqaD-Schrift verwenden', 'Use decorative pIqaD font'));
-  const hint = $('extraProfile')?.querySelector('p.hint');
-  if (hint)
-    hint.textContent = uiText(
-      'Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt. Initialen und Motive werden aus kontrollierten Bausteinen zusammengesetzt. Managed Avatare werden über einen privaten Claim-Link übernommen.',
-      'Gravatar email is converted to an image ID only in this browser. Initials and motifs use controlled components. Managed avatars are imported through a private claim link.'
-    );
 }
 
 function applyAvatarOptions() {
@@ -196,7 +189,8 @@ function applyProfileHints() {
 }
 
 function applyCommentColorLanguage() {
-  setCheckText('colorEnabled', uiText('Kommentarfarbe verwenden', 'Use comment color'));
+  $('commentColorLegend').textContent = uiText('Kommentarfarbe', 'Comment color');
+  setCheckText('colorEnabled', uiText('Farbe verwenden', 'Use color'));
 }
 
 function applyAvatarColorLanguage() {
