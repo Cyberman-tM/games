@@ -201,9 +201,9 @@ const errorTexts = {
     de: 'Es sind gerade zu viele Räume offen. Bitte versuche es später noch einmal.',
     en: 'Too many rooms are open right now. Please try again later.'
   },
-  room_name_taken: {
-    de: 'Dieser Raumname ist bereits vergeben.',
-    en: 'This room name is already in use.'
+  room_name_ambiguous: {
+    de: 'Es gibt mehrere Räume mit diesem Namen, bitte wähle in der Liste oder gib den Raumcode ein.',
+    en: 'There are several rooms with this name. Please choose one from the list or enter the room code.'
   },
   room_not_found: {
     de: 'Dieser Raumcode wurde nicht gefunden.',

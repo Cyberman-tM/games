@@ -27,7 +27,9 @@ public record CreateRoomRequest(
     string Role = "player",
     ParticipantProfile? Profile = null,
     string RoomName = "",
-    string RulesCode = "");
+    string RulesCode = "",
+    bool IsPrivate = false);
+public record VisibilityRequest(bool? IsPrivate = null);
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
@@ -109,7 +111,8 @@ public record RoomStateDto(
     int? RoundLimit = null,
     RuleSettingsDto? NextRules = null,
     int? DiceLeg = null,
-    bool DiceLegFinished = false);
+    bool DiceLegFinished = false,
+    bool IsPrivate = false);
 public record CommentRequest(string Text = "");
 // Event: set instead of a text if the comment reports something about the game. The client words it in its language.
 // IsAdmin: sent on the admin page. The name alone proves nothing, because players choose theirs freely.
@@ -208,7 +211,8 @@ public record AdminRoomDto(
     string GameStatus,
     DateTimeOffset? CreatedAt,
     DateTimeOffset? LastActivityAt,
-    IReadOnlyList<AdminParticipantDto> Participants);
+    IReadOnlyList<AdminParticipantDto> Participants,
+    bool IsPrivate);
 // NewClaim: only set right after creating a link, because the code in it is not stored.
 public record AdminOverviewDto(
     AdminDto Me,

@@ -104,11 +104,17 @@
           <h2 id="createRoomHeading">Neuen Raum erstellen</h2>
           <form id="createRoomForm">
             <label>Raumname (optional) <input id="roomName" maxlength="60" placeholder="z. B. Abendrunde"></label>
-            <div class="create-room-actions">
-              <label>Regelcode
-                <input id="rulesCode" maxlength="20" placeholder="XXXX-XXXX-XXXX" autocapitalize="none" spellcheck="false"></label>
-              <button id="createRoomButton" type="submit">Raum erstellen</button>
+            <label>Regeln <select id="createRules" aria-describedby="createRulesHint"></select></label>
+            <p id="createRulesHint" class="hint" aria-live="polite"></p>
+            <label>Spiel <select id="createGame"></select></label>
+            <div id="createCodeArea" hidden>
+              <label>Regelcode <input id="rulesCode" maxlength="20" placeholder="XXXX-XXXX-XXXX"
+                autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="rulesCodeHint"></label>
+              <p id="rulesCodeHint" class="hint" aria-live="polite"></p>
             </div>
+            <label class="check"><input id="createPrivate" type="checkbox"> Privater Raum – nur mit Link oder Raumcode</label>
+            <button id="createRoomButton" type="submit">Raum erstellen</button>
+            <p id="createRoomHint" class="hint">Die Regeln kannst du im Raum noch ändern.</p>
           </form>
         </section>
         <section class="card landing-room-panel" aria-labelledby="joinRoomHeading">
@@ -140,6 +146,7 @@
       <header class="game-room-header">
         <div>
           <p class="room-heading"><strong id="roomNameDisplay"></strong>
+            <span id="roomPrivate" class="room-private" hidden>Privat</span>
             <button id="copyRoomLink" type="button">Link kopieren</button></p>
         </div>
         <div class="game-room-meta">
@@ -224,6 +231,7 @@
   <script src="js/language.js?v=__BUILD_REVISION__"></script>
   <script src="js/games.js?v=__BUILD_REVISION__"></script>
   <script src="js/rules.js?v=__BUILD_REVISION__"></script>
+  <script src="js/rule-presets.js?v=__BUILD_REVISION__"></script>
   <script src="js/avatar.js?v=__BUILD_REVISION__"></script>
   <script src="js/managed-avatars.js?v=__BUILD_REVISION__"></script>
   <script src="js/profile.js?v=__BUILD_REVISION__"></script>
@@ -238,6 +246,7 @@
   <script src="js/results.js?v=__BUILD_REVISION__"></script>
   <script src="js/help.js?v=__BUILD_REVISION__"></script>
   <script src="js/landing.js?v=__BUILD_REVISION__"></script>
+  <script src="js/create-room.js?v=__BUILD_REVISION__"></script>
   <script src="js/leader-tools.js?v=__BUILD_REVISION__"></script>
   <script src="js/room.js?v=__BUILD_REVISION__"></script>
   <script src="js/tutorial.js?v=__BUILD_REVISION__"></script>

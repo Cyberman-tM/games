@@ -246,7 +246,8 @@ public sealed partial class GameFunctions
             RoundLimit(room),
             NextRules(room),
             gameKey == "dice" ? room.GetInt32("DiceLeg") : null,
-            DiceLegFinished(room));
+            DiceLegFinished(room),
+            IsPrivate(room));
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

@@ -55,6 +55,7 @@ public sealed partial class GameFunctions
                     closedRooms++;
                 continue;
             }
+            if (IsPrivate(room)) continue; // Not found by name either, only by its code.
             list.Add(new(
                 room.RowKey,
                 roomName,
@@ -94,6 +95,52 @@ public sealed partial class GameFunctions
         await PublishSignal(code, Version(room));
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
+
+    // The leader can change this at any time, even during a game.
+    [Function("SetRoomVisibility")]
+    public async Task<HttpResponseData> SetRoomVisibility(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/visibility")] HttpRequestData req,
+        string code)
+    {
+        var room = await FindRoom(code);
+        if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+        var current = await Authenticate(req, code);
+        if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(room, "OwnerParticipantId") != current.RowKey)
+            return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (await ReadVisibility(req) is not { } isPrivate)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        room = await SetVisibility(code, isPrivate);
+        return room is null
+            ? Error(req, HttpStatusCode.Gone, "room_expired")
+            : await Json(req, HttpStatusCode.OK, await State(code, room));
+    }
+
+    private static async Task<bool?> ReadVisibility(HttpRequestData req)
+    {
+        try { return (await JsonSerializer.DeserializeAsync<VisibilityRequest>(req.Body, JsonOptions))?.IsPrivate; }
+        catch (JsonException) { return null; }
+    }
+
+    // Returns the changed room, or null if it is not open anymore.
+    private async Task<TableEntity?> SetVisibility(string code, bool isPrivate)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var room = await FindRoom(code);
+            if (room is null || Lifecycle(room) != "open") return null;
+            if (IsPrivate(room) == isPrivate) return room;
+            room["IsPrivate"] = isPrivate;
+            room["Version"] = Version(room) + 1;
+            try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+            catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
+            await PublishSignal(code, Version(room));
+            return room;
+        }
+        throw new RequestFailedException(409, "Room version conflict.");
+    }
+
+    private static bool IsPrivate(TableEntity room) => room.GetBoolean("IsPrivate") == true;
 
     [Function("LeaveRoom")]
     public async Task<HttpResponseData> Leave(
@@ -441,7 +488,6 @@ public sealed partial class GameFunctions
             var id = Guid.NewGuid().ToString("N");
             var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
             if (!ValidRoomName(roomName)) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-            if (await RoomNameInUse(roomName)) return Error(req, HttpStatusCode.Conflict, "room_name_taken");
             if (await IsBlockedName(profile.Name, ClaimedManagedId(profile)))
                 return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (await RoomLimitReached()) return Error(req, HttpStatusCode.Conflict, "room_limit_reached");
@@ -450,6 +496,7 @@ public sealed partial class GameFunctions
             {
                 ["Version"] = 1L,
                 ["RoomName"] = roomName,
+                ["IsPrivate"] = input.IsPrivate,
                 ["PlayerSlots"] = 6,
                 ["RoomLifecycle"] = "open",
                 ["GameStatus"] = "waiting",
@@ -569,18 +616,6 @@ public sealed partial class GameFunctions
         return count >= MaxOpenRooms;
     }
 
-    private async Task<bool> RoomNameInUse(string name)
-    {
-        await foreach (var room in rooms.QueryAsync<TableEntity>(x => x.PartitionKey == "room"))
-        {
-            if (Lifecycle(room) != "open"
-                || !string.Equals(Text(room, "RoomName")?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase))
-                continue;
-            if ((await Counts(room.RowKey)).humanOnline) return true;
-        }
-        return false;
-    }
-
     private static bool ValidRoomName(string name) => name.Length is > 0 and <= 60;
 
     private static int PlayerSlots(TableEntity room)
@@ -591,7 +626,8 @@ public sealed partial class GameFunctions
         const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         while (true)
         {
-            var c = string.Concat(Enumerable.Range(0, 6).Select(_ => chars[Random.Shared.Next(chars.Length)]));
+            // Not predictable, because the code is all that protects a private room.
+            var c = RandomNumberGenerator.GetString(chars, 6);
             if (!(await rooms.GetEntityIfExistsAsync<TableEntity>("room", c)).HasValue) return c;
         }
     }

@@ -71,9 +71,9 @@ Profilwerten sind ungültig.
 | 35 | 1 Bit | Erstes Wort mit allen Würfeln |
 | 36–59 | 24 Bit | Frei |
 
-Im Standardcode `IAAA-CQAS-QAEU` beginnt jeder Spieler zweimal, das erste Wort
-braucht alle Würfel, ein eingeschlossener Vokal kostet zwei Punkte, die Passrunde
-hat den Wert `2` und die Worthilfe ist erlaubt. Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
+Im Standardcode `IAAA-CAAS-QAEV` beginnt jeder Spieler zweimal, das erste Wort
+braucht alle Würfel, die Passrunde hat den Wert `2` und die Worthilfe ist erlaubt.
+Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 [Scrabble Dice](scrabble-dice.md).
 
 ### Einzelne Regeln
@@ -108,7 +108,7 @@ betreffenden Worts.
 ### Spielkennung
 
 - `0`: klingonisches Scrabble mit Standardcode `IAAA-AAAU-AABa`
-- `1`: Scrabble Dice mit Standardcode `IAAA-CQAS-QAEU`. Das Regelpanel zeigt den Code an.
+- `1`: Scrabble Dice mit Standardcode `IAAA-CAAS-QAEV`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 

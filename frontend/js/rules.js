@@ -323,6 +323,7 @@ function previewRulesCode() {
   clearRulesCodeError();
   const input = $('rulesCodeEditor');
   const decoded = decodeRulesCode(input.value.trim());
+  updateRulePreset();
   if (!isRoomGame(decoded)) return;
   for (const {id, rule, options} of shownRuleFields()) {
     const control = $(id);
@@ -493,6 +494,8 @@ function ensureRulesPanel() {
     <div class="rules-game-selection">
       <label id="gameSelectionLabel" for="gameSelection">Spieltyp</label>
       <select id="gameSelection" disabled>${gameChoices}</select>
+      <label id="rulePresetLabel" for="rulePreset">Voreinstellung</label>
+      <select id="rulePreset"></select>
     </div>
     <div id="rulesContent"></div>
     <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
@@ -523,8 +526,10 @@ function ensureRulesPanel() {
     if (event.target.matches('select')) updateRuleTitle(event.target);
     updateCustomRuleFields();
     $('rulesCodeEditor').value = formatRulesCode(ruleCodeFromControls());
+    updateRulePreset();
     clearRulesCodeError();
   });
+  $('rulePreset').addEventListener('change', chooseRulePreset);
   $('rulesContent').addEventListener('click', event => {
     const info = event.target.closest('[data-rule-info]');
     if (!info) return;

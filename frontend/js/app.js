@@ -3,10 +3,7 @@
 localStorage.removeItem('klingon-session');
 bind('joinRoomForm', 'submit', joinRoomFromForm);
 bind('joinRoomCode', 'input', () => clearInvalid('joinRoomCode'));
-bind('createRoomForm', 'submit', event => {
-  event.preventDefault();
-  enter('/api/rooms', 'player', $('roomName').value.trim());
-});
+bindCreateRoom();
 bind('copyRoomLink', 'click', copyRoomLink);
 bind('chatTab', 'click', () => selectFeedTab('chat'));
 bind('historyTab', 'click', () => selectFeedTab('history'));

@@ -66,10 +66,10 @@ die echte API verwenden.
 ## Identität und Profile
 
 Teilnehmer erhalten pro Beitritt eine Kennung und ein Session-Token.
-Das Projekt verwendet derzeit keine Spielerkonten. Aktive Anzeigenamen
-und Raumnamen sind serverweit eindeutig. Azure verwaltet Namensreservierungen
-über `NameClaims`. Das Browserprofil wird über die Option „Profildaten in
-diesem Browser merken“ gespeichert. Ein erfolgreicher Import eines
+Das Projekt verwendet derzeit keine Spielerkonten. Aktive Anzeigenamen sind
+serverweit eindeutig. Raumnamen dürfen mehrfach vorkommen, denn intern zählt nur
+der Raumcode. Azure verwaltet Namensreservierungen über `NameClaims`. Das
+Browserprofil wird über die Option „Profildaten in diesem Browser merken“ gespeichert. Ein erfolgreicher Import eines
 [Managed Avatars](docs/managed-avatars.md) aktiviert die Option und speichert
 das Profil direkt. Übernommene Managed Avatare merkt sich der Browser getrennt
 vom Profil, damit man zwischen ihnen und dem eigenen Avatar wechseln kann. Die Avatar-Vorschau wird im Client aufgebaut.

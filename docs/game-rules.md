@@ -17,6 +17,27 @@ kann Regeln und Spieltyp vor dem Start und nach Partieende ändern. Mit dem Star
 stehen sie für die Partie fest. Ein Wechsel des Spieltyps lädt dessen
 Standardregeln und leert das Brett. Teilnehmer und Chat bleiben.
 
+Ein privater Raum steht nicht in der Raumliste und ist auch über seinen Namen nicht
+zu finden. Beitreten kann, wer den Raumcode kennt. Alle im Raum sehen neben dem
+Raumnamen **Privat**. Wird ein Raum privat, bleiben alle drin.
+
+### Voreinstellungen
+
+Beim Erstellen und im Regelpanel lassen sich die Regeln auf einmal einstellen. Danach
+ist jede Regel einzeln änderbar, das Regelpanel zeigt dann **Angepasst**.
+
+| Regel | Anfänger | Fortgeschrittene | Experten |
+| --- | --- | --- | --- |
+| Worthilfe | erlaubt | halbe Punkte | nicht erlaubt |
+| Zugzeit | unbegrenzt | 5 Minuten | 2 Minuten |
+| Scrabble: Bonus für die ganze Hand | nein | 2 Punkte je Stein | 2 Punkte je Stein |
+| Scrabble: Minuspunkte für Reststeine | nein | Abzug | Abzug, wer fertig ist, bekommt die Punkte |
+| Dice: Vokal einschließen | erlaubt | 2 Punkte Abzug | verboten |
+
+Alles andere entspricht den Standardregeln des Spiels. Gesamtzeit, Punkteziel und
+Runden gehören nicht dazu, im Regelpanel bleiben sie beim Wechsel erhalten. Die
+Werte stehen in [rule-presets.js](../frontend/js/rule-presets.js).
+
 ## Spielführung
 
 Die Werkzeuge des Spielführers sind für alle Spiele dieselben. Was ein Spiel
@@ -31,6 +52,7 @@ Trennstrich die Werkzeuge, die zu einem einzelnen Spiel gehören.
 | Partie beenden | ja | ja | während der Partie |
 | Spieler-Reihenfolge | ja | ja | vor dem Start und nach Partieende |
 | NPC hinzufügen | ja | ja | vor dem Start und nach Partieende |
+| Raum privat oder öffentlich machen | ja | ja | jederzeit |
 | Starterstein setzen | ja | nein | vor dem Start und nach Partieende |
 | Nächster Durchgang | nein | ja | wenn ein Durchgang beendet ist |
 

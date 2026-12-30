@@ -121,6 +121,11 @@ async function joinRoomFromForm(event) {
   const role = $('joinRoomRole').value;
   try {
     const matches = await call(`/api/rooms?name=${encodeURIComponent(value)}`, {}, null);
+    if (matches.length > 1) {
+      markInvalid('joinRoomCode');
+      setError(errorText(new Error('room_name_ambiguous')));
+      return;
+    }
     const code = matches[0]?.roomCode ?? (/^[A-Z0-9_-]{6}$/i.test(value) ? value.toUpperCase() : null);
     if (code) await joinRoom(code, role);
     else {

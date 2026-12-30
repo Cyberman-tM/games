@@ -30,9 +30,11 @@ Wortpool hinzu.
 
 ### Benannte Regelsets
 
-- Vorschläge wie „Klassisch“, „Anfänger“, „Schnellspiel“, „Wettkampf“ oder „Hausregel“.
-- Einzelne Regeln bleiben für eigene Varianten veränderbar.
-- Benannte Regelsets ergänzen und freie Raumwerte zusammen mit dem Regelcode austauschbar machen.
+Anfänger, Fortgeschrittene und Experten gibt es schon als
+[Voreinstellungen](game-rules.md#voreinstellungen).
+
+- Weitere Vorschläge wie „Klassisch“, „Schnellspiel“ oder eigene Hausregeln.
+- Freie Raumwerte zusammen mit dem Regelcode austauschbar machen.
 - Regelcode und freie Raumwerte je Partie in der Historie ausweisen.
 
 ## Räume und Rollen

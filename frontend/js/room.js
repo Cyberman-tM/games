@@ -4,6 +4,7 @@ let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
 let startRoundRun = null;
 let nextLegRun = null;
+let visibilityRun = null;
 let connected = null;
 let polling = false; // Off while leaving, because the server already rejects the session then.
 let heartbeatPending = null; // The run whose heartbeat has not been answered yet.
@@ -232,6 +233,9 @@ function show(state) {
   const gameHeader = document.querySelector('.game-room-header');
   if (gameHeader) gameHeader.dataset.gameTitle = gameOf(state).name.toUpperCase();
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
+  $('roomPrivate').hidden = !state.isPrivate;
+  $('roomPrivate').textContent = uiText('Privat', 'Private');
+  $('roomPrivate').title = uiText('Steht nicht in der Raumliste', 'Not shown in the room list');
   $('roomCodeDisplay').textContent = state.roomCode || '';
   $('rulesCodeDisplay').textContent = formatRulesCode(state.rulesCode);
   updatePageNavigation();
@@ -366,7 +370,8 @@ async function leaveRoom() {
   }
 }
 
-async function enter(path, role, roomName = '') {
+// newRoom has the name, the rules and the visibility, if a room is created.
+async function enter(path, role, newRoom = {}) {
   ensureRoomControls();
   stopPolling();
   setMoveMessage('');
@@ -394,11 +399,7 @@ async function enter(path, role, roomName = '') {
   try {
     const currentProfile = await profile();
     await saveProfile();
-    const body = {profile: currentProfile, role};
-    if (path === '/api/rooms') {
-      body.roomName = roomName;
-      body.rulesCode = $('rulesCode').value.trim();
-    }
+    const body = {profile: currentProfile, role, ...newRoom};
     const nextSession = await call(path, {method: 'POST', body: JSON.stringify(body)}, null);
     const hand = await fetchOwnHand(nextSession);
     markAdminMessagesRead(nextSession.state); // Older messages were not meant for somebody who just comes in.
@@ -464,7 +465,9 @@ function openRoom(nextSession) {
   storeSession(nextSession);
   lastContact = Date.now();
   $('setup').hidden = true;
-  $('extraProfile').open = false; // So that it is closed when the player comes back to the landing page.
+  // For the next time on the landing page.
+  $('extraProfile').open = false;
+  $('createPrivate').checked = false;
   $('room').hidden = false;
   document.querySelector('main').classList.add('game-room-active');
   setError('');
@@ -538,6 +541,25 @@ async function startNextLeg() {
     fail(error, run);
   } finally {
     if (nextLegRun === run) nextLegRun = null;
+    if (run === sessionRun && session) updateLeaderTools(session.state);
+  }
+}
+
+// Makes a public room private and the other way round.
+async function toggleRoomVisibility() {
+  if (!session || visibilityRun === sessionRun) return;
+  const current = session;
+  const run = visibilityRun = sessionRun;
+  updateLeaderTools(current.state);
+  try {
+    const body = JSON.stringify({isPrivate: !current.state.isPrivate});
+    const state = await call(`/api/rooms/${current.roomCode}/visibility`, {method: 'POST', body}, current);
+    await applyRoomState(state, run);
+    if (run === sessionRun) setError('', true);
+  } catch (error) {
+    fail(error, run);
+  } finally {
+    if (visibilityRun === run) visibilityRun = null;
     if (run === sessionRun && session) updateLeaderTools(session.state);
   }
 }

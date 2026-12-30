@@ -12,8 +12,8 @@ Raumzustand.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `GET /rooms` | Bis zu zehn offene Räume, in denen ein Mensch online ist. `?name=…` sucht nach einem Raumnamen. |
-| `POST /rooms` | `profile`, optional `roomName` und `rulesCode`. Der Ersteller wird Spieler und Spielführer. |
+| `GET /rooms` | Bis zu zehn offene Räume, in denen ein Mensch online ist. `?name=…` liefert alle mit diesem Raumnamen. Private Räume fehlen in beiden Fällen. |
+| `POST /rooms` | `profile`, optional `roomName`, `rulesCode` und `isPrivate`. Der Ersteller wird Spieler und Spielführer. |
 | `POST /rooms/{roomCode}/participants` | Beitritt mit `profile` und gewünschter `role`. In einer aktiven Partie vergibt der Server immer `spectator`. |
 | `GET /rooms/{roomCode}/state` | Raumzustand |
 | `POST /rooms/{roomCode}/heartbeat` | Meldet Anwesenheit, liefert Versions- und Sequenzstände. |
@@ -22,6 +22,7 @@ Raumzustand.
 | `POST /rooms/{roomCode}/history/{sequence}/reaction` | Reaktion auf ein Ereignis der laufenden oder zuletzt beendeten Partie, siehe [Reaktionen](#reaktionen). |
 | `GET /rooms/{roomCode}/export` | Die ganze Partie zum Herunterladen, siehe [Export](#export). |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
+| `POST /rooms/{roomCode}/visibility` | Spielführer macht den Raum privat oder öffentlich, auch während der Partie: `{ "isPrivate": true }`. |
 | `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
 | `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
 | `POST /managed/{id}/claim` | `{ "claimCode": "…" }` liefert `{ "profile": { … } }`. Siehe [Managed Avatars](docs/managed-avatars.md). |
@@ -33,9 +34,10 @@ Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 Tokens. Ein kurzer Verbindungsabbruch beendet die Sitzung nicht, ein Austritt schon.
 Ein Beitritt ohne Token ergibt eine neue Teilnehmerkennung.
 
-Raum- und Teilnehmernamen sind unter aktiven Räumen und Teilnehmern
-eindeutig. Ohne Raumnamen erzeugt der Server einen aus dem sechsstelligen
-Raumcode. Spielernamen haben höchstens 20 Zeichen. Für die sechs
+Teilnehmernamen sind unter aktiven Teilnehmern eindeutig. Raumnamen dürfen
+mehrfach vorkommen, eindeutig ist nur der sechsstellige Raumcode. Ohne
+Raumnamen erzeugt der Server einen aus dem Raumcode. Einem privaten Raum kann
+jeder beitreten, der den Raumcode kennt. Spielernamen haben höchstens 20 Zeichen. Für die sechs
 Spielerplätze zählen NPCs und Spieler, auch wenn sie kurz offline sind.
 
 Bei einem hochgeladenen Motiv steht in `profile.avatar.motif` seine `id`. `url` und
@@ -140,6 +142,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | --- | --- |
 | `version` | Steigt bei jeder Änderung des Raums. |
 | `participants` | Teilnehmer mit `isLeader`, `isNpc`, `online`, `totalPoints` und `lastWordPoints` (letzter Wortzug). NPCs haben zusätzlich `npcDifficulty`, `npcCatalogId` und `npcPreferences` und sind immer online. |
+| `isPrivate` | Der Raum steht nicht in der Raumliste. |
 | `departedPlayers` | Ausgeschiedene Spieler der Partie mit `id`, `displayName`, `totalPoints`, `lastWordPoints`. |
 | `playerOrder` | Zugreihenfolge aller Spieler, auch wenn sie offline sind. |
 | `rulesCode`, `turnTimeLimitSeconds`, `totalTimeLimitSeconds`, `scoreTargetPoints`, `roundLimit` | Wirksame Regeln der Partie. Die drei letzten sind ohne Limit `null`. |
@@ -339,7 +342,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Standardregelcode ist `IAAA-CQAS-QAEU`. `/starter` antwortet mit
+Standardregelcode ist `IAAA-CAAS-QAEV`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required`,
@@ -378,6 +381,7 @@ beginnen mit `manage`, weil Azure Functions `admin` selbst verwendet.
 | `POST /manage/logout` | Löscht das Cookie. |
 | `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, avatars, motifs, inactiveRoomMinutes }` |
 | `POST /manage/rooms/{roomCode}/message` | `{ "text": "…" }`, höchstens 500 Zeichen, schreibt in den Chat des Raums. Antwort: `{ "ok": true }`. |
+| `POST /manage/rooms/{roomCode}/visibility` | `{ "isPrivate": true }` macht einen Raum privat, `false` öffentlich. |
 | `POST /manage/rooms/{roomCode}/close` | Schließt einen Raum. |
 | `POST /manage/admins` | `{ "login": "<GitHub-Name>" }` trägt einen Administrator ein. |
 | `DELETE /manage/admins/{id}` | Entfernt einen Administrator. Beim Hauptadministrator folgt `409 main_admin_fixed`. |

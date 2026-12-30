@@ -111,6 +111,7 @@ public static class RuleCode
 
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 2;
+    // The defaults are the rules for beginners in frontend/js/rule-presets.js.
     public static string Default => Encode(
         0,
         CurrentSchemaVersion,
@@ -122,7 +123,6 @@ public static class RuleCode
             | (2L << RoundCountShift)
             | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift)
             | ((long)WordHintRule.Free << WordHintShift)
-            | ((long)EnclosedVowelRule.TwoPointsOff << EnclosedVowelShift)
             | (1L << FirstWordAllDiceShift));
 
     public static string? GameKey(RuleCodeValue rules) => rules.GameId switch

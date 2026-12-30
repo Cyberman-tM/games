@@ -126,6 +126,20 @@ public sealed partial class GameFunctions
         return await AdminOverviewResult(req, admin);
     }
 
+    [Function("AdminRoomVisibility")]
+    public async Task<HttpResponseData> AdminRoomVisibility(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/visibility")] HttpRequestData req,
+        string code)
+    {
+        var admin = await AuthenticateAdmin(req);
+        if (admin is null) return AdminLoginRequired(req);
+        if (await ReadVisibility(req) is not { } isPrivate)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        return await SetVisibility(code, isPrivate) is null
+            ? Error(req, HttpStatusCode.NotFound, "room_not_found")
+            : await AdminOverviewResult(req, admin);
+    }
+
     [Function("AdminMessage")]
     public async Task<HttpResponseData> AdminMessage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/message")] HttpRequestData req,
@@ -261,7 +275,8 @@ public sealed partial class GameFunctions
             GameStatus(room),
             room.GetDateTimeOffset("CreatedAt"),
             room.GetDateTimeOffset("LastActivityAt"),
-            people);
+            people,
+            IsPrivate(room));
     }
 
     // Exchanges the code of the login for the GitHub user. The access token is not kept.

@@ -38,6 +38,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [language.js](../frontend/js/language.js) | Sprachumschaltung bestehender Elemente |
 | [games.js](../frontend/js/games.js) | Was jedes Spiel anbietet, Gegenstück zu `GameCatalog.cs` |
 | [rules.js](../frontend/js/rules.js) | Regelcode, Regelbereich, Spielauswahl |
+| [rule-presets.js](../frontend/js/rule-presets.js) | Voreinstellungen Anfänger, Fortgeschrittene, Experten |
 | [avatar.js](../frontend/js/avatar.js) | Avatare, Motive, Initialen, pIqaD |
 | [managed-avatars.js](../frontend/js/managed-avatars.js) | Managed Avatare übernehmen, merken, auswählen und entfernen |
 | [profile.js](../frontend/js/profile.js) | Spielerprofil |
@@ -52,6 +53,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [results.js](../frontend/js/results.js) | Endstand und neue Partie |
 | [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |
 | [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
+| [create-room.js](../frontend/js/create-room.js) | Formular für einen neuen Raum |
 | [tutorial.js](../frontend/js/tutorial.js) | Tutorial: Angebot, Texte der Schritte, Übungsraum |
 | [leader-tools.js](../frontend/js/leader-tools.js) | Werkzeuge der Spielführung |
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |

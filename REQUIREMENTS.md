@@ -12,14 +12,19 @@ und deren Wartezustand `WaitingRoom`.
 
 - Erstellen steht links, Beitreten rechts, darüber das gemeinsame Profil. Bei
   schmalen Ansichten steht Erstellen über Beitreten.
-- Raumname und Regelcode sind beim Erstellen optional. Ohne Namen erzeugt der
-  Server einen. Aktive Raumnamen sind serverweit eindeutig.
+- Der Raumname ist beim Erstellen optional. Ohne Namen erzeugt der Server einen.
+  Mehrere Räume dürfen gleich heißen.
+- Beim Erstellen wählt man ein Spiel und eine
+  [Voreinstellung](docs/game-rules.md#voreinstellungen) der Regeln. Vorausgewählt
+  sind Scrabble und **Anfänger**. Mit **Code eingeben …** erscheint statt der
+  Spielauswahl ein Feld für den Regelcode, der das Spiel schon enthält.
 - Bis zu zehn offene Räume stehen in einer Liste mit **Als Spieler beitreten**
-  und **Zuschauen**. Räume, in denen kein Mensch online ist, fehlen dort und
-  blockieren ihren Namen nicht.
+  und **Zuschauen**. Räume, in denen kein Mensch online ist, und private Räume
+  fehlen dort.
 - Höchstens 50 Räume sind gleichzeitig offen. Verlassene Räume zählen nicht.
 - Beitritt geht auch über Raumname oder sechsstelligen Raumcode. Die Rolle wird
-  dann am Eingabefeld gewählt.
+  dann am Eingabefeld gewählt. Haben mehrere Räume den Namen, verweist eine
+  Meldung auf Liste und Raumcode. Private Räume findet nur der Raumcode.
 - Angezeigt werden die Änderungshistorie mit Zeitpunkt und Kurzfassung je Push
   und, während der Entwicklung, die Frontend-Revision.
 - Eine Datenschutzseite nennt gespeicherte und nicht gespeicherte Daten. Dort
