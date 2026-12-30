@@ -12,6 +12,7 @@ const errorTexts = {
   github_unavailable: 'GitHub ist gerade nicht erreichbar.',
   main_admin_fixed: 'Der Hauptadministrator lässt sich nur in Azure ändern.',
   comment_invalid: 'Die Nachricht muss 1 bis 500 Zeichen lang sein.',
+  html_not_allowed: 'Text darf kein HTML enthalten, also kein „<“ direkt vor einem Buchstaben.',
   comments_unavailable: 'Der Chat ist momentan nicht verfügbar.',
   room_not_found: 'Diesen Raum gibt es nicht mehr. Bitte aktualisiere die Liste.',
   spectator_limit_invalid: 'Die Höchstzahl der Zuschauer muss zwischen 0 und 100 liegen.',

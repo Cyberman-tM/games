@@ -478,6 +478,7 @@ public sealed partial class GameFunctions
             return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
         if (!ValidProfile(profile) || input.Role is not ("player" or "spectator"))
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        profile = CleanProfile(profile);
         if (!await ManagedAvatarAllowed(profile))
             return Error(req, HttpStatusCode.Conflict, "managed_avatar_disabled");
         if (await WithMotifImage(profile) is not { } completeProfile)

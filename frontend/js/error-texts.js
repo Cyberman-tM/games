@@ -73,6 +73,10 @@ const errorTexts = {
     de: 'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.',
     en: 'pIqaD initials must contain up to three valid Klingon letters.'
   },
+  html_not_allowed: {
+    de: 'Text darf kein HTML enthalten, also kein „<“ direkt vor einem Buchstaben.',
+    en: 'Text must not contain HTML, so no “<” right before a letter.'
+  },
   invalid_request: {
     de: 'Bitte prüfe deine Eingaben.',
     en: 'Please check your input.'

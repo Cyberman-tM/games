@@ -90,7 +90,8 @@ public sealed partial class GameFunctions
         var positions = new HashSet<(int Row, int Column)>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var handById = hand.ToDictionary(tile => tile.Id, StringComparer.Ordinal);
-        var diceTiles = new List<object>();
+        // Only checked values go on, so nothing else from the request gets stored.
+        var tiles = new List<object>();
         foreach (var tile in submittedTiles.EnumerateArray())
         {
             if (!TryGetBoardPosition(tile, out var position)
@@ -107,11 +108,15 @@ public sealed partial class GameFunctions
                 || handTile.Consonant != letter
                 || !ids.Add(id))
                 return (null, "tile_not_in_hand");
-            if (!dice) continue;
+            if (!dice)
+            {
+                tiles.Add(new { id, row = position.Row, column = position.Column, consonant = letter, face });
+                continue;
+            }
             if (face != letter && face != handTile.Vowel && face != handTile.AlternateConsonant)
                 return (null, "invalid_request");
             // The sides of a die come from the stored hand, not from the client.
-            diceTiles.Add(new
+            tiles.Add(new
             {
                 id,
                 row = position.Row,
@@ -124,8 +129,7 @@ public sealed partial class GameFunctions
             });
         }
         if (positions.Count == 0) return (null, "invalid_request");
-        var tiles = dice ? JsonSerializer.SerializeToElement(diceTiles, JsonOptions) : submittedTiles;
-        return (new(tiles, positions, ids), null);
+        return (new(JsonSerializer.SerializeToElement(tiles, JsonOptions), positions, ids), null);
     }
 
     private static string? TileText(JsonElement tile, string name) =>

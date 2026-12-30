@@ -418,8 +418,14 @@ Erklärung:
   Inhalte des Spiels haben etwa 1,5 KB.
 - `400 invalid_request`: Der Inhalt passt nicht. Das gilt für alles, was kürzer als
   12 Byte oder kein JSON-Objekt ist, ganz ohne Inhalt ist eine Anfrage aber erlaubt, wo
-  der Endpunkt keinen braucht. Im Profil muss `color` die Form `#rrggbb` haben und
-  `country` aus zwei Buchstaben bestehen, beides darf fehlen.
+  der Endpunkt keinen braucht. Kein Text darf länger als 500 Zeichen sein oder
+  Steuerzeichen, ungültiges Unicode oder Zeichen zum Umkehren der Schreibrichtung
+  enthalten. Ausgenommen ist nur `image` bei den Bildern der Admin-Seite. Im Profil
+  muss `color` die Form `#rrggbb` haben und `country` aus zwei Buchstaben bestehen,
+  beides darf fehlen. Gespeichert werden nur geprüfte Werte. Unbekannte Felder,
+  `discord` und Avatar-Felder, die nicht zum Typ gehören, fallen ohne Fehler weg.
+- `400 html_not_allowed`: In einem Text folgt auf `<` direkt ein Buchstabe, `/`, `!`
+  oder `?`. Texte wie `<3` oder `5 < 7` sind erlaubt.
 - `429 too_many_comments`, `429 too_many_reactions`: mehr als 5 Chatnachrichten in
   10 Sekunden oder mehr als 10 Reaktionen in 5 Sekunden von derselben Person im Raum.
   Beide werden getrennt gezählt und zählen zusätzlich zu den 100 Anfragen. Meldungen

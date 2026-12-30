@@ -123,6 +123,32 @@ public sealed partial class GameFunctions
             && ValidAvatar(profile)
             && ValidManagedAvatar(profile);
 
+    // Puts a checked profile together again from the values that belong to it. ValidAvatar checks a field only for
+    // the type that uses it, so everything else is left out. The Discord link is not used yet.
+    private static ParticipantProfile CleanProfile(ParticipantProfile profile) => new(
+        profile.Name.Trim(),
+        profile.Avatar is { } avatar ? CleanAvatar(avatar) : null,
+        Color: profile.Color,
+        Language: profile.Language.Trim(),
+        Country: profile.Country);
+
+    private static AvatarConfig CleanAvatar(AvatarConfig avatar)
+    {
+        var look = new AvatarConfig(
+            avatar.Type,
+            Font: avatar.Font,
+            Background: avatar.Background,
+            InitialsColor: avatar.InitialsColor);
+        return avatar.Type switch
+        {
+            "initials" => look with { Initials = avatar.Initials },
+            "motif" => look with { Motif = avatar.Motif }, // WithMotifImage adds the picture.
+            "gravatar" => look with { GravatarHash = avatar.GravatarHash },
+            "managed" => look with { ManagedId = avatar.ManagedId, Url = avatar.Url, Proof = avatar.Proof },
+            _ => look
+        };
+    }
+
     private static bool IsCountryCode(string value) => value.Length == 2 && value.All(char.IsAsciiLetter);
 
     private static bool ValidAvatar(ParticipantProfile profile)
