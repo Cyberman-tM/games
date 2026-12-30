@@ -409,6 +409,10 @@ Erklärung:
 - `429 too_many_requests`: mehr als 100 Anfragen in 10 Sekunden von derselben
   Internetadresse. Das gilt für alle Endpunkte. Jede Instanz der API zählt für
   sich und nur im Arbeitsspeicher. Bei IPv6 zählt das /64-Netz.
+- `429 too_many_comments`, `429 too_many_reactions`: mehr als 5 Chatnachrichten in
+  10 Sekunden oder mehr als 10 Reaktionen in 5 Sekunden von derselben Person im Raum.
+  Beide werden getrennt gezählt und zählen zusätzlich zu den 100 Anfragen. Meldungen
+  von beq, NPCs und der Admin-Seite sind nicht begrenzt.
 - `409 room_limit_reached`: Beim Erstellen sind schon 50 Räume offen. Verlassene
   Räume zählen nicht und werden dabei aufgelöst.
 

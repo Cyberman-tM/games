@@ -245,6 +245,14 @@ const errorTexts = {
     de: 'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',
     en: 'At least one placed tile is not in your current hand.'
   },
+  too_many_comments: {
+    de: 'Du schreibst zu schnell. Bitte warte ein paar Sekunden.',
+    en: 'You are writing too fast. Please wait a few seconds.'
+  },
+  too_many_reactions: {
+    de: 'Du reagierst zu schnell. Bitte warte ein paar Sekunden.',
+    en: 'You are reacting too fast. Please wait a few seconds.'
+  },
   too_many_requests: {
     de: 'Zu viele Anfragen. Bitte warte ein paar Sekunden.',
     en: 'Too many requests. Please wait a few seconds.'

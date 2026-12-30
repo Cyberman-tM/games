@@ -12,7 +12,7 @@ Erledigte Punkte hier löschen.
   verlassen und offline), Auflösen von Räumen und Löschen ihrer Inhalte samt
   Altbeständen.
 - Gegen Azure: Anfragelimit. Erkennt der Server die richtige Adresse, und kommt
-  die Meldung im Browser an?
+  die Meldung im Browser an? Ebenso die Limits für Chat und Reaktionen.
 - Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
 - Am echten Handy: Das Tutorial zeigt in jedem Schritt Bereich, Pfeil und Text.

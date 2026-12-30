@@ -13,6 +13,10 @@ namespace KlingonGames.Api;
 // Chat, game history and the scores derived from it.
 public sealed partial class GameFunctions
 {
+    // Per person in the room, in addition to the limit for all requests of an address in RateLimit.cs.
+    private static readonly RateLimiter CommentLimiter = new(maxRequests: 5, windowSeconds: 10);
+    private static readonly RateLimiter ReactionLimiter = new(maxRequests: 10, windowSeconds: 5);
+
     [Function("AddComment")]
     public async Task<HttpResponseData> AddComment(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/comments")] HttpRequestData req,
@@ -22,6 +26,8 @@ public sealed partial class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (!CommentLimiter.Allow(participant.RowKey, DateTimeOffset.UtcNow))
+            return Error(req, HttpStatusCode.TooManyRequests, "too_many_comments");
         var input = await JsonSerializer.DeserializeAsync<CommentRequest>(req.Body, JsonOptions) ?? new();
         var text = input.Text.Trim();
         if (text.Length is < 1 or > 500) return Error(req, HttpStatusCode.BadRequest, "comment_invalid");
@@ -100,6 +106,8 @@ public sealed partial class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (!ReactionLimiter.Allow(participant.RowKey, DateTimeOffset.UtcNow))
+            return Error(req, HttpStatusCode.TooManyRequests, "too_many_reactions");
         ReactionRequest input;
         try { input = await JsonSerializer.DeserializeAsync<ReactionRequest>(req.Body, JsonOptions) ?? new(); }
         catch (JsonException) { return Error(req, HttpStatusCode.BadRequest, "invalid_request"); }

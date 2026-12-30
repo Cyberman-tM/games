@@ -60,13 +60,13 @@ public sealed class RateLimitMiddleware : IFunctionsWorkerMiddleware
     }
 }
 
-// Counts the requests per address in fixed windows of time.
+// Counts the requests per sender (an address or a person in a room) in fixed windows of time.
 public sealed class RateLimiter(int maxRequests, int windowSeconds)
 {
     private readonly Dictionary<string, int> counts = [];
     private long currentWindow;
 
-    public bool Allow(string address, DateTimeOffset now)
+    public bool Allow(string sender, DateTimeOffset now)
     {
         var window = now.ToUnixTimeSeconds() / windowSeconds;
         lock (counts)
@@ -76,8 +76,8 @@ public sealed class RateLimiter(int maxRequests, int windowSeconds)
                 counts.Clear();
                 currentWindow = window;
             }
-            var count = counts.GetValueOrDefault(address) + 1;
-            counts[address] = count;
+            var count = counts.GetValueOrDefault(sender) + 1;
+            counts[sender] = count;
             return count <= maxRequests;
         }
     }

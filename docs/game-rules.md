@@ -99,6 +99,9 @@ Partie mit dem Ergebnis. Auf jeden Eintrag der Historie können Spieler und Zusc
 mit einem von acht Emojis reagieren. Jeder hat eine Reaktion pro Eintrag. Dieselbe
 noch einmal nimmt sie zurück.
 
+Gegen Spam sind pro Person höchstens 5 Nachrichten in 10 Sekunden und 10 Reaktionen in
+5 Sekunden möglich.
+
 Bei Scrabble zeigt das Brett den Zug zu einem Eintrag der Historie, wenn man mit der
 Maus darüberfährt, ihn antippt oder mit der Tastatur ansteuert. Die gelegten Steine
 sind kräftig umrandet, die übrigen Steine der gebildeten Wörter dünner.

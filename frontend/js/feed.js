@@ -166,6 +166,7 @@ async function handleReactionClick(event) {
       body: JSON.stringify({gameId: current.state.gameId, reaction: own === reaction ? null : reaction})
     }, current);
     await applyRoomState(state, run);
+    if (run === sessionRun) setError('', true);
   } catch (error) {
     fail(error, run);
   }
@@ -491,6 +492,7 @@ async function submitComment(event) {
     session = {...session, state: {...session.state, comments: [...(session.state.comments || []), comment]}};
     input.value = '';
     show(session.state);
+    setError('', true);
   } catch (e) {
     fail(e);
   } finally {
