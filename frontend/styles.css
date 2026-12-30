@@ -854,6 +854,11 @@ a {
   --dice-field-background: color-mix(in srgb, var(--board-field-background) 62%, var(--board-background));
 }
 .dice-slot { position: relative; aspect-ratio: 1; min-width: 0; }
+/* A phone only shows the columns around the dice. */
+@media (max-width:700px) {
+  .dice-grid { grid-template-columns: repeat(var(--dice-view-columns), minmax(0, 1fr)); }
+  .dice-out-of-view { display: none; }
+}
 .dice-slot > button {
   position: absolute;
   inset: 0;

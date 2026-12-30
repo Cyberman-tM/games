@@ -116,6 +116,11 @@ gebildeten Wörter müssen gültig sein. Ein leerer Zug zählt als Passen.
 Das Raster hat 91 Felder in 13 Spalten und sieben Reihen. Die Würfel liegen um 45
 Grad gedreht, Spitze an Spitze. Es gilt der Buchstabe an der oberen Spitze.
 
+Am Handy (bis 700 Pixel Breite) ist nur ein Ausschnitt zu sehen, damit die Felder
+groß genug für den Finger sind: alle gelegten Würfel und links und rechts zwei
+weitere Spalten, mindestens sieben. Er wächst beim Legen mit, notfalls bis zum
+ganzen Brett. Positionen und Regeln sind davon nicht betroffen.
+
 - **Setzen:** Würfel anklicken und dann ein freies Feld, oder ziehen. Ein
   Doppelklick auf dem Brett legt ihn zurück, **Zurückholen** alle auf einmal.
 - **Drehen:** etwa eine halbe Sekunde drücken, Mausrad, Taste `R` oder **Würfel
