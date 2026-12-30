@@ -257,6 +257,10 @@ const errorTexts = {
     de: 'Du reagierst zu schnell. Bitte warte ein paar Sekunden.',
     en: 'You are reacting too fast. Please wait a few seconds.'
   },
+  request_too_large: {
+    de: 'Die Anfrage ist zu groß.',
+    en: 'The request is too large.'
+  },
   too_many_requests: {
     de: 'Zu viele Anfragen. Bitte warte ein paar Sekunden.',
     en: 'Too many requests. Please wait a few seconds.'

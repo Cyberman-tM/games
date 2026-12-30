@@ -29,7 +29,8 @@ public sealed partial class GameFunctions
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (!CommentLimiter.Allow(participant.RowKey, DateTimeOffset.UtcNow))
             return Error(req, HttpStatusCode.TooManyRequests, "too_many_comments");
-        var input = await JsonSerializer.DeserializeAsync<CommentRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<CommentRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var text = input.Text.Trim();
         if (text.Length is < 1 or > 500) return Error(req, HttpStatusCode.BadRequest, "comment_invalid");
         if (comments is null) return Error(req, HttpStatusCode.ServiceUnavailable, "comments_unavailable");

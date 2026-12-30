@@ -85,8 +85,7 @@ public sealed partial class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey)
             return Error(req, HttpStatusCode.Forbidden, "forbidden");
-        var input = await JsonSerializer.DeserializeAsync<LeaderTransferRequest>(req.Body, JsonOptions) ?? new();
-        if (string.IsNullOrWhiteSpace(input.ParticipantId))
+        if (await ReadInput<LeaderTransferRequest>(req) is not { } input || string.IsNullOrWhiteSpace(input.ParticipantId))
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var target = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), input.ParticipantId);
         if (!target.HasValue || Text(target.Value!, "Role") != "player" || IsNpc(target.Value!))
@@ -462,7 +461,8 @@ public sealed partial class GameFunctions
 
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
     {
-        var input = await JsonSerializer.DeserializeAsync<CreateRoomRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<CreateRoomRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var rulesCode = string.IsNullOrWhiteSpace(input.RulesCode)
             ? RuleCode.Default
             : RuleCode.WithoutSeparators(input.RulesCode);

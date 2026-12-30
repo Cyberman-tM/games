@@ -35,6 +35,8 @@ public sealed partial class GameFunctions
     private readonly BlobContainerClient? comments;
     private readonly BlobContainerClient? history;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    // For requests: null in a field that needs a value is an error.
+    private static readonly JsonSerializerOptions InputOptions = new(JsonOptions) { RespectNullableAnnotations = true };
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan OfflinePlayerTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(1);
@@ -176,6 +178,13 @@ public sealed partial class GameFunctions
         => entity.TryGetValue("Version", out var value) && value is long version ? version : 0;
 
     private static string Lifecycle(TableEntity entity) => Text(entity, "RoomLifecycle") ?? "open";
+
+    // Null if the content of the request is missing or does not fit.
+    private static async Task<T?> ReadInput<T>(HttpRequestData req) where T : class
+    {
+        try { return await JsonSerializer.DeserializeAsync<T>(req.Body, InputOptions); }
+        catch (JsonException) { return null; }
+    }
 
     private static HttpResponseData Error(HttpRequestData req, HttpStatusCode status, string code)
         => Json(req, status, new { error = code }).Result;

@@ -44,7 +44,8 @@ public sealed partial class GameFunctions
         if (dice && room.GetInt32("DiceRound") is null) return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         room = await ExpireTurnIfNeeded(code, room);
-        var input = await JsonSerializer.DeserializeAsync<GameActionRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<GameActionRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         if (ScrabbleTimeExpired(room, DateTimeOffset.UtcNow))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");

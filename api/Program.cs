@@ -2,6 +2,8 @@ using KlingonGames.Api;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Hosting;
 var host = new HostBuilder()
-    .ConfigureFunctionsWorkerDefaults(worker => worker.UseMiddleware<RateLimitMiddleware>())
+    .ConfigureFunctionsWorkerDefaults(worker => worker
+        .UseMiddleware<RateLimitMiddleware>()
+        .UseMiddleware<RequestBodyMiddleware>())
     .Build();
 host.Run();

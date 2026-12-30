@@ -26,7 +26,8 @@ public sealed partial class GameFunctions
         if (Text(room, "OwnerParticipantId") != leader.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (GameStatus(room) is not ("waiting" or "ended") || (GameStatus(room) == "waiting" && IsRoundStarted(room)))
             return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
-        var input = await JsonSerializer.DeserializeAsync<NpcRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<NpcRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var language = input.Language ?? DefaultNpcLanguage;
         if (language is not ("tlh" or "de" or "en" or SilentNpc))
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");

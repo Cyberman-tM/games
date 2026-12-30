@@ -17,7 +17,8 @@ public sealed partial class GameFunctions
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "managed/{id}/claim")] HttpRequestData req,
         string id)
     {
-        var input = await JsonSerializer.DeserializeAsync<ManagedAvatarClaimRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<ManagedAvatarClaimRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (string.IsNullOrWhiteSpace(input.ClaimCode))
             return Error(req, HttpStatusCode.BadRequest, "managed_claim_invalid");
         var row = await managedAvatars.GetEntityIfExistsAsync<TableEntity>("managed", id);
@@ -117,8 +118,12 @@ public sealed partial class GameFunctions
     private static bool ValidProfile(ParticipantProfile profile)
         => profile.Name.Trim().Length is > 0 and <= MaxDisplayNameLength
             && profile.Language.Trim().Length is >= 2 and <= 8
+            && (string.IsNullOrEmpty(profile.Color) || IsHexColor(profile.Color))
+            && (string.IsNullOrEmpty(profile.Country) || IsCountryCode(profile.Country))
             && ValidAvatar(profile)
             && ValidManagedAvatar(profile);
+
+    private static bool IsCountryCode(string value) => value.Length == 2 && value.All(char.IsAsciiLetter);
 
     private static bool ValidAvatar(ParticipantProfile profile)
     {
