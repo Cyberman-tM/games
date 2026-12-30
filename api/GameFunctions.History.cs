@@ -36,24 +36,15 @@ public sealed partial class GameFunctions
         var text = input.Text.Trim();
         if (text.Length is < 1 or > 500) return Error(req, HttpStatusCode.BadRequest, "comment_invalid");
         if (comments is null) return Error(req, HttpStatusCode.ServiceUnavailable, "comments_unavailable");
-        var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
-        room["CommentSequence"] = sequence;
-        room["Version"] = Version(room) + 1;
-        room["LastActivityAt"] = DateTimeOffset.UtcNow;
-        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
-        catch (RequestFailedException ex) when (ex.Status == 412)
-        {
-            return Error(req, HttpStatusCode.Conflict, "version_conflict");
-        }
-        var comment = new CommentDto(
+        var comment = await AppendComment(code, sequence => new(
             sequence,
             Text(participant, "DisplayName") ?? "",
             ProfileColor(participant),
             text,
-            DateTimeOffset.UtcNow);
-        await SaveComment(code, comment);
-        await PublishSignal(code, Version(room));
-        return await Json(req, HttpStatusCode.OK, comment);
+            DateTimeOffset.UtcNow), isActivity: true);
+        return comment is null
+            ? Error(req, HttpStatusCode.Conflict, "version_conflict")
+            : await Json(req, HttpStatusCode.OK, comment);
     }
 
     private async Task SaveComment(string code, CommentDto? comment)
@@ -64,25 +55,28 @@ public sealed partial class GameFunctions
             .UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
     }
 
-    // Writes to the chat for somebody who is not a person in the room, so it does not count as activity.
-    // create: gets the number of the comment. False if the room is closed or changed too often in the meantime.
-    private async Task<bool> AppendComment(string code, Func<long, CommentDto> create)
+    // Writes to the chat. create: gets the number of the comment.
+    // isActivity: only for people in the room. Messages of NPCs and admins do not keep it open.
+    // Null if the room is closed or changed too often in the meantime.
+    private async Task<CommentDto?> AppendComment(string code, Func<long, CommentDto> create, bool isActivity = false)
     {
-        if (comments is null) return false;
+        if (comments is null) return null;
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = await FindRoom(code);
-            if (room is null || Lifecycle(room) != "open") return false;
+            if (room is null || Lifecycle(room) != "open") return null;
             var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
             room["CommentSequence"] = sequence;
             room["Version"] = Version(room) + 1;
+            if (isActivity) room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
             catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
-            await SaveComment(code, create(sequence));
+            var comment = create(sequence);
+            await SaveComment(code, comment);
             await PublishSignal(code, Version(room));
-            return true;
+            return comment;
         }
-        return false;
+        return null;
     }
 
     // The chat keeps the course of the games, because the history only shows the current one.

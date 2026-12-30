@@ -427,17 +427,18 @@ async function setStarter() {
     session.state.starter?.word || ''
   );
   if (word === null || !word.trim()) return;
+  const current = session;
+  const run = sessionRun;
   try {
     const state = await call(
-      `/api/rooms/${session.roomCode}/starter`,
+      `/api/rooms/${current.roomCode}/starter`,
       {method: 'POST', body: JSON.stringify({word: word.trim()})},
-      session
+      current
     );
-    session = {...session, state};
-    show(state);
+    await applyRoomState(state, run);
   } catch (error) {
     console.error('[Starterstein-Fehler]', {word, status: error.status ?? null, message: error.message, error});
-    fail(error);
+    fail(error, run);
   }
 }
 

@@ -76,23 +76,34 @@ public sealed partial class GameFunctions
             JsonOptions)
         ?? throw new InvalidDataException("Scrabble Dice set is missing."));
 
+    private static readonly Lock StorageLock = new();
+    private static volatile bool storageReady;
+
     public GameFunctions()
     {
-        rooms.CreateIfNotExists();
-        participants.CreateIfNotExists();
-        nameClaims.CreateIfNotExists();
-        blockedNames.CreateIfNotExists();
-        managedAvatars.CreateIfNotExists();
-        motifs.CreateIfNotExists();
         var connection = Environment.GetEnvironmentVariable("SignalStorageConnection");
         if (!string.IsNullOrWhiteSpace(connection))
         {
             signals = new BlobContainerClient(connection, "signals");
-            signals.CreateIfNotExists();
             comments = new BlobContainerClient(connection, "comments");
-            comments.CreateIfNotExists();
             history = new BlobContainerClient(connection, "history");
-            history.CreateIfNotExists();
+        }
+        CreateStorageOnce();
+    }
+
+    // Azure creates this class for every request, but the tables and containers only have to be created once.
+    // After an error the next request tries it again.
+    private void CreateStorageOnce()
+    {
+        if (storageReady) return;
+        lock (StorageLock)
+        {
+            if (storageReady) return;
+            foreach (var table in new[] { rooms, participants, nameClaims, blockedNames, managedAvatars, motifs })
+                table.CreateIfNotExists();
+            foreach (var container in new[] { signals, comments, history })
+                container?.CreateIfNotExists();
+            storageReady = true;
         }
     }
 

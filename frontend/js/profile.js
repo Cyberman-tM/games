@@ -24,7 +24,7 @@ function fillProfile(profile) {
   initialsCustomized = Boolean(avatar.initials);
   $('initialsFont').value = avatar.font || 'normal';
   if ($('initialsColor')) $('initialsColor').value = avatar.initialsColor || '#ffffff';
-  $('avatarBackground').value = avatar.background || 'steel';
+  selectAvatarBackground(avatar.background);
   $('gravatarEmail').value = '';
   $('discord').value = profile.discord || '';
   $('color').value = /^#[0-9a-f]{6}$/i.test(profile.color || '') ? profile.color : '#e5b84b';

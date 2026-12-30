@@ -47,8 +47,9 @@ Punktestände stehen separat im Raumzustand. In beiden Spieltypen
 bleibt das Brett über Runden hinweg belegt. Bei Scrabble Dice leert es
 sich mit jedem neuen Durchgang. Der Server leitet Brett
 und Punktestände aus der vollständigen Partiehistorie ab,
-die er auch für Zugprüfung und Wertung verwendet. Die Wiederherstellung
-nach Azure-Teilausfällen ist zurückgestellt.
+die er auch für Zugprüfung und Wertung verwendet. Fehlen dort nach einem
+Azure-Teilausfall die letzten Ereignisse, ergänzt er sie aus dem Raum. Mehr dazu
+steht unter [Raumzustand und Synchronisation](BACKEND_CONTRACT.md#raumzustand-und-synchronisation).
 
 Das Spielende speichert die Rangliste einschließlich bereits ausgeschiedener
 Spieler im Raumzustand und in der Historie der Partie. Bei einem

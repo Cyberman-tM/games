@@ -192,11 +192,12 @@ internal static class KlingonDictionary
 
         const string consonant = "(?:b|c|d|f|g|h|j|k|l|m|n|p|q|r|s|t|v|w|x|y|z)";
         const string syllableStart = consonant + "[aeiou]";
-        const string coda = "(?:rgh|yz|(?<![ou])wz?|(?!w)" + consonant + ")";
+        // In this notation g stands for gh and z for the apostrophe.
+        const string coda = "(?:rg|yz|(?<![ou])wz?|(?!w)" + consonant + ")";
         if (Regex.IsMatch(xifanHol, $@"\A(?:{syllableStart}{coda}?)+\z", RegexOptions.CultureInvariant))
             return "unknown_word";
 
-        const string unrestrictedCoda = "(?:rgh|wz|yz|" + consonant + ")";
+        const string unrestrictedCoda = "(?:rg|wz|yz|" + consonant + ")";
         return Regex.IsMatch(xifanHol, "[ou]w", RegexOptions.CultureInvariant) &&
             Regex.IsMatch(xifanHol, $@"\A(?:{syllableStart}{unrestrictedCoda}?)+\z", RegexOptions.CultureInvariant)
             ? "invalid_w_coda" : "invalid_word_form";
@@ -205,9 +206,10 @@ internal static class KlingonDictionary
     private static string ToXifanHol(string word)
     {
         var converted = word.Replace("tlh", "x", StringComparison.Ordinal)
-            .Replace("ch", "c", StringComparison.Ordinal)
-            .Replace("gh", "g", StringComparison.Ordinal)
-            .Replace("ng", "f", StringComparison.Ordinal);
+            .Replace("ch", "c", StringComparison.Ordinal);
+        // "ngh" is n and gh, because there is no letter h.
+        converted = Regex.Replace(converted, "ng(?!h)", "f", RegexOptions.CultureInvariant)
+            .Replace("gh", "g", StringComparison.Ordinal);
         var singles = new Dictionary<char, char>
         {
             ['q'] = 'k', ['Q'] = 'q', ['D'] = 'd', ['H'] = 'h', ['I'] = 'i',

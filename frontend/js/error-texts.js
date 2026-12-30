@@ -61,6 +61,10 @@ const errorTexts = {
     de: 'Beende zuerst die laufende Partie.',
     en: 'End the current game before switching.'
   },
+  gravatar_email_required: {
+    de: 'Gib für Gravatar deine E-Mail-Adresse ein oder wähle einen anderen Avatar.',
+    en: 'Enter your email address for Gravatar or choose another avatar.'
+  },
   hint_not_allowed: {
     de: 'Die Worthilfe ist nach den eingestellten Regeln nicht erlaubt.',
     en: 'The current rules do not allow the word help.'

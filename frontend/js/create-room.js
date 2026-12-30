@@ -14,8 +14,8 @@ function applyCreateRoomLanguage() {
   setLabelText('createGame', uiText('Spiel', 'Game'));
   setLabelText('rulesCode', uiText('Regelcode', 'Rules code'));
   setCheckText('createPrivate', uiText(
-    'Privater Raum – nur mit Link oder Raumcode',
-    'Private room – only with the link or room code'
+    'Privater Raum – nur mit Raumcode',
+    'Private room – only with the room code'
   ));
   $('createRoomButton').textContent = uiText('Raum erstellen', 'Create room');
   $('createRoomHint').textContent = uiText(

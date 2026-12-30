@@ -180,7 +180,7 @@ public sealed partial class GameFunctions
             text,
             DateTimeOffset.UtcNow,
             IsAdmin: true));
-        return sent
+        return sent is not null
             ? await Json(req, HttpStatusCode.OK, new { ok = true })
             : Error(req, HttpStatusCode.Conflict, "version_conflict");
     }

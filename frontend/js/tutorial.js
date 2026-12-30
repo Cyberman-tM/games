@@ -168,7 +168,7 @@ const tutorialWords = [
   {
     playerId: 'tutorial-torg',
     word: "be'",
-    points: 4,
+    points: 3,
     placed: [[2, 13, 'b', 'b'], [3, 13, 'j', 'e']],
     existing: [[4, 13, "'", "'"]]
   }

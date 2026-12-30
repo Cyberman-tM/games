@@ -28,6 +28,13 @@ function rememberManagedAvatar({name, avatar}) {
   changeManagedAvatars(list => [...list.filter(entry => entry.avatar.managedId !== avatar.managedId), {name, avatar}]);
 }
 
+// The room state does not contain the proof for a managed avatar. This browser still has it from the claim.
+function withManagedProof(profile) {
+  if (profile.avatar?.type !== 'managed') return profile;
+  const claimed = managedAvatars.find(entry => entry.avatar.managedId === profile.avatar.managedId);
+  return claimed ? {...profile, avatar: claimed.avatar} : profile;
+}
+
 function renderAvatarTypes() {
   const select = $('avatarType');
   const current = select.value;

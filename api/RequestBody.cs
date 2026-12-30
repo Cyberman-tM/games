@@ -9,7 +9,7 @@ namespace KlingonGames.Api;
 // Rejects a request whose content cannot come from the game, before anything reads it or the storage is used.
 public sealed class RequestBodyMiddleware : IFunctionsWorkerMiddleware
 {
-    // The shortest content of the game is {"text":"a"}. The longest are a move with 15 tiles
+    // The shortest content of the game is {"text":"a"}. The longest are a move with 16 tiles
     // and a comment with 500 pIqaD letters, both about 1.5 KB.
     public const int MinBytes = 12;
     public const int MaxBytes = 4 * 1024;

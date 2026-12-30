@@ -63,8 +63,9 @@ function selectedMotif() {
 
 function toXifanHol(text) {
   let converted = text;
-  for (const [source, replacement] of [['tlh', 'x'], ['ch', 'c'], ['gh', 'g'], ['ng', 'f']])
-    converted = converted.split(source).join(replacement);
+  // "ngh" is n and gh, because there is no letter h.
+  for (const [source, replacement] of [[/tlh/g, 'x'], [/ch/g, 'c'], [/ng(?!h)/g, 'f'], [/gh/g, 'g']])
+    converted = converted.replace(source, replacement);
   const singles = {
     q: 'k',
     u: 'u',
@@ -101,7 +102,8 @@ function validKlingonInitials(value) {
   let rest = value;
   let count = 0;
   while (rest) {
-    const letter = klingonInitialDigraphs.find(item => rest.startsWith(item)) ??
+    const digraphs = rest.startsWith('ngh') ? [] : klingonInitialDigraphs; // "ngh" is n and gh.
+    const letter = digraphs.find(item => rest.startsWith(item)) ??
       (klingonInitialLetters.has(rest[0]) ? rest[0] : null);
     if (!letter || ++count > 3) return false;
     rest = rest.slice(letter.length);
@@ -181,11 +183,27 @@ function setAvatarColorTarget(target) {
   updateAvatarColorControls();
 }
 
+// A custom color gets its own hidden option, otherwise the selection could not hold it.
+function selectAvatarBackground(value) {
+  const select = $('avatarBackground');
+  if (/^#[0-9a-f]{6}$/i.test(value)) {
+    let custom = select.querySelector('option[hidden]');
+    if (!custom) {
+      custom = new Option();
+      custom.hidden = true;
+      select.append(custom);
+    }
+    custom.value = value;
+    custom.textContent = uiText('Eigene Farbe', 'Custom color');
+  }
+  select.value = [...select.options].some(option => option.value === value) ? value : 'steel';
+}
+
 function setAvatarPreset(name) {
   const preset = avatarColorPresets[name];
   if (!preset) return;
   if (avatarColorTarget === 'background') {
-    $('avatarBackground').value = name;
+    selectAvatarBackground(name);
   } else $('initialsColor').value = preset.background;
   updateAvatarPreview();
   updateAvatarColorControls();
@@ -227,15 +245,8 @@ function ensureAvatarColorControls() {
   }));
   $('avatarColorPicker').addEventListener('input', event => {
     const value = event.target.value;
-    if (avatarColorTarget === 'background') {
-      $('avatarBackground').value = value;
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = uiText('Eigene Farbe', 'Custom color');
-      option.hidden = true;
-      $('avatarBackground').append(option);
-      $('avatarBackground').value = value;
-    } else $('initialsColor').value = value;
+    if (avatarColorTarget === 'background') selectAvatarBackground(value);
+    else $('initialsColor').value = value;
     updateAvatarPreview();
     updateAvatarColorControls();
   });

@@ -133,7 +133,10 @@ function applyAvatarLanguage() {
 function applyAvatarOptions() {
   const options = {
     initialsFont: ['Normal', 'Lexend', 'pIqaD'],
-    avatarBackground: uiText(['Stahl', 'Karmesin', 'Gold', 'Dunkel'], ['Steel', 'Crimson', 'Gold', 'Dark'])
+    avatarBackground: uiText(
+      ['Stahl', 'Karmesin', 'Gold', 'Dunkel', 'Militärgrün'],
+      ['Steel', 'Crimson', 'Gold', 'Dark', 'Military green']
+    )
   };
   for (const [id, texts] of Object.entries(options)) {
     const select = $(id);
@@ -145,22 +148,11 @@ function applyAvatarOptions() {
       option.textContent = text;
       return option;
     }));
-    if (id === 'avatarBackground' && /^#[0-9a-f]{6}$/i.test(current)) {
-      const option = document.createElement('option');
-      option.value = current;
-      option.textContent = uiText('Eigene Farbe', 'Custom color');
-      option.hidden = true;
-      select.append(option);
-    }
-    if ([...select.options].some(option => option.value === current)) select.value = current;
+    if (id === 'avatarBackground') selectAvatarBackground(current);
+    else select.value = current;
   }
   renderAvatarTypes();
   renderMotifOptions();
-  const select = $('avatarBackground');
-  if (select && !select.querySelector('option[value="military"]')) {
-    const option = new Option(uiText('Militärgrün', 'Military green'), 'military');
-    select.append(option);
-  }
   ensureMilitaryPreset();
 }
 

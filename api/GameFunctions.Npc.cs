@@ -157,7 +157,7 @@ public sealed partial class GameFunctions
             Text(npc, "DisplayName") ?? "",
             ProfileColor(npc),
             text,
-            DateTimeOffset.UtcNow));
+            DateTimeOffset.UtcNow)) is not null;
     }
 
     // One of the texts for the event in the language of the NPC, chosen at random.

@@ -481,24 +481,30 @@ async function submitComment(event) {
   const text = input.value.trim();
   if (!text || !session) return;
   const button = $('chatForm').querySelector('button');
+  const current = session;
+  const run = sessionRun;
   input.disabled = true;
   button.disabled = true;
   try {
     const comment = await call(
-      `/api/rooms/${session.roomCode}/comments`,
+      `/api/rooms/${current.roomCode}/comments`,
       {method: 'POST', body: JSON.stringify({text})},
-      session
+      current
     );
-    session = {...session, state: {...session.state, comments: [...(session.state.comments || []), comment]}};
     input.value = '';
+    if (run !== sessionRun) return;
+    const comments = session.state.comments || [];
+    // The polling may have been faster than this answer.
+    if (!comments.some(item => item.sequence === comment.sequence))
+      session = {...session, state: {...session.state, comments: [...comments, comment]}};
     show(session.state);
     setError('', true);
   } catch (e) {
-    fail(e);
+    fail(e, run);
   } finally {
     input.disabled = false;
     button.disabled = false;
-    input.focus();
+    if (run === sessionRun) input.focus();
   }
 }
 

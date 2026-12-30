@@ -384,7 +384,10 @@ public sealed partial class GameFunctions
         var tiles = new List<object>();
         for (var position = 0; position < word.Length;)
         {
-            var consonant = consonants.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
+            // "ngh" is n and gh, because there is no letter h.
+            var consonant = word[position..].StartsWith("ngh", StringComparison.Ordinal)
+                ? "n"
+                : consonants.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
             if (consonant is not null)
             {
                 tiles.Add(new

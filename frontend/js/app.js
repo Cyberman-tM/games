@@ -53,18 +53,17 @@ bind('participants', 'click', async event => {
     `Anführerrolle an ${participant.displayName} übertragen?`,
     `Transfer room leadership to ${participant.displayName}?`);
   if (!window.confirm(question)) return;
+  const current = session;
+  const run = sessionRun;
   try {
-    session = {
-      ...session,
-      state: await call(
-        `/api/rooms/${session.roomCode}/leader`,
-        {method: 'POST', body: JSON.stringify({participantId: participant.id})},
-        session
-      )
-    };
-    show(session.state);
+    const state = await call(
+      `/api/rooms/${current.roomCode}/leader`,
+      {method: 'POST', body: JSON.stringify({participantId: participant.id})},
+      current
+    );
+    await applyRoomState(state, run);
   } catch (e) {
-    fail(e);
+    fail(e, run);
   }
 });
 document.addEventListener('click', event => {

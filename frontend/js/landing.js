@@ -111,6 +111,17 @@ function joinRoom(code, role) {
   return enter(`/api/rooms/${encodeURIComponent(code)}/participants`, role);
 }
 
+// Without a session the server answers 404 for an unknown code, 401 for an open room and 410 for a closed one.
+async function roomExists(code) {
+  try {
+    await call(`/api/rooms/${encodeURIComponent(code)}/state`, {}, null);
+  } catch (error) {
+    if (error.status === 404) return false;
+    if (![401, 410].includes(error.status)) throw error;
+  }
+  return true;
+}
+
 async function joinRoomFromForm(event) {
   event.preventDefault();
   clearInvalid('joinRoomCode');
@@ -122,14 +133,18 @@ async function joinRoomFromForm(event) {
   }
   const role = $('joinRoomRole').value;
   try {
+    // The code comes first, so that a room cannot take its place by using it as a name.
+    if (/^[A-Z0-9]{6}$/i.test(value) && await roomExists(value)) {
+      await joinRoom(value.toUpperCase(), role);
+      return;
+    }
     const matches = await call(`/api/rooms?name=${encodeURIComponent(value)}`, {}, null);
     if (matches.length > 1) {
       markInvalid('joinRoomCode');
       setError(errorText(new Error('room_name_ambiguous')));
       return;
     }
-    const code = matches[0]?.roomCode ?? (/^[A-Z0-9_-]{6}$/i.test(value) ? value.toUpperCase() : null);
-    if (code) await joinRoom(code, role);
+    if (matches.length) await joinRoom(matches[0].roomCode, role);
     else {
       markInvalid('joinRoomCode');
       setError(errorText(new Error('room_not_found')));
