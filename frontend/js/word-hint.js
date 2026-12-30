@@ -1,11 +1,12 @@
 // Word help: shows the player on turn words that fit their hand. The search is the one of the NPCs.
-// The rules decide whether the help is allowed and whether it costs points.
+// The rules decide whether the help is allowed, which letters it shows and whether it costs points.
 
 const WORD_HINT_COUNT = 5;
-let wordHints = {key: null, hints: []}; // The words found last. Asking again shows the same ones.
+// The words found last. Asking again shows the same ones, with the letters revealed so far.
+let wordHints = {key: null, hints: []};
 let wordHintTurn = null; // The turn in which the help was used last.
 
-// 0: not allowed, 1: allowed for half of the points, 2: allowed.
+// One of wordHintKinds.
 function wordHintRule() {return ruleValue(currentRulePayload(), 'wordHint');}
 
 // Every turn ends with a new entry in the history.
@@ -24,7 +25,8 @@ async function showWordHints() {
     openWordHintDialog(turn);
     return;
   }
-  if (wordHintRule() === 1 && wordHintTurn !== turn && !window.confirm(uiText(
+  const halfPoints = ruleValue(currentRulePayload(), 'hintHalfPoints') === 1;
+  if (halfPoints && wordHintTurn !== turn && !window.confirm(uiText(
     'Worthilfe verwenden? Werden Wörter gefunden, zählt dieser Zug nur die halben Punkte.',
     'Use the word help? If words are found, this turn only counts half of the points.'
   ))) return;
@@ -84,35 +86,77 @@ async function checkWordHint(current, {tiles}) {
     const result = await call(`/api/rooms/${current.roomCode}/actions`, {
       method: 'POST', body: JSON.stringify({gameId, diceTurn, type: 'validate_turn', payload: {tiles, hint: true}})
     }, current);
-    return {tiles, result};
+    return {tiles, result, revealed: new Set()};
   } catch (error) {
     if (error.status !== 400) throw error;
     return null;
   }
 }
 
+// Letters on the board are always shown. Crossing words share a tile, so revealed letters are stored by position.
+function isHintLetterHidden({tiles, revealed}, tile) {
+  const position = boardPosition(tile);
+  if (revealed.has(position) || !tiles.some(own => boardPosition(own) === position)) return false;
+  const isVowel = tileVowels.includes(tile.face);
+  switch (wordHintRule()) {
+    case wordHintKinds.consonants: return isVowel;
+    case wordHintKinds.vowels: return !isVowel;
+    case wordHintKinds.translation: return true;
+    default: return false;
+  }
+}
+
+function firstHiddenHintLetter(hint) {
+  return hint.result.words.flatMap(({tiles}) => tiles).find(tile => isHintLetterHidden(hint, tile));
+}
+
+function wordHintMarkup(hint) {
+  const {result} = hint;
+  const words = result.words.map(({word, tiles}, index) => {
+    const complete = !tiles.some(tile => isHintLetterHidden(hint, tile));
+    return {
+      text: complete ? word : tiles.map(tile => isHintLetterHidden(hint, tile) ? '_' : tile.face).join(' '),
+      meaning: wordMeaningText(word, result.dictionaries[index], complete)
+    };
+  });
+  const meanings = words.map(({meaning}) => meaning).filter(Boolean).join('\n');
+  return `<strong>${escapeHtml(words.map(({text}) => text).join(' · '))}</strong>`
+    + `<span>${escapeHtml(pointsText(result.points, result))}</span><small>${escapeHtml(meanings)}</small>`;
+}
+
+function wordHintInstruction() {
+  if (wordHintRule() === wordHintKinds.fullWord) return uiText(
+    'Wähle ein Wort, um es aufs Brett zu legen. Den Zug beendest du selbst.',
+    'Choose a word to place it on the board. You end the turn yourself.'
+  );
+  return uiText(
+    'Welches Wort ist es? Jeder Klick deckt einen Buchstaben auf. Ein vollständiges Wort legt der nächste Klick aufs Brett.',
+    'Which word is it? Each click reveals a letter. Once a word is complete, the next click places it on the board.'
+  );
+}
+
 function openWordHintDialog(turn) {
   const dialog = document.createElement('dialog');
   dialog.className = 'npc-picker-dialog';
   dialog.setAttribute('aria-labelledby', 'wordHintTitle');
-  const choices = wordHints.hints.map(({result}, index) => {
-    const words = result.words.map(({word}) => word).join(' · ');
-    return `<button type="button" class="word-hint" data-hint="${index}">`
-      + `<strong>${escapeHtml(words)}</strong><span>${escapeHtml(pointsText(result.points, result))}</span>`
-      + `<small>${escapeHtml(moveMeaningText(result))}</small></button>`;
-  }).join('');
+  const choices = wordHints.hints
+    .map((hint, index) => `<button type="button" class="word-hint" data-hint="${index}">${wordHintMarkup(hint)}</button>`)
+    .join('');
   dialog.innerHTML = `<header><h2 id="wordHintTitle">${uiText('Worthilfe', 'Word help')}</h2>`
     + `<button type="button" class="word-hint-close">${uiText('Schließen', 'Close')}</button></header>`
-    + `<p class="hint">${uiText(
-      'Wähle ein Wort, um es aufs Brett zu legen. Den Zug beendest du selbst.',
-      'Choose a word to place it on the board. You end the turn yourself.'
-    )}</p><div class="npc-picker-list">${choices}</div>`;
+    + `<p class="hint">${wordHintInstruction()}</p><div class="npc-picker-list">${choices}</div>`;
   dialog.addEventListener('close', () => dialog.remove());
   dialog.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
-    dialog.close();
     const hint = wordHints.hints[button.dataset.hint];
+    const hidden = hint && firstHiddenHintLetter(hint);
+    if (hidden) {
+      hint.revealed.add(boardPosition(hidden));
+      button.innerHTML = wordHintMarkup(hint);
+      return;
+    }
+    dialog.close();
     if (!hint || !session || currentTurnKey(session.state) !== turn || $('wordHint').disabled) return;
     placeMove(hint.tiles);
     setMoveMessage(pointsText(hint.result.points, hint.result), moveMeaningText(hint.result));

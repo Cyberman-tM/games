@@ -283,7 +283,8 @@ function participantMarkup(p, scoreTarget) {
     : `<span aria-hidden="true">·</span>`
       + `<span title="${uiText('Punkte im letzten Wortzug', 'Points last word turn')}">${escapeHtml(lastWordPoints)}</span>`;
   const points = p.role === 'player'
-    ? `<span class="participant-points${hasTarget ? ' participant-points-target' : ''}" data-points-label="${uiText('Punkte:', 'Points:')}">${total}${detail}</span>`
+    ? `<span class="participant-points${hasTarget ? ' participant-points-target' : ''}"`
+      + ` data-points-label="${uiText('Punkte:', 'Points:')}">${total}${detail}</span>`
     : '';
   const systemBadge = p.isSystem ? '<span class="participant-system-badge">System</span>' : '';
   const largeAvatar = avatar || '<span class="participant-placeholder" aria-hidden="true"></span>';
@@ -294,10 +295,13 @@ function participantMarkup(p, scoreTarget) {
       : '';
   const currentIsLeader = session?.state?.participants?.some(item => item.id === session.participantId && item.isLeader);
   const transfer = currentIsLeader && p.role === 'player' && !p.isNpc && p.online && !p.isLeader && !p.departed
-    ? `<button type="button" class="leader-transfer" data-transfer-leader="${escapeHtml(p.id)}">${uiText('Anführer übertragen', 'Make leader')}</button>`
+    ? `<button type="button" class="leader-transfer" data-transfer-leader="${escapeHtml(p.id)}">`
+      + `${uiText('Anführer übertragen', 'Make leader')}</button>`
     : '';
   const removeNpc = currentIsLeader && p.isNpc && ['waiting', 'ended'].includes(session?.state?.gameStatus)
-    ? `<button type="button" class="leader-transfer" data-remove-npc="${escapeHtml(p.id)}">${uiText('NPC entfernen', 'Remove NPC')}</button>` : '';
+    ? `<button type="button" class="leader-transfer" data-remove-npc="${escapeHtml(p.id)}">`
+      + `${uiText('NPC entfernen', 'Remove NPC')}</button>`
+    : '';
   const manageable = currentIsLeader && !p.isLeader && !p.isNpc && !p.isSystem && !p.departed;
   const manage = manageable ? manageParticipantMarkup(p) : '';
   const name = escapeHtml(p.displayName);
@@ -320,7 +324,8 @@ function participantMarkup(p, scoreTarget) {
   const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div>`
     + `<div class="participant-popup-details">`
     + `<strong>${labelledName}</strong>${profileDetails}`
-    + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}${transfer}${manage}${removeNpc}</div></div>`;
+    + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}`
+    + `${transfer}${manage}${removeNpc}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details">`
     + `<summary>${summary}</summary>${popup}</details></li>`;
 }

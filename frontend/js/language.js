@@ -55,18 +55,14 @@ function applyUiLanguage() {
 
 function applyRoomEntryLanguage() {
   $('joinRoomHeading').textContent = uiText('Bestehendem Raum beitreten', 'Join an existing room');
-  $('createRoomHeading').textContent = uiText('Neuen Raum erstellen', 'Create a new room');
   setLabelText('joinRoomCode', uiText('Raumcode oder Name', 'Room code or name'));
   setLabelText('joinRoomRole', uiText('Rolle', 'Role'));
-  setLabelText('roomName', uiText('Raumname (optional)', 'Room name (optional)'));
-  setLabelText('rulesCode', uiText('Regelcode', 'Rules code'));
   $('joinRoomRole').options[0].textContent = uiText('Spieler', 'Player');
   $('joinRoomRole').options[1].textContent = uiText('Zuschauer', 'Spectator');
   $('joinRoomCode').placeholder = uiText('z. B. 75QBA5', 'e.g. 75QBA5');
-  $('roomName').placeholder = uiText('z. B. Abendrunde', 'e.g. Game night');
   $('joinRoomButton').textContent = uiText('Beitreten', 'Join');
-  $('createRoomButton').textContent = uiText('Raum erstellen', 'Create room');
   $('refreshRooms').textContent = uiText('Aktualisieren', 'Refresh');
+  applyCreateRoomLanguage();
 }
 
 function applyGeneratedLanguage() {
@@ -124,8 +120,9 @@ function applyAvatarLanguage() {
   setLabelText('avatarMotif', uiText('Motiv', 'Motif'));
   setLabelText('avatarBackground', uiText('Hintergrundfarbe', 'Background color'));
   setLabelText('gravatarEmail', uiText('Gravatar-E-Mail', 'Gravatar email'));
-  setLabelText('discord', uiText('Discord-Link', 'Discord link'));
+  setLabelText('discord', uiText('Discord-Link (noch ohne Funktion)', 'Discord link (not in use yet)'));
   setLabelText('country', uiText('Land', 'Country'));
+  applyCountryLanguage();
   setCheckText(
     'rememberProfile',
     uiText('Profildaten in diesem Browser merken', 'Remember profile data in this browser')
@@ -135,15 +132,11 @@ function applyAvatarLanguage() {
 
 function applyAvatarOptions() {
   const options = {
-    avatarType: uiText([
-      'Kein Avatar',
-      'Initialen',
-      'Motiv',
-      'Gravatar',
-      'Managed Avatar'
-    ], ['No avatar', 'Initials', 'Motif', 'Gravatar', 'Managed avatar']),
     initialsFont: ['Normal', 'Lexend', 'pIqaD'],
-    avatarBackground: uiText(['Stahl', 'Karmesin', 'Gold', 'Dunkel'], ['Steel', 'Crimson', 'Gold', 'Dark'])
+    avatarBackground: uiText(
+      ['Stahl', 'Karmesin', 'Gold', 'Dunkel', 'Militärgrün'],
+      ['Steel', 'Crimson', 'Gold', 'Dark', 'Military green']
+    )
   };
   for (const [id, texts] of Object.entries(options)) {
     const select = $(id);
@@ -155,21 +148,11 @@ function applyAvatarOptions() {
       option.textContent = text;
       return option;
     }));
-    if (id === 'avatarBackground' && /^#[0-9a-f]{6}$/i.test(current)) {
-      const option = document.createElement('option');
-      option.value = current;
-      option.textContent = uiText('Eigene Farbe', 'Custom color');
-      option.hidden = true;
-      select.append(option);
-    }
-    if ([...select.options].some(option => option.value === current)) select.value = current;
+    if (id === 'avatarBackground') selectAvatarBackground(current);
+    else select.value = current;
   }
+  renderAvatarTypes();
   renderMotifOptions();
-  const select = $('avatarBackground');
-  if (select && !select.querySelector('option[value="military"]')) {
-    const option = new Option(uiText('Militärgrün', 'Military green'), 'military');
-    select.append(option);
-  }
   ensureMilitaryPreset();
 }
 

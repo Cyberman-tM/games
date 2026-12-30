@@ -12,7 +12,7 @@ Erledigte Punkte hier löschen.
   verlassen und offline), Auflösen von Räumen und Löschen ihrer Inhalte samt
   Altbeständen.
 - Gegen Azure: Anfragelimit. Erkennt der Server die richtige Adresse, und kommt
-  die Meldung im Browser an?
+  die Meldung im Browser an? Ebenso die Limits für Chat und Reaktionen.
 - Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
 - Am echten Handy: Das Tutorial zeigt in jedem Schritt Bereich, Pfeil und Text.
@@ -25,6 +25,8 @@ Erledigte Punkte hier löschen.
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
   Historie.
+- In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
+  und ihre Verteilung auf die Voreinstellungen?
 - Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Gegen Azure: [Managed Avatar](docs/managed-avatars.md) anlegen, übernehmen, sperren und
@@ -41,7 +43,3 @@ Erledigte Punkte hier löschen.
   wird an der API vorbei abgefragt und hat kein Limit.
 - Offene Spielregeln: [Scrabble](docs/scrabble-rules.md#offene-entscheidungen).
   Die Multiplikatoren haben niedrige Priorität.
-- Niedrige Priorität: Fällt Azure genau beim Speichern eines Zuges aus, kann der
-  Zug verloren gehen. Die Steine sind dann verbraucht, Wort und Punkte fehlen.
-  Der Server erkennt und repariert das nicht. Mögliche Lösung: den letzten Zug
-  auch im Raumzustand ablegen und eine fehlende Historien-Datei daraus nachschreiben.

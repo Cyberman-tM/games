@@ -17,7 +17,8 @@ public sealed partial class GameFunctions
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "managed/{id}/claim")] HttpRequestData req,
         string id)
     {
-        var input = await JsonSerializer.DeserializeAsync<ManagedAvatarClaimRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<ManagedAvatarClaimRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (string.IsNullOrWhiteSpace(input.ClaimCode))
             return Error(req, HttpStatusCode.BadRequest, "managed_claim_invalid");
         var row = await managedAvatars.GetEntityIfExistsAsync<TableEntity>("managed", id);
@@ -117,8 +118,38 @@ public sealed partial class GameFunctions
     private static bool ValidProfile(ParticipantProfile profile)
         => profile.Name.Trim().Length is > 0 and <= MaxDisplayNameLength
             && profile.Language.Trim().Length is >= 2 and <= 8
+            && (string.IsNullOrEmpty(profile.Color) || IsHexColor(profile.Color))
+            && (string.IsNullOrEmpty(profile.Country) || IsCountryCode(profile.Country))
             && ValidAvatar(profile)
             && ValidManagedAvatar(profile);
+
+    // Puts a checked profile together again from the values that belong to it. ValidAvatar checks a field only for
+    // the type that uses it, so everything else is left out. The Discord link is not used yet.
+    private static ParticipantProfile CleanProfile(ParticipantProfile profile) => new(
+        profile.Name.Trim(),
+        profile.Avatar is { } avatar ? CleanAvatar(avatar) : null,
+        Color: profile.Color,
+        Language: profile.Language.Trim(),
+        Country: profile.Country);
+
+    private static AvatarConfig CleanAvatar(AvatarConfig avatar)
+    {
+        var look = new AvatarConfig(
+            avatar.Type,
+            Font: avatar.Font,
+            Background: avatar.Background,
+            InitialsColor: avatar.InitialsColor);
+        return avatar.Type switch
+        {
+            "initials" => look with { Initials = avatar.Initials },
+            "motif" => look with { Motif = avatar.Motif }, // WithMotifImage adds the picture.
+            "gravatar" => look with { GravatarHash = avatar.GravatarHash },
+            "managed" => look with { ManagedId = avatar.ManagedId, Url = avatar.Url, Proof = avatar.Proof },
+            _ => look
+        };
+    }
+
+    private static bool IsCountryCode(string value) => value.Length == 2 && value.All(char.IsAsciiLetter);
 
     private static bool ValidAvatar(ParticipantProfile profile)
     {

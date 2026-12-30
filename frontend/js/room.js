@@ -4,9 +4,11 @@ let roomClockTimer = null;
 let roomTimerDeadlineRequested = null;
 let startRoundRun = null;
 let nextLegRun = null;
+let visibilityRun = null;
 let connected = null;
 let polling = false; // Off while leaving, because the server already rejects the session then.
 let heartbeatPending = null; // The run whose heartbeat has not been answered yet.
+let pollingErrorText = '';
 let lastContact = 0;
 
 async function copyRoomLink() {
@@ -118,8 +120,10 @@ async function applyRoomState(next, run) {
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
-  if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
-    (item.data?.skippedParticipantId ?? item.actorId) === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
+  const hasNewTimeout = (next.history || []).some(item => item.type === 'timeout'
+    && (item.data?.skippedParticipantId ?? item.actorId) === current.participantId
+    && !previousTimeouts.has(item.sequence));
+  if (next.gameStatus === 'ended' || hasNewTimeout) discardPendingMove();
   const wasPlayer = ownRole(session) === 'player';
   session = {...session, state: next, hand: hand ?? (newGame || !isPlayer ? null : session.hand)};
   if (wasPlayer !== isPlayer) {
@@ -232,6 +236,9 @@ function show(state) {
   const gameHeader = document.querySelector('.game-room-header');
   if (gameHeader) gameHeader.dataset.gameTitle = gameOf(state).name.toUpperCase();
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
+  $('roomPrivate').hidden = !state.isPrivate;
+  $('roomPrivate').textContent = uiText('Privat', 'Private');
+  $('roomPrivate').title = uiText('Steht nicht in der Raumliste', 'Not shown in the room list');
   $('roomCodeDisplay').textContent = state.roomCode || '';
   $('rulesCodeDisplay').textContent = formatRulesCode(state.rulesCode);
   updatePageNavigation();
@@ -252,8 +259,10 @@ function show(state) {
     renderScrabbleBoard();
     const roundInfo = $('scrabbleRoundInfo');
     roundInfo.hidden = state.scrabbleRound == null;
-    if (!roundInfo.hidden)
-      roundInfo.textContent = `${uiText('Runde', 'Round')} ${state.scrabbleRound}${state.roundLimit == null ? '' : ` / ${state.roundLimit}`}`;
+    if (!roundInfo.hidden) {
+      const limit = state.roundLimit == null ? '' : ` / ${state.roundLimit}`;
+      roundInfo.textContent = `${uiText('Runde', 'Round')} ${state.scrabbleRound}${limit}`;
+    }
     renderRemainingTiles(state);
     renderBoardState(state);
     renderRack(placedTiles.length ? rackTiles : (session?.hand?.tiles ?? []));
@@ -332,6 +341,12 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
   if (!$('room').hidden) setConnected(false);
 }
 
+// The message disappears with the next successful heartbeat.
+function failPolling(error, run) {
+  fail(error, run);
+  if (run === sessionRun) pollingErrorText = $('error').textContent;
+}
+
 function startPolling() {
   const run = ++sessionRun;
   polling = true;
@@ -366,7 +381,8 @@ async function leaveRoom() {
   }
 }
 
-async function enter(path, role, roomName = '') {
+// newRoom has the name, the rules and the visibility, if a room is created.
+async function enter(path, role, newRoom = {}) {
   ensureRoomControls();
   stopPolling();
   setMoveMessage('');
@@ -391,14 +407,16 @@ async function enter(path, role, roomName = '') {
     setError(errorText(new Error('initials_invalid')));
     return;
   }
+  clearInvalid('gravatarEmail');
+  if ($('avatarType').value === 'gravatar' && !$('gravatarEmail').value.trim() && !savedGravatarHash) {
+    markInvalid('gravatarEmail');
+    setError(errorText(new Error('gravatar_email_required')));
+    return;
+  }
   try {
     const currentProfile = await profile();
-    saveProfile(currentProfile);
-    const body = {profile: currentProfile, role};
-    if (path === '/api/rooms') {
-      body.roomName = roomName;
-      body.rulesCode = $('rulesCode').value.trim();
-    }
+    await saveProfile();
+    const body = {profile: currentProfile, role, ...newRoom};
     const nextSession = await call(path, {method: 'POST', body: JSON.stringify(body)}, null);
     const hand = await fetchOwnHand(nextSession);
     markAdminMessagesRead(nextSession.state); // Older messages were not meant for somebody who just comes in.
@@ -424,7 +442,7 @@ async function rejoin(roomCode, {profile, role}) {
   showLanding();
   setError(uiText('Du wirst wieder mit dem Raum verbunden …', 'Reconnecting you to the room …'));
   try {
-    const body = JSON.stringify({profile, role});
+    const body = JSON.stringify({profile: withManagedProof(profile), role});
     const joined = await call(`/api/rooms/${roomCode}/participants`, {method: 'POST', body}, null);
     const hand = await fetchOwnHand(joined);
     if (run !== sessionRun) return;
@@ -464,6 +482,9 @@ function openRoom(nextSession) {
   storeSession(nextSession);
   lastContact = Date.now();
   $('setup').hidden = true;
+  // For the next time on the landing page.
+  $('extraProfile').open = false;
+  $('createPrivate').checked = false;
   $('room').hidden = false;
   document.querySelector('main').classList.add('game-room-active');
   setError('');
@@ -541,20 +562,39 @@ async function startNextLeg() {
   }
 }
 
+// Makes a public room private and the other way round.
+async function toggleRoomVisibility() {
+  if (!session || visibilityRun === sessionRun) return;
+  const current = session;
+  const run = visibilityRun = sessionRun;
+  updateLeaderTools(current.state);
+  try {
+    const body = JSON.stringify({isPrivate: !current.state.isPrivate});
+    const state = await call(`/api/rooms/${current.roomCode}/visibility`, {method: 'POST', body}, current);
+    await applyRoomState(state, run);
+    if (run === sessionRun) setError('', true);
+  } catch (error) {
+    fail(error, run);
+  } finally {
+    if (visibilityRun === run) visibilityRun = null;
+    if (run === sessionRun && session) updateLeaderTools(session.state);
+  }
+}
+
 async function endGame() {
   if (!session || session.state?.gameStatus !== 'active') return;
   if (!window.confirm(uiText('Die Partie für alle beenden?', 'End the game for everyone?'))) return;
+  const current = session;
+  const run = sessionRun;
   const button = $('endGame');
   if (button) button.disabled = true;
   try {
-    const state = await call(`/api/rooms/${session.roomCode}/end`, {method: 'POST'}, session);
-    discardPendingMove();
-    session = {...session, state};
-    setMoveMessage(uiText('Partie manuell beendet', 'Game ended manually'));
-    show(state);
+    const state = await call(`/api/rooms/${current.roomCode}/end`, {method: 'POST'}, current);
+    await applyRoomState(state, run);
+    if (run === sessionRun) setMoveMessage(uiText('Partie manuell beendet', 'Game ended manually'));
   } catch (error) {
-    fail(error);
-    if (session?.state?.gameStatus === 'active') button.disabled = false;
+    fail(error, run);
+    if (button && session?.state?.gameStatus === 'active') button.disabled = false;
   }
 }
 
@@ -570,14 +610,15 @@ async function heartbeat(run) {
     );
     if (run !== sessionRun) return;
     lastContact = Date.now();
-    if ($('error').textContent === errorText(new Error('too_many_requests'))) setError('', true);
+    if ([pollingErrorText, errorText(new Error('too_many_requests'))].includes($('error').textContent))
+      setError('', true);
     if (info.roomVersion > (current.state?.version ?? 0)) {
       const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current);
       await applyRoomState(state, run);
     }
     if (run !== sessionRun) return;
     setConnected(true);
-  } catch (e) {fail(e, run);} finally {heartbeatPending = null;}
+  } catch (e) {failPolling(e, run);} finally {heartbeatPending = null;}
 }
 
 // Runs as long as the page is open and only does something in a room.
@@ -601,6 +642,6 @@ async function pollSignal(run) {
       const state = await call(`/api/rooms/${current.roomCode}/state`, {}, current);
       await applyRoomState(state, run);
     }
-  } catch (e) {fail(e, run);}
+  } catch (e) {failPolling(e, run);}
   if (run === sessionRun && session) setTimeout(() => pollSignal(run), SIGNAL_INTERVAL_MS);
 }

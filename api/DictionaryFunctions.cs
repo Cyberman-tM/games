@@ -37,20 +37,26 @@ public sealed class DictionaryFunctions
         return response;
     }
 
-    private static readonly Lazy<(IReadOnlyDictionary<string, string> Words, string Version)> WordList = new(() =>
+    private sealed record WordList(IReadOnlyDictionary<string, string> Words, string Version);
+
+    private static volatile WordList? cachedWordList;
+
+    // Null if the dictionary cannot be read. Only a successful read is kept, so the next request tries it again.
+    private static WordList? ReadWordList()
     {
+        if (cachedWordList is { } cached) return cached;
         var words = KlingonDictionary.WordKinds();
+        if (words.Count == 0) return null;
         var material = string.Join("\n", words.Select(entry => $"{entry.Key}\t{entry.Value}"));
         var version = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material))).ToLowerInvariant();
-        return (words, version);
-    });
+        return cachedWordList = new(words, version);
+    }
 
     [Function("GetWordList")]
     public async Task<HttpResponseData> GetWordList(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "dictionary/words")] HttpRequestData req)
     {
-        var (words, version) = WordList.Value;
-        if (words.Count == 0)
+        if (ReadWordList() is not var (words, version))
         {
             var unavailable = req.CreateResponse(System.Net.HttpStatusCode.ServiceUnavailable);
             unavailable.Headers.Add("Content-Type", "application/json; charset=utf-8");

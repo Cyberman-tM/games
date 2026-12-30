@@ -283,7 +283,8 @@ function startCells(faces, [dr, dc], position) {
 function tokenize(word) {
   const faces = [];
   for (let index = 0; index < word.length;) {
-    const consonant = CONSONANTS.find(value => word.startsWith(value, index));
+    // "ngh" is n and gh, because there is no letter h.
+    const consonant = word.startsWith('ngh', index) ? 'n' : CONSONANTS.find(value => word.startsWith(value, index));
     if (consonant) {
       faces.push(consonant);
       index += consonant.length;

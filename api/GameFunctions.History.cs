@@ -13,6 +13,13 @@ namespace KlingonGames.Api;
 // Chat, game history and the scores derived from it.
 public sealed partial class GameFunctions
 {
+    // Per person in the room, in addition to the limit for all requests of an address in RateLimit.cs.
+    private static readonly RateLimiter CommentLimiter = new(maxRequests: 5, windowSeconds: 10);
+    private static readonly RateLimiter ReactionLimiter = new(maxRequests: 10, windowSeconds: 5);
+    private const int MaxShownComments = 100;
+    // A field of a table holds 32,768 characters.
+    private const int MaxLastEventsLength = 32_000;
+
     [Function("AddComment")]
     public async Task<HttpResponseData> AddComment(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/comments")] HttpRequestData req,
@@ -22,28 +29,22 @@ public sealed partial class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
-        var input = await JsonSerializer.DeserializeAsync<CommentRequest>(req.Body, JsonOptions) ?? new();
+        if (!CommentLimiter.Allow(participant.RowKey, DateTimeOffset.UtcNow))
+            return Error(req, HttpStatusCode.TooManyRequests, "too_many_comments");
+        if (await ReadInput<CommentRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var text = input.Text.Trim();
         if (text.Length is < 1 or > 500) return Error(req, HttpStatusCode.BadRequest, "comment_invalid");
         if (comments is null) return Error(req, HttpStatusCode.ServiceUnavailable, "comments_unavailable");
-        var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
-        room["CommentSequence"] = sequence;
-        room["Version"] = Version(room) + 1;
-        room["LastActivityAt"] = DateTimeOffset.UtcNow;
-        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
-        catch (RequestFailedException ex) when (ex.Status == 412)
-        {
-            return Error(req, HttpStatusCode.Conflict, "version_conflict");
-        }
-        var comment = new CommentDto(
+        var comment = await AppendComment(code, sequence => new(
             sequence,
             Text(participant, "DisplayName") ?? "",
             ProfileColor(participant),
             text,
-            DateTimeOffset.UtcNow);
-        await SaveComment(code, comment);
-        await PublishSignal(code, Version(room));
-        return await Json(req, HttpStatusCode.OK, comment);
+            DateTimeOffset.UtcNow), isActivity: true);
+        return comment is null
+            ? Error(req, HttpStatusCode.Conflict, "version_conflict")
+            : await Json(req, HttpStatusCode.OK, comment);
     }
 
     private async Task SaveComment(string code, CommentDto? comment)
@@ -54,25 +55,28 @@ public sealed partial class GameFunctions
             .UploadAsync(BinaryData.FromObjectAsJson(comment, JsonOptions), overwrite: false);
     }
 
-    // Writes to the chat for somebody who is not a person in the room, so it does not count as activity.
-    // create: gets the number of the comment. False if the room is closed or changed too often in the meantime.
-    private async Task<bool> AppendComment(string code, Func<long, CommentDto> create)
+    // Writes to the chat. create: gets the number of the comment.
+    // isActivity: only for people in the room. Messages of NPCs and admins do not keep it open.
+    // Null if the room is closed or changed too often in the meantime.
+    private async Task<CommentDto?> AppendComment(string code, Func<long, CommentDto> create, bool isActivity = false)
     {
-        if (comments is null) return false;
+        if (comments is null) return null;
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var room = await FindRoom(code);
-            if (room is null || Lifecycle(room) != "open") return false;
+            if (room is null || Lifecycle(room) != "open") return null;
             var sequence = (room.GetInt64("CommentSequence") ?? 0) + 1;
             room["CommentSequence"] = sequence;
             room["Version"] = Version(room) + 1;
+            if (isActivity) room["LastActivityAt"] = DateTimeOffset.UtcNow;
             try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
             catch (RequestFailedException ex) when (ex.Status == 412) { continue; }
-            await SaveComment(code, create(sequence));
+            var comment = create(sequence);
+            await SaveComment(code, comment);
             await PublishSignal(code, Version(room));
-            return true;
+            return comment;
         }
-        return false;
+        return null;
     }
 
     // The chat keeps the course of the games, because the history only shows the current one.
@@ -100,6 +104,8 @@ public sealed partial class GameFunctions
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var participant = await Authenticate(req, code);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (!ReactionLimiter.Allow(participant.RowKey, DateTimeOffset.UtcNow))
+            return Error(req, HttpStatusCode.TooManyRequests, "too_many_reactions");
         ReactionRequest input;
         try { input = await JsonSerializer.DeserializeAsync<ReactionRequest>(req.Body, JsonOptions) ?? new(); }
         catch (JsonException) { return Error(req, HttpStatusCode.BadRequest, "invalid_request"); }
@@ -110,7 +116,12 @@ public sealed partial class GameFunctions
         var gameId = Text(room, "GameId");
         if (gameId is null || input.GameId != gameId) return Error(req, HttpStatusCode.Conflict, "version_conflict");
         var blob = history.GetBlobClient($"{code.ToUpperInvariant()}/{RoomGameKey(room)}/{gameId}/{sequence}.json");
-        if (await StoreReaction(blob, participant.RowKey, reaction) is { } error)
+        var error = await StoreReaction(blob, participant.RowKey, reaction);
+        if (error == "event_not_found"
+            && LastEvents(room).Any(entry => entry.Sequence == sequence && entry.GameId == gameId)
+            && await SaveHistory(code, LastEvents(room)))
+            error = await StoreReaction(blob, participant.RowKey, reaction);
+        if (error is not null)
             return Error(req, error == "event_not_found" ? HttpStatusCode.NotFound : HttpStatusCode.Conflict, error);
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -154,18 +165,24 @@ public sealed partial class GameFunctions
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)
     {
         if (comments is null) return Array.Empty<CommentDto>();
-        var result = new List<CommentDto>();
+        // The names contain the numbers of the comments, so older ones do not have to be downloaded.
+        var names = new List<(long Sequence, string Name)>();
         await foreach (var blob in comments.GetBlobsAsync(prefix: $"{code.ToUpperInvariant()}/"))
+            if (long.TryParse(Path.GetFileNameWithoutExtension(blob.Name), out var sequence))
+                names.Add((sequence, blob.Name));
+
+        var result = new List<CommentDto>();
+        foreach (var (_, name) in names.OrderBy(item => item.Sequence).TakeLast(MaxShownComments))
         {
             try
             {
-                var response = await comments.GetBlobClient(blob.Name).DownloadContentAsync();
+                var response = await comments.GetBlobClient(name).DownloadContentAsync();
                 var comment = response.Value.Content.ToObjectFromJson<CommentDto>(JsonOptions);
                 if (comment is not null) result.Add(comment);
             }
             catch (RequestFailedException) { }
         }
-        return result.OrderBy(item => item.Sequence).TakeLast(100).ToArray();
+        return result;
     }
 
     private async Task<IReadOnlyList<HistoryEventDto>> ReadHistory(string code, TableEntity room)
@@ -186,6 +203,10 @@ public sealed partial class GameFunctions
             }
             catch (RequestFailedException) { }
         }
+        // The last events can be missing because saving them failed or has not finished yet.
+        var stored = result.Select(entry => entry.Sequence).ToHashSet();
+        result.AddRange(LastEvents(room)
+            .Where(entry => entry.GameId == (gameId ?? "temporary") && !stored.Contains(entry.Sequence)));
         return result.OrderBy(item => item.Sequence).ToArray();
     }
 
@@ -289,8 +310,45 @@ public sealed partial class GameFunctions
         return entry with { ActorId = SystemParticipant.Id, DisplayName = SystemParticipant.DisplayName };
     }
 
+    // The room and the history are stored separately. The room therefore also keeps the last events, so that hands,
+    // bag and move are saved in one step. If the history then fails, ReadHistory and the next event make up for it.
+    // False if the events are too long for a field of the table.
+    private static bool RememberHistory(TableEntity room, HistoryEventDto[] entries)
+    {
+        var json = JsonSerializer.Serialize(entries, JsonOptions);
+        var fits = json.Length <= MaxLastEventsLength;
+        room["LastEventsJson"] = fits ? json : "[]";
+        return fits;
+    }
+
+    private static HistoryEventDto[] LastEvents(TableEntity room) =>
+        JsonSerializer.Deserialize<HistoryEventDto[]>(Text(room, "LastEventsJson") ?? "[]", JsonOptions) ?? [];
+
+    // Leaves events alone that are already there, because they may have reactions. False if the storage fails.
+    private async Task<bool> SaveHistory(string code, HistoryEventDto[] entries)
+    {
+        foreach (var entry in entries)
+        {
+            var name = $"{code.ToUpperInvariant()}/{entry.GameKey ?? "unknown"}/{entry.GameId ?? "unknown"}/{entry.Sequence}.json";
+            try
+            {
+                await history!
+                    .GetBlobClient(name)
+                    .UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
+            }
+            catch (RequestFailedException ex) when (ex.Status == 409) { }
+            // After several attempts, the library reports all errors together as an AggregateException.
+            catch (Exception ex) when (ex is RequestFailedException or AggregateException or OperationCanceledException)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // comment: reports the event in the chat. Without it, the end of a leg or game is reported by itself.
     // hand: what the player held before the turn. It has to be read before the turn changes the hands.
+    // Null if nothing was saved, because the room has changed or the storage does not take the event before.
     private async Task<HistoryEventDto?> AppendHistory(
         string code,
         TableEntity room,
@@ -306,6 +364,8 @@ public sealed partial class GameFunctions
         IReadOnlyList<TileDto>? hand = null)
     {
         if (history is null) return null;
+        // The new events take the place of the last ones in the room, so those have to be in the history by now.
+        if (!await SaveHistory(code, LastEvents(room))) return null;
         var sequence = (room.GetInt64("HistorySequence") ?? 0) + 1;
         if (type == "game_end") data = await GameEndData(code, room, data);
         var entry = WithSystemAuthor(new HistoryEventDto(
@@ -329,21 +389,16 @@ public sealed partial class GameFunctions
         // Timeouts and NPC turns go on by themselves next to a forgotten tab, so they do not keep the room open.
         if (type != "timeout" && actorId?.StartsWith("npc-", StringComparison.Ordinal) != true)
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        HistoryEventDto[] entries = nextEntry is null ? [entry] : [entry, nextEntry];
+        var isRemembered = RememberHistory(room, entries);
         try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
         catch (RequestFailedException ex) when (ex.Status == 412) { return null; }
-        var gamePath = $"{gameKey ?? "unknown"}/{gameId ?? "unknown"}";
-        var prefix = $"{code.ToUpperInvariant()}/{gamePath}";
-        await history
-            .GetBlobClient($"{prefix}/{sequence}.json")
-            .UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
-        if (nextEntry is not null)
-            await history
-                .GetBlobClient($"{prefix}/{nextEntry.Sequence}.json")
-                .UploadAsync(BinaryData.FromObjectAsJson(nextEntry, JsonOptions), overwrite: false);
+        if (!await SaveHistory(code, entries) && !isRemembered)
+            throw new InvalidOperationException("The history could not be saved.");
         await SaveComment(code, comment);
         if (publish) await PublishSignal(code, Version(room));
         if (type == "game_end" || followUp is { Type: "game_end" })
-            await AppendNpcWinComments(code, ReadFinalStandings(room) ?? []);
+            await AppendNpcResultComments(code, ReadFinalStandings(room) ?? []);
         return entry;
     }
 }

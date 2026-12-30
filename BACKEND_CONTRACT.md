@@ -12,8 +12,8 @@ Raumzustand.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `GET /rooms` | Bis zu zehn offene Räume, in denen ein Mensch online ist. `?name=…` sucht nach einem Raumnamen. |
-| `POST /rooms` | `profile`, optional `roomName` und `rulesCode`. Der Ersteller wird Spieler und Spielführer. |
+| `GET /rooms` | Bis zu zehn offene Räume, in denen ein Mensch online ist. `?name=…` liefert alle mit diesem Raumnamen. Private Räume fehlen in beiden Fällen. |
+| `POST /rooms` | `profile`, optional `roomName`, `rulesCode` und `isPrivate`. Der Ersteller wird Spieler und Spielführer. |
 | `POST /rooms/{roomCode}/participants` | Beitritt mit `profile` und gewünschter `role`. In einer aktiven Partie vergibt der Server immer `spectator`. |
 | `GET /rooms/{roomCode}/state` | Raumzustand |
 | `POST /rooms/{roomCode}/heartbeat` | Meldet Anwesenheit, liefert Versions- und Sequenzstände. |
@@ -22,6 +22,7 @@ Raumzustand.
 | `POST /rooms/{roomCode}/history/{sequence}/reaction` | Reaktion auf ein Ereignis der laufenden oder zuletzt beendeten Partie, siehe [Reaktionen](#reaktionen). |
 | `GET /rooms/{roomCode}/export` | Die ganze Partie zum Herunterladen, siehe [Export](#export). |
 | `POST /rooms/{roomCode}/leader` | Spielführer übergibt die Rolle: `{ "participantId": "…" }`. NPCs können sie nicht bekommen. |
+| `POST /rooms/{roomCode}/visibility` | Spielführer macht den Raum privat oder öffentlich, auch während der Partie: `{ "isPrivate": true }`. |
 | `DELETE /rooms/{roomCode}/participants/{participantId}` | Spielführer entfernt einen Menschen. |
 | `POST /rooms/{roomCode}/participants/{participantId}/role` | Spielführer ändert die Rolle eines Menschen: `{ "role": "player" }` oder `"spectator"`. |
 | `POST /managed/{id}/claim` | `{ "claimCode": "…" }` liefert `{ "profile": { … } }`. Siehe [Managed Avatars](docs/managed-avatars.md). |
@@ -33,9 +34,10 @@ Erstellen und Beitreten liefern `roomCode`, `participantId`, `sessionToken`,
 Tokens. Ein kurzer Verbindungsabbruch beendet die Sitzung nicht, ein Austritt schon.
 Ein Beitritt ohne Token ergibt eine neue Teilnehmerkennung.
 
-Raum- und Teilnehmernamen sind unter aktiven Räumen und Teilnehmern
-eindeutig. Ohne Raumnamen erzeugt der Server einen aus dem sechsstelligen
-Raumcode. Spielernamen haben höchstens 20 Zeichen. Für die sechs
+Teilnehmernamen sind unter aktiven Teilnehmern eindeutig. Raumnamen dürfen
+mehrfach vorkommen, eindeutig ist nur der sechsstellige Raumcode. Ohne
+Raumnamen erzeugt der Server einen aus dem Raumcode. Einem privaten Raum kann
+jeder beitreten, der den Raumcode kennt. Spielernamen haben höchstens 20 Zeichen. Für die sechs
 Spielerplätze zählen NPCs und Spieler, auch wenn sie kurz offline sind.
 
 Bei einem hochgeladenen Motiv steht in `profile.avatar.motif` seine `id`. `url` und
@@ -114,7 +116,7 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | --- | --- |
 | `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben. |
 | `GET /dictionary/words` | Öffentlich. `{ version, words }` für die Zugsuche. |
-| `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…" }`. Jedes Profil geht nur einmal pro Raum. |
+| `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…", "language": "de" }`. Jedes Profil geht nur einmal pro Raum. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die Hand des NPCs. |
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer zieht für den NPC. Eingabe und Prüfung wie bei `/actions`. |
@@ -123,6 +125,9 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 `{ "legh": "t", "maS": "nt", "wej": "n", "'ej": "" }`: `n` für Nomen, `t` für
 transitive und `i` für intransitive Verben. Bei gleich geschriebenen Wörtern
 stehen mehrere Buchstaben, bei anderen Wortarten keiner.
+
+`language` ist die Sprache, in der der NPC im Chat schreibt: `tlh`, `de`, `en` oder
+`none`, wenn er nichts schreiben soll. Ohne Angabe gilt `en`.
 
 Katalog und Wortliste liefern einen `ETag`, passendes `If-None-Match` ergibt
 `304`. Hinzufügen und Entfernen geht nur im Warteraum oder nach Spielende. Kann
@@ -139,7 +144,8 @@ Spieltyp, `gameId` die einzelne Partie.
 | Feld | Bedeutung |
 | --- | --- |
 | `version` | Steigt bei jeder Änderung des Raums. |
-| `participants` | Teilnehmer mit `isLeader`, `isNpc`, `online`, `totalPoints` und `lastWordPoints` (letzter Wortzug). NPCs haben zusätzlich `npcDifficulty`, `npcCatalogId` und `npcPreferences` und sind immer online. |
+| `participants` | Teilnehmer mit `isLeader`, `isNpc`, `online`, `totalPoints` und `lastWordPoints` (letzter Wortzug). NPCs haben zusätzlich `npcDifficulty`, `npcCatalogId`, `npcPreferences` und `npcLanguage` und sind immer online. |
+| `isPrivate` | Der Raum steht nicht in der Raumliste. |
 | `departedPlayers` | Ausgeschiedene Spieler der Partie mit `id`, `displayName`, `totalPoints`, `lastWordPoints`. |
 | `playerOrder` | Zugreihenfolge aller Spieler, auch wenn sie offline sind. |
 | `rulesCode`, `turnTimeLimitSeconds`, `totalTimeLimitSeconds`, `scoreTargetPoints`, `roundLimit` | Wirksame Regeln der Partie. Die drei letzten sind ohne Limit `null`. |
@@ -176,6 +182,12 @@ comments/{roomCode}/{sequence}.json
 
 Historienereignisse haben `sequence`, `type`, `gameKey`, `gameId`, `actorId`,
 `createdAt` und das Objekt `data`. Die Sequenz läuft raumweit weiter.
+
+Raum und Historie liegen in getrennten Speichern. Damit bei einem Ausfall kein Zug
+verloren geht, stehen die letzten Ereignisse zusätzlich im Raum (`LastEventsJson`)
+und werden zusammen mit Händen und Beutel gespeichert. Fehlen sie in der Historie,
+liest der Server sie von dort. Vor dem nächsten Ereignis schreibt er sie nach. Klappt
+das nicht, lehnt er es mit `version_conflict` ab und ändert nichts.
 
 ### Reaktionen
 
@@ -339,7 +351,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Standardregelcode ist `IAAA-CQAS-QAEU`. `/starter` antwortet mit
+Standardregelcode ist `IAAA-CAAK-QAEN`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required`,
@@ -378,6 +390,8 @@ beginnen mit `manage`, weil Azure Functions `admin` selbst verwendet.
 | `POST /manage/logout` | Löscht das Cookie. |
 | `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, avatars, motifs, inactiveRoomMinutes }` |
 | `POST /manage/rooms/{roomCode}/message` | `{ "text": "…" }`, höchstens 500 Zeichen, schreibt in den Chat des Raums. Antwort: `{ "ok": true }`. |
+| `POST /manage/rooms/{roomCode}/visibility` | `{ "isPrivate": true }` macht einen Raum privat, `false` öffentlich. |
+| `POST /manage/rooms/{roomCode}/spectators` | `{ "maxSpectators": 50 }` setzt die Höchstzahl der Zuschauer eines Raums, 0 bis 100, sonst `400 spectator_limit_invalid`. |
 | `POST /manage/rooms/{roomCode}/close` | Schließt einen Raum. |
 | `POST /manage/admins` | `{ "login": "<GitHub-Name>" }` trägt einen Administrator ein. |
 | `DELETE /manage/admins/{id}` | Entfernt einen Administrator. Beim Hauptadministrator folgt `409 main_admin_fixed`. |
@@ -405,8 +419,31 @@ Erklärung:
 - `429 too_many_requests`: mehr als 100 Anfragen in 10 Sekunden von derselben
   Internetadresse. Das gilt für alle Endpunkte. Jede Instanz der API zählt für
   sich und nur im Arbeitsspeicher. Bei IPv6 zählt das /64-Netz.
+- `413 request_too_large`: Der Inhalt der Anfrage ist größer als 4 KB, bei den Bildern
+  der Admin-Seite (`/manage/avatars…`, `/manage/motifs…`) größer als 450 KB. Die längsten
+  Inhalte des Spiels haben etwa 1,5 KB.
+- `400 invalid_request`: Der Inhalt passt nicht. Das gilt für alles, was kürzer als
+  12 Byte oder kein JSON-Objekt ist, ganz ohne Inhalt ist eine Anfrage aber erlaubt, wo
+  der Endpunkt keinen braucht. Kein Text darf länger als 500 Zeichen sein oder
+  Steuerzeichen, ungültiges Unicode oder Zeichen zum Umkehren der Schreibrichtung
+  enthalten. Ausgenommen ist nur `image` bei den Bildern der Admin-Seite. Im Profil
+  muss `color` die Form `#rrggbb` haben und `country` aus zwei Buchstaben bestehen,
+  beides darf fehlen. Gespeichert werden nur geprüfte Werte. Unbekannte Felder,
+  `discord` und Avatar-Felder, die nicht zum Typ gehören, fallen ohne Fehler weg.
+- `400 html_not_allowed`: In einem Text folgt auf `<` direkt ein Buchstabe, `/`, `!`
+  oder `?`. Texte wie `<3` oder `5 < 7` sind erlaubt.
+- `429 too_many_comments`, `429 too_many_reactions`: mehr als 5 Chatnachrichten in
+  10 Sekunden oder mehr als 10 Reaktionen in 5 Sekunden von derselben Person im Raum.
+  Beide werden getrennt gezählt und zählen zusätzlich zu den 100 Anfragen. Meldungen
+  von beq, NPCs und der Admin-Seite sind nicht begrenzt.
+- `429 too_many_new_rooms`: Von derselben Internetadresse sind in 10 Minuten schon 5 Räume
+  erstellt worden. Fehlversuche zählen nicht. Die Adresse steht nur im Arbeitsspeicher.
 - `409 room_limit_reached`: Beim Erstellen sind schon 50 Räume offen. Verlassene
   Räume zählen nicht und werden dabei aufgelöst.
+- `409 spectator_slots_full`: Beim Beitritt sind schon alle Zuschauerplätze belegt,
+  normalerweise 20. Das trifft auch, wer in eine laufende Partie kommt. Wer eine Minute
+  offline war, verliert seinen Platz, sobald ihn jemand anderer braucht. Der Wechsel vom
+  Spieler zum Zuschauer geht immer.
 
 - `unknown_word`: gültige Silben, aber weder bekanntes Wort noch erlaubte
   Ableitung.

@@ -1,8 +1,8 @@
 # Regelcode-Format
 
 Der Regelcode transportiert die Regelprofile eines Raums. Der
-Scrabble-Standardcode `IAAA-AAAU-AABa` aktiviert die Handauffüllung, erlaubt die
-Worthilfe und verwendet die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
+Scrabble-Standardcode `IAAA-AAAM-AABC` aktiviert die Handauffüllung, erlaubt die
+Worthilfe mit vollem Wort und verwendet die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
 
 ## Grundformat
 
@@ -44,8 +44,9 @@ Spiel seine Felder selbst fest.
 | 13–15 | 3 Bit | Rundenzahlprofil |
 | 16–17 | 2 Bit | Regel für die Passrunde |
 | 18 | 1 Bit | Hand auffüllen |
-| 19–20 | 2 Bit | [Worthilfe](#worthilfe) |
-| 21–31 | 11 Bit | Für weitere gemeinsame Regeln frei |
+| 19–21 | 3 Bit | [Worthilfe](#worthilfe) |
+| 22 | 1 Bit | [Halbe Punkte bei Worthilfe](#worthilfe) |
+| 23–31 | 9 Bit | Für weitere gemeinsame Regeln frei |
 
 ### Scrabble
 
@@ -71,9 +72,9 @@ Profilwerten sind ungültig.
 | 35 | 1 Bit | Erstes Wort mit allen Würfeln |
 | 36–59 | 24 Bit | Frei |
 
-Im Standardcode `IAAA-CQAS-QAEU` beginnt jeder Spieler zweimal, das erste Wort
-braucht alle Würfel, ein eingeschlossener Vokal kostet zwei Punkte, die Passrunde
-hat den Wert `2` und die Worthilfe ist erlaubt. Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
+Im Standardcode `IAAA-CAAK-QAEN` beginnt jeder Spieler zweimal, das erste Wort
+braucht alle Würfel, die Passrunde hat den Wert `2` und die Worthilfe zeigt das volle Wort.
+Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 [Scrabble Dice](scrabble-dice.md).
 
 ### Einzelne Regeln
@@ -107,8 +108,8 @@ betreffenden Worts.
 
 ### Spielkennung
 
-- `0`: klingonisches Scrabble mit Standardcode `IAAA-AAAU-AABa`
-- `1`: Scrabble Dice mit Standardcode `IAAA-CQAS-QAEU`. Das Regelpanel zeigt den Code an.
+- `0`: klingonisches Scrabble mit Standardcode `IAAA-AAAM-AABC`
+- `1`: Scrabble Dice mit Standardcode `IAAA-CAAK-QAEN`. Das Regelpanel zeigt den Code an.
 - `2` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
@@ -145,8 +146,8 @@ dieses Profil eine Minute. Beim Kopieren des Regelcodes wird das Profil
 
 Die Gesamtzeit läuft ab Partiestart. Bei Ablauf endet die Partie mit
 dem erreichten Punktestand. Dice spielt vorher den laufenden Durchgang zu Ende.
-Zwischen zwei Durchgängen steht die Zeit still. Für Profil `7` speichert der Raum einen freien Wert von 1 bis 1440 Minuten
-separat vom Regelcode.
+Zwischen zwei Durchgängen steht die Zeit still. Für Profil `7` speichert der
+Raum einen freien Wert von 1 bis 1440 Minuten separat vom Regelcode.
 
 ### Punktezielprofil
 
@@ -215,19 +216,28 @@ ein Spieleraustritt eine angefangene Passrunde.
 ### Worthilfe
 
 Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. beq meldet
-das einmal pro Zug im Chat.
+das einmal pro Zug im Chat. Die Bits 19–21 legen fest, welche Buchstaben zuerst zu
+sehen sind:
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Nicht erlaubt |
-| 1 | Erlaubt, der Zug zählt nur die halben Punkte |
-| 2 | Erlaubt, ohne Abzug |
-| 3 | Reserviert |
+| Wert | Zu sehen | Scrabble | Scrabble Dice |
+| ---: | --- | --- | --- |
+| 0 | Keine Worthilfe | ja | ja |
+| 1 | Volles Wort | ja | ja |
+| 2 | Nur Konsonanten | ja | ungültig |
+| 3 | Nur Vokale | ja | ungültig |
+| 4 | Nur Übersetzung | ja | ja |
+| 5–7 | Reserviert | ungültig | ungültig |
 
-Bei Wert `1` geht die Hälfte der Zugpunkte ab, nach Bonus und Abzügen. Bei ungerader
-Zahl bleibt dem Spieler die größere Hälfte: Von 7 Punkten bleiben 4. Das gilt für
-den ganzen Zug, auch wenn der Spieler ein anderes Wort legt. Findet die Suche nichts,
-wird nichts gemeldet und nichts abgezogen.
+Verdeckt sind nur Buchstaben aus der eigenen Hand, was schon auf dem Brett liegt, ist
+immer zu sehen. Übersetzung und Punkte stehen immer dabei. Jeder Klick auf ein Wort
+deckt den nächsten Buchstaben auf, ohne Abzug. Ist das Wort vollständig, legt ein
+weiterer Klick es aufs Brett. Das Verdecken geschieht im Browser, der Server prüft es
+nicht.
+
+Ist Bit 22 gesetzt, geht die Hälfte der Zugpunkte ab, nach Bonus und Abzügen. Ohne
+Worthilfe hat das Bit keine Wirkung. Bei ungerader Zahl bleibt dem Spieler die größere
+Hälfte: Von 7 Punkten bleiben 4. Das gilt für den ganzen Zug, auch wenn der Spieler ein
+anderes Wort legt. Findet die Suche nichts, wird nichts gemeldet und nichts abgezogen.
 
 ### Vokal einschließen
 
@@ -273,7 +283,8 @@ Wirkung. Das Regelpanel zeigt sie nicht an.
 | Wert | Bedeutung |
 | ---: | --- |
 | 0 | Keine Spezialbereiche |
-| 1–5 | Vordefinierte Bereichssätze |
+| 1–4 | Vordefinierte Bereichssätze |
+| 5 | Zufällig: Felder oder Bereiche werden für jede Partie neu ausgelost |
 | 6 | Vom Spielführer festgelegte Bereiche. Sie stehen im Raum, nicht im Regelcode |
 | 7 | Reserviert |
 

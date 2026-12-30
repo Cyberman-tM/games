@@ -29,16 +29,67 @@
         "dice": "strong"
       },
       "messages": {
-          "gameWon": ["pItlh.", "Victory" ],
-          "gameTied": ["A draw. Acceptable.", "Next time, I win."],
+        "tlh": {
+          "gameWon": [
+            "pItlh.",
+            "jIQap."
+          ],
+          "gameTied": [
+            "marap.",
+            "wa'leS jIQap."
+          ],
+          "gameLost": [
+            "bIQap. DaHjaj neH.",
+            "jIluj. wa'leS jIQap."
+          ],
           "pass": [
-              "I pass.",
-              "These tiles are of no use to me.",
-              "pagh...",
-              "Useless...",
-              "Nothing...",
-              "I'll wait for next round..."
+            "pagh...",
+            "mu' vItu'be'.",
+            "lI'be' ngutlhmeyvam."
           ]
+        },
+        "de": {
+          "gameWon": [
+            "Erledigt.",
+            "Sieg."
+          ],
+          "gameTied": [
+            "Gleichstand. Akzeptabel.",
+            "Nächstes Mal gewinne ich."
+          ],
+          "gameLost": [
+            "Du hast gewonnen. Dieses Mal.",
+            "Verloren. Das wird sich nicht wiederholen."
+          ],
+          "pass": [
+            "Ich passe.",
+            "Diese Steine nützen mir nichts.",
+            "Nichts...",
+            "Nutzlos...",
+            "Ich warte auf die nächste Runde..."
+          ]
+        },
+        "en": {
+          "gameWon": [
+            "Done.",
+            "Victory"
+          ],
+          "gameTied": [
+            "A draw. Acceptable.",
+            "Next time, I win."
+          ],
+          "gameLost": [
+            "You win. This time.",
+            "I lost. It will not happen again."
+          ],
+          "pass": [
+            "I pass.",
+            "These tiles are of no use to me.",
+            "Useless...",
+            "Nothing...",
+            "I'll wait for next round..."
+          ]
+        }
       }
     },
     {
@@ -70,9 +121,24 @@
         "dice": null
       },
       "messages": {
+        "tlh": {
           "gameWon": [],
           "gameTied": [],
+          "gameLost": [],
           "pass": []
+        },
+        "de": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        },
+        "en": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        }
       }
     },
     {
@@ -104,9 +170,24 @@
         "dice": null
       },
       "messages": {
+        "tlh": {
           "gameWon": [],
           "gameTied": [],
+          "gameLost": [],
           "pass": []
+        },
+        "de": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        },
+        "en": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        }
       }
     },
     {
@@ -141,16 +222,65 @@
         "dice": "easy"
       },
       "messages": {
-          "gameWon": ["I won? Heh, I won!", "I am smart."],
-          "gameTied": ["We both won? Good.", "You are smart too."],
+        "tlh": {
+          "gameWon": [
+            "jIQap'a'? HIja', jIQap!",
+            "jIval."
+          ],
+          "gameTied": [
+            "maQap'a'? maj.",
+            "bIval je."
+          ],
+          "gameLost": [
+            "jIluj'a'?",
+            "bIval."
+          ],
           "pass": [
-              "No words. I pass.",
-              "You play now.",
-              "Wrong words.",
-              "Platzhalter 8",
-              "Platzhalter 9",
-              "Platzhalter 10"
+            "pagh mu'.",
+            "DaH yIQuj."
           ]
+        },
+        "de": {
+          "gameWon": [
+            "Ich gewonnen? He, ich gewonnen!",
+            "Ich bin schlau."
+          ],
+          "gameTied": [
+            "Wir beide gewonnen? Gut.",
+            "Du bist auch schlau."
+          ],
+          "gameLost": [
+            "Ich verloren? Oh.",
+            "Du bist schlau. Ich will auch schlau sein."
+          ],
+          "pass": [
+            "Keine Wörter. Ich passe.",
+            "Du spielst jetzt.",
+            "Falsche Wörter."
+          ]
+        },
+        "en": {
+          "gameWon": [
+            "I won? Heh, I won!",
+            "I am smart."
+          ],
+          "gameTied": [
+            "We both won? Good.",
+            "You are smart too."
+          ],
+          "gameLost": [
+            "I lost? Oh.",
+            "You are smart. I want to be smart."
+          ],
+          "pass": [
+            "No words. I pass.",
+            "You play now.",
+            "Wrong words.",
+            "Platzhalter 8",
+            "Platzhalter 9",
+            "Platzhalter 10"
+          ]
+        }
       }
     },
     {
@@ -182,9 +312,24 @@
         "dice": null
       },
       "messages": {
+        "tlh": {
           "gameWon": [],
           "gameTied": [],
+          "gameLost": [],
           "pass": []
+        },
+        "de": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        },
+        "en": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        }
       }
     },
     {
@@ -216,9 +361,24 @@
         "dice": null
       },
       "messages": {
+        "tlh": {
           "gameWon": [],
           "gameTied": [],
+          "gameLost": [],
           "pass": []
+        },
+        "de": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        },
+        "en": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        }
       }
     },
     {
@@ -250,9 +410,24 @@
         "dice": null
       },
       "messages": {
+        "tlh": {
           "gameWon": [],
           "gameTied": [],
+          "gameLost": [],
           "pass": []
+        },
+        "de": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        },
+        "en": {
+          "gameWon": [],
+          "gameTied": [],
+          "gameLost": [],
+          "pass": []
+        }
       }
     }
   ]

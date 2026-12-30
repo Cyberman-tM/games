@@ -12,8 +12,10 @@ const errorTexts = {
   github_unavailable: 'GitHub ist gerade nicht erreichbar.',
   main_admin_fixed: 'Der Hauptadministrator lässt sich nur in Azure ändern.',
   comment_invalid: 'Die Nachricht muss 1 bis 500 Zeichen lang sein.',
+  html_not_allowed: 'Text darf kein HTML enthalten, also kein „<“ direkt vor einem Buchstaben.',
   comments_unavailable: 'Der Chat ist momentan nicht verfügbar.',
   room_not_found: 'Diesen Raum gibt es nicht mehr. Bitte aktualisiere die Liste.',
+  spectator_limit_invalid: 'Die Höchstzahl der Zuschauer muss zwischen 0 und 100 liegen.',
   version_conflict: 'Im Raum ist gerade viel los. Bitte sende die Nachricht noch einmal.',
   managed_name_invalid: 'Der Name muss 1 bis 20 Zeichen lang sein.',
   managed_avatar_not_found: 'Diesen Avatar gibt es nicht mehr. Bitte aktualisiere die Seite.',
@@ -117,22 +119,60 @@ function messageForm(room) {
   return form;
 }
 
+// name: the room with its code, as shown in messages.
+function spectatorLimitForm(room, name) {
+  const form = element('form', '', 'input-row spectator-limit');
+  const label = element('label', 'Zuschauer höchstens');
+  const input = element('input');
+  input.type = 'number';
+  input.min = 0;
+  input.max = 100;
+  input.required = true;
+  input.value = room.maxSpectators;
+  label.append(input);
+  const button = element('button', 'Ändern', 'secondary');
+  button.setAttribute('aria-label', `Höchstzahl der Zuschauer in Raum ${name} ändern`);
+  form.append(label, button);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    run(button, async () => {
+      const maxSpectators = input.valueAsNumber;
+      show(await call(`rooms/${encodeURIComponent(room.roomCode)}/spectators`, 'POST', {maxSpectators}));
+      showMessage(`Raum ${name} erlaubt jetzt höchstens ${maxSpectators} Zuschauer.`);
+    });
+  });
+  return form;
+}
+
 function roomEntry(room) {
   const details = element('div', '', 'details');
   const game = gameNames[room.gameKey] ?? room.gameKey ?? 'Spiel unbekannt';
   details.append(
-    element('strong', `${room.roomName} · ${room.roomCode}`),
+    element('strong', `${room.roomName} · ${room.roomCode}${room.isPrivate ? ' · privat' : ''}`),
     element('p', `${game}, ${statusNames[room.gameStatus] ?? room.gameStatus}`),
     element('p', `Erstellt ${since(room.createdAt)}, letzte Aktivität ${since(room.lastActivityAt)}`),
     element('p', room.participants.map(participantText).join(' · ') || 'Niemand im Raum')
   );
+  // Several rooms can have the same name.
+  const name = `„${room.roomName}“ (${room.roomCode})`;
+  const path = `rooms/${encodeURIComponent(room.roomCode)}`;
+  const visibility = room.isPrivate ? 'öffentlich' : 'privat';
+  const visibilityButton = actionButton(
+    room.isPrivate ? 'Öffentlich machen' : 'Privat machen',
+    `Raum ${name} ${visibility} machen`,
+    async () => {
+      show(await call(`${path}/visibility`, 'POST', {isPrivate: !room.isPrivate}));
+      showMessage(`Raum ${name} ist jetzt ${visibility}.`);
+    }
+  );
+  const closeButton = actionButton('Schließen', `Raum ${name} schließen`, async () => {
+    if (!window.confirm(`Raum ${name} schließen? Spielverlauf und Chat werden gelöscht.`)) return;
+    show(await call(`${path}/close`, 'POST'));
+    showMessage(`Raum ${name} ist geschlossen.`);
+  });
   const entry = element('li');
-  entry.append(details, actionButton('Schließen', `Raum ${room.roomName} schließen`, async () => {
-    const question = `Raum „${room.roomName}“ schließen? Spielverlauf und Chat werden gelöscht.`;
-    if (!window.confirm(question)) return;
-    show(await call(`rooms/${encodeURIComponent(room.roomCode)}/close`, 'POST'));
-    showMessage(`Raum „${room.roomName}“ ist geschlossen.`);
-  }), messageForm(room));
+  entry.append(details, visibilityButton, closeButton, spectatorLimitForm(room, name), messageForm(room));
   return entry;
 }
 

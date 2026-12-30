@@ -35,11 +35,15 @@ public sealed partial class GameFunctions
     private readonly BlobContainerClient? comments;
     private readonly BlobContainerClient? history;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    // For requests: null in a field that needs a value is an error.
+    private static readonly JsonSerializerOptions InputOptions = new(JsonOptions) { RespectNullableAnnotations = true };
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan OfflinePlayerTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan InactiveRoomTimeout = TimeSpan.FromHours(2);
     private const int MaxOpenRooms = 50;
+    private const int DefaultMaxSpectators = 20; // An admin can set another limit for a single room.
+    private const int HighestMaxSpectators = 100;
     private const int MaxRoomsClosedPerRequest = 5;
     private const int MaxRoomsCleanedPerRequest = 1;
     private static readonly TimeSpan ExpiredRoomRetention = TimeSpan.FromDays(1);
@@ -72,23 +76,34 @@ public sealed partial class GameFunctions
             JsonOptions)
         ?? throw new InvalidDataException("Scrabble Dice set is missing."));
 
+    private static readonly Lock StorageLock = new();
+    private static volatile bool storageReady;
+
     public GameFunctions()
     {
-        rooms.CreateIfNotExists();
-        participants.CreateIfNotExists();
-        nameClaims.CreateIfNotExists();
-        blockedNames.CreateIfNotExists();
-        managedAvatars.CreateIfNotExists();
-        motifs.CreateIfNotExists();
         var connection = Environment.GetEnvironmentVariable("SignalStorageConnection");
         if (!string.IsNullOrWhiteSpace(connection))
         {
             signals = new BlobContainerClient(connection, "signals");
-            signals.CreateIfNotExists();
             comments = new BlobContainerClient(connection, "comments");
-            comments.CreateIfNotExists();
             history = new BlobContainerClient(connection, "history");
-            history.CreateIfNotExists();
+        }
+        CreateStorageOnce();
+    }
+
+    // Azure creates this class for every request, but the tables and containers only have to be created once.
+    // After an error the next request tries it again.
+    private void CreateStorageOnce()
+    {
+        if (storageReady) return;
+        lock (StorageLock)
+        {
+            if (storageReady) return;
+            foreach (var table in new[] { rooms, participants, nameClaims, blockedNames, managedAvatars, motifs })
+                table.CreateIfNotExists();
+            foreach (var container in new[] { signals, comments, history })
+                container?.CreateIfNotExists();
+            storageReady = true;
         }
     }
 
@@ -174,6 +189,13 @@ public sealed partial class GameFunctions
         => entity.TryGetValue("Version", out var value) && value is long version ? version : 0;
 
     private static string Lifecycle(TableEntity entity) => Text(entity, "RoomLifecycle") ?? "open";
+
+    // Null if the content of the request is missing or does not fit.
+    private static async Task<T?> ReadInput<T>(HttpRequestData req) where T : class
+    {
+        try { return await JsonSerializer.DeserializeAsync<T>(req.Body, InputOptions); }
+        catch (JsonException) { return null; }
+    }
 
     private static HttpResponseData Error(HttpRequestData req, HttpStatusCode status, string code)
         => Json(req, status, new { error = code }).Result;

@@ -3,10 +3,7 @@
 localStorage.removeItem('klingon-session');
 bind('joinRoomForm', 'submit', joinRoomFromForm);
 bind('joinRoomCode', 'input', () => clearInvalid('joinRoomCode'));
-bind('createRoomForm', 'submit', event => {
-  event.preventDefault();
-  enter('/api/rooms', 'player', $('roomName').value.trim());
-});
+bindCreateRoom();
 bind('copyRoomLink', 'click', copyRoomLink);
 bind('chatTab', 'click', () => selectFeedTab('chat'));
 bind('historyTab', 'click', () => selectFeedTab('history'));
@@ -31,16 +28,8 @@ document.addEventListener('click', event => highlightEntryOf(event.target), {cap
 bind('downloadGame', 'click', downloadGame);
 bind('chatForm', 'submit', submitComment);
 bind('closeAdminNotice', 'click', closeAdminNotice);
-bind('avatarType', 'change', () => {
-  const managed = $('avatarType').value === 'managed';
-  if (!managed) {
-    managedAvatar = null;
-    managedName = null;
-  }
-  $('name').disabled = managed;
-  updateAvatarConfigurationVisibility();
-  updateAvatarPreview();
-});
+bind('avatarType', 'change', () => chooseAvatar($('avatarType').value));
+bind('removeManagedAvatar', 'click', removeManagedAvatar);
 bind('name', 'input', updateAvatarPreview);
 bind('initials', 'input', () => {
   initialsCustomized = true;
@@ -60,20 +49,21 @@ bind('participants', 'click', async event => {
   if (!button || !session) return;
   const participant = session.state.participants.find(item => item.id === button.dataset.transferLeader);
   if (!participant) return;
-  if (!window.confirm(uiText(`Anführerrolle an ${participant.displayName} übertragen?`, `Transfer room leadership to ${participant.displayName}?`)))
-    return;
+  const question = uiText(
+    `Anführerrolle an ${participant.displayName} übertragen?`,
+    `Transfer room leadership to ${participant.displayName}?`);
+  if (!window.confirm(question)) return;
+  const current = session;
+  const run = sessionRun;
   try {
-    session = {
-      ...session,
-      state: await call(
-        `/api/rooms/${session.roomCode}/leader`,
-        {method: 'POST', body: JSON.stringify({participantId: participant.id})},
-        session
-      )
-    };
-    show(session.state);
+    const state = await call(
+      `/api/rooms/${current.roomCode}/leader`,
+      {method: 'POST', body: JSON.stringify({participantId: participant.id})},
+      current
+    );
+    await applyRoomState(state, run);
   } catch (e) {
-    fail(e);
+    fail(e, run);
   }
 });
 document.addEventListener('click', event => {
@@ -95,15 +85,13 @@ bind('declineTutorial', 'click', rememberTutorial);
 // Local data deleted in the privacy dialog must not be saved again when entering a room.
 window.addEventListener('storage', event => {
   if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
+  if (event.key === MANAGED_AVATARS_KEY) reloadManagedAvatars();
 });
 bind('color', 'input', () => {$('colorEnabled').checked = true;});
-bind('rememberProfile', 'change', async () => {
-  if (!$('rememberProfile').checked) {
-    localStorage.removeItem(PROFILE_KEY);
-    return;
-  }
-  saveProfile(await profile());
-});
+bind('country', 'input', clearCountryHint);
+bind('country', 'change', updateCountryField);
+bind('country', 'focus', () => $('country').select()); // The suggestions only appear once the old name is replaced.
+bind('rememberProfile', 'change', saveProfile);
 $('uiLanguage').value = localStorage.getItem(UI_LANGUAGE_KEY) === 'en' ? 'en' : 'de';
 document.documentElement.lang = $('uiLanguage').value;
 $('uiLanguage').onchange = event => {
@@ -124,6 +112,7 @@ $('piqadDecoration').onchange = event => {
 };
 ensureAvatarControls();
 const storedProfile = readStoredProfile();
+renderAvatarTypes();
 if (storedProfile) {
   fillProfile(storedProfile);
   $('rememberProfile').checked = true;

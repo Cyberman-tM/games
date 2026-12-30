@@ -12,6 +12,7 @@ let npcWorkerRequest = 0;
 let npcTurnInFlight = null;
 let npcTurnHandled = null;
 let npcFailedTurn = {key: null, attempts: 0};
+let npcLanguage = null; // The last choice for new NPCs. Until then, the preferred language of the leader.
 
 // words maps every word to its kinds, for example {"legh": "t"}. See BACKEND_CONTRACT.md.
 function isNpcWordList(data) {
@@ -221,6 +222,25 @@ async function playNpcTurn(npc, run, giveUp) {
   if (stillOnTurn()) await pass();
 }
 
+// The languages in which NPCs write to the chat.
+function npcLanguages() {
+  return {
+    tlh: 'tlhIngan Hol',
+    de: 'Deutsch',
+    en: 'English',
+    none: uiText('Keine (NPC schweigt)', 'None (NPC stays silent)')
+  };
+}
+
+function npcLanguageMarkup() {
+  const chosen = npcLanguage ?? ownParticipant(session)?.profile?.language ?? 'de';
+  const options = Object.entries(npcLanguages())
+    .map(([value, label]) => `<option value="${value}" ${value === chosen ? 'selected' : ''}>${label}</option>`)
+    .join('');
+  return `<label class="npc-picker-language">${uiText('Chat-Sprache neuer NPCs', 'Chat language of new NPCs')}`
+    + ` <select>${options}</select></label>`;
+}
+
 async function addNpc() {
   const current = session;
   const run = sessionRun;
@@ -232,8 +252,11 @@ async function addNpc() {
     dialog.className = 'npc-picker-dialog';
     dialog.innerHTML = `<header><h2>${uiText('NPC auswählen', 'Choose an NPC')}</h2>`
       + `<button type="button" class="npc-picker-close">${uiText('Schließen', 'Close')}</button></header>`
+      + npcLanguageMarkup()
       + `<div class="npc-picker-list"></div>`;
     const list = dialog.querySelector('.npc-picker-list');
+    const language = dialog.querySelector('.npc-picker-language select');
+    language.addEventListener('change', () => {npcLanguage = language.value;});
     const renderCards = () => {
       list.innerHTML = catalog.profiles.map(profile => npcCardMarkup(profile, session.state)).join('')
         || `<p>${uiText('Aktuell sind keine NPCs freigegeben.', 'No NPCs are currently available.')}</p>`;
@@ -249,7 +272,7 @@ async function addNpc() {
       const {profileId} = button.closest('[data-profile-id]').dataset;
       list.querySelectorAll('button').forEach(item => {item.disabled = true;});
       if (button.dataset.npcId) await removeNpc(button.dataset.npcId);
-      else await addNpcFromCatalog(profileId, run);
+      else await addNpcFromCatalog(profileId, language.value, run);
       if (!session || run !== sessionRun || !canConfigureGame(session.state)) {
         dialog.close();
         return;
@@ -263,7 +286,8 @@ async function addNpc() {
 
 function npcCardMarkup(profile, state) {
   const players = state.participants.filter(player => player.role === 'player');
-  const npcId = players.find(player => player.npcCatalogId === profile.id)?.id;
+  const npc = players.find(player => player.npcCatalogId === profile.id);
+  const npcId = npc?.id;
   const full = players.length >= maxPlayers;
   const pref = profile.preferences || {};
   const ability = profile.abilities?.[state.gameKey];
@@ -294,6 +318,7 @@ function npcCardMarkup(profile, state) {
     strong: uiText('Experte', 'Expert')
   }[ability]
     || uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
+  const language = npcLanguages()[npc?.npcLanguage];
   const button = npcId
     ? `<button type="button" data-npc-id="${escapeHtml(npcId)}">${uiText('Entfernen', 'Remove')}</button>`
     : `<button type="button" ${!ability || full ? 'disabled' : ''}>`
@@ -303,16 +328,17 @@ function npcCardMarkup(profile, state) {
     + `<div class="npc-picker-info">`
     + `<strong>${escapeHtml(uiText(profile.name, profile.nameEn || profile.name))}</strong>`
     + `<span>${abilityLabel}</span>`
-    + `<small>${summary}</small></div>`
+    + `<small>${summary}</small>`
+    + `${language ? `<small>${uiText('Chat-Sprache', 'Chat language')}: ${language}</small>` : ''}</div>`
     + `${button}</article>`;
 }
 
-async function addNpcFromCatalog(catalogId, run) {
+async function addNpcFromCatalog(catalogId, language, run) {
   const current = session;
   try {
     const state = await call(
       `/api/rooms/${current.roomCode}/npcs`,
-      {method: 'POST', body: JSON.stringify({catalogId})},
+      {method: 'POST', body: JSON.stringify({catalogId, language})},
       current
     );
     await applyRoomState(state, run);

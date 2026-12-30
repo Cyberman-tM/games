@@ -10,6 +10,9 @@ namespace KlingonGames.Api;
 // Computer players and their comments.
 public sealed partial class GameFunctions
 {
+    private const string SilentNpc = "none";
+    private const string DefaultNpcLanguage = "en";
+
     [Function("AddNpc")]
     public async Task<HttpResponseData> AddNpc(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/npcs")] HttpRequestData req,
@@ -23,15 +26,13 @@ public sealed partial class GameFunctions
         if (Text(room, "OwnerParticipantId") != leader.RowKey) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (GameStatus(room) is not ("waiting" or "ended") || (GameStatus(room) == "waiting" && IsRoundStarted(room)))
             return Error(req, HttpStatusCode.Conflict, "npc_configuration_locked");
-        var input = await JsonSerializer.DeserializeAsync<NpcRequest>(req.Body, JsonOptions) ?? new();
-        using var catalog = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
-            AppContext.BaseDirectory,
-            "data",
-            "npc-catalog.json")));
-        var npcProfile = catalog.RootElement
-            .GetProperty("profiles")
-            .EnumerateArray()
-            .FirstOrDefault(profile => profile.GetProperty("id").GetString() == input.CatalogId);
+        if (await ReadInput<NpcRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        var language = input.Language ?? DefaultNpcLanguage;
+        if (language is not ("tlh" or "de" or "en" or SilentNpc))
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        using var catalog = await ReadNpcCatalog();
+        var npcProfile = FindNpcProfile(catalog.RootElement, input.CatalogId);
         if (npcProfile.ValueKind != JsonValueKind.Object
             || !npcProfile.TryGetProperty("isPublic", out var isPublic)
             || isPublic.ValueKind != JsonValueKind.True)
@@ -46,9 +47,6 @@ public sealed partial class GameFunctions
             .GetProperty("avatar")
             .Deserialize<AvatarConfig>(JsonOptions) ?? new AvatarConfig("motif");
         var preferences = npcProfile.GetProperty("preferences").GetRawText();
-        var messages = npcProfile.TryGetProperty("messages", out var configuredMessages)
-            ? configuredMessages.GetRawText()
-            : "{}";
         var playerCount = 0;
         await foreach (var item in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code && x.GetString("Role") == "player"))
         {
@@ -58,14 +56,15 @@ public sealed partial class GameFunctions
         }
         if (playerCount >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var id = $"npc-{Guid.NewGuid():N}";
-        var profile = new ParticipantProfile(profileName, Language: "de", Avatar: avatar);
+        // The list of players shows this language, so it is empty for an NPC that says nothing.
+        var profile = new ParticipantProfile(profileName, Language: language == SilentNpc ? "" : language, Avatar: avatar);
         var name = profile.Name;
         await participants.AddEntityAsync(new TableEntity(code, id)
         {
             ["DisplayName"] = name, ["Role"] = "player", ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions),
             ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow, ["IsNpc"] = true,
             ["NpcCatalogId"] = input.CatalogId, ["NpcAbilitiesJson"] = abilities.GetRawText(),
-            ["NpcPreferencesJson"] = preferences, ["NpcMessagesJson"] = messages
+            ["NpcPreferencesJson"] = preferences, ["NpcLanguage"] = language
         });
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -111,7 +110,23 @@ public sealed partial class GameFunctions
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
-    private async Task AppendNpcWinComments(string code, IReadOnlyList<GameStandingDto> standings)
+    private static async Task<JsonDocument> ReadNpcCatalog() =>
+        JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+            AppContext.BaseDirectory,
+            "data",
+            "npc-catalog.json")));
+
+    // Without such a profile, the result has the kind Undefined.
+    private static JsonElement FindNpcProfile(JsonElement catalog, string? catalogId) =>
+        catalog
+            .GetProperty("profiles")
+            .EnumerateArray()
+            .FirstOrDefault(profile => profile.GetProperty("id").GetString() == catalogId);
+
+    private static string NpcLanguage(TableEntity npc) => Text(npc, "NpcLanguage") ?? DefaultNpcLanguage;
+
+    // At the end of the game: every NPC in the first place says something, but only one of those who lost.
+    private async Task AppendNpcResultComments(string code, IReadOnlyList<GameStandingDto> standings)
     {
         if (comments is null || standings.Count == 0) return;
         var winningScore = standings.Max(standing => standing.TotalPoints);
@@ -122,27 +137,44 @@ public sealed partial class GameFunctions
             var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), winner.ParticipantId!);
             if (result.HasValue) await AppendNpcEventComment(code, result.Value!, eventName);
         }
+        var losers = standings
+            .Where(standing => standing.TotalPoints < winningScore && !standing.Departed && standing.ParticipantId is not null)
+            .ToArray();
+        Random.Shared.Shuffle(losers);
+        foreach (var loser in losers)
+        {
+            var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), loser.ParticipantId!);
+            if (result.HasValue && await AppendNpcEventComment(code, result.Value!, "gameLost")) return;
+        }
     }
 
-    private async Task AppendNpcEventComment(string code, TableEntity npc, string eventName)
+    // False if the participant has nothing to say about this event.
+    private async Task<bool> AppendNpcEventComment(string code, TableEntity npc, string eventName)
     {
-        if (!IsNpc(npc) || NpcMessage(npc, eventName) is not { } text) return;
-        await AppendComment(code, sequence => new(
+        if (!IsNpc(npc) || await NpcMessage(npc, eventName) is not { } text) return false;
+        return await AppendComment(code, sequence => new(
             sequence,
             Text(npc, "DisplayName") ?? "",
             ProfileColor(npc),
             text,
-            DateTimeOffset.UtcNow));
+            DateTimeOffset.UtcNow)) is not null;
     }
 
-    // An event has one text or a list of texts. One of them is chosen at random.
-    private static string? NpcMessage(TableEntity npc, string eventName)
+    // One of the texts for the event in the language of the NPC, chosen at random.
+    // They come from the catalog, so new texts also reach the NPCs that are already in a room.
+    private static async Task<string?> NpcMessage(TableEntity npc, string eventName)
     {
-        if (Text(npc, "NpcMessagesJson") is not { Length: > 0 } configured) return null;
-        using var messages = JsonDocument.Parse(configured);
-        if (!messages.RootElement.TryGetProperty(eventName, out var value)) return null;
-        var entries = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [value];
+        var language = NpcLanguage(npc);
+        if (language == SilentNpc) return null;
+        using var catalog = await ReadNpcCatalog();
+        var profile = FindNpcProfile(catalog.RootElement, Text(npc, "NpcCatalogId"));
+        if (profile.ValueKind != JsonValueKind.Object
+            || !profile.TryGetProperty("messages", out var messages)
+            || !messages.TryGetProperty(language, out var texts)
+            || !texts.TryGetProperty(eventName, out var entries))
+            return null;
         var choices = entries
+            .EnumerateArray()
             .Where(entry => entry.ValueKind == JsonValueKind.String)
             .Select(entry => entry.GetString()!.Trim())
             .Where(text => text.Length is > 0 and <= 500)

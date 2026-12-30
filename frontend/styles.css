@@ -1,4 +1,25 @@
-/* Lexend is served from here, not from Google. The browser only loads the files whose characters it needs. */
+/*
+ * Atkinson Hyperlegible Next is the font of the whole interface, Lexend the one of the tiles and dice.
+ * Both are served from here, not from Google. The browser only loads the files whose characters it needs.
+ */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("assets/fonts/atkinson-latin-ext.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("assets/fonts/atkinson-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 @font-face {
   font-family: "Lexend";
   src: url("assets/fonts/lexend-vietnamese.woff2") format("woff2");
@@ -32,7 +53,8 @@
   font-display: swap;
 }
 :root {
-  font: 16px system-ui,sans-serif;
+  --ui-font: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  font: 16px var(--ui-font);
   color: var(--text);
   background: #101820;
   --red: #9f263d;
@@ -142,6 +164,7 @@ button {
 }
 button:hover:not(:disabled) { background: #c03952; }
 button:disabled { opacity: .45; cursor: not-allowed; }
+#discord:disabled { opacity: .45; cursor: not-allowed; }
 .join { display: flex; gap: .5rem; }
 .join input { flex: 1; }
 .toolbar {
@@ -181,7 +204,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   font-size: 1.2rem;
   overflow: hidden;
 }
-.avatar-font-normal { font-family: system-ui,sans-serif; }
+.avatar-font-normal { font-family: var(--ui-font); }
 .avatar-font-lexend { font-family: "Lexend",sans-serif; }
 .avatar-font-piqad { font-family: "KApIqaDRoman",serif; font-size: 1rem; letter-spacing: 0; }
 .avatar-bg-steel { background: #536572; }
@@ -497,6 +520,14 @@ a { color: var(--gold); }
   font-size: .85rem;
   padding: .3rem .55rem;
   margin: 0;
+}
+.room-private {
+  padding: .1rem .4rem;
+  border: 1px solid var(--gold);
+  border-radius: .2rem;
+  color: var(--gold);
+  font-size: .75rem;
+  font-weight: 700;
 }
 .room-codes {
   display: inline-flex;
@@ -859,9 +890,17 @@ a {
   display: block;
   margin-bottom: .55rem;
   color: #243746;
-  font: 600 .9rem/1.3 system-ui, sans-serif;
+  font: 600 .9rem/1.3 var(--ui-font);
 }
-.rules-game-selection { display: flex; flex: none; align-items: center; gap: .55rem; margin-bottom: .65rem; }
+.rules-game-selection {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: .4rem .55rem;
+  margin-bottom: .65rem;
+}
 .rules-game-selection label { margin: 0; color: var(--gold); font-weight: 600; }
 .rules-game-selection select {
   width: auto;
@@ -1354,11 +1393,18 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 .room-list-name { min-width: 0; flex: 1 1 8rem; overflow-wrap: anywhere; }
 .room-list-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
 .landing-room-panel .room-list-actions button { width: auto; font-size: .82rem; padding: .4rem .55rem; }
-.join-room-form, .create-room-actions { display: grid; align-items: end; gap: .5rem; }
-.join-room-form { grid-template-columns: minmax(0, 1fr) minmax(6.5rem, auto) auto; }
-.create-room-actions { grid-template-columns: minmax(0, 11rem) auto; justify-content: start; }
-.join-room-form label, .create-room-actions label { margin: 0; min-width: 0; }
+.join-room-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6.5rem, auto) auto;
+  align-items: end;
+  gap: .5rem;
+}
+.join-room-form label { margin: 0; min-width: 0; }
+#createRoomForm .hint { margin: .35rem 0 0; }
+#createRoomButton { margin-top: .4rem; }
 .landing-error:empty { display: none; }
+.country-hint { margin: .35rem 0 0; }
+.country-hint:empty { display: none; }
 @media (max-width: 800px) {
   .landing-room-actions { grid-template-columns: minmax(0, 1fr); }
   .landing-room-panel .room-list { max-height: 15rem; overflow-y: auto; }
@@ -1825,6 +1871,8 @@ body>main>header { border-bottom: 0; }
 .embedded main header, .embedded [data-home-link] { display: none; }
 .embedded .card { padding: 0; border: 0; box-shadow: none; }
 .embedded main header + .card { margin-top: 0; }
+.npc-picker-language { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin-top: .8rem; }
+.npc-picker-language select { width: auto; margin: 0; }
 .npc-picker-list { display: grid; gap: .6rem; margin-top: .8rem; }
 .npc-picker-card {
   display: grid;

@@ -1,6 +1,6 @@
 # Verwaltung
 
-Auf der Admin-Seite sieht man alle offenen Räume, kann sie schließen, ihnen
+Auf der Admin-Seite sieht man alle offenen Räume, auch private, kann sie schließen, ihnen
 Nachrichten senden, Managed Avatare und Motive anlegen und weitere Administratoren
 eintragen. Man erreicht sie über die Adresse des Spiels:
 
@@ -76,6 +76,21 @@ Unabhängig davon schließt sich ein Raum nach zwei Stunden ohne Aktivität. Das
 regelt `InactiveRoomTimeout` in [GameFunctions.cs](../api/GameFunctions.cs). Was als
 Aktivität zählt, steht im
 [Backend-Vertrag](../BACKEND_CONTRACT.md#schließen-trotz-anwesenheit).
+
+## Private Räume
+
+Private Räume stehen immer in der Liste der Admin-Seite und sind als **privat**
+gekennzeichnet. **Privat machen** und **Öffentlich machen** gehen jederzeit, auch
+während einer Partie. Der Raum erfährt nicht, wer umgeschaltet hat.
+
+## Zuschauer begrenzen
+
+In einen Raum passen normalerweise 20 Zuschauer. Mit **Zuschauer höchstens** lässt sich
+das für einen einzelnen Raum jederzeit ändern, von 0 bis 100. Das gilt, bis der Raum
+geschlossen wird. Ein niedrigerer Wert entfernt niemanden, es kommt nur niemand mehr dazu.
+
+Den Standardwert regelt `DefaultMaxSpectators` in
+[GameFunctions.cs](../api/GameFunctions.cs).
 
 ## Nachrichten senden
 

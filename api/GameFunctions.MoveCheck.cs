@@ -68,7 +68,7 @@ public sealed partial class GameFunctions
         var penalty = enclosesVowel ? Math.Min(wordPoints, EnclosedVowelPenalty(options.EnclosedVowelRule)) : 0;
         var bonus = FullHandBonus(options, positions.Count, hand.Count, handSize);
         var fullPoints = wordPoints - penalty + bonus;
-        var hintPenalty = withHint ? HintPenalty(options.WordHintRule, fullPoints) : 0;
+        var hintPenalty = withHint ? HintPenalty(options, fullPoints) : 0;
         return (new(
             placed.Tiles,
             placed.Ids,
@@ -90,7 +90,8 @@ public sealed partial class GameFunctions
         var positions = new HashSet<(int Row, int Column)>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var handById = hand.ToDictionary(tile => tile.Id, StringComparer.Ordinal);
-        var diceTiles = new List<object>();
+        // Only checked values go on, so nothing else from the request gets stored.
+        var tiles = new List<object>();
         foreach (var tile in submittedTiles.EnumerateArray())
         {
             if (!TryGetBoardPosition(tile, out var position)
@@ -107,11 +108,15 @@ public sealed partial class GameFunctions
                 || handTile.Consonant != letter
                 || !ids.Add(id))
                 return (null, "tile_not_in_hand");
-            if (!dice) continue;
+            if (!dice)
+            {
+                tiles.Add(new { id, row = position.Row, column = position.Column, consonant = letter, face });
+                continue;
+            }
             if (face != letter && face != handTile.Vowel && face != handTile.AlternateConsonant)
                 return (null, "invalid_request");
             // The sides of a die come from the stored hand, not from the client.
-            diceTiles.Add(new
+            tiles.Add(new
             {
                 id,
                 row = position.Row,
@@ -124,8 +129,7 @@ public sealed partial class GameFunctions
             });
         }
         if (positions.Count == 0) return (null, "invalid_request");
-        var tiles = dice ? JsonSerializer.SerializeToElement(diceTiles, JsonOptions) : submittedTiles;
-        return (new(tiles, positions, ids), null);
+        return (new(JsonSerializer.SerializeToElement(tiles, JsonOptions), positions, ids), null);
     }
 
     private static string? TileText(JsonElement tile, string name) =>
@@ -145,8 +149,8 @@ public sealed partial class GameFunctions
     }
 
     // Half of the points of the turn. With an odd number, the player keeps the larger half.
-    private static int HintPenalty(WordHintRule rule, int points) =>
-        rule == WordHintRule.HalfPoints ? points / 2 : 0;
+    private static int HintPenalty(RuleOptions options, int points) =>
+        options.HintHalvesPoints && options.WordHintRule != WordHintRule.Forbidden ? points / 2 : 0;
 
     // Only a hand that was full before the turn counts, not the last few tiles at the end of a game.
     private static int FullHandBonus(RuleOptions options, int placedTiles, int handTiles, int handSize) =>

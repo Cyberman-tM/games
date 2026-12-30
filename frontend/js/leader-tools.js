@@ -40,6 +40,14 @@ const leaderToolGroups = [
           && (state.participants.some(item => item.isNpc)
             || state.participants.filter(item => item.role === 'player').length < maxPlayers),
         run: () => addNpc()
+      },
+      {
+        id: 'roomVisibility',
+        label: state => state.isPrivate
+          ? uiText('Raum öffentlich machen', 'Make room public')
+          : uiText('Raum privat machen', 'Make room private'),
+        enabled: () => visibilityRun !== sessionRun,
+        run: () => toggleRoomVisibility()
       }
     ]
   },

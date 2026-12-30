@@ -5,8 +5,8 @@ entstanden. Zum Satz gehören zwölf normale Würfel und ein Starterwürfel. Rau
 Reihenfolge und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Der Standardregelcode ist `IAAA-CQAS-QAEU`. Mit ihm lässt sich ein Raum auch direkt
-als Dice-Raum erstellen.
+Der Standardregelcode ist `IAAA-CAAK-QAEN`. Er entspricht der
+[Voreinstellung](game-rules.md#voreinstellungen) **Anfänger**.
 
 ## Seiten der normalen Würfel
 
@@ -100,9 +100,9 @@ Ist eine Zugzeit eingestellt, zählt ihr Ablauf als Passen.
   Wort macht es den anderen sonst schwer, anzulegen.
 - **Mindestens zwei Würfel legen** (im Standardfall aus): Wer keine zwei Würfel
   legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.
-- **Vokal einschließen** (im Standardfall zwei Punkte Abzug): gilt, wenn jemand
-  in einem Zug direkt vor und direkt hinter einen liegenden Vokal legt, zum
-  Beispiel `SoS` quer durch das `o` von `SoS`. Danach kann kaum noch jemand
+- **Vokal einschließen** (im Standardfall erlaubt): Punkteabzug oder Verbot
+  gelten, wenn jemand in einem Zug direkt vor und direkt hinter einen liegenden
+  Vokal legt, zum Beispiel `SoS` quer durch das `o` von `SoS`. Danach kann kaum noch jemand
   anlegen. Der Abzug nimmt höchstens die Punkte dieses Zugs weg. Die Regel gilt
   für jeden Spieler im ganzen Durchgang.
 

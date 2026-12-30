@@ -32,9 +32,10 @@ public sealed partial class GameFunctions
             return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (rematch)
         {
-            var input = await JsonSerializer.DeserializeAsync<RematchRequest>(req.Body, JsonOptions);
+            if (await ReadInput<RematchRequest>(req) is not { } input)
+                return Error(req, HttpStatusCode.BadRequest, "invalid_request");
             if (GameStatus(room) != "ended") return Error(req, HttpStatusCode.Conflict, "game_not_ended");
-            if (string.IsNullOrEmpty(input?.GameId) || input.GameId != Text(room, "GameId"))
+            if (string.IsNullOrEmpty(input.GameId) || input.GameId != Text(room, "GameId"))
                 return Error(req, HttpStatusCode.Conflict, "version_conflict");
             if (NextRules(room) is { } nextRules) StoreRules(room, nextRules);
         }
@@ -184,7 +185,8 @@ public sealed partial class GameFunctions
         if (!RoomGame(room).HasStarterTile) return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (GameStatus(room) == "active" || (GameStatus(room) == "waiting" && IsRoundStarted(room)))
             return Error(req, HttpStatusCode.Conflict, "starter_already_set");
-        var input = await JsonSerializer.DeserializeAsync<StarterRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<StarterRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var word = input.Word.Trim();
         if (word.Length is < 1 or > 200) return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (KlingonDictionary.WordError(word) is { } wordError) return Error(req, HttpStatusCode.BadRequest, wordError);
@@ -217,9 +219,8 @@ public sealed partial class GameFunctions
         var status = GameStatus(room);
         if (status is not ("waiting" or "ended") || (status == "waiting" && IsRoundStarted(room)))
             return Error(req, HttpStatusCode.Conflict, "round_already_started");
-        RulesCodeRequest input;
-        try { input = await JsonSerializer.DeserializeAsync<RulesCodeRequest>(req.Body, JsonOptions) ?? new(); }
-        catch (JsonException) { return Error(req, HttpStatusCode.BadRequest, "invalid_request"); }
+        if (await ReadInput<RulesCodeRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (input.TurnTimeLimitMinutes is < 0 or > 60 || input.ScoreTargetPoints is <= 0 ||
             input.TotalTimeLimitMinutes is < 1 or > 1440 || input.RoundLimit is <= 0)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
@@ -275,7 +276,8 @@ public sealed partial class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey)
             return Error(req, HttpStatusCode.Forbidden, "forbidden");
-        var input = await JsonSerializer.DeserializeAsync<GameSelectionRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<GameSelectionRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (GameCatalog.Find(input.GameKey) is not { } game)
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (game.Key == RoomGameKey(room)) return await Json(req, HttpStatusCode.OK, await State(code, room));
@@ -309,7 +311,7 @@ public sealed partial class GameFunctions
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
                      "DiceLeg", "DiceLegOpenerId", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount",
-                     "RedealSequence", "ScrabbleRound", "NextRulesJson" })
+                     "RedealSequence", "ScrabbleRound", "NextRulesJson", "LastEventsJson" })
             room.Remove(field);
     }
 
@@ -382,7 +384,10 @@ public sealed partial class GameFunctions
         var tiles = new List<object>();
         for (var position = 0; position < word.Length;)
         {
-            var consonant = consonants.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
+            // "ngh" is n and gh, because there is no letter h.
+            var consonant = word[position..].StartsWith("ngh", StringComparison.Ordinal)
+                ? "n"
+                : consonants.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
             if (consonant is not null)
             {
                 tiles.Add(new

@@ -12,14 +12,20 @@ und deren Wartezustand `WaitingRoom`.
 
 - Erstellen steht links, Beitreten rechts, darüber das gemeinsame Profil. Bei
   schmalen Ansichten steht Erstellen über Beitreten.
-- Raumname und Regelcode sind beim Erstellen optional. Ohne Namen erzeugt der
-  Server einen. Aktive Raumnamen sind serverweit eindeutig.
+- Der Raumname ist beim Erstellen optional. Ohne Namen erzeugt der Server einen.
+  Mehrere Räume dürfen gleich heißen.
+- Beim Erstellen wählt man ein Spiel und eine
+  [Voreinstellung](docs/game-rules.md#voreinstellungen) der Regeln. Vorausgewählt
+  sind Scrabble und **Anfänger**. Mit **Code eingeben …** erscheint statt der
+  Spielauswahl ein Feld für den Regelcode, der das Spiel schon enthält.
 - Bis zu zehn offene Räume stehen in einer Liste mit **Als Spieler beitreten**
-  und **Zuschauen**. Räume, in denen kein Mensch online ist, fehlen dort und
-  blockieren ihren Namen nicht.
+  und **Zuschauen**. Räume, in denen kein Mensch online ist, und private Räume
+  fehlen dort.
 - Höchstens 50 Räume sind gleichzeitig offen. Verlassene Räume zählen nicht.
+- Pro Internetadresse lassen sich höchstens 5 Räume in 10 Minuten erstellen.
 - Beitritt geht auch über Raumname oder sechsstelligen Raumcode. Die Rolle wird
-  dann am Eingabefeld gewählt.
+  dann am Eingabefeld gewählt. Haben mehrere Räume den Namen, verweist eine
+  Meldung auf Liste und Raumcode. Private Räume findet nur der Raumcode.
 - Angezeigt werden die Änderungshistorie mit Zeitpunkt und Kurzfassung je Push
   und, während der Entwicklung, die Frontend-Revision.
 - Eine Datenschutzseite nennt gespeicherte und nicht gespeicherte Daten. Dort
@@ -34,23 +40,38 @@ und deren Wartezustand `WaitingRoom`.
 
 ## Profil
 
-- Öffentliche Felder sind Name, Kommunikationssprache, Land, Avatar,
-  Kommentarfarbe und Discord-Link. Der Discord-Link wird noch nicht angezeigt,
-  geht aber mit dem Profil an alle im Raum.
+- Öffentliche Felder sind Name, Kommunikationssprache, Land, Avatar und
+  Kommentarfarbe.
+- Das Feld für den Discord-Link ist ausgegraut, bis es eine Funktion dafür gibt.
+  Ein früher eingetragener Link bleibt nur im Browser gespeichert.
+- Das Land kann man als Namen (deutsch oder englisch) oder als Kürzel eingeben,
+  beim Tippen kommen Vorschläge. Gespeichert wird das Kürzel. Es zählen nur genaue
+  Treffer. Sonst erscheint ein Hinweis, und das Profil bleibt ohne Land.
 - Das Profil wird nur mit „Profildaten in diesem Browser merken“ lokal
   gespeichert. Der Import eines [Managed Avatars](docs/managed-avatars.md)
   schaltet die Option ein.
+- Übernommene Managed Avatare bleiben unabhängig von dieser Option im Browser,
+  bis man sie dort entfernt. Sie stehen mit ihrem Namen in der Avatar-Auswahl.
+  Beim Wechsel zurück kommen der eigene Name und Avatar wieder.
 - Session-Tokens werden nie dauerhaft gespeichert. Der Tab merkt sie sich im
   `sessionStorage`, bis man den Raum verlässt oder den Tab schließt.
+
+## Schriften
+
+- Alle Seiten verwenden Atkinson Hyperlegible Next. Darin sind `I` und `l` gut zu
+  unterscheiden, und der Text sitzt in den Buttons mittig.
+- Buchstaben auf Steinen und Würfeln stehen in Lexend, Codes in einer Schrift mit
+  fester Breite.
+- Beide liegen samt Lizenz ([Atkinson](frontend/assets/fonts/atkinson-OFL.txt),
+  [Lexend](frontend/assets/fonts/lexend-OFL.txt)) im Projekt und werden nicht von
+  Google geladen. Lädt ein Browser sie nicht, nimmt er seine Systemschrift.
 
 ## Avatare
 
 - Typen sind kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.
-- Initialen gibt es in Systemschrift, Lexend und pIqaD, mit bis zu zwölf
+- Initialen gibt es in der normalen Schrift, Lexend und pIqaD, mit bis zu zwölf
   Zeichen. Bei pIqaD sind es ein bis drei gültige klingonische Zeichen, wobei
   `ch`, `gh`, `ng` und `tlh` je als eines zählen.
-- Lexend liegt samt [Lizenz](frontend/assets/fonts/lexend-OFL.txt) im Projekt und
-  wird nicht von Google geladen.
 - Vorgeschlagen werden die Anfangszeichen des Namens, etwa `ML` für „Mara
   Lehmann“. Eigene Initialen bleiben erhalten.
 - Trefoil, Bird of Prey und Bat’leth übernehmen die Vordergrundfarbe. Faust,

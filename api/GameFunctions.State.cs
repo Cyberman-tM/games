@@ -168,6 +168,8 @@ public sealed partial class GameFunctions
             var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(p, "ProfileJson") ?? "{}", JsonOptions);
             // With the proof, others in the room could use the managed avatar themselves.
             if (profile?.Avatar is { } avatar) profile = profile with { Avatar = avatar with { Proof = null } };
+            // Nothing uses the Discord link yet, so it is no business of the others in the room.
+            if (profile is not null) profile = profile with { Discord = null };
             var seen = p.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
             var score = scores.GetValueOrDefault(p.RowKey);
             var isNpc = IsNpc(p);
@@ -189,7 +191,8 @@ public sealed partial class GameFunctions
                 IsNpc: isNpc,
                 NpcDifficulty: NpcDifficulty(p, gameKey),
                 NpcCatalogId: Text(p, "NpcCatalogId"),
-                NpcPreferences: npcPreferences));
+                NpcPreferences: npcPreferences,
+                NpcLanguage: isNpc ? NpcLanguage(p) : null));
         }
         list.Add(SystemParticipant);
         if (gameKey == "dice" && gameStatus != "waiting")
@@ -246,7 +249,8 @@ public sealed partial class GameFunctions
             RoundLimit(room),
             NextRules(room),
             gameKey == "dice" ? room.GetInt32("DiceLeg") : null,
-            DiceLegFinished(room));
+            DiceLegFinished(room),
+            IsPrivate(room));
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

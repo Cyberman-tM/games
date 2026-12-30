@@ -43,8 +43,10 @@ async function loadRooms() {
       return `<li><div class="room-list-name"><strong>${escapeHtml(room.roomName)}</strong>
         <small>${code} · ${room.players}/${room.playerSlots} ${uiText('Spieler', 'players')}${spectators}</small></div>
         <div class="room-list-actions">
-          <button type="button" data-join="${code}" data-role="player" ${room.players >= room.playerSlots ? 'disabled' : ''}>${uiText('Als Spieler beitreten', 'Join as player')}</button>
-          <button type="button" class="room-secondary-action" data-join="${code}" data-role="spectator">${uiText('Zuschauen', 'Watch')}</button>
+          <button type="button" data-join="${code}" data-role="player"
+            ${room.players >= room.playerSlots ? 'disabled' : ''}>${uiText('Als Spieler beitreten', 'Join as player')}</button>
+          <button type="button" class="room-secondary-action" data-join="${code}"
+            data-role="spectator">${uiText('Zuschauen', 'Watch')}</button>
         </div></li>`;
     }).join('') : `<li class="empty">${uiText('Keine offenen Räume', 'No open rooms')}</li>`;
   } catch {
@@ -109,6 +111,17 @@ function joinRoom(code, role) {
   return enter(`/api/rooms/${encodeURIComponent(code)}/participants`, role);
 }
 
+// Without a session the server answers 404 for an unknown code, 401 for an open room and 410 for a closed one.
+async function roomExists(code) {
+  try {
+    await call(`/api/rooms/${encodeURIComponent(code)}/state`, {}, null);
+  } catch (error) {
+    if (error.status === 404) return false;
+    if (![401, 410].includes(error.status)) throw error;
+  }
+  return true;
+}
+
 async function joinRoomFromForm(event) {
   event.preventDefault();
   clearInvalid('joinRoomCode');
@@ -120,9 +133,18 @@ async function joinRoomFromForm(event) {
   }
   const role = $('joinRoomRole').value;
   try {
+    // The code comes first, so that a room cannot take its place by using it as a name.
+    if (/^[A-Z0-9]{6}$/i.test(value) && await roomExists(value)) {
+      await joinRoom(value.toUpperCase(), role);
+      return;
+    }
     const matches = await call(`/api/rooms?name=${encodeURIComponent(value)}`, {}, null);
-    const code = matches[0]?.roomCode ?? (/^[A-Z0-9_-]{6}$/i.test(value) ? value.toUpperCase() : null);
-    if (code) await joinRoom(code, role);
+    if (matches.length > 1) {
+      markInvalid('joinRoomCode');
+      setError(errorText(new Error('room_name_ambiguous')));
+      return;
+    }
+    if (matches.length) await joinRoom(matches[0].roomCode, role);
     else {
       markInvalid('joinRoomCode');
       setError(errorText(new Error('room_not_found')));

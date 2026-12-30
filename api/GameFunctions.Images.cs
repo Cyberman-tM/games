@@ -266,12 +266,6 @@ public sealed partial class GameFunctions
         $"{Environment.GetEnvironmentVariable("GAME_URL")?.Trim()}#managed={Uri.EscapeDataString(id)}&claim={claimCode}",
         !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("GAME_URL")));
 
-    private static async Task<T?> ReadInput<T>(HttpRequestData req) where T : class
-    {
-        try { return await JsonSerializer.DeserializeAsync<T>(req.Body, JsonOptions); }
-        catch (JsonException) { return null; }
-    }
-
     // Changes only the given columns. False if the row does not exist.
     private static async Task<bool> ChangeRow(TableClient table, TableEntity changes)
     {

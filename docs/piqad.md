@@ -7,7 +7,9 @@ Schriftart `KApIqaDRoman` dar. Beim Kopieren dieser Elemente erhält man
 die Xifan-Hol-Zeichen, die der Font als pIqaD darstellt. Die Einstellung
 bleibt im Browser. Initialen-Avatare haben eine eigene Schriftwahl.
 
-Vor der Darstellung wird klingonischer Text in die Eingabezeichen der verwendeten Schrift umgesetzt. Die Mehrbuchstaben-Zeichen werden zuerst behandelt:
+Vor der Darstellung wird klingonischer Text in die Eingabezeichen der
+verwendeten Schrift umgesetzt. Die Mehrbuchstaben-Zeichen werden zuerst
+behandelt:
 
 ```text
 tlh → x
@@ -34,6 +36,11 @@ englische UI-Texte bleiben in normaler Schrift.
 
 ## Echte CSUR-Ausgabe
 
-Eine spätere pIqaD-Tastatur kann CSUR-Zeichen aus dem Unicode-Private-Use-Bereich erzeugen. Diese Variante wird nicht mit der dekorativen Schriftvariante vermischt. Texte werden weiterhin standardmäßig als lateinische Umschrift gespeichert.
+Eine spätere pIqaD-Tastatur kann CSUR-Zeichen aus dem
+Unicode-Private-Use-Bereich erzeugen. Diese Variante wird nicht mit der
+dekorativen Schriftvariante vermischt. Texte werden weiterhin standardmäßig
+als lateinische Umschrift gespeichert.
 
-Echte CSUR-Ausgabe benötigt eine kompatible Schriftart auf dem Zielsystem oder eine mitgelieferte Schriftdatei. Ohne diese Schrift können Kästchen oder unbekannte Symbole erscheinen.
+Echte CSUR-Ausgabe benötigt eine kompatible Schriftart auf dem Zielsystem
+oder eine mitgelieferte Schriftdatei. Ohne diese Schrift können Kästchen oder
+unbekannte Symbole erscheinen.

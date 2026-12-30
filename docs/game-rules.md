@@ -12,10 +12,35 @@ Wer einen Raum erstellt, ist Spieler und Spielführer. Ein Raum hat sechs
 Spielerplätze, Zuschauer belegen keinen. Wer während einer laufenden Partie
 beitritt, wird Zuschauer.
 
+Höchstens 20 Zuschauer passen in einen Raum. Ein Administrator kann das für einzelne
+Räume [ändern](admin.md#zuschauer-begrenzen).
+
 Alle können im Regelpanel die eingestellten Regeln nachlesen. Der Spielführer
 kann Regeln und Spieltyp vor dem Start und nach Partieende ändern. Mit dem Start
 stehen sie für die Partie fest. Ein Wechsel des Spieltyps lädt dessen
 Standardregeln und leert das Brett. Teilnehmer und Chat bleiben.
+
+Ein privater Raum steht nicht in der Raumliste und ist auch über seinen Namen nicht
+zu finden. Beitreten kann, wer den Raumcode kennt. Alle im Raum sehen neben dem
+Raumnamen **Privat**. Wird ein Raum privat, bleiben alle drin.
+
+### Voreinstellungen
+
+Beim Erstellen und im Regelpanel lassen sich die Regeln auf einmal einstellen. Danach
+ist jede Regel einzeln änderbar, das Regelpanel zeigt dann **Angepasst**.
+
+| Regel | Anfänger | Fortgeschrittene | Experten |
+| --- | --- | --- | --- |
+| Scrabble: Worthilfe | volles Wort | nur Konsonanten | keine |
+| Dice: Worthilfe | volles Wort | nur Übersetzung | keine |
+| Zugzeit | unbegrenzt | 5 Minuten | 2 Minuten |
+| Scrabble: Bonus für die ganze Hand | nein | 2 Punkte je Stein | 2 Punkte je Stein |
+| Scrabble: Minuspunkte für Reststeine | nein | Abzug | Abzug, wer fertig ist, bekommt die Punkte |
+| Dice: Vokal einschließen | erlaubt | 2 Punkte Abzug | verboten |
+
+Alles andere entspricht den Standardregeln des Spiels. Gesamtzeit, Punkteziel und
+Runden gehören nicht dazu, im Regelpanel bleiben sie beim Wechsel erhalten. Die
+Werte stehen in [rule-presets.js](../frontend/js/rule-presets.js).
 
 ## Spielführung
 
@@ -31,6 +56,7 @@ Trennstrich die Werkzeuge, die zu einem einzelnen Spiel gehören.
 | Partie beenden | ja | ja | während der Partie |
 | Spieler-Reihenfolge | ja | ja | vor dem Start und nach Partieende |
 | NPC hinzufügen | ja | ja | vor dem Start und nach Partieende |
+| Raum privat oder öffentlich machen | ja | ja | jederzeit |
 | Starterstein setzen | ja | nein | vor dem Start und nach Partieende |
 | Nächster Durchgang | nein | ja | wenn ein Durchgang beendet ist |
 
@@ -76,6 +102,9 @@ Partie mit dem Ergebnis. Auf jeden Eintrag der Historie können Spieler und Zusc
 mit einem von acht Emojis reagieren. Jeder hat eine Reaktion pro Eintrag. Dieselbe
 noch einmal nimmt sie zurück.
 
+Gegen Spam sind pro Person höchstens 5 Nachrichten in 10 Sekunden und 10 Reaktionen in
+5 Sekunden möglich.
+
 Bei Scrabble zeigt das Brett den Zug zu einem Eintrag der Historie, wenn man mit der
 Maus darüberfährt, ihn antippt oder mit der Tastatur ansteuert. Die gelegten Steine
 sind kräftig umrandet, die übrigen Steine der gebildeten Wörter dünner.
@@ -90,7 +119,8 @@ den Rang. Das Ergebnisfenster lässt sich verschieben, schließen und über
 **Ergebnis anzeigen** wieder öffnen.
 
 Mit **Neue Partie starten** im Ergebnisfenster oder **Partie starten** in der
-Spielführung beginnt der Spielführer direkt die nächste Partie mit den zuletzt gespeicherten Regeln und Limits. Das Brett ist leer, die Punkte
+Spielführung beginnt der Spielführer direkt die nächste Partie mit den
+zuletzt gespeicherten Regeln und Limits. Das Brett ist leer, die Punkte
 beginnen bei null und alle erhalten neue Hände. Ein Starterwort gilt nur für
 eine Partie.
 

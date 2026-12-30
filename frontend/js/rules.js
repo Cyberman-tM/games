@@ -29,7 +29,8 @@ const ruleBits = {
   roundCount: [13, 7],
   allPass: [16, 3],
   refillHand: [18, 1],
-  wordHint: [19, 3],
+  wordHint: [19, 7],
+  hintHalfPoints: [22, 1],
   // From bit 32 on, every game has its own rules. The last three belong to Scrabble Dice.
   handSize: [32, 15],
   multipleWords: [36, 1],
@@ -42,11 +43,13 @@ const ruleBits = {
   minimumTwoDice: [34, 1],
   firstWordAllDice: [35, 1]
 };
-const unusedSharedBits = ((1n << 11n) - 1n) << 21n;
+const unusedSharedBits = ((1n << 9n) - 1n) << 23n;
 const unusedScrabbleBits = unusedSharedBits | (((1n << 12n) - 1n) << 48n);
 const unusedDiceBits = unusedSharedBits | (((1n << 24n) - 1n) << 36n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
+// Values of the rule wordHint: what the word help shows at first.
+const wordHintKinds = {none: 0, fullWord: 1, consonants: 2, vowels: 3, translation: 4};
 
 // The payload is a BigInt, because >> on numbers only works for the lower 32 bits.
 function ruleValue(payload, rule) {
@@ -65,8 +68,10 @@ function usesCustomValue(decoded, rule) {
 
 function hasReservedRuleValue(gameId, payload) {
   if (['scoreTarget', 'roundCount'].some(rule => ruleValue(payload, rule) === 7)) return true;
-  if (ruleValue(payload, 'wordHint') === 3) return true;
-  if (gameId === gameCatalog.dice.id) return (payload & unusedDiceBits) !== 0n;
+  const wordHint = ruleValue(payload, 'wordHint');
+  if (wordHint > wordHintKinds.translation) return true;
+  if (gameId === gameCatalog.dice.id) return (payload & unusedDiceBits) !== 0n
+    || [wordHintKinds.consonants, wordHintKinds.vowels].includes(wordHint);
   return (payload & unusedScrabbleBits) !== 0n
     || ruleValue(payload, 'scoringScope') > 5
     || ruleValue(payload, 'boardMultipliers') === 7
@@ -102,7 +107,7 @@ function formatRulesCode(code) {
 
 const ruleCodeDefault = encodeRulesCode(
   ruleSchemaVersion,
-  withRuleValue(withRuleValue(0n, 'refillHand', 1), 'wordHint', 2)
+  withRuleValue(withRuleValue(0n, 'refillHand', 1), 'wordHint', wordHintKinds.fullWord)
 );
 
 function wordScopeLabels() {
@@ -125,6 +130,7 @@ function wordScopeLabels() {
 
 const turnTimeProfiles = [0, 1, 2, 5, 10, 15, 30];
 
+// An option without a name does not exist in the current game.
 function ruleFields() {
   const unlimited = uiText('Unbegrenzt', 'Unlimited');
   const custom = uiText('Freie Eingabe', 'Leader-defined');
@@ -199,8 +205,21 @@ function ruleFields() {
       'ruleWordHint',
       'wordHint',
       uiText('Worthilfe', 'Word help'),
-      uiText(['Nicht erlaubt', 'Erlaubt, halbe Punkte', 'Erlaubt'], ['Not allowed', 'Allowed, half points', 'Allowed']),
+      [
+        uiText('Keine', 'None'),
+        uiText('Volles Wort', 'Full word'),
+        dice ? null : uiText('Nur Konsonanten', 'Only consonants'),
+        dice ? null : uiText('Nur Vokale', 'Only vowels'),
+        uiText('Nur Übersetzung', 'Only translation')
+      ],
       'wordHint'
+    ],
+    [
+      'ruleHintHalfPoints',
+      'hintHalfPoints',
+      uiText('Halbe Punkte bei Worthilfe', 'Half points with word help'),
+      null,
+      'hintHalfPoints'
     ],
     [
       'ruleTurnTimeLimit',
@@ -265,7 +284,9 @@ function renderRuleField({id, label, options, info}) {
     return `<li class="rule-field"><label class="inline-rule-control">`
       + `<input id="${id}" type="checkbox"> ${label}</label>${help}</li>`;
   const labelMarkup = `<span class="rule-field-label"><label for="${id}">${label}</label>${help}</span>`;
-  const choices = options.map((name, value) => `<option value="${value}">${escapeHtml(name)}</option>`).join('');
+  const choices = options
+    .map((name, value) => name === null ? '' : `<option value="${value}">${escapeHtml(name)}</option>`)
+    .join('');
   const custom = {
     ruleScoreTarget: ['ruleCustomScoreTarget', 2147483647, uiText('Punktzahl', 'Target points')],
     ruleTotalTimeLimit: ['ruleCustomTotalTime', 1440, uiText('Gesamtzeit in Minuten', 'Total time in minutes')],
@@ -278,7 +299,8 @@ function renderRuleField({id, label, options, info}) {
     ]
   }[id];
   const customInput = custom
-    ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
+    ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1"`
+      + ` aria-label="${custom[2]}" required data-custom-rule-field hidden>`
     : '';
   return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select>${customInput}</li>`;
 }
@@ -319,10 +341,19 @@ function updateCustomRuleFields() {
   }
 }
 
+// Without word help there is nothing that could cost points.
+function updateHintPointsField() {
+  const field = $('ruleHintHalfPoints');
+  const hasHelp = Number($('ruleWordHint').value) !== wordHintKinds.none;
+  if (!hasHelp) field.checked = false;
+  field.disabled = !hasHelp || $('rulesCodeEditor').readOnly;
+}
+
 function previewRulesCode() {
   clearRulesCodeError();
   const input = $('rulesCodeEditor');
   const decoded = decodeRulesCode(input.value.trim());
+  updateRulePreset();
   if (!isRoomGame(decoded)) return;
   for (const {id, rule, options} of shownRuleFields()) {
     const control = $(id);
@@ -337,6 +368,7 @@ function previewRulesCode() {
     }
   }
   updateCustomRuleFields();
+  updateHintPointsField();
 }
 
 function ruleCodeFromControls() {
@@ -388,7 +420,8 @@ function decodeRulesCode(code) {
 }
 
 function ruleInfoButton(key, label) {
-  return `<button type="button" class="rule-info-button" data-rule-info="${key}" aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`;
+  return `<button type="button" class="rule-info-button" data-rule-info="${key}"`
+    + ` aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`;
 }
 
 function ruleInfoText(key) {
@@ -430,8 +463,12 @@ function ruleInfoText(key) {
       en: 'At the end of the game, each player loses the points of the consonants still in their hand, however the game ends. Scores may become negative. Optionally, the player who emptied their hand with the last turn gets the points taken from all others.'
     },
     wordHint: {
-      de: 'Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. Der Chat meldet das jedes Mal. Bei „halbe Punkte“ zählt der Zug danach nur halb, auch wenn man ein anderes Wort legt. Findet die Hilfe nichts, kostet sie nichts.',
-      en: 'The player on turn can ask for possible words with their translation. The chat reports this every time. With “half points”, the turn then counts only half, even if another word is placed. If no word is found, it costs nothing.'
+      de: 'Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. Der Chat meldet das jedes Mal. Hier stellst du ein, welche der eigenen Buchstaben dabei zu sehen sind. Fehlende deckt man einzeln per Klick auf, das kostet nichts. Was schon auf dem Brett liegt, ist immer zu sehen.',
+      en: 'The player on turn can ask for possible words with their translation. The chat reports this every time. This sets which of their own letters are shown. Missing letters can be revealed one by one with a click at no cost. Letters already on the board are always shown.'
+    },
+    hintHalfPoints: {
+      de: 'Wer die Worthilfe verwendet, bekommt für diesen Zug nur die halben Punkte, auch wenn man ein anderes Wort legt. Findet die Hilfe nichts, kostet sie nichts.',
+      en: 'Players who use the word help only get half of the points for this turn, even if they place another word. If no word is found, it costs nothing.'
     },
     refillDice: {
       de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
@@ -493,6 +530,8 @@ function ensureRulesPanel() {
     <div class="rules-game-selection">
       <label id="gameSelectionLabel" for="gameSelection">Spieltyp</label>
       <select id="gameSelection" disabled>${gameChoices}</select>
+      <label id="rulePresetLabel" for="rulePreset">Voreinstellung</label>
+      <select id="rulePreset"></select>
     </div>
     <div id="rulesContent"></div>
     <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
@@ -522,9 +561,12 @@ function ensureRulesPanel() {
     }
     if (event.target.matches('select')) updateRuleTitle(event.target);
     updateCustomRuleFields();
+    updateHintPointsField();
     $('rulesCodeEditor').value = formatRulesCode(ruleCodeFromControls());
+    updateRulePreset();
     clearRulesCodeError();
   });
+  $('rulePreset').addEventListener('change', chooseRulePreset);
   $('rulesContent').addEventListener('click', event => {
     const info = event.target.closest('[data-rule-info]');
     if (!info) return;
@@ -596,7 +638,15 @@ function updateRulesPanel(state) {
     'Each player has two dice. The player who starts the set also receives the starter die.'
   )}</p>
     <div class="rules-group"><h3>${uiText('Zugregeln', 'Turn rules')}</h3>
-      <ul>${renderFields(['firstWordAllDice', 'enclosedVowel', 'minimumTwoDice', 'refillHand', 'wordHint', 'turnTime'])}${customTurnTime}</ul>
+      <ul>${renderFields([
+    'firstWordAllDice',
+    'enclosedVowel',
+    'minimumTwoDice',
+    'refillHand',
+    'wordHint',
+    'hintHalfPoints',
+    'turnTime'
+  ])}${customTurnTime}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
@@ -623,6 +673,7 @@ function updateRulesPanel(state) {
     'fullHandBonus',
     'refillHand',
     'wordHint',
+    'hintHalfPoints',
     'turnTime'
   ])}${customTurnTime}</ul>
     </div>
@@ -740,7 +791,8 @@ function ensureRulesCodeDisplay() {
   const row = document.createElement('span');
   row.className = 'room-codes';
   row.innerHTML = '<span><span id="roomCodeLabel">Raumcode:</span> <code id="roomCodeDisplay"></code></span><span>'
-    + '<span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code> <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';
+    + '<span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code>'
+    + ' <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';
   heading.append(row);
   if (roomButton) row.firstElementChild.append(roomButton);
   $('copyRulesCode').addEventListener('click', copyRulesCode);

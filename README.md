@@ -8,7 +8,9 @@ neue Partie mit den zuletzt gespeicherten Regeln starten.
 
 ## Status
 
-Die PoC-Implementierung ist nach Azure deploybar. Die Azure-Functions-API nutzt Azure Table Storage und Blob Storage. Ein formaler Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
+Die PoC-Implementierung ist nach Azure deploybar. Die Azure-Functions-API
+nutzt Azure Table Storage und Blob Storage. Ein formaler
+Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
 ## Lokal testen
 
@@ -39,7 +41,11 @@ Die erzeugte `frontend/changelog.json` wird beim Commit ignoriert.
 
 ## Azure Functions
 
-Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für Azure werden `AzureWebJobsStorage` und `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated` benötigt. Secrets gehören ausschließlich in Azure Application Settings oder lokale, nicht versionierte Einstellungen.
+Das Projekt unter `api/` ist eine .NET-10-Isolated-Worker-Function-App. Für
+Azure werden `AzureWebJobsStorage` und
+`FUNCTIONS_WORKER_RUNTIME=dotnet-isolated` benötigt. Secrets gehören
+ausschließlich in Azure Application Settings oder lokale, nicht versionierte
+Einstellungen.
 
 Für den Spielbetrieb benötigt Azure zusätzlich `SignalStorageConnection`.
 Darüber sind Signale, Kommentare und die für das Brett benötigte

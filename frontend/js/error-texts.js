@@ -61,6 +61,10 @@ const errorTexts = {
     de: 'Beende zuerst die laufende Partie.',
     en: 'End the current game before switching.'
   },
+  gravatar_email_required: {
+    de: 'Gib für Gravatar deine E-Mail-Adresse ein oder wähle einen anderen Avatar.',
+    en: 'Enter your email address for Gravatar or choose another avatar.'
+  },
   hint_not_allowed: {
     de: 'Die Worthilfe ist nach den eingestellten Regeln nicht erlaubt.',
     en: 'The current rules do not allow the word help.'
@@ -72,6 +76,10 @@ const errorTexts = {
   initials_invalid: {
     de: 'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.',
     en: 'pIqaD initials must contain up to three valid Klingon letters.'
+  },
+  html_not_allowed: {
+    de: 'Text darf kein HTML enthalten, also kein „<“ direkt vor einem Buchstaben.',
+    en: 'Text must not contain HTML, so no “<” right before a letter.'
   },
   invalid_request: {
     de: 'Bitte prüfe deine Eingaben.',
@@ -201,9 +209,9 @@ const errorTexts = {
     de: 'Es sind gerade zu viele Räume offen. Bitte versuche es später noch einmal.',
     en: 'Too many rooms are open right now. Please try again later.'
   },
-  room_name_taken: {
-    de: 'Dieser Raumname ist bereits vergeben.',
-    en: 'This room name is already in use.'
+  room_name_ambiguous: {
+    de: 'Es gibt mehrere Räume mit diesem Namen, bitte wähle in der Liste oder gib den Raumcode ein.',
+    en: 'There are several rooms with this name. Please choose one from the list or enter the room code.'
   },
   room_not_found: {
     de: 'Dieser Raumcode wurde nicht gefunden.',
@@ -229,6 +237,10 @@ const errorTexts = {
     de: 'Als Zuschauer musst du einen bestehenden Raum angeben.',
     en: 'Spectators must select an existing room.'
   },
+  spectator_slots_full: {
+    de: 'In diesem Raum ist kein Platz mehr für weitere Zuschauer.',
+    en: 'This room has no space left for more spectators.'
+  },
   starter_already_set: {
     de: 'Der Starterstein wurde bereits gesetzt.',
     en: 'The starter tile has already been set.'
@@ -244,6 +256,22 @@ const errorTexts = {
   tile_not_in_hand: {
     de: 'Mindestens ein gelegter Stein gehört nicht zu deiner aktuellen Hand.',
     en: 'At least one placed tile is not in your current hand.'
+  },
+  too_many_comments: {
+    de: 'Du schreibst zu schnell. Bitte warte ein paar Sekunden.',
+    en: 'You are writing too fast. Please wait a few seconds.'
+  },
+  too_many_reactions: {
+    de: 'Du reagierst zu schnell. Bitte warte ein paar Sekunden.',
+    en: 'You are reacting too fast. Please wait a few seconds.'
+  },
+  too_many_new_rooms: {
+    de: 'Von deinem Anschluss kamen gerade viele neue Räume. Bitte warte bis zu 10 Minuten.',
+    en: 'Many new rooms were just created from your connection. Please wait up to 10 minutes.'
+  },
+  request_too_large: {
+    de: 'Die Anfrage ist zu groß.',
+    en: 'The request is too large.'
   },
   too_many_requests: {
     de: 'Zu viele Anfragen. Bitte warte ein paar Sekunden.',

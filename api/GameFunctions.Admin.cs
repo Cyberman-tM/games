@@ -47,16 +47,17 @@ public sealed partial class GameFunctions
     [Function("AdminPage")]
     public Task<HttpResponseData> AdminPage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "manage")] HttpRequestData req)
-        => AdminFile(req, "admin.html", "text/html");
+        => AdminFile(req, "admin.html", "text/html; charset=utf-8");
 
     [Function("AdminAsset")]
     public Task<HttpResponseData> AdminAsset(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "manage/assets/{name}")] HttpRequestData req,
         string name) => name switch
         {
-            "admin.js" => AdminFile(req, "admin.js", "text/javascript"),
-            "images.js" => AdminFile(req, "images.js", "text/javascript"),
-            "admin.css" => AdminFile(req, "admin.css", "text/css"),
+            "admin.js" or "images.js" => AdminFile(req, name, "text/javascript; charset=utf-8"),
+            "admin.css" => AdminFile(req, name, "text/css; charset=utf-8"),
+            "atkinson-latin.woff2" or "atkinson-latin-ext.woff2" =>
+                AdminFile(req, name, "font/woff2", "public, max-age=604800"),
             _ => Task.FromResult(Error(req, HttpStatusCode.NotFound, "not_found"))
         };
 
@@ -125,6 +126,37 @@ public sealed partial class GameFunctions
         return await AdminOverviewResult(req, admin);
     }
 
+    [Function("AdminRoomVisibility")]
+    public async Task<HttpResponseData> AdminRoomVisibility(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/visibility")] HttpRequestData req,
+        string code)
+    {
+        var admin = await AuthenticateAdmin(req);
+        if (admin is null) return AdminLoginRequired(req);
+        if (await ReadVisibility(req) is not { } isPrivate)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        return await SetVisibility(code, isPrivate) is null
+            ? Error(req, HttpStatusCode.NotFound, "room_not_found")
+            : await AdminOverviewResult(req, admin);
+    }
+
+    [Function("AdminSpectatorLimit")]
+    public async Task<HttpResponseData> AdminSpectatorLimit(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/spectators")] HttpRequestData req,
+        string code)
+    {
+        var admin = await AuthenticateAdmin(req);
+        if (admin is null) return AdminLoginRequired(req);
+        SpectatorLimitRequest? input;
+        try { input = await JsonSerializer.DeserializeAsync<SpectatorLimitRequest>(req.Body, JsonOptions); }
+        catch (JsonException) { return Error(req, HttpStatusCode.BadRequest, "invalid_request"); }
+        if (input?.MaxSpectators is not (>= 0 and <= HighestMaxSpectators and var limit))
+            return Error(req, HttpStatusCode.BadRequest, "spectator_limit_invalid");
+        return await SetMaxSpectators(code, limit)
+            ? await AdminOverviewResult(req, admin)
+            : Error(req, HttpStatusCode.NotFound, "room_not_found");
+    }
+
     [Function("AdminMessage")]
     public async Task<HttpResponseData> AdminMessage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/message")] HttpRequestData req,
@@ -148,7 +180,7 @@ public sealed partial class GameFunctions
             text,
             DateTimeOffset.UtcNow,
             IsAdmin: true));
-        return sent
+        return sent is not null
             ? await Json(req, HttpStatusCode.OK, new { ok = true })
             : Error(req, HttpStatusCode.Conflict, "version_conflict");
     }
@@ -260,7 +292,9 @@ public sealed partial class GameFunctions
             GameStatus(room),
             room.GetDateTimeOffset("CreatedAt"),
             room.GetDateTimeOffset("LastActivityAt"),
-            people);
+            people,
+            IsPrivate(room),
+            MaxSpectators(room));
     }
 
     // Exchanges the code of the login for the GitHub user. The access token is not kept.
@@ -366,19 +400,23 @@ public sealed partial class GameFunctions
             Expires = lifetime == TimeSpan.Zero ? DateTimeOffset.UnixEpoch : DateTimeOffset.UtcNow.Add(lifetime)
         });
 
-    private static async Task<HttpResponseData> AdminFile(HttpRequestData req, string name, string contentType)
+    private static async Task<HttpResponseData> AdminFile(
+        HttpRequestData req,
+        string name,
+        string contentType,
+        string cacheControl = "no-cache")
     {
-        var content = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "admin", name));
+        var content = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "admin", name));
         var response = req.CreateResponse(HttpStatusCode.OK);
-        response.Headers.Add("Content-Type", $"{contentType}; charset=utf-8");
-        response.Headers.Add("Cache-Control", "no-cache");
+        response.Headers.Add("Content-Type", contentType);
+        response.Headers.Add("Cache-Control", cacheControl);
         response.Headers.Add("X-Content-Type-Options", "nosniff");
         // Pictures come from the blob storage. "blob:" is a file the admin has just chosen.
         response.Headers.Add(
             "Content-Security-Policy",
             "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src https: blob:; "
-                + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-        await response.WriteStringAsync(content);
+                + "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        await response.Body.WriteAsync(content);
         return response;
     }
 }

@@ -44,7 +44,8 @@ public sealed partial class GameFunctions
         if (dice && room.GetInt32("DiceRound") is null) return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         room = await ExpireTurnIfNeeded(code, room);
-        var input = await JsonSerializer.DeserializeAsync<GameActionRequest>(req.Body, JsonOptions) ?? new();
+        if (await ReadInput<GameActionRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         if (ScrabbleTimeExpired(room, DateTimeOffset.UtcNow))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
@@ -232,10 +233,8 @@ public sealed partial class GameFunctions
     // Asking again in the same turn changes nothing.
     private async Task<HttpResponseData> UseHint(HttpRequestData req, string code, TableEntity room, TableEntity player)
     {
-        var rule = RuleCode.TryDecode(StoredRulesCode(room), out var rules)
-            ? RuleCode.Options(rules).WordHintRule
-            : WordHintRule.Forbidden;
-        if (rule == WordHintRule.Forbidden) return Error(req, HttpStatusCode.Conflict, "hint_not_allowed");
+        var options = RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
+        if (options.WordHintRule == WordHintRule.Forbidden) return Error(req, HttpStatusCode.Conflict, "hint_not_allowed");
         if (HintUsed(room, player.RowKey)) return await Json(req, HttpStatusCode.OK, await State(code, room));
         room["HintTurn"] = HintTurn(room, player.RowKey);
         var comment = GameEventComment(room, new HistoryEventDto(
@@ -247,7 +246,7 @@ public sealed partial class GameFunctions
             SystemParticipant.DisplayName,
             DateTimeOffset.UtcNow,
             JsonSerializer.SerializeToElement(
-                new { player = Text(player, "DisplayName"), halfPoints = rule == WordHintRule.HalfPoints },
+                new { player = Text(player, "DisplayName"), halfPoints = options.HintHalvesPoints },
                 JsonOptions)));
         room["Version"] = Version(room) + 1;
         room["LastActivityAt"] = DateTimeOffset.UtcNow;

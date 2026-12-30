@@ -30,9 +30,11 @@ Wortpool hinzu.
 
 ### Benannte Regelsets
 
-- Vorschläge wie „Klassisch“, „Anfänger“, „Schnellspiel“, „Wettkampf“ oder „Hausregel“.
-- Einzelne Regeln bleiben für eigene Varianten veränderbar.
-- Benannte Regelsets ergänzen und freie Raumwerte zusammen mit dem Regelcode austauschbar machen.
+Anfänger, Fortgeschrittene und Experten gibt es schon als
+[Voreinstellungen](game-rules.md#voreinstellungen).
+
+- Weitere Vorschläge wie „Klassisch“, „Schnellspiel“ oder eigene Hausregeln.
+- Freie Raumwerte zusammen mit dem Regelcode austauschbar machen.
 - Regelcode und freie Raumwerte je Partie in der Historie ausweisen.
 
 ## Räume und Rollen
@@ -48,7 +50,8 @@ Wortpool hinzu.
 
 - Übernahme und Aufbereitung der Wortliste aus dem quja-Projekt.
 - Prüfstatus: sicher gültig, regelbasiert ableitbar, unbekannt/manuell zu prüfen oder ungültig.
-- Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.
+- Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die
+  Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.
 - Lernmodus mit einer Liste aller gelegten Wörter und ihrer Übersetzungen.
 - Wortbestandteile und Begründung der Gültigkeit anzeigen.
 
@@ -133,7 +136,8 @@ Wortpool hinzu.
   echten Partie als Text ausprobieren.
 - Persönliche Statistiken wie längstes Wort, höchste Runde und beste Punktzahl.
 - Lernbericht mit den in einer Partie verwendeten Wörtern.
-- Auswertung nach Runde oder Partie mit theoretisch erreichbarer Punktzahl, übersehenen Wörtern, erstmals verwendeten Wörtern und Wortvielfalt.
+- Auswertung nach Runde oder Partie mit theoretisch erreichbarer Punktzahl,
+  übersehenen Wörtern, erstmals verwendeten Wörtern und Wortvielfalt.
 - Alternative Wörter erst nach Runden- oder Partiende anzeigen, wenn ohne Hilfe gespielt wurde.
 
 ### Zug- und Wort-Historie
@@ -154,7 +158,8 @@ Wortpool hinzu.
 ## Optionale soziale Funktionen
 
 - Discord-Verknüpfung für Einladungen, Status oder Avatar-Übernahme. Der
-  Discord-Link im Profil wird dafür bereits gespeichert, aber noch nicht angezeigt.
+  Discord-Link im Profil ist dafür vorgesehen. Das Feld ist noch ausgegraut, der Link
+  geht nicht an den Server, und der Raumzustand lässt ihn weg.
 - beq als Helfer auch in Discord einsetzen. Er könnte Spielergebnisse und
   Ankündigungen in einem dafür vorgesehenen Kanal posten.
 - Private Räume mit PIN-Code, die nicht in der Lobby erscheinen.

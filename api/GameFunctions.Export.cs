@@ -75,10 +75,7 @@ public sealed partial class GameFunctions
     {
         var departed = ReadDepartedPlayers(room);
         using var catalog = people.Exists(IsNpc)
-            ? JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
-                AppContext.BaseDirectory,
-                "data",
-                "npc-catalog.json")))
+            ? await ReadNpcCatalog()
             : null;
         var result = people.Select(person =>
         {
@@ -102,10 +99,7 @@ public sealed partial class GameFunctions
     private static ExportNpcDto ExportNpc(TableEntity room, TableEntity npc, JsonElement catalog)
     {
         var catalogId = Text(npc, "NpcCatalogId");
-        var profile = catalog
-            .GetProperty("profiles")
-            .EnumerateArray()
-            .FirstOrDefault(entry => entry.GetProperty("id").GetString() == catalogId);
+        var profile = FindNpcProfile(catalog, catalogId);
         string? Field(string name) =>
             profile.ValueKind == JsonValueKind.Object
             && profile.TryGetProperty(name, out var value)

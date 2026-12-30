@@ -27,7 +27,10 @@ public record CreateRoomRequest(
     string Role = "player",
     ParticipantProfile? Profile = null,
     string RoomName = "",
-    string RulesCode = "");
+    string RulesCode = "",
+    bool IsPrivate = false);
+public record VisibilityRequest(bool? IsPrivate = null);
+public record SpectatorLimitRequest(int? MaxSpectators = null);
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
@@ -69,7 +72,8 @@ public record ParticipantDto(
     bool IsNpc = false,
     string? NpcDifficulty = null,
     string? NpcCatalogId = null,
-    JsonElement? NpcPreferences = null);
+    JsonElement? NpcPreferences = null,
+    string? NpcLanguage = null);
 public record RuleSettingsDto(
     string RulesCode,
     int TurnTimeLimitSeconds,
@@ -109,7 +113,8 @@ public record RoomStateDto(
     int? RoundLimit = null,
     RuleSettingsDto? NextRules = null,
     int? DiceLeg = null,
-    bool DiceLegFinished = false);
+    bool DiceLegFinished = false,
+    bool IsPrivate = false);
 public record CommentRequest(string Text = "");
 // Event: set instead of a text if the comment reports something about the game. The client words it in its language.
 // IsAdmin: sent on the admin page. The name alone proves nothing, because players choose theirs freely.
@@ -208,7 +213,9 @@ public record AdminRoomDto(
     string GameStatus,
     DateTimeOffset? CreatedAt,
     DateTimeOffset? LastActivityAt,
-    IReadOnlyList<AdminParticipantDto> Participants);
+    IReadOnlyList<AdminParticipantDto> Participants,
+    bool IsPrivate,
+    int MaxSpectators);
 // NewClaim: only set right after creating a link, because the code in it is not stored.
 public record AdminOverviewDto(
     AdminDto Me,
@@ -242,7 +249,7 @@ public record RulesCodeRequest(string RulesCode = "", int TurnTimeLimitMinutes =
 public record GameSelectionRequest(string GameKey = "");
 public record RematchRequest(string? GameId = null);
 public record PlayerOrderRequest(string? GameId = null, string[]? PlayerIds = null);
-public record NpcRequest(string CatalogId = "");
+public record NpcRequest(string CatalogId = "", string? Language = null);
 public record GameStandingDto(
     string DisplayName,
     long TotalPoints,

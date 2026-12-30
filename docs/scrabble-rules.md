@@ -152,4 +152,6 @@ Rangliste und Neustart beschreibt [Ergebnis und neue Partie](game-rules.md#ergeb
 - Niedrige Priorität: Multiplikatoren. Das physische Brett hat vier Bereiche, die
   die Punkte verändern, sie wurden aber noch nie genutzt. Festzulegen sind ihre
   Wirkung und wie der Raum Bereiche speichert, die der Spielführer selbst bestimmt.
+  Geplant ist auch „Zufällig“: Felder oder Bereiche werden für jede Partie neu
+  ausgelost. Ob einzelne Felder oder ganze Bereiche, ist noch offen.
   Im [Regelcode](rule-code-format.md#multiplikatorbereich) ist der Platz reserviert.

@@ -18,7 +18,7 @@ public enum BoardMultiplierSet
     Preset2 = 2,
     Preset3 = 3,
     Preset4 = 4,
-    Preset5 = 5,
+    Random = 5,
     LeaderDefined = 6,
     Reserved = 7
 }
@@ -35,6 +35,7 @@ public readonly record struct RuleOptions(
     int RoundCountProfile,
     AllPassRule AllPassRule,
     WordHintRule WordHintRule,
+    bool HintHalvesPoints,
     EnclosedVowelRule EnclosedVowelRule,
     bool MinimumTwoDice,
     bool FirstWordAllDice,
@@ -50,13 +51,16 @@ public enum AllPassRule
     EndGameOnSecondInTotal = 3
 }
 
-// Whether players may ask for words that fit their hand. The chat reports it in any case.
+// Whether players may ask for words that fit their hand, and which of their letters they see at first.
+// The chat reports it in any case. Dice does not have Consonants and Vowels, because its hands are too small for them.
+// Higher values are reserved.
 public enum WordHintRule
 {
     Forbidden = 0,
-    HalfPoints = 1,
-    Free = 2,
-    Reserved = 3
+    FullWord = 1,
+    Consonants = 2,
+    Vowels = 3,
+    Translation = 4
 }
 
 // Dice only: a player puts new dice on both sides of a vowel that is already on the board.
@@ -88,7 +92,7 @@ public static class RuleCode
     private const long MaxPayload = (1L << PayloadBits) - 1;
 
     // Position of each rule in the payload. The first group has the same place in every game,
-    // bits 21-31 are kept free for it. Each game uses the bits from 32 on for its own rules.
+    // bits 23-31 are kept free for it. Each game uses the bits from 32 on for its own rules.
     private const int TurnTimeShift = 4;
     private const int TotalTimeShift = 7;
     private const int ScoreTargetShift = 10;
@@ -96,7 +100,8 @@ public static class RuleCode
     private const int AllPassShift = 16;
     private const int RefillHandShift = 18;
     private const int WordHintShift = 19;
-    private const long UnusedSharedBits = ((1L << 11) - 1) << 21;
+    private const int HintHalvesPointsShift = 22;
+    private const long UnusedSharedBits = ((1L << 9) - 1) << 23;
     private const int HandSizeShift = 32;
     private const int MultipleWordsShift = 36;
     private const int ScoringScopeShift = 37;
@@ -111,18 +116,18 @@ public static class RuleCode
 
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 2;
+    // The defaults are the rules for beginners in frontend/js/rule-presets.js.
     public static string Default => Encode(
         0,
         CurrentSchemaVersion,
-        (1L << RefillHandShift) | ((long)WordHintRule.Free << WordHintShift));
+        (1L << RefillHandShift) | ((long)WordHintRule.FullWord << WordHintShift));
     public static string DiceDefault => Encode(
         1,
         CurrentSchemaVersion,
         1
             | (2L << RoundCountShift)
             | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift)
-            | ((long)WordHintRule.Free << WordHintShift)
-            | ((long)EnclosedVowelRule.TwoPointsOff << EnclosedVowelShift)
+            | ((long)WordHintRule.FullWord << WordHintShift)
             | (1L << FirstWordAllDiceShift));
 
     public static string? GameKey(RuleCodeValue rules) => rules.GameId switch
@@ -186,9 +191,11 @@ public static class RuleCode
         var options = Options(rules);
         if (options.ScoreTargetProfile == 7
             || options.RoundCountProfile == 7
-            || options.WordHintRule == WordHintRule.Reserved)
+            || options.WordHintRule > WordHintRule.Translation)
             return true;
-        if (rules.GameId == 1) return (rules.Payload & UnusedDiceBits) != 0;
+        if (rules.GameId == 1)
+            return (rules.Payload & UnusedDiceBits) != 0
+                || options.WordHintRule is WordHintRule.Consonants or WordHintRule.Vowels;
         return (rules.Payload & UnusedScrabbleBits) != 0
             || options.ScoringScope > ScoringScope.AllOwnTilesStarterAndForeign
             || options.BoardMultiplierSet == BoardMultiplierSet.Reserved
@@ -212,7 +219,8 @@ public static class RuleCode
             Profile(ScoreTargetShift),
             Profile(RoundCountShift),
             (AllPassRule)((rules.Payload >> AllPassShift) & 3),
-            (WordHintRule)((rules.Payload >> WordHintShift) & 3),
+            (WordHintRule)Profile(WordHintShift),
+            IsSet(HintHalvesPointsShift),
             dice ? (EnclosedVowelRule)((rules.Payload >> EnclosedVowelShift) & 3) : EnclosedVowelRule.Allowed,
             dice && IsSet(MinimumTwoDiceShift),
             dice && IsSet(FirstWordAllDiceShift),
