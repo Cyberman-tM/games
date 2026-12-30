@@ -1870,6 +1870,8 @@ body>main>header { border-bottom: 0; }
 .embedded main header, .embedded [data-home-link] { display: none; }
 .embedded .card { padding: 0; border: 0; box-shadow: none; }
 .embedded main header + .card { margin-top: 0; }
+.npc-picker-language { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin-top: .8rem; }
+.npc-picker-language select { width: auto; margin: 0; }
 .npc-picker-list { display: grid; gap: .6rem; margin-top: .8rem; }
 .npc-picker-card {
   display: grid;

@@ -19,10 +19,24 @@ Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer s
 | `preferences.strategy` | `points`: Der NPC achtet auf Punkte. `tiles`: Er achtet auf die Zahl der Steine. |
 | `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Bei `0` nie. |
 | `preferences.thinkSeconds` | Bedenkzeit pro Zug in Sekunden, zum Beispiel `1.5`. Ein schwacher NPC kann länger brauchen als ein starker. |
-| `messages` | Liste von Chat-Texten je Ereignis, aus der zufällig gewählt wird. Bei `[]` schreibt der NPC nichts. |
+| `messages` | [Chat-Texte](#chat-texte) je Sprache und Ereignis. |
 
-Ereignisse sind derzeit `pass` beim Passen, außer es beendet die Partie, `gameWon`
-beim Sieg und `gameTied`, wenn sich mehrere den ersten Platz teilen. Ein neues Ereignis
+## Chat-Texte
+
+Beim Hinzufügen wählt der Spielführer die Sprache des NPCs: Klingonisch (`tlh`),
+Deutsch (`de`), Englisch (`en`) oder keine, dann schweigt er. Vorgeschlagen wird die
+Kommunikationssprache aus dem Profil des Spielführers. Zu jeder Sprache gibt es je
+Ereignis eine Liste, aus der zufällig gewählt wird. Bei `[]` schreibt der NPC nichts.
+
+| Ereignis | Wann |
+| --- | --- |
+| `pass` | Der NPC passt, außer es beendet die Partie. |
+| `gameWon` | Der NPC gewinnt allein. |
+| `gameTied` | Der NPC teilt sich den ersten Platz. |
+| `gameLost` | Der NPC verliert. Bei mehreren Verlierern schreibt nur einer, zufällig gewählt. |
+
+Die API liest die Texte erst beim Ereignis aus dem Katalog. Neue Texte gelten deshalb
+nach dem Veröffentlichen auch für NPCs, die schon in einem Raum sind. Ein neues Ereignis
 braucht zusätzlich einen Aufruf von `AppendNpcEventComment` in der API.
 
 ## Stärke

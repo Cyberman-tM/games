@@ -116,7 +116,7 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | --- | --- |
 | `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben. |
 | `GET /dictionary/words` | Öffentlich. `{ version, words }` für die Zugsuche. |
-| `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…" }`. Jedes Profil geht nur einmal pro Raum. |
+| `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…", "language": "de" }`. Jedes Profil geht nur einmal pro Raum. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die Hand des NPCs. |
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer zieht für den NPC. Eingabe und Prüfung wie bei `/actions`. |
@@ -125,6 +125,9 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 `{ "legh": "t", "maS": "nt", "wej": "n", "'ej": "" }`: `n` für Nomen, `t` für
 transitive und `i` für intransitive Verben. Bei gleich geschriebenen Wörtern
 stehen mehrere Buchstaben, bei anderen Wortarten keiner.
+
+`language` ist die Sprache, in der der NPC im Chat schreibt: `tlh`, `de`, `en` oder
+`none`, wenn er nichts schreiben soll. Ohne Angabe gilt `en`.
 
 Katalog und Wortliste liefern einen `ETag`, passendes `If-None-Match` ergibt
 `304`. Hinzufügen und Entfernen geht nur im Warteraum oder nach Spielende. Kann
@@ -141,7 +144,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | Feld | Bedeutung |
 | --- | --- |
 | `version` | Steigt bei jeder Änderung des Raums. |
-| `participants` | Teilnehmer mit `isLeader`, `isNpc`, `online`, `totalPoints` und `lastWordPoints` (letzter Wortzug). NPCs haben zusätzlich `npcDifficulty`, `npcCatalogId` und `npcPreferences` und sind immer online. |
+| `participants` | Teilnehmer mit `isLeader`, `isNpc`, `online`, `totalPoints` und `lastWordPoints` (letzter Wortzug). NPCs haben zusätzlich `npcDifficulty`, `npcCatalogId`, `npcPreferences` und `npcLanguage` und sind immer online. |
 | `isPrivate` | Der Raum steht nicht in der Raumliste. |
 | `departedPlayers` | Ausgeschiedene Spieler der Partie mit `id`, `displayName`, `totalPoints`, `lastWordPoints`. |
 | `playerOrder` | Zugreihenfolge aller Spieler, auch wenn sie offline sind. |

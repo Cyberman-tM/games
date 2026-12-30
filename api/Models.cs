@@ -71,7 +71,8 @@ public record ParticipantDto(
     bool IsNpc = false,
     string? NpcDifficulty = null,
     string? NpcCatalogId = null,
-    JsonElement? NpcPreferences = null);
+    JsonElement? NpcPreferences = null,
+    string? NpcLanguage = null);
 public record RuleSettingsDto(
     string RulesCode,
     int TurnTimeLimitSeconds,
@@ -246,7 +247,7 @@ public record RulesCodeRequest(string RulesCode = "", int TurnTimeLimitMinutes =
 public record GameSelectionRequest(string GameKey = "");
 public record RematchRequest(string? GameId = null);
 public record PlayerOrderRequest(string? GameId = null, string[]? PlayerIds = null);
-public record NpcRequest(string CatalogId = "");
+public record NpcRequest(string CatalogId = "", string? Language = null);
 public record GameStandingDto(
     string DisplayName,
     long TotalPoints,

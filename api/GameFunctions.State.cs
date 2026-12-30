@@ -189,7 +189,8 @@ public sealed partial class GameFunctions
                 IsNpc: isNpc,
                 NpcDifficulty: NpcDifficulty(p, gameKey),
                 NpcCatalogId: Text(p, "NpcCatalogId"),
-                NpcPreferences: npcPreferences));
+                NpcPreferences: npcPreferences,
+                NpcLanguage: isNpc ? NpcLanguage(p) : null));
         }
         list.Add(SystemParticipant);
         if (gameKey == "dice" && gameStatus != "waiting")

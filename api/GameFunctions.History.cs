@@ -351,7 +351,7 @@ public sealed partial class GameFunctions
         await SaveComment(code, comment);
         if (publish) await PublishSignal(code, Version(room));
         if (type == "game_end" || followUp is { Type: "game_end" })
-            await AppendNpcWinComments(code, ReadFinalStandings(room) ?? []);
+            await AppendNpcResultComments(code, ReadFinalStandings(room) ?? []);
         return entry;
     }
 }
