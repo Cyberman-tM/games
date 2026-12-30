@@ -424,6 +424,8 @@ Erklärung:
   10 Sekunden oder mehr als 10 Reaktionen in 5 Sekunden von derselben Person im Raum.
   Beide werden getrennt gezählt und zählen zusätzlich zu den 100 Anfragen. Meldungen
   von beq, NPCs und der Admin-Seite sind nicht begrenzt.
+- `429 too_many_new_rooms`: Von derselben Internetadresse sind in 10 Minuten schon 5 Räume
+  erstellt worden. Fehlversuche zählen nicht. Die Adresse steht nur im Arbeitsspeicher.
 - `409 room_limit_reached`: Beim Erstellen sind schon 50 Räume offen. Verlassene
   Räume zählen nicht und werden dabei aufgelöst.
 - `409 spectator_slots_full`: Beim Beitritt sind schon alle Zuschauerplätze belegt,

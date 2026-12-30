@@ -22,6 +22,7 @@ und deren Wartezustand `WaitingRoom`.
   und **Zuschauen**. Räume, in denen kein Mensch online ist, und private Räume
   fehlen dort.
 - Höchstens 50 Räume sind gleichzeitig offen. Verlassene Räume zählen nicht.
+- Pro Internetadresse lassen sich höchstens 5 Räume in 10 Minuten erstellen.
 - Beitritt geht auch über Raumname oder sechsstelligen Raumcode. Die Rolle wird
   dann am Eingabefeld gewählt. Haben mehrere Räume den Namen, verweist eine
   Meldung auf Liste und Raumcode. Private Räume findet nur der Raumcode.

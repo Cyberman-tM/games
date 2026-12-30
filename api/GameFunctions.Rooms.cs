@@ -15,6 +15,9 @@ public sealed partial class GameFunctions
     private const string ClosedByAdmin = "room_closed_by_admin";
     private const string ClosedInactive = "room_closed_inactive";
 
+    // Per address, so that nobody can take all the rooms. People who share a connection also share the limit.
+    private static readonly RateLimiter NewRoomLimiter = new(maxRequests: 5, windowSeconds: 600);
+
     [Function("CreateRoom")]
     public Task<HttpResponseData> Create(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms")] HttpRequestData req)
@@ -484,6 +487,9 @@ public sealed partial class GameFunctions
         {
             if (input.Role != "player")
                 return Error(req, HttpStatusCode.BadRequest, "spectator_requires_existing_room");
+            var address = RateLimitMiddleware.ClientAddress(req);
+            if (address is not null && NewRoomLimiter.IsUsedUp(address, DateTimeOffset.UtcNow))
+                return Error(req, HttpStatusCode.TooManyRequests, "too_many_new_rooms");
             code = await NewCode();
             var id = Guid.NewGuid().ToString("N");
             var roomName = string.IsNullOrWhiteSpace(input.RoomName) ? $"Raum {code}" : input.RoomName.Trim();
@@ -492,6 +498,9 @@ public sealed partial class GameFunctions
                 return Error(req, HttpStatusCode.Conflict, "name_blocked");
             if (await RoomLimitReached()) return Error(req, HttpStatusCode.Conflict, "room_limit_reached");
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
+            // Counts only now, so that a name that is taken does not use up an attempt.
+            if (address is not null && !NewRoomLimiter.Allow(address, DateTimeOffset.UtcNow))
+                return Error(req, HttpStatusCode.TooManyRequests, "too_many_new_rooms");
             await rooms.AddEntityAsync(new TableEntity("room", code)
             {
                 ["Version"] = 1L,

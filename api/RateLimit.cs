@@ -16,8 +16,7 @@ public sealed class RateLimitMiddleware : IFunctionsWorkerMiddleware
     {
         var req = await context.GetHttpRequestDataAsync();
         if (req is not null
-            && req.Headers.TryGetValues("X-Forwarded-For", out var values)
-            && ClientAddress(string.Join(',', values)) is { } address
+            && ClientAddress(req) is { } address
             && !Limiter.Allow(address, DateTimeOffset.UtcNow))
         {
             var response = req.CreateResponse(HttpStatusCode.TooManyRequests);
@@ -28,6 +27,9 @@ public sealed class RateLimitMiddleware : IFunctionsWorkerMiddleware
         }
         await next(context);
     }
+
+    public static string? ClientAddress(HttpRequestData req) =>
+        req.Headers.TryGetValues("X-Forwarded-For", out var values) ? ClientAddress(string.Join(',', values)) : null;
 
     // Azure appends the address of the caller. Entries before it come from the caller and may be made up.
     // Without a public address, for example in a local run, there is no limit.
@@ -68,17 +70,30 @@ public sealed class RateLimiter(int maxRequests, int windowSeconds)
 
     public bool Allow(string sender, DateTimeOffset now)
     {
-        var window = now.ToUnixTimeSeconds() / windowSeconds;
         lock (counts)
         {
-            if (window != currentWindow)
-            {
-                counts.Clear();
-                currentWindow = window;
-            }
+            StartWindow(now);
             var count = counts.GetValueOrDefault(sender) + 1;
             counts[sender] = count;
             return count <= maxRequests;
         }
+    }
+
+    // Only looks, for requests that count later or not at all.
+    public bool IsUsedUp(string sender, DateTimeOffset now)
+    {
+        lock (counts)
+        {
+            StartWindow(now);
+            return counts.GetValueOrDefault(sender) >= maxRequests;
+        }
+    }
+
+    private void StartWindow(DateTimeOffset now)
+    {
+        var window = now.ToUnixTimeSeconds() / windowSeconds;
+        if (window == currentWindow) return;
+        counts.Clear();
+        currentWindow = window;
     }
 }

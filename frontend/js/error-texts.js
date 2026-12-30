@@ -257,6 +257,10 @@ const errorTexts = {
     de: 'Du reagierst zu schnell. Bitte warte ein paar Sekunden.',
     en: 'You are reacting too fast. Please wait a few seconds.'
   },
+  too_many_new_rooms: {
+    de: 'Von deinem Anschluss kamen gerade viele neue Räume. Bitte warte bis zu 10 Minuten.',
+    en: 'Many new rooms were just created from your connection. Please wait up to 10 minutes.'
+  },
   request_too_large: {
     de: 'Die Anfrage ist zu groß.',
     en: 'The request is too large.'
