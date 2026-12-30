@@ -169,7 +169,7 @@ function renderRoomInfo(state) {
   const name = current?.displayName
     || (state.gameStatus === 'active'
       ? uiText('noch niemand', 'nobody yet')
-      : uiText('Runde noch nicht gestartet', 'Round has not started'));
+      : uiText('Noch nicht gestartet', 'Not started yet'));
   // In Dice, the current leg is finished after the total time, so nothing happens at that moment.
   const totalDeadline = !dice && state.startedAt && state.totalTimeLimitSeconds
     ? new Date(state.startedAt).getTime() + state.totalTimeLimitSeconds * 1000 : 0;

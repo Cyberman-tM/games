@@ -406,6 +406,11 @@ a { color: var(--gold); }
 .game-stage>#gameInfo { left: auto; right: var(--shoulder-offset); }
 .game-stage>.room-shoulder-info strong { color: #243746; font-size: 1.12rem; }
 .game-stage>.room-shoulder-info .room-info-label { color: #8a5a00; font-size: .7rem; }
+/* On a small board the name and the time get smaller, so that they stay in one line above the squares. */
+@media (min-width:701px) {
+  .game-stage>.room-shoulder-info { container-type: inline-size; }
+  .game-stage>.room-shoulder-info strong { font-size: clamp(.8rem, 10cqi - .55rem, 1.12rem); }
+}
 .avatar-colors {
   border-top: 1px solid var(--line);
   margin: .4rem 0;
