@@ -197,6 +197,7 @@ function positionHistoryPopups() {
   const feed = history.getBoundingClientRect();
   const margin = 8;
   const gap = 6;
+  const pointerGap = 26; // Below the word, the mouse pointer would cover the text.
 
   for (const link of links) {
     const popup = link.querySelector('.history-word-popup');
@@ -209,9 +210,8 @@ function positionHistoryPopups() {
 
     const {width, height} = popup.getBoundingClientRect();
     const left = (anchor.left + anchor.right - width) / 2;
-    const below = anchor.bottom + gap;
     const above = anchor.top - gap - height;
-    const top = below + height > clientHeight - margin && above >= margin ? above : below;
+    const top = above >= margin ? above : anchor.bottom + pointerGap;
     popup.style.left = `${Math.max(margin, Math.min(left, clientWidth - width - margin))}px`;
     popup.style.top = `${Math.max(margin, Math.min(top, clientHeight - height - margin))}px`;
   }
@@ -508,6 +508,13 @@ async function submitComment(event) {
   }
 }
 
+// For example "scrabble-2026-12-30-1945.json". Without the room code, because the file may be passed on.
+function gameFileName(gameKey, now = new Date()) {
+  const twoDigits = value => String(value).padStart(2, '0');
+  const date = [now.getFullYear(), twoDigits(now.getMonth() + 1), twoDigits(now.getDate())].join('-');
+  return `${gameKey}-${date}-${twoDigits(now.getHours())}${twoDigits(now.getMinutes())}.json`;
+}
+
 // Saves the whole game as JSON. The server adds the hands once the game has ended.
 async function downloadGame() {
   if (!session) return;
@@ -517,7 +524,7 @@ async function downloadGame() {
     const game = await call(`/api/rooms/${current.roomCode}/export`, {}, current);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(game, null, 2)], {type: 'application/json'}));
-    link.download = `${current.roomCode}-${game.gameKey}.json`;
+    link.download = gameFileName(game.gameKey);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   } catch (error) {

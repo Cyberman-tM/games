@@ -70,8 +70,8 @@ const errorTexts = {
     en: 'The current rules do not allow the word help.'
   },
   history_unavailable: {
-    de: 'Der Spielverlauf ist nicht verfügbar.',
-    en: 'The game history is unavailable.'
+    de: 'Der Spielverlauf ist gerade nicht verfügbar. Versuche es gleich noch einmal.',
+    en: 'The game history is unavailable right now. Try again in a moment.'
   },
   initials_invalid: {
     de: 'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.',
@@ -301,7 +301,14 @@ const errorTexts = {
 
 function errorText(error) {
   const text = Object.hasOwn(errorTexts, error?.message) ? errorTexts[error.message] : null;
-  return text
-    ? uiText(text.de, text.en)
-    : uiText('Die Anfrage konnte nicht verarbeitet werden.', 'The request could not be processed.');
+  if (text) return uiText(text.de, text.en);
+  if (error?.retrying) return uiText(
+    'Der Server ist nicht erreichbar. Es wird automatisch neu versucht.',
+    'The server cannot be reached. Trying again automatically.'
+  );
+  if (error?.unreachable) return uiText(
+    'Der Server ist nicht erreichbar. Versuche es gleich noch einmal.',
+    'The server cannot be reached. Try again in a moment.'
+  );
+  return uiText('Die Anfrage konnte nicht verarbeitet werden.', 'The request could not be processed.');
 }

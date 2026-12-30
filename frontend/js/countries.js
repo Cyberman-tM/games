@@ -85,14 +85,36 @@ function clearCountryHint() {
   $('countryHint').textContent = '';
 }
 
-function applyCountryLanguage() {
-  const names = countryNames(document.documentElement.lang);
-  const sorted = COUNTRY_CODES.map(code => names.of(code)).sort(new Intl.Collator(document.documentElement.lang).compare);
-  $('countryList').replaceChildren(...sorted.map(name => {
+// The suggestions for the typed text. The browser only shows those that contain it.
+function suggestCountries() {
+  const language = document.documentElement.lang;
+  const names = countryNames(language);
+  const labels = COUNTRY_CODES.map(code => `${names.of(code)} (${code})`).sort(new Intl.Collator(language).compare);
+  const typed = countryKey($('country').value);
+  const typedCode = typed.toUpperCase();
+  // "at" is also a part of "Kroatien". The country with this code comes first.
+  const exact = COUNTRY_CODES.includes(typedCode) ? [`${names.of(typedCode)} (${typedCode})`] : [];
+  const suggestions = new Set([...exact, ...labels, ...otherCountryNames(typed, names)]);
+  $('countryList').replaceChildren(...[...suggestions].map(value => {
     const option = document.createElement('option');
-    option.value = name;
+    option.value = value;
     return option;
   }));
+}
+
+// Names in the other language and common names that begin with the typed text, for example "Austria (AT)".
+function otherCountryNames(typed, names) {
+  if (typed.length < 2) return [];
+  const sources = ['de', 'en'].map(language => countryNames(language));
+  return COUNTRY_CODES
+    .filter(code => !countryKey(names.of(code)).includes(typed))
+    .flatMap(code => [...sources.map(source => source.of(code)), ...(COUNTRY_ALIASES[code] || [])]
+      .filter(name => countryKey(name).startsWith(typed))
+      .map(name => `${name} (${code})`));
+}
+
+function applyCountryLanguage() {
+  suggestCountries();
   $('country').placeholder = uiText('z. B. Österreich oder AT', 'e.g. Austria or AT');
   updateCountryField();
 }

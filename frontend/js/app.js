@@ -76,6 +76,7 @@ document.addEventListener('keydown', event => {
     document.querySelectorAll('.participant-details[open]').forEach(detail => detail.removeAttribute('open'));
 });
 window.addEventListener('resize', syncFeedHeight);
+$('room').addEventListener('wheel', keepPageStill, {passive: false});
 bind('leave', 'click', leaveRoom);
 bind('privacyLink', 'click', openHelpPage);
 bind('howToPlayLink', 'click', openHelpPage);
@@ -89,6 +90,7 @@ window.addEventListener('storage', event => {
 });
 bind('color', 'input', () => {$('colorEnabled').checked = true;});
 bind('country', 'input', clearCountryHint);
+bind('country', 'input', suggestCountries);
 bind('country', 'change', updateCountryField);
 bind('country', 'focus', () => $('country').select()); // The suggestions only appear once the old name is replaced.
 bind('rememberProfile', 'change', saveProfile);
@@ -130,7 +132,8 @@ if (storedProfile) {
   'avatarMotif',
   'avatarBackground'
 ].forEach(id => $(id)?.addEventListener('change', updateAvatarPreview));
-$('gravatarEmail')?.addEventListener('input', async event => {
+// Only when the address is complete. The image IDs of its beginnings would let Gravatar work out the address.
+$('gravatarEmail')?.addEventListener('change', async event => {
   savedGravatarHash = event.target.value.trim() ? await gravatarHash(event.target.value) : null;
   updateAvatarPreview();
 });

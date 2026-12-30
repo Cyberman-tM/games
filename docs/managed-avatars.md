@@ -38,8 +38,9 @@ name. The player's own name and avatar settings come back with the next own avat
 profile always contains the player's own data and refers to a selected managed avatar by
 `managedId`. **Remove from this browser** deletes an avatar there. The link brings it back.
 
-The returned avatar contains a `proof`, which the browser sends when entering a room. The room
-state leaves it out, so that others in the room cannot copy the avatar.
+The returned avatar contains a `proof`, which the browser sends when entering a room. The API
+checks it and does not store it with the participant. The room state leaves it out as well, so
+that others in the room cannot copy the avatar.
 
 Anyone who has the link can claim the profile, as often as they like, until the avatar is
 blocked or gets a new link.

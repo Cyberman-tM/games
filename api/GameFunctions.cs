@@ -190,6 +190,10 @@ public sealed partial class GameFunctions
 
     private static string Lifecycle(TableEntity entity) => Text(entity, "RoomLifecycle") ?? "open";
 
+    // After several attempts, the library reports all errors together as an AggregateException.
+    private static bool IsStorageError(Exception error) =>
+        error is RequestFailedException or AggregateException or OperationCanceledException;
+
     // Null if the content of the request is missing or does not fit.
     private static async Task<T?> ReadInput<T>(HttpRequestData req) where T : class
     {
@@ -204,6 +208,7 @@ public sealed partial class GameFunctions
     {
         var response = req.CreateResponse(status);
         response.Headers.Add("Content-Type", "application/json; charset=utf-8");
+        response.Headers.Add("Cache-Control", "no-store");
         response.WriteString(JsonSerializer.Serialize(value, JsonOptions));
         return Task.FromResult(response);
     }

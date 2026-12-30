@@ -81,7 +81,8 @@ und deren Wartezustand `WaitingRoom`.
 - Initialen und Motive haben frei wählbare Farben für Hintergrund und
   Vordergrund sowie Vorgaben.
 - Bei Gravatar wandelt der Browser die E-Mail in eine Bild-ID um. Nur diese
-  verlässt den Browser.
+  verlässt den Browser, und erst nach dem Verlassen des Feldes. Aus den Bild-IDs
+  der ersten Zeichen ließe sich die Adresse erraten.
 
 ## Spielerliste
 

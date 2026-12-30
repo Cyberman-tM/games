@@ -1,5 +1,8 @@
 const dicePreviewColumns = 13;
 const dicePreviewRows = 7;
+// A phone only shows the columns around the dice, so that the squares are big enough for a finger.
+const diceViewColumns = 7;
+const diceViewMargin = 2;
 const diceDragType = 'application/x-scrabble-dice';
 const dicePreviews = new WeakMap();
 
@@ -53,6 +56,20 @@ function removeDicePreview(board) {
   preview.rotate.remove();
   preview.reroll.remove();
   dicePreviews.delete(board);
+}
+
+// First and last column that a phone shows: all dice with a margin, at least diceViewColumns, close to the middle.
+function diceView(columns) {
+  const middleFirst = (dicePreviewColumns - diceViewColumns) / 2 + 1;
+  const middleLast = middleFirst + diceViewColumns - 1;
+  if (!columns.length) return {first: middleFirst, last: middleLast};
+  let first = Math.max(1, Math.min(...columns) - diceViewMargin);
+  let last = Math.min(dicePreviewColumns, Math.max(...columns) + diceViewMargin);
+  while (last - first + 1 < diceViewColumns) {
+    if (first > middleFirst) first -= 1;
+    else last += 1;
+  }
+  return {first, last};
 }
 
 function createDicePreview(canMove, faces, placed, onChange, onReroll) {
@@ -144,6 +161,26 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     if (!target) continue;
     target.hidden = true;
     target.parentElement.append(createDie(tile, true));
+  }
+  let view = diceView(placed.map(tile => tile.column));
+  showView();
+
+  // The style sheet hides the other columns, but only on a phone.
+  function showView() {
+    grid.style.setProperty('--dice-view-columns', view.last - view.first + 1);
+    gridTargets.forEach((target, index) => {
+      const column = index % dicePreviewColumns + 1;
+      target.parentElement.classList.toggle('dice-out-of-view', column < view.first || column > view.last);
+    });
+  }
+
+  // During a move the view only grows, so that the squares do not jump back when a die is taken back.
+  function widenView(column) {
+    const first = Math.max(1, Math.min(view.first, column - diceViewMargin));
+    const last = Math.min(dicePreviewColumns, Math.max(view.last, column + diceViewMargin));
+    if (first === view.first && last === view.last) return;
+    view = {first, last};
+    showView();
   }
 
   function labelRackTargets() {
@@ -277,6 +314,8 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     target.parentElement.append(die);
     diceLabel(die);
     select(null);
+    const index = gridTargets.indexOf(target);
+    if (index >= 0) widenView(index % dicePreviewColumns + 1);
     onChange();
     if (focus) die.focus();
   }
@@ -417,7 +456,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     const row = Math.floor(index / dicePreviewColumns);
     for (let next = index + step; gridTargets[next]; next += step) {
       if (Math.abs(step) === 1 && Math.floor(next / dicePreviewColumns) !== row) break;
-      if (!gridTargets[next].hidden) {
+      if (gridTargets[next].getClientRects().length) { // Neither taken nor out of view.
         gridTargets[next].focus();
         break;
       }

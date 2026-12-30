@@ -39,7 +39,7 @@ public sealed partial class GameFunctions
         return await Json(req, HttpStatusCode.OK, new GameExportDto(
             ExportFormatVersion,
             DateTimeOffset.UtcNow,
-            Text(room, "RoomName") ?? $"Raum {code}",
+            ExportRoomName(room),
             RoomGameKey(room),
             Text(room, "GameId"),
             GameStatus(room),
@@ -54,6 +54,13 @@ public sealed partial class GameFunctions
             ReadFinalStandings(room),
             ended ? hands : null));
     }
+
+    // Null for a room without a name of its own. The name it gets instead contains the room code, and whoever
+    // receives the file could use that to enter the room.
+    private static string? ExportRoomName(TableEntity room) =>
+        Text(room, "RoomName") is { } name && !name.Contains(room.RowKey, StringComparison.OrdinalIgnoreCase)
+            ? name
+            : null;
 
     private static HistoryEventDto[] WithoutHands(IEnumerable<HistoryEventDto> events) =>
         events.Select(entry => entry with { Hand = null }).ToArray();

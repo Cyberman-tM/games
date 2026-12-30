@@ -47,7 +47,7 @@ function applyUiLanguage() {
   $('downloadGame').textContent = uiText('Partie herunterladen', 'Download game');
   $('chatInput').placeholder = uiText('Nachricht eingeben', 'Enter message');
   const extraSummary = $('extraProfile')?.querySelector('summary');
-  if (extraSummary) extraSummary.textContent = uiText('Weitere Profildaten', 'Additional profile data');
+  if (extraSummary) extraSummary.textContent = uiText('Avatar, Farbe und Land', 'Avatar, color and country');
   applyGeneratedLanguage();
   renderConnection();
   renderLandingChangelog();
@@ -110,7 +110,7 @@ function applyAvatarLanguage() {
   $('initials').placeholder = uiText('z. B. tlhngch', 'e.g. tlhngch');
   $('gravatarEmail').placeholder = uiText('wird nicht gespeichert', 'not stored');
   if ($('initialsColor')) $('initialsColor').title = uiText('Farbe der Initialen', 'Initials color');
-  $('landingAvatarPreview')?.setAttribute('aria-label', uiText('Avatar-Vorschau', 'Avatar preview'));
+  $('landingAvatarPreview')?.setAttribute('aria-label', uiText('Avatar ändern', 'Change avatar'));
   const summary = $('avatarCustomize')?.querySelector('summary');
   if (summary) summary.textContent = uiText('Avatar anpassen', 'Customize avatar');
   setLabelText('avatarType', uiText('Avatar', 'Avatar'));

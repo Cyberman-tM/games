@@ -28,6 +28,8 @@ Erledigte Punkte hier löschen.
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
   und ihre Verteilung auf die Voreinstellungen?
 - Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
+- Gegen Azure: Der Timer `CleanUp` läuft jede volle Stunde. Unter „Überwachen“ steht
+  kein Fehler, und Verlauf und Chat geschlossener Räume sind danach weg.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Gegen Azure: [Managed Avatar](docs/managed-avatars.md) anlegen, übernehmen, sperren und
   löschen. [Motiv](docs/admin.md#motive) hochladen, und prüfen, ob ein einfärbbares im Spiel

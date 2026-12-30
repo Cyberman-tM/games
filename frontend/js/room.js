@@ -37,9 +37,18 @@ function setConnected(value) {
   renderConnection();
 }
 
+// A plain symbol while connected. Without a connection, it is crossed out and has a text beside it.
 function renderConnection() {
-  if (connected !== null)
-    $('connection').textContent = connected ? uiText('verbunden', 'connected') : uiText('Fehler', 'Error');
+  if (connected === null) return;
+  const status = $('connection');
+  const text = connected ? uiText('Verbunden', 'Connected') : uiText('Keine Verbindung', 'No connection');
+  const label = status.querySelector('.connection-text');
+  status.hidden = false;
+  status.classList.toggle('connection-lost', !connected);
+  status.title = connected ? text : uiText(`${text}, neuer Versuch läuft`, `${text}, trying again`);
+  label.classList.toggle('sr-only', connected);
+  // Only on a change, so that screen readers do not repeat it with every heartbeat.
+  if (label.textContent !== text) label.textContent = text;
 }
 
 function ensureRoomControls() {
@@ -66,6 +75,21 @@ function ensureRoomControls() {
     notice.hidden = true;
     stage.insertBefore(notice, stage.querySelector('.tile-rack'));
   }
+}
+
+const wheelPauseMs = 500;
+let lastWheelTurn = -Infinity;
+
+// The mouse wheel turns tiles and dice. The page must not scroll away when the mouse is just beside them:
+// never over the rack, and nowhere in the room for a moment after a turn.
+function keepPageStill(event) {
+  // A tile or die that has turned has already stopped the scrolling.
+  if (event.defaultPrevented) {
+    lastWheelTurn = event.timeStamp;
+    return;
+  }
+  if (event.ctrlKey) return; // Zooms the page.
+  if (event.target.closest('.tile-rack') || event.timeStamp - lastWheelTurn < wheelPauseMs) event.preventDefault();
 }
 
 function formatDuration(seconds) {
@@ -154,7 +178,7 @@ function renderRoomInfo(state) {
   const name = current?.displayName
     || (state.gameStatus === 'active'
       ? uiText('noch niemand', 'nobody yet')
-      : uiText('Runde noch nicht gestartet', 'Round has not started'));
+      : uiText('Noch nicht gestartet', 'Not started yet'));
   // In Dice, the current leg is finished after the total time, so nothing happens at that moment.
   const totalDeadline = !dice && state.startedAt && state.totalTimeLimitSeconds
     ? new Date(state.startedAt).getTime() + state.totalTimeLimitSeconds * 1000 : 0;
@@ -333,16 +357,17 @@ function fail(error, run = sessionRun, {moveMessage = null} = {}) {
     session = null;
     showLanding();
   }
+  if (error.unreachable && !$('room').hidden) setConnected(false);
   if (moveMessage !== null && !$('room').hidden) {
     setMoveMessage(moveMessage);
     return;
   }
   setError(errorText(error), !$('room').hidden);
-  if (!$('room').hidden) setConnected(false);
 }
 
 // The message disappears with the next successful heartbeat.
 function failPolling(error, run) {
+  error.retrying = Boolean(error.unreachable);
   fail(error, run);
   if (run === sessionRun) pollingErrorText = $('error').textContent;
 }
@@ -632,10 +657,11 @@ async function pollSignal(run) {
   const current = session;
   if (!current || run !== sessionRun) return;
   try {
-    const response = await fetch(`${signalBase}/${encodeURIComponent(current.roomCode)}.json`, {cache: 'no-store'});
+    const response = await fetch(`${signalBase}/${encodeURIComponent(current.roomCode)}.json`, {cache: 'no-store'})
+      .catch(cause => {throw markUnreachable(cause);});
     // The signal of a closed room gets deleted. The API still knows why the room was closed.
     const deleted = response.status === 404;
-    if (!deleted && !response.ok) throw new Error('signal_unavailable');
+    if (!deleted && !response.ok) throw markUnreachable(new Error('signal_unavailable'));
     const version = deleted ? null : Number((await response.text()).trim());
     if (run !== sessionRun) return;
     if (deleted || version > (current.state?.version ?? 0)) {

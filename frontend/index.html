@@ -39,7 +39,7 @@
           </div>
         </div>
         <details id="extraProfile">
-          <summary>Weitere Profildaten</summary>
+          <summary>Avatar, Farbe und Land</summary>
           <fieldset class="avatar-block">
             <legend>Avatar</legend>
             <div class="avatar-choice">
@@ -156,7 +156,15 @@
             <button id="copyRoomLink" type="button">Link kopieren</button></p>
         </div>
         <div class="game-room-meta">
-          <span id="connection"></span>
+          <span id="connection" role="status" hidden>
+            <!-- Part of the page, because a file could not be loaded without a connection. -->
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2.5 9.5a13.4 13.4 0 0 1 19 0M5.9 13a8.6 8.6 0 0 1 12.2 0M9.2 16.3a4 4 0 0 1 5.6 0M12 19.8h.01"/>
+              <path class="connection-gap" d="M4 3l16 18"/>
+              <path class="connection-slash" d="M4 3l16 18"/>
+            </svg>
+            <span class="connection-text"></span>
+          </span>
         </div>
       </header>
       <section id="adminNotice" class="admin-notice" role="alert" hidden>

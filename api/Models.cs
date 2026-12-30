@@ -143,7 +143,7 @@ public record HistoryEventDto(
 public record GameExportDto(
     int FormatVersion,
     DateTimeOffset ExportedAt,
-    string RoomName,
+    string? RoomName,
     string GameKey,
     string? GameId,
     string GameStatus,

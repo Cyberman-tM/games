@@ -185,6 +185,8 @@ public sealed partial class GameFunctions
         return result;
     }
 
+    // Board, points and the check of a move need every event. If one cannot be read, the request therefore ends with
+    // a HistoryUnavailableException instead of going on with gaps.
     private async Task<IReadOnlyList<HistoryEventDto>> ReadHistory(string code, TableEntity room)
     {
         if (history is null) return Array.Empty<HistoryEventDto>();
@@ -193,16 +195,16 @@ public sealed partial class GameFunctions
         var prefix = gameId is null
             ? $"{code.ToUpperInvariant()}/"
             : $"{code.ToUpperInvariant()}/{RoomGameKey(room)}/{gameId}/";
-        await foreach (var blob in history.GetBlobsAsync(prefix: prefix))
+        try
         {
-            try
+            await foreach (var blob in history.GetBlobsAsync(prefix: prefix))
             {
                 var response = await history.GetBlobClient(blob.Name).DownloadContentAsync();
                 var entry = response.Value.Content.ToObjectFromJson<HistoryEventDto>(JsonOptions);
                 if (entry is not null && entry.GameId == (gameId ?? "temporary")) result.Add(WithSystemAuthor(entry));
             }
-            catch (RequestFailedException) { }
         }
+        catch (Exception ex) when (IsStorageError(ex)) { throw new HistoryUnavailableException(ex); }
         // The last events can be missing because saving them failed or has not finished yet.
         var stored = result.Select(entry => entry.Sequence).ToHashSet();
         result.AddRange(LastEvents(room)
@@ -337,11 +339,7 @@ public sealed partial class GameFunctions
                     .UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
             }
             catch (RequestFailedException ex) when (ex.Status == 409) { }
-            // After several attempts, the library reports all errors together as an AggregateException.
-            catch (Exception ex) when (ex is RequestFailedException or AggregateException or OperationCanceledException)
-            {
-                return false;
-            }
+            catch (Exception ex) when (IsStorageError(ex)) { return false; }
         }
         return true;
     }

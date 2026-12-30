@@ -416,27 +416,38 @@ function currentAvatarPreview() {
 function ensureLandingAvatarPreview() {
   const nameLabel = $('name')?.closest('label');
   if (!nameLabel || $('landingAvatarPreview')) return;
-  const preview = document.createElement('div');
+  const preview = document.createElement('button');
+  preview.type = 'button';
   preview.id = 'landingAvatarPreview';
   preview.className = 'landing-avatar-preview';
-  preview.setAttribute('aria-label', 'Avatar-Vorschau');
+  preview.setAttribute('aria-label', uiText('Avatar ändern', 'Change avatar'));
+  preview.addEventListener('click', openAvatarSettings);
   nameLabel.after(preview);
+}
+
+function openAvatarSettings() {
+  $('extraProfile').open = true;
+  $('avatarType').focus({preventScroll: true});
+  $('extraProfile').scrollIntoView({block: 'nearest'});
 }
 
 function updateLandingAvatarPreview() {
   ensureLandingAvatarPreview();
   const target = $('landingAvatarPreview');
   if (!target) return;
-  const markup = avatarMarkup({avatar: currentAvatarPreview()});
-  target.hidden = !markup;
-  target.innerHTML = markup;
+  target.innerHTML = avatarPreviewMarkup();
+}
+
+// Without an avatar, an empty circle takes its place.
+function avatarPreviewMarkup() {
+  return avatarMarkup({avatar: currentAvatarPreview()})
+    || '<span class="avatar-preview-placeholder" aria-hidden="true"></span>';
 }
 
 function updateAvatarPreview() {
   updateAvatarInitials();
   const target = $('avatarPreview');
   if (!target) return;
-  target.innerHTML = avatarMarkup({avatar: currentAvatarPreview()})
-    || '<span class="avatar-preview-placeholder" aria-hidden="true"></span>';
+  target.innerHTML = avatarPreviewMarkup();
   updateLandingAvatarPreview();
 }
