@@ -46,14 +46,22 @@ und deren Wartezustand `WaitingRoom`.
 - Session-Tokens werden nie dauerhaft gespeichert. Der Tab merkt sie sich im
   `sessionStorage`, bis man den Raum verlässt oder den Tab schließt.
 
+## Schriften
+
+- Alle Seiten verwenden Atkinson Hyperlegible Next. Darin sind `I` und `l` gut zu
+  unterscheiden, und der Text sitzt in den Buttons mittig.
+- Buchstaben auf Steinen und Würfeln stehen in Lexend, Codes in einer Schrift mit
+  fester Breite.
+- Beide liegen samt Lizenz ([Atkinson](frontend/assets/fonts/atkinson-OFL.txt),
+  [Lexend](frontend/assets/fonts/lexend-OFL.txt)) im Projekt und werden nicht von
+  Google geladen. Lädt ein Browser sie nicht, nimmt er seine Systemschrift.
+
 ## Avatare
 
 - Typen sind kein Avatar, Initialen, Motiv, Gravatar und Managed Avatar.
-- Initialen gibt es in Systemschrift, Lexend und pIqaD, mit bis zu zwölf
+- Initialen gibt es in der normalen Schrift, Lexend und pIqaD, mit bis zu zwölf
   Zeichen. Bei pIqaD sind es ein bis drei gültige klingonische Zeichen, wobei
   `ch`, `gh`, `ng` und `tlh` je als eines zählen.
-- Lexend liegt samt [Lizenz](frontend/assets/fonts/lexend-OFL.txt) im Projekt und
-  wird nicht von Google geladen.
 - Vorgeschlagen werden die Anfangszeichen des Namens, etwa `ML` für „Mara
   Lehmann“. Eigene Initialen bleiben erhalten.
 - Trefoil, Bird of Prey und Bat’leth übernehmen die Vordergrundfarbe. Faust,
