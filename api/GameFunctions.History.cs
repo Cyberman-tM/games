@@ -17,6 +17,8 @@ public sealed partial class GameFunctions
     private static readonly RateLimiter CommentLimiter = new(maxRequests: 5, windowSeconds: 10);
     private static readonly RateLimiter ReactionLimiter = new(maxRequests: 10, windowSeconds: 5);
     private const int MaxShownComments = 100;
+    // A field of a table holds 32,768 characters.
+    private const int MaxLastEventsLength = 32_000;
 
     [Function("AddComment")]
     public async Task<HttpResponseData> AddComment(
@@ -120,7 +122,12 @@ public sealed partial class GameFunctions
         var gameId = Text(room, "GameId");
         if (gameId is null || input.GameId != gameId) return Error(req, HttpStatusCode.Conflict, "version_conflict");
         var blob = history.GetBlobClient($"{code.ToUpperInvariant()}/{RoomGameKey(room)}/{gameId}/{sequence}.json");
-        if (await StoreReaction(blob, participant.RowKey, reaction) is { } error)
+        var error = await StoreReaction(blob, participant.RowKey, reaction);
+        if (error == "event_not_found"
+            && LastEvents(room).Any(entry => entry.Sequence == sequence && entry.GameId == gameId)
+            && await SaveHistory(code, LastEvents(room)))
+            error = await StoreReaction(blob, participant.RowKey, reaction);
+        if (error is not null)
             return Error(req, error == "event_not_found" ? HttpStatusCode.NotFound : HttpStatusCode.Conflict, error);
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -202,6 +209,10 @@ public sealed partial class GameFunctions
             }
             catch (RequestFailedException) { }
         }
+        // The last events can be missing because saving them failed or has not finished yet.
+        var stored = result.Select(entry => entry.Sequence).ToHashSet();
+        result.AddRange(LastEvents(room)
+            .Where(entry => entry.GameId == (gameId ?? "temporary") && !stored.Contains(entry.Sequence)));
         return result.OrderBy(item => item.Sequence).ToArray();
     }
 
@@ -305,8 +316,45 @@ public sealed partial class GameFunctions
         return entry with { ActorId = SystemParticipant.Id, DisplayName = SystemParticipant.DisplayName };
     }
 
+    // The room and the history are stored separately. The room therefore also keeps the last events, so that hands,
+    // bag and move are saved in one step. If the history then fails, ReadHistory and the next event make up for it.
+    // False if the events are too long for a field of the table.
+    private static bool RememberHistory(TableEntity room, HistoryEventDto[] entries)
+    {
+        var json = JsonSerializer.Serialize(entries, JsonOptions);
+        var fits = json.Length <= MaxLastEventsLength;
+        room["LastEventsJson"] = fits ? json : "[]";
+        return fits;
+    }
+
+    private static HistoryEventDto[] LastEvents(TableEntity room) =>
+        JsonSerializer.Deserialize<HistoryEventDto[]>(Text(room, "LastEventsJson") ?? "[]", JsonOptions) ?? [];
+
+    // Leaves events alone that are already there, because they may have reactions. False if the storage fails.
+    private async Task<bool> SaveHistory(string code, HistoryEventDto[] entries)
+    {
+        foreach (var entry in entries)
+        {
+            var name = $"{code.ToUpperInvariant()}/{entry.GameKey ?? "unknown"}/{entry.GameId ?? "unknown"}/{entry.Sequence}.json";
+            try
+            {
+                await history!
+                    .GetBlobClient(name)
+                    .UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
+            }
+            catch (RequestFailedException ex) when (ex.Status == 409) { }
+            // After several attempts, the library reports all errors together as an AggregateException.
+            catch (Exception ex) when (ex is RequestFailedException or AggregateException or OperationCanceledException)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // comment: reports the event in the chat. Without it, the end of a leg or game is reported by itself.
     // hand: what the player held before the turn. It has to be read before the turn changes the hands.
+    // Null if nothing was saved, because the room has changed or the storage does not take the event before.
     private async Task<HistoryEventDto?> AppendHistory(
         string code,
         TableEntity room,
@@ -322,6 +370,8 @@ public sealed partial class GameFunctions
         IReadOnlyList<TileDto>? hand = null)
     {
         if (history is null) return null;
+        // The new events take the place of the last ones in the room, so those have to be in the history by now.
+        if (!await SaveHistory(code, LastEvents(room))) return null;
         var sequence = (room.GetInt64("HistorySequence") ?? 0) + 1;
         if (type == "game_end") data = await GameEndData(code, room, data);
         var entry = WithSystemAuthor(new HistoryEventDto(
@@ -345,17 +395,12 @@ public sealed partial class GameFunctions
         // Timeouts and NPC turns go on by themselves next to a forgotten tab, so they do not keep the room open.
         if (type != "timeout" && actorId?.StartsWith("npc-", StringComparison.Ordinal) != true)
             room["LastActivityAt"] = DateTimeOffset.UtcNow;
+        HistoryEventDto[] entries = nextEntry is null ? [entry] : [entry, nextEntry];
+        var isRemembered = RememberHistory(room, entries);
         try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
         catch (RequestFailedException ex) when (ex.Status == 412) { return null; }
-        var gamePath = $"{gameKey ?? "unknown"}/{gameId ?? "unknown"}";
-        var prefix = $"{code.ToUpperInvariant()}/{gamePath}";
-        await history
-            .GetBlobClient($"{prefix}/{sequence}.json")
-            .UploadAsync(BinaryData.FromObjectAsJson(entry, JsonOptions), overwrite: false);
-        if (nextEntry is not null)
-            await history
-                .GetBlobClient($"{prefix}/{nextEntry.Sequence}.json")
-                .UploadAsync(BinaryData.FromObjectAsJson(nextEntry, JsonOptions), overwrite: false);
+        if (!await SaveHistory(code, entries) && !isRemembered)
+            throw new InvalidOperationException("The history could not be saved.");
         await SaveComment(code, comment);
         if (publish) await PublishSignal(code, Version(room));
         if (type == "game_end" || followUp is { Type: "game_end" })

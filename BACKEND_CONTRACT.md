@@ -183,6 +183,12 @@ comments/{roomCode}/{sequence}.json
 Historienereignisse haben `sequence`, `type`, `gameKey`, `gameId`, `actorId`,
 `createdAt` und das Objekt `data`. Die Sequenz läuft raumweit weiter.
 
+Raum und Historie liegen in getrennten Speichern. Damit bei einem Ausfall kein Zug
+verloren geht, stehen die letzten Ereignisse zusätzlich im Raum (`LastEventsJson`)
+und werden zusammen mit Händen und Beutel gespeichert. Fehlen sie in der Historie,
+liest der Server sie von dort. Vor dem nächsten Ereignis schreibt er sie nach. Klappt
+das nicht, lehnt er es mit `version_conflict` ab und ändert nichts.
+
 ### Reaktionen
 
 Alle Teilnehmer dürfen reagieren, auch Zuschauer: `{ "gameId": "…", "reaction": "clap" }`.

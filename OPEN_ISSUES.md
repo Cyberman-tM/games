@@ -43,7 +43,3 @@ Erledigte Punkte hier löschen.
   wird an der API vorbei abgefragt und hat kein Limit.
 - Offene Spielregeln: [Scrabble](docs/scrabble-rules.md#offene-entscheidungen).
   Die Multiplikatoren haben niedrige Priorität.
-- Niedrige Priorität: Fällt Azure genau beim Speichern eines Zuges aus, kann der
-  Zug verloren gehen. Die Steine sind dann verbraucht, Wort und Punkte fehlen.
-  Der Server erkennt und repariert das nicht. Mögliche Lösung: den letzten Zug
-  auch im Raumzustand ablegen und eine fehlende Historien-Datei daraus nachschreiben.
