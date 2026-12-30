@@ -707,13 +707,27 @@ a { color: var(--gold); }
 }
 .game-room-meta>* { flex: 0 0 auto; }
 .game-room-meta>#connection {
-  display: block;
+  display: flex;
   flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .4rem;
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-color: var(--line) var(--panel);
+  line-height: 1.15;
+  white-space: normal;
 }
+#connection svg {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+#connection .connection-gap { stroke: var(--panel); stroke-width: 6.5; }
+#connection:not(.connection-lost) :is(.connection-gap, .connection-slash) { display: none; }
+#connection.connection-lost { color: #ff9d9d; font-weight: 600; }
 .room-players { grid-area: players; }
 .room-panel { min-width: 0; }
 .game-stage {

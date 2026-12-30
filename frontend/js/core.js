@@ -49,6 +49,12 @@ function authHeaders(authSession) {
   return authSession?.sessionToken ? {authorization: `Bearer ${authSession.sessionToken}`} : {};
 }
 
+// The server does not answer or does not work. Everything else is a refusal over a working connection.
+function markUnreachable(error) {
+  error.unreachable = true;
+  return error;
+}
+
 async function call(path, options = {}, authSession = session) {
   const request = {method: options.method || 'GET', url: base + path};
   const headers = new Headers(authHeaders(authSession));
@@ -59,7 +65,7 @@ async function call(path, options = {}, authSession = session) {
     response = await fetch(request.url, {...options, headers});
   } catch (cause) {
     console.error('[API-Fehler] Netzwerkfehler', {...request, error: cause?.message || String(cause), cause});
-    throw cause;
+    throw markUnreachable(cause);
   }
   const raw = await response.text();
   let data = {};
@@ -75,7 +81,7 @@ async function call(path, options = {}, authSession = session) {
     });
     const error = new Error(data.error || `http_${response.status}`);
     error.status = response.status;
-    throw error;
+    throw response.status >= 500 ? markUnreachable(error) : error;
   }
   return data;
 }
