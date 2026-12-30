@@ -42,6 +42,9 @@ und deren Wartezustand `WaitingRoom`.
 - Öffentliche Felder sind Name, Kommunikationssprache, Land, Avatar,
   Kommentarfarbe und Discord-Link. Der Discord-Link wird noch nicht angezeigt,
   geht aber mit dem Profil an alle im Raum.
+- Das Land kann man als Namen (deutsch oder englisch) oder als Kürzel eingeben,
+  beim Tippen kommen Vorschläge. Gespeichert wird das Kürzel. Es zählen nur genaue
+  Treffer. Sonst erscheint ein Hinweis, und das Profil bleibt ohne Land.
 - Das Profil wird nur mit „Profildaten in diesem Browser merken“ lokal
   gespeichert. Der Import eines [Managed Avatars](docs/managed-avatars.md)
   schaltet die Option ein.

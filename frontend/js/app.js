@@ -87,6 +87,9 @@ window.addEventListener('storage', event => {
   if (event.key === MANAGED_AVATARS_KEY) reloadManagedAvatars();
 });
 bind('color', 'input', () => {$('colorEnabled').checked = true;});
+bind('country', 'input', clearCountryHint);
+bind('country', 'change', updateCountryField);
+bind('country', 'focus', () => $('country').select()); // The suggestions only appear once the old name is replaced.
 bind('rememberProfile', 'change', saveProfile);
 $('uiLanguage').value = localStorage.getItem(UI_LANGUAGE_KEY) === 'en' ? 'en' : 'de';
 document.documentElement.lang = $('uiLanguage').value;

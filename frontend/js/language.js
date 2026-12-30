@@ -122,6 +122,7 @@ function applyAvatarLanguage() {
   setLabelText('gravatarEmail', uiText('Gravatar-E-Mail', 'Gravatar email'));
   setLabelText('discord', uiText('Discord-Link', 'Discord link'));
   setLabelText('country', uiText('Land', 'Country'));
+  applyCountryLanguage();
   setCheckText(
     'rememberProfile',
     uiText('Profildaten in diesem Browser merken', 'Remember profile data in this browser')

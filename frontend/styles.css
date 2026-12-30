@@ -1402,6 +1402,8 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 #createRoomForm .hint { margin: .35rem 0 0; }
 #createRoomButton { margin-top: .4rem; }
 .landing-error:empty { display: none; }
+.country-hint { margin: .35rem 0 0; }
+.country-hint:empty { display: none; }
 @media (max-width: 800px) {
   .landing-room-actions { grid-template-columns: minmax(0, 1fr); }
   .landing-room-panel .room-list { max-height: 15rem; overflow-y: auto; }

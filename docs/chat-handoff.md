@@ -41,6 +41,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [rule-presets.js](../frontend/js/rule-presets.js) | Voreinstellungen Anfänger, Fortgeschrittene, Experten |
 | [avatar.js](../frontend/js/avatar.js) | Avatare, Motive, Initialen, pIqaD |
 | [managed-avatars.js](../frontend/js/managed-avatars.js) | Managed Avatare übernehmen, merken, auswählen und entfernen |
+| [countries.js](../frontend/js/countries.js) | Länderfeld im Profil: Kürzel, Namen, Vorschläge |
 | [profile.js](../frontend/js/profile.js) | Spielerprofil |
 | [players.js](../frontend/js/players.js) | Spielerliste und Reihenfolge |
 | [scrabble.js](../frontend/js/scrabble.js) | Scrabble-Brett, Ablage, Züge (Absenden auch für Dice) |

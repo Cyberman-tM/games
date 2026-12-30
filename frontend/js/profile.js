@@ -31,6 +31,7 @@ function fillProfile(profile) {
   $('colorEnabled').checked = Boolean(profile.color);
   $('playerLanguage').value = profile.language || 'de';
   $('country').value = profile.country || '';
+  updateCountryField();
   chooseAvatar(avatar.type || 'none');
   const managed = managedAvatars.find(entry => entry.avatar.managedId === profile.managedId);
   if (managed) chooseAvatar(managedChoice(managed));
@@ -59,7 +60,7 @@ async function profile() {
     discord: $('discord').value.trim() || null,
     color: $('colorEnabled').checked ? $('color').value : null,
     language: $('playerLanguage').value,
-    country: $('country').value.trim() || null
+    country: countryCode($('country').value)
   };
 }
 

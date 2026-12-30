@@ -91,7 +91,12 @@
           </fieldset>
           <div class="grid">
             <label>Discord-Link <input id="discord" type="url" placeholder="optional"></label>
-            <label>Land <input id="country" maxlength="2" placeholder="optional"></label>
+            <div>
+              <label>Land <input id="country" maxlength="60" list="countryList" spellcheck="false"
+                aria-describedby="countryHint"></label>
+              <datalist id="countryList"></datalist>
+              <p id="countryHint" class="hint country-hint" aria-live="polite"></p>
+            </div>
           </div>
           <label class="check"><input id="rememberProfile" type="checkbox"> Profildaten in diesem Browser merken
             <span class="hint">(Session wird nicht dauerhaft gespeichert)</span></label>
@@ -234,6 +239,7 @@
   <script src="js/rule-presets.js?v=__BUILD_REVISION__"></script>
   <script src="js/avatar.js?v=__BUILD_REVISION__"></script>
   <script src="js/managed-avatars.js?v=__BUILD_REVISION__"></script>
+  <script src="js/countries.js?v=__BUILD_REVISION__"></script>
   <script src="js/profile.js?v=__BUILD_REVISION__"></script>
   <script src="js/players.js?v=__BUILD_REVISION__"></script>
   <script src="js/scrabble.js?v=__BUILD_REVISION__"></script>
