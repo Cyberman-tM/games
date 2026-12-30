@@ -8,8 +8,9 @@ eintragen. Man erreicht sie über die Adresse des Spiels:
 https://<Adresse des Spiels>/loh
 ```
 
-*loH* heißt auf Klingonisch „verwalten“. In der Adresse muss es kleingeschrieben sein.
-Im Spiel führt absichtlich kein Link dorthin.
+*loH* heißt auf Klingonisch „verwalten“. Andere Schreibweisen wie `/loH` leitet die
+Fehlerseite [404.html](../frontend/404.html) weiter. Im Spiel führt absichtlich kein Link
+dorthin.
 
 [loh.html](../frontend/loh.html) leitet nur weiter. Die Seite selbst liefert die API unter
 `https://<Adresse der API>/api/manage` aus. Die Adresse der API steht als `API_BASE_URL` in
