@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Seite nicht gefunden – Klingon Games</title>
+  <script>
+    // GitHub Pages is case-sensitive and shows this page for every unknown address.
+    // It sends other spellings, such as /loH, on to loh.html.
+    if (/^\/loh(\.html)?\/?$/i.test(location.pathname) && location.pathname !== '/loh.html')
+      location.replace('/loh.html');
+  </script>
+  <!-- The unknown address can have any depth, so all paths here start at the root. -->
+  <link rel="icon" type="image/png" href="/assets/avatar-dice.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Seite nicht gefunden</h1>
+    </header>
+    <section class="card">
+      <p>Diese Adresse gibt es hier nicht.</p>
+      <p><a href="/">Zur Startseite</a></p>
+    </section>
+  </main>
+  <script>
+    if (localStorage.getItem('klingon-ui-language') === 'en') {
+      document.documentElement.lang = 'en';
+      document.title = 'Page not found – Klingon Games';
+      document.querySelector('h1').textContent = 'Page not found';
+      document.querySelector('.card p').textContent = 'This address does not exist here.';
+      document.querySelector('a').textContent = 'Back to the start page';
+    }
+  </script>
+</body>
+</html>
