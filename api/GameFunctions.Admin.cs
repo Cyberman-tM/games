@@ -140,6 +140,23 @@ public sealed partial class GameFunctions
             : await AdminOverviewResult(req, admin);
     }
 
+    [Function("AdminSpectatorLimit")]
+    public async Task<HttpResponseData> AdminSpectatorLimit(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/spectators")] HttpRequestData req,
+        string code)
+    {
+        var admin = await AuthenticateAdmin(req);
+        if (admin is null) return AdminLoginRequired(req);
+        SpectatorLimitRequest? input;
+        try { input = await JsonSerializer.DeserializeAsync<SpectatorLimitRequest>(req.Body, JsonOptions); }
+        catch (JsonException) { return Error(req, HttpStatusCode.BadRequest, "invalid_request"); }
+        if (input?.MaxSpectators is not (>= 0 and <= HighestMaxSpectators and var limit))
+            return Error(req, HttpStatusCode.BadRequest, "spectator_limit_invalid");
+        return await SetMaxSpectators(code, limit)
+            ? await AdminOverviewResult(req, admin)
+            : Error(req, HttpStatusCode.NotFound, "room_not_found");
+    }
+
     [Function("AdminMessage")]
     public async Task<HttpResponseData> AdminMessage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/message")] HttpRequestData req,
@@ -276,7 +293,8 @@ public sealed partial class GameFunctions
             room.GetDateTimeOffset("CreatedAt"),
             room.GetDateTimeOffset("LastActivityAt"),
             people,
-            IsPrivate(room));
+            IsPrivate(room),
+            MaxSpectators(room));
     }
 
     // Exchanges the code of the login for the GitHub user. The access token is not kept.

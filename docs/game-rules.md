@@ -12,6 +12,9 @@ Wer einen Raum erstellt, ist Spieler und Spielführer. Ein Raum hat sechs
 Spielerplätze, Zuschauer belegen keinen. Wer während einer laufenden Partie
 beitritt, wird Zuschauer.
 
+Höchstens 20 Zuschauer passen in einen Raum. Ein Administrator kann das für einzelne
+Räume [ändern](admin.md#zuschauer-begrenzen).
+
 Alle können im Regelpanel die eingestellten Regeln nachlesen. Der Spielführer
 kann Regeln und Spieltyp vor dem Start und nach Partieende ändern. Mit dem Start
 stehen sie für die Partie fest. Ein Wechsel des Spieltyps lädt dessen

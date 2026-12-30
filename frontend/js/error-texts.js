@@ -229,6 +229,10 @@ const errorTexts = {
     de: 'Als Zuschauer musst du einen bestehenden Raum angeben.',
     en: 'Spectators must select an existing room.'
   },
+  spectator_slots_full: {
+    de: 'In diesem Raum ist kein Platz mehr für weitere Zuschauer.',
+    en: 'This room has no space left for more spectators.'
+  },
   starter_already_set: {
     de: 'Der Starterstein wurde bereits gesetzt.',
     en: 'The starter tile has already been set.'

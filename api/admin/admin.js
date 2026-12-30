@@ -14,6 +14,7 @@ const errorTexts = {
   comment_invalid: 'Die Nachricht muss 1 bis 500 Zeichen lang sein.',
   comments_unavailable: 'Der Chat ist momentan nicht verfügbar.',
   room_not_found: 'Diesen Raum gibt es nicht mehr. Bitte aktualisiere die Liste.',
+  spectator_limit_invalid: 'Die Höchstzahl der Zuschauer muss zwischen 0 und 100 liegen.',
   version_conflict: 'Im Raum ist gerade viel los. Bitte sende die Nachricht noch einmal.',
   managed_name_invalid: 'Der Name muss 1 bis 20 Zeichen lang sein.',
   managed_avatar_not_found: 'Diesen Avatar gibt es nicht mehr. Bitte aktualisiere die Seite.',
@@ -117,6 +118,32 @@ function messageForm(room) {
   return form;
 }
 
+// name: the room with its code, as shown in messages.
+function spectatorLimitForm(room, name) {
+  const form = element('form', '', 'input-row spectator-limit');
+  const label = element('label', 'Zuschauer höchstens');
+  const input = element('input');
+  input.type = 'number';
+  input.min = 0;
+  input.max = 100;
+  input.required = true;
+  input.value = room.maxSpectators;
+  label.append(input);
+  const button = element('button', 'Ändern', 'secondary');
+  button.setAttribute('aria-label', `Höchstzahl der Zuschauer in Raum ${name} ändern`);
+  form.append(label, button);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    run(button, async () => {
+      const maxSpectators = input.valueAsNumber;
+      show(await call(`rooms/${encodeURIComponent(room.roomCode)}/spectators`, 'POST', {maxSpectators}));
+      showMessage(`Raum ${name} erlaubt jetzt höchstens ${maxSpectators} Zuschauer.`);
+    });
+  });
+  return form;
+}
+
 function roomEntry(room) {
   const details = element('div', '', 'details');
   const game = gameNames[room.gameKey] ?? room.gameKey ?? 'Spiel unbekannt';
@@ -144,7 +171,7 @@ function roomEntry(room) {
     showMessage(`Raum ${name} ist geschlossen.`);
   });
   const entry = element('li');
-  entry.append(details, visibilityButton, closeButton, messageForm(room));
+  entry.append(details, visibilityButton, closeButton, spectatorLimitForm(room, name), messageForm(room));
   return entry;
 }
 

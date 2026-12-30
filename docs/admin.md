@@ -83,6 +83,15 @@ Private Räume stehen immer in der Liste der Admin-Seite und sind als **privat**
 gekennzeichnet. **Privat machen** und **Öffentlich machen** gehen jederzeit, auch
 während einer Partie. Der Raum erfährt nicht, wer umgeschaltet hat.
 
+## Zuschauer begrenzen
+
+In einen Raum passen normalerweise 20 Zuschauer. Mit **Zuschauer höchstens** lässt sich
+das für einen einzelnen Raum jederzeit ändern, von 0 bis 100. Das gilt, bis der Raum
+geschlossen wird. Ein niedrigerer Wert entfernt niemanden, es kommt nur niemand mehr dazu.
+
+Den Standardwert regelt `DefaultMaxSpectators` in
+[GameFunctions.cs](../api/GameFunctions.cs).
+
 ## Nachrichten senden
 
 Eine Nachricht steht hervorgehoben im Chat des Raums. Zusätzlich erscheint sie oben

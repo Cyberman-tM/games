@@ -30,6 +30,7 @@ public record CreateRoomRequest(
     string RulesCode = "",
     bool IsPrivate = false);
 public record VisibilityRequest(bool? IsPrivate = null);
+public record SpectatorLimitRequest(int? MaxSpectators = null);
 public record ManagedAvatarClaimRequest(string ClaimCode = "");
 public record ManagedAvatarClaimResponse(ParticipantProfile Profile);
 public record LeaderTransferRequest(string ParticipantId = "");
@@ -213,7 +214,8 @@ public record AdminRoomDto(
     DateTimeOffset? CreatedAt,
     DateTimeOffset? LastActivityAt,
     IReadOnlyList<AdminParticipantDto> Participants,
-    bool IsPrivate);
+    bool IsPrivate,
+    int MaxSpectators);
 // NewClaim: only set right after creating a link, because the code in it is not stored.
 public record AdminOverviewDto(
     AdminDto Me,

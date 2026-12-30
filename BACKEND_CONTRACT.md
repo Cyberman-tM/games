@@ -385,6 +385,7 @@ beginnen mit `manage`, weil Azure Functions `admin` selbst verwendet.
 | `GET /manage/overview` | `{ me, mainAdminId, rooms, admins, avatars, motifs, inactiveRoomMinutes }` |
 | `POST /manage/rooms/{roomCode}/message` | `{ "text": "…" }`, höchstens 500 Zeichen, schreibt in den Chat des Raums. Antwort: `{ "ok": true }`. |
 | `POST /manage/rooms/{roomCode}/visibility` | `{ "isPrivate": true }` macht einen Raum privat, `false` öffentlich. |
+| `POST /manage/rooms/{roomCode}/spectators` | `{ "maxSpectators": 50 }` setzt die Höchstzahl der Zuschauer eines Raums, 0 bis 100, sonst `400 spectator_limit_invalid`. |
 | `POST /manage/rooms/{roomCode}/close` | Schließt einen Raum. |
 | `POST /manage/admins` | `{ "login": "<GitHub-Name>" }` trägt einen Administrator ein. |
 | `DELETE /manage/admins/{id}` | Entfernt einen Administrator. Beim Hauptadministrator folgt `409 main_admin_fixed`. |
@@ -418,6 +419,10 @@ Erklärung:
   von beq, NPCs und der Admin-Seite sind nicht begrenzt.
 - `409 room_limit_reached`: Beim Erstellen sind schon 50 Räume offen. Verlassene
   Räume zählen nicht und werden dabei aufgelöst.
+- `409 spectator_slots_full`: Beim Beitritt sind schon alle Zuschauerplätze belegt,
+  normalerweise 20. Das trifft auch, wer in eine laufende Partie kommt. Wer eine Minute
+  offline war, verliert seinen Platz, sobald ihn jemand anderer braucht. Der Wechsel vom
+  Spieler zum Zuschauer geht immer.
 
 - `unknown_word`: gültige Silben, aber weder bekanntes Wort noch erlaubte
   Ableitung.

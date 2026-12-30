@@ -40,6 +40,8 @@ public sealed partial class GameFunctions
     private static readonly TimeSpan AbandonedRoomTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan InactiveRoomTimeout = TimeSpan.FromHours(2);
     private const int MaxOpenRooms = 50;
+    private const int DefaultMaxSpectators = 20; // An admin can set another limit for a single room.
+    private const int HighestMaxSpectators = 100;
     private const int MaxRoomsClosedPerRequest = 5;
     private const int MaxRoomsCleanedPerRequest = 1;
     private static readonly TimeSpan ExpiredRoomRetention = TimeSpan.FromDays(1);
