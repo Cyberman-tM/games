@@ -47,7 +47,7 @@ function applyUiLanguage() {
   $('downloadGame').textContent = uiText('Partie herunterladen', 'Download game');
   $('chatInput').placeholder = uiText('Nachricht eingeben', 'Enter message');
   const extraSummary = $('extraProfile')?.querySelector('summary');
-  if (extraSummary) extraSummary.textContent = uiText('Weitere Profildaten', 'Additional profile data');
+  if (extraSummary) extraSummary.textContent = uiText('Avatar, Farbe und Land', 'Avatar, color and country');
   applyGeneratedLanguage();
   renderConnection();
   renderLandingChangelog();
