@@ -120,7 +120,7 @@ function applyAvatarLanguage() {
   setLabelText('avatarMotif', uiText('Motiv', 'Motif'));
   setLabelText('avatarBackground', uiText('Hintergrundfarbe', 'Background color'));
   setLabelText('gravatarEmail', uiText('Gravatar-E-Mail', 'Gravatar email'));
-  setLabelText('discord', uiText('Discord-Link', 'Discord link'));
+  setLabelText('discord', uiText('Discord-Link (noch ohne Funktion)', 'Discord link (not in use yet)'));
   setLabelText('country', uiText('Land', 'Country'));
   applyCountryLanguage();
   setCheckText(

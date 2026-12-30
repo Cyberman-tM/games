@@ -53,11 +53,11 @@ async function ownAvatar() {
   };
 }
 
+// What the server gets. The Discord link is not part of it as long as nothing uses it.
 async function profile() {
   return {
     name: $('name').value.trim(),
     avatar: managedAvatar ? managedAvatar.avatar : await ownAvatar(),
-    discord: $('discord').value.trim() || null,
     color: $('colorEnabled').checked ? $('color').value : null,
     language: $('playerLanguage').value,
     country: countryCode($('country').value)
@@ -69,7 +69,8 @@ async function saveProfile() {
     localStorage.removeItem(PROFILE_KEY);
     return;
   }
-  const saved = await profile();
+  // The field is disabled, but a link that was entered earlier is kept.
+  const saved = {...await profile(), discord: $('discord').value.trim() || null};
   if (managedAvatar)
     Object.assign(saved, {
       name: ownName.trim(),

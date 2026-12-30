@@ -164,6 +164,7 @@ button {
 }
 button:hover:not(:disabled) { background: #c03952; }
 button:disabled { opacity: .45; cursor: not-allowed; }
+#discord:disabled { opacity: .45; cursor: not-allowed; }
 .join { display: flex; gap: .5rem; }
 .join input { flex: 1; }
 .toolbar {

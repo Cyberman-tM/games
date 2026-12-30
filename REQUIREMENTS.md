@@ -39,9 +39,10 @@ und deren Wartezustand `WaitingRoom`.
 
 ## Profil
 
-- Öffentliche Felder sind Name, Kommunikationssprache, Land, Avatar,
-  Kommentarfarbe und Discord-Link. Der Discord-Link wird noch nicht angezeigt,
-  geht aber mit dem Profil an alle im Raum.
+- Öffentliche Felder sind Name, Kommunikationssprache, Land, Avatar und
+  Kommentarfarbe.
+- Das Feld für den Discord-Link ist ausgegraut, bis es eine Funktion dafür gibt.
+  Ein früher eingetragener Link bleibt nur im Browser gespeichert.
 - Das Land kann man als Namen (deutsch oder englisch) oder als Kürzel eingeben,
   beim Tippen kommen Vorschläge. Gespeichert wird das Kürzel. Es zählen nur genaue
   Treffer. Sonst erscheint ein Hinweis, und das Profil bleibt ohne Land.

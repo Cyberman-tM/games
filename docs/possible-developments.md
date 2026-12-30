@@ -156,7 +156,8 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
 ## Optionale soziale Funktionen
 
 - Discord-Verknüpfung für Einladungen, Status oder Avatar-Übernahme. Der
-  Discord-Link im Profil wird dafür bereits gespeichert, aber noch nicht angezeigt.
+  Discord-Link im Profil ist dafür vorgesehen. Das Feld ist noch ausgegraut, der Link
+  geht nicht an den Server, und der Raumzustand lässt ihn weg.
 - beq als Helfer auch in Discord einsetzen. Er könnte Spielergebnisse und
   Ankündigungen in einem dafür vorgesehenen Kanal posten.
 - Private Räume mit PIN-Code, die nicht in der Lobby erscheinen.
