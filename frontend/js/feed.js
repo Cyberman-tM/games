@@ -197,6 +197,7 @@ function positionHistoryPopups() {
   const feed = history.getBoundingClientRect();
   const margin = 8;
   const gap = 6;
+  const pointerGap = 26; // Below the word, the mouse pointer would cover the text.
 
   for (const link of links) {
     const popup = link.querySelector('.history-word-popup');
@@ -209,9 +210,8 @@ function positionHistoryPopups() {
 
     const {width, height} = popup.getBoundingClientRect();
     const left = (anchor.left + anchor.right - width) / 2;
-    const below = anchor.bottom + gap;
     const above = anchor.top - gap - height;
-    const top = below + height > clientHeight - margin && above >= margin ? above : below;
+    const top = above >= margin ? above : anchor.bottom + pointerGap;
     popup.style.left = `${Math.max(margin, Math.min(left, clientWidth - width - margin))}px`;
     popup.style.top = `${Math.max(margin, Math.min(top, clientHeight - height - margin))}px`;
   }
