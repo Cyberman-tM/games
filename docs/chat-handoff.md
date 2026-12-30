@@ -67,6 +67,7 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | --- | --- |
 | [GameFunctions.cs](../api/GameFunctions.cs) | Speicherzugriff, Einstellungen, kleine Hilfsfunktionen |
 | [GameFunctions.Rooms.cs](../api/GameFunctions.Rooms.cs) | Räume anlegen, auflisten, betreten, verlassen, auflösen |
+| [GameFunctions.Cleanup.cs](../api/GameFunctions.Cleanup.cs) | Stündlicher Timer: löscht Daten geschlossener Räume und unbenutzte Namen |
 | [GameFunctions.Admin.cs](../api/GameFunctions.Admin.cs) | Verwaltung: Anmeldung mit GitHub, Admin-Liste, Räume schließen, Nachrichten senden. Die Seite liegt in `api/admin/`, die signierte Sitzung in [AdminSession.cs](../api/AdminSession.cs) |
 | [GameFunctions.Images.cs](../api/GameFunctions.Images.cs) | Managed Avatare und Motive anlegen und verwalten, Bilder speichern |
 | [GameFunctions.Participants.cs](../api/GameFunctions.Participants.cs) | Spielführer entfernt Mitspieler oder ändert ihre Rolle |
@@ -85,5 +86,6 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 
 Daneben: [Spiele](../api/GameCatalog.cs), [Regelcode](../api/RuleCode.cs), [Wortprüfung](../api/KlingonDictionary.cs),
 [NPC-Katalog und Wortliste für den Browser](../api/DictionaryFunctions.cs), [Steinsätze](../api/TileSets.cs),
-[Anfragelimit](../api/RateLimit.cs), [Prüfung der Anfrageinhalte](../api/RequestBody.cs) und
+[Anfragelimit](../api/RateLimit.cs), [Prüfung der Anfrageinhalte](../api/RequestBody.cs),
+[Antwort bei unlesbarer Historie](../api/HistoryUnavailable.cs) und
 [Datentypen](../api/Models.cs).

@@ -390,7 +390,7 @@ public sealed partial class GameFunctions
             await RemoveAllParticipants(room.RowKey);
             return true;
         }
-        catch (RequestFailedException) { return false; } // Cleanup must not break the room list.
+        catch (Exception ex) when (IsStorageError(ex)) { return false; } // Cleanup must not break the room list.
     }
 
     // Closes a room even though people are still in it. Their browsers get the reason as an error code.
@@ -422,10 +422,11 @@ public sealed partial class GameFunctions
             >= InactiveRoomTimeout;
 
     // Deletes history, chat and names of a closed room. The remaining row only marks the room code as expired
-    // and keeps the reason for browsers that ask later.
-    private async Task DeleteRoomContent(TableEntity room)
+    // and keeps the reason for browsers that ask later. False if it did not succeed. Then the next request for the
+    // room list or the hourly cleanup tries again.
+    private async Task<bool> DeleteRoomContent(TableEntity room)
     {
-        if (signals is null || comments is null || history is null) return;
+        if (signals is null || comments is null || history is null) return false;
         var code = room.RowKey;
         try
         {
@@ -443,8 +444,9 @@ public sealed partial class GameFunctions
             };
             if (ClosedReason(room) is { } reason) marker["ClosedReason"] = reason;
             await rooms.UpdateEntityAsync(marker, room.ETag, TableUpdateMode.Replace);
+            return true;
         }
-        catch (RequestFailedException) { } // The next request for the room list tries again.
+        catch (Exception ex) when (IsStorageError(ex)) { return false; }
     }
 
     // The timestamp is the last change of the row, so here the time when the content was deleted.
@@ -459,7 +461,7 @@ public sealed partial class GameFunctions
             await rooms.DeleteEntityAsync(room.PartitionKey, room.RowKey, room.ETag);
             return true;
         }
-        catch (RequestFailedException) { return false; } // Cleanup must not break the room list.
+        catch (Exception ex) when (IsStorageError(ex)) { return false; } // Cleanup must not break the room list.
     }
 
     private async Task<HttpResponseData> CreateOrJoin(HttpRequestData req, string? code)
@@ -501,7 +503,10 @@ public sealed partial class GameFunctions
             if (!await ReserveName(profile, code, id)) return Error(req, HttpStatusCode.Conflict, "name_taken");
             // Counts only now, so that a name that is taken does not use up an attempt.
             if (address is not null && !NewRoomLimiter.Allow(address, DateTimeOffset.UtcNow))
+            {
+                await ReleaseName(profile.Name, id);
                 return Error(req, HttpStatusCode.TooManyRequests, "too_many_new_rooms");
+            }
             await rooms.AddEntityAsync(new TableEntity("room", code)
             {
                 ["Version"] = 1L,
@@ -542,9 +547,10 @@ public sealed partial class GameFunctions
         var role = IsRoundStarted(room) && GameStatus(room) != "ended" ? "spectator" : input.Role;
         if (role == "spectator" && await SpectatorLimitReached(code, room))
             return Error(req, HttpStatusCode.Conflict, "spectator_slots_full");
-        if (!await ReserveName(profile, code, participantId)) return Error(req, HttpStatusCode.Conflict, "name_taken");
         if (role == "player" && (await Counts(code)).players >= PlayerSlots(room))
             return Error(req, HttpStatusCode.Conflict, "player_slots_full");
+        // Last, so that nobody who is turned away leaves a reserved name behind.
+        if (!await ReserveName(profile, code, participantId)) return Error(req, HttpStatusCode.Conflict, "name_taken");
         var sessionToken = await AddParticipant(code, participantId, profile, role);
         room = await BumpRoom(code, leaderIfNone: role == "player" ? participantId : null);
         await PublishSignal(code, Version(room));
@@ -557,6 +563,8 @@ public sealed partial class GameFunctions
     private async Task<string> AddParticipant(string code, string id, ParticipantProfile profile, string role)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        // The proof has been checked by now and nobody needs it in the room.
+        if (profile.Avatar is { } avatar) profile = profile with { Avatar = avatar with { Proof = null } };
         await participants.AddEntityAsync(new TableEntity(code, id)
         {
             ["DisplayName"] = profile.Name.Trim(),

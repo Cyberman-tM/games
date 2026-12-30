@@ -75,12 +75,16 @@ Mensch mehr online ist oder eine Minute lang keiner Kontakt hatte. Teilnehmerdat
 werden dabei entfernt, alte Tokens liefern `invalid_session`, ein Beitritt
 `410 room_expired`.
 
-Ein Timer läuft dafür nicht. `GET /rooms` löst pro Anfrage höchstens fünf
-verlassene Räume auf und löscht die Inhalte eines aufgelösten Raums: Historie,
-Kommentare, Signal und Raumdaten. Übrig bleibt eine Zeile mit
-`ContentDeleted`. Nach einem Tag wird auch sie gelöscht, höchstens fünf pro
-Anfrage. Der Raumcode liefert dann `404 room_not_found` statt `410 room_expired`.
-Scheitert das Löschen, versucht es der nächste Abruf erneut.
+`GET /rooms` löst pro Anfrage höchstens fünf verlassene Räume auf und löscht die
+Inhalte eines aufgelösten Raums: Historie, Kommentare, Signal und Raumdaten. Übrig
+bleibt eine Zeile mit `ContentDeleted`. Nach einem Tag wird auch sie gelöscht,
+höchstens fünf pro Anfrage. Der Raumcode liefert dann `404 room_not_found` statt
+`410 room_expired`.
+
+Zusätzlich räumt der Timer `CleanUp` jede volle Stunde alles auf, was übrig ist, ohne
+diese Grenzen und auch dann, wenn niemand die Raumliste abruft. Er löscht außerdem
+reservierte Namen, die keinem Teilnehmer gehören. Scheitert das Löschen eines Raums,
+steht das im Azure-Protokoll, und der nächste Lauf versucht es erneut.
 
 ### Schließen trotz Anwesenheit
 
@@ -189,6 +193,10 @@ und werden zusammen mit Händen und Beutel gespeichert. Fehlen sie in der Histor
 liest der Server sie von dort. Vor dem nächsten Ereignis schreibt er sie nach. Klappt
 das nicht, lehnt er es mit `version_conflict` ab und ändert nichts.
 
+Lässt sich ein Ereignis nicht lesen, rechnet der Server nicht mit Lücken weiter,
+sondern antwortet mit `503 history_unavailable`. Kommt der Fehler erst nach dem Speichern
+eines Zugs, gilt der Zug trotzdem und erscheint mit dem nächsten Raumzustand.
+
 ### Reaktionen
 
 Alle Teilnehmer dürfen reagieren, auch Zuschauer: `{ "gameId": "…", "reaction": "clap" }`.
@@ -206,7 +214,7 @@ beendete Partie als JSON, solange der Raum besteht. Der Client speichert sie als
 | Feld | Bedeutung |
 | --- | --- |
 | `formatVersion`, `exportedAt` | Version des Formats (`1`) und Zeitpunkt des Exports. |
-| `roomName`, `gameKey`, `gameId`, `gameStatus`, `startedAt` | Wie im Raumzustand. Bei Dice ist `startedAt` um die Pausen zwischen den Durchgängen verschoben. |
+| `roomName`, `gameKey`, `gameId`, `gameStatus`, `startedAt` | Wie im Raumzustand. `roomName` ist `null`, wenn er den Raumcode enthält, also bei Räumen ohne eigenen Namen. Bei Dice ist `startedAt` um die Pausen zwischen den Durchgängen verschoben. |
 | `rules` | `rulesCode`, seine Einstellungen mit Namen in `options` und die wirksamen Limits. |
 | `tilePoints` | Punkte je Konsonant. |
 | `participants` | `id`, `displayName`, `role`, `departed`, `color`, `avatar`. Bei NPCs zusätzlich `npc` mit `catalogId`, `difficulty`, `species`, `gender`, `notes`. Zuschauer sind dabei, weil auch sie reagieren. |
@@ -217,7 +225,7 @@ beendete Partie als JSON, solange der Raum besteht. Der Client speichert sie als
 
 `hand` und `remainingHands` sind bis zum Partieende `null`, sonst sähe man die Steine
 der anderen. Im Raumzustand ist `hand` immer `null`. Der Chat fehlt im Export, ebenso
-Discord, Land und Gravatar-Kennung, weil die Datei weitergegeben werden kann.
+Raumcode, Discord, Land und Gravatar-Kennung, weil die Datei weitergegeben werden kann.
 
 ### Meldungen im Chat
 

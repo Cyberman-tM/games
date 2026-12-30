@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 var host = new HostBuilder()
     .ConfigureFunctionsWorkerDefaults(worker => worker
         .UseMiddleware<RateLimitMiddleware>()
-        .UseMiddleware<RequestBodyMiddleware>())
+        .UseMiddleware<RequestBodyMiddleware>()
+        .UseMiddleware<HistoryUnavailableMiddleware>())
     .Build();
 host.Run();

@@ -70,8 +70,8 @@ const errorTexts = {
     en: 'The current rules do not allow the word help.'
   },
   history_unavailable: {
-    de: 'Der Spielverlauf ist nicht verfügbar.',
-    en: 'The game history is unavailable.'
+    de: 'Der Spielverlauf ist gerade nicht verfügbar. Versuche es gleich noch einmal.',
+    en: 'The game history is unavailable right now. Try again in a moment.'
   },
   initials_invalid: {
     de: 'pIqaD-Initialen dürfen höchstens drei gültige klingonische Zeichen enthalten.',

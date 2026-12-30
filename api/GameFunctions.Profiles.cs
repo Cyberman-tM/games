@@ -102,11 +102,13 @@ public sealed partial class GameFunctions
         return false;
     }
 
-    private async Task ReleaseName(TableEntity participant)
+    private Task ReleaseName(TableEntity participant) =>
+        ReleaseName(Text(participant, "DisplayName") ?? "", participant.RowKey);
+
+    private async Task ReleaseName(string name, string participantId)
     {
-        var key = NameKey(Text(participant, "DisplayName") ?? "");
-        var claim = await nameClaims.GetEntityIfExistsAsync<TableEntity>("name", key);
-        if (claim.HasValue && Text(claim.Value!, "ParticipantId") == participant.RowKey)
+        var claim = await nameClaims.GetEntityIfExistsAsync<TableEntity>("name", NameKey(name));
+        if (claim.HasValue && Text(claim.Value!, "ParticipantId") == participantId)
         {
             try
             {

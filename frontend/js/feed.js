@@ -508,6 +508,13 @@ async function submitComment(event) {
   }
 }
 
+// For example "scrabble-2026-12-30-1945.json". Without the room code, because the file may be passed on.
+function gameFileName(gameKey, now = new Date()) {
+  const twoDigits = value => String(value).padStart(2, '0');
+  const date = [now.getFullYear(), twoDigits(now.getMonth() + 1), twoDigits(now.getDate())].join('-');
+  return `${gameKey}-${date}-${twoDigits(now.getHours())}${twoDigits(now.getMinutes())}.json`;
+}
+
 // Saves the whole game as JSON. The server adds the hands once the game has ended.
 async function downloadGame() {
   if (!session) return;
@@ -517,7 +524,7 @@ async function downloadGame() {
     const game = await call(`/api/rooms/${current.roomCode}/export`, {}, current);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(game, null, 2)], {type: 'application/json'}));
-    link.download = `${current.roomCode}-${game.gameKey}.json`;
+    link.download = gameFileName(game.gameKey);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   } catch (error) {

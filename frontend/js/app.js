@@ -130,7 +130,8 @@ if (storedProfile) {
   'avatarMotif',
   'avatarBackground'
 ].forEach(id => $(id)?.addEventListener('change', updateAvatarPreview));
-$('gravatarEmail')?.addEventListener('input', async event => {
+// Only when the address is complete. The image IDs of its beginnings would let Gravatar work out the address.
+$('gravatarEmail')?.addEventListener('change', async event => {
   savedGravatarHash = event.target.value.trim() ? await gravatarHash(event.target.value) : null;
   updateAvatarPreview();
 });
