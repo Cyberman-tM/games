@@ -203,8 +203,10 @@ function ensureAvatarColorControls() {
     + '<button type="button" data-avatar-color-target="background">Hintergrund ändern</button>'
     + '<button type="button" data-avatar-color-target="foreground">Vordergrund ändern</button>'
     + '<input id="avatarColorPicker" type="color" value="#536572"><span id="avatarColorText">Hintergrund</span>'
-    + '<button type="button" class="avatar-color-preview" id="avatarColorBackgroundPreview" data-avatar-color-target="background" aria-label="Hintergrundfarbe"></button>'
-    + '<button type="button" class="avatar-color-preview" id="avatarColorTextPreview" data-avatar-color-target="foreground" aria-label="Vordergrundfarbe"></button></div>';
+    + '<button type="button" class="avatar-color-preview" id="avatarColorBackgroundPreview"'
+    + ' data-avatar-color-target="background" aria-label="Hintergrundfarbe"></button>'
+    + '<button type="button" class="avatar-color-preview" id="avatarColorTextPreview"'
+    + ' data-avatar-color-target="foreground" aria-label="Vordergrundfarbe"></button></div>';
   const background = $('avatarBackground')?.closest('label');
   const text = $('initialsColor')?.closest('label');
   const grid = $('avatarBackground')?.closest('.grid');
@@ -340,8 +342,12 @@ function avatarMarkup(profile) {
   if (avatar.type === 'image' && /^assets\/avatars\/[a-z0-9._-]+$/i.test(avatar.url || ''))
     return `<img class="avatar" src="${escapeHtml(avatar.url)}" alt="">`;
   if ((avatar.type === 'gravatar' && /^[a-f0-9]{64}$/.test(avatar.gravatarHash || ''))
-    || (avatar.type === 'managed' && isPictureUrl(avatar.url)))
-    return `<img class="avatar" src="${escapeHtml(avatar.type === 'managed' ? avatar.url : `https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`)}" alt="">`;
+    || (avatar.type === 'managed' && isPictureUrl(avatar.url))) {
+    const url = avatar.type === 'managed'
+      ? avatar.url
+      : `https://0.gravatar.com/avatar/${avatar.gravatarHash}?s=96&d=mp`;
+    return `<img class="avatar" src="${escapeHtml(url)}" alt="">`;
+  }
   if (!['initials', 'motif'].includes(avatar.type)) return '';
   const backgrounds = ['steel', 'crimson', 'gold', 'void'];
   const fonts = ['normal', 'lexend', 'piqad'];

@@ -21,8 +21,10 @@ public sealed record KlingonWordMatch(
 internal static class KlingonDictionary
 {
     private const string EntryCondition = "entry_name <> ''";
-    private const string NounCondition = "entry_name <> '' AND (part_of_speech = 'n' OR part_of_speech LIKE 'n:%' OR part_of_speech LIKE 'n,%')";
-    private const string VerbCondition = "entry_name <> '' AND (part_of_speech = 'v' OR part_of_speech LIKE 'v:%' OR part_of_speech LIKE 'v,%')";
+    private const string NounCondition = "entry_name <> '' AND "
+        + "(part_of_speech = 'n' OR part_of_speech LIKE 'n:%' OR part_of_speech LIKE 'n,%')";
+    private const string VerbCondition = "entry_name <> '' AND "
+        + "(part_of_speech = 'v' OR part_of_speech LIKE 'v:%' OR part_of_speech LIKE 'v,%')";
     private const string PronounCondition = "part_of_speech LIKE 'n:%pro%'";
     private const string NumberCondition = "part_of_speech LIKE 'n:%num%'";
     private const string NounSuffixCondition = "part_of_speech LIKE 'n:%suff%'";

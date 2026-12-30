@@ -146,8 +146,8 @@ dieses Profil eine Minute. Beim Kopieren des Regelcodes wird das Profil
 
 Die Gesamtzeit läuft ab Partiestart. Bei Ablauf endet die Partie mit
 dem erreichten Punktestand. Dice spielt vorher den laufenden Durchgang zu Ende.
-Zwischen zwei Durchgängen steht die Zeit still. Für Profil `7` speichert der Raum einen freien Wert von 1 bis 1440 Minuten
-separat vom Regelcode.
+Zwischen zwei Durchgängen steht die Zeit still. Für Profil `7` speichert der
+Raum einen freien Wert von 1 bis 1440 Minuten separat vom Regelcode.
 
 ### Punktezielprofil
 
@@ -235,9 +235,9 @@ weiterer Klick es aufs Brett. Das Verdecken geschieht im Browser, der Server pr�
 nicht.
 
 Ist Bit 22 gesetzt, geht die Hälfte der Zugpunkte ab, nach Bonus und Abzügen. Ohne
-Worthilfe hat das Bit keine Wirkung. Bei ungerader Zahl bleibt dem Spieler die größere Hälfte: Von 7 Punkten bleiben 4. Das gilt für
-den ganzen Zug, auch wenn der Spieler ein anderes Wort legt. Findet die Suche nichts,
-wird nichts gemeldet und nichts abgezogen.
+Worthilfe hat das Bit keine Wirkung. Bei ungerader Zahl bleibt dem Spieler die größere
+Hälfte: Von 7 Punkten bleiben 4. Das gilt für den ganzen Zug, auch wenn der Spieler ein
+anderes Wort legt. Findet die Suche nichts, wird nichts gemeldet und nichts abgezogen.
 
 ### Vokal einschließen
 

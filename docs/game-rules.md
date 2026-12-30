@@ -119,7 +119,8 @@ den Rang. Das Ergebnisfenster lässt sich verschieben, schließen und über
 **Ergebnis anzeigen** wieder öffnen.
 
 Mit **Neue Partie starten** im Ergebnisfenster oder **Partie starten** in der
-Spielführung beginnt der Spielführer direkt die nächste Partie mit den zuletzt gespeicherten Regeln und Limits. Das Brett ist leer, die Punkte
+Spielführung beginnt der Spielführer direkt die nächste Partie mit den
+zuletzt gespeicherten Regeln und Limits. Das Brett ist leer, die Punkte
 beginnen bei null und alle erhalten neue Hände. Ein Starterwort gilt nur für
 eine Partie.
 

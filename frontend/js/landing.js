@@ -43,8 +43,10 @@ async function loadRooms() {
       return `<li><div class="room-list-name"><strong>${escapeHtml(room.roomName)}</strong>
         <small>${code} · ${room.players}/${room.playerSlots} ${uiText('Spieler', 'players')}${spectators}</small></div>
         <div class="room-list-actions">
-          <button type="button" data-join="${code}" data-role="player" ${room.players >= room.playerSlots ? 'disabled' : ''}>${uiText('Als Spieler beitreten', 'Join as player')}</button>
-          <button type="button" class="room-secondary-action" data-join="${code}" data-role="spectator">${uiText('Zuschauen', 'Watch')}</button>
+          <button type="button" data-join="${code}" data-role="player"
+            ${room.players >= room.playerSlots ? 'disabled' : ''}>${uiText('Als Spieler beitreten', 'Join as player')}</button>
+          <button type="button" class="room-secondary-action" data-join="${code}"
+            data-role="spectator">${uiText('Zuschauen', 'Watch')}</button>
         </div></li>`;
     }).join('') : `<li class="empty">${uiText('Keine offenen Räume', 'No open rooms')}</li>`;
   } catch {

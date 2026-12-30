@@ -119,8 +119,10 @@ async function applyRoomState(next, run) {
   const previousTimeouts = new Set((previous.history || [])
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
-  if (next.gameStatus === 'ended' || (next.history || []).some(item => item.type === 'timeout' &&
-    (item.data?.skippedParticipantId ?? item.actorId) === current.participantId && !previousTimeouts.has(item.sequence))) discardPendingMove();
+  const hasNewTimeout = (next.history || []).some(item => item.type === 'timeout'
+    && (item.data?.skippedParticipantId ?? item.actorId) === current.participantId
+    && !previousTimeouts.has(item.sequence));
+  if (next.gameStatus === 'ended' || hasNewTimeout) discardPendingMove();
   const wasPlayer = ownRole(session) === 'player';
   session = {...session, state: next, hand: hand ?? (newGame || !isPlayer ? null : session.hand)};
   if (wasPlayer !== isPlayer) {
@@ -256,8 +258,10 @@ function show(state) {
     renderScrabbleBoard();
     const roundInfo = $('scrabbleRoundInfo');
     roundInfo.hidden = state.scrabbleRound == null;
-    if (!roundInfo.hidden)
-      roundInfo.textContent = `${uiText('Runde', 'Round')} ${state.scrabbleRound}${state.roundLimit == null ? '' : ` / ${state.roundLimit}`}`;
+    if (!roundInfo.hidden) {
+      const limit = state.roundLimit == null ? '' : ` / ${state.roundLimit}`;
+      roundInfo.textContent = `${uiText('Runde', 'Round')} ${state.scrabbleRound}${limit}`;
+    }
     renderRemainingTiles(state);
     renderBoardState(state);
     renderRack(placedTiles.length ? rackTiles : (session?.hand?.tiles ?? []));

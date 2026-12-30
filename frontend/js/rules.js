@@ -299,7 +299,8 @@ function renderRuleField({id, label, options, info}) {
     ]
   }[id];
   const customInput = custom
-    ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1" aria-label="${custom[2]}" required data-custom-rule-field hidden>`
+    ? `<input class="rule-custom-input" id="${custom[0]}" type="number" min="1" max="${custom[1]}" step="1"`
+      + ` aria-label="${custom[2]}" required data-custom-rule-field hidden>`
     : '';
   return `<li class="rule-field">${labelMarkup}<select id="${id}">${choices}</select>${customInput}</li>`;
 }
@@ -419,7 +420,8 @@ function decodeRulesCode(code) {
 }
 
 function ruleInfoButton(key, label) {
-  return `<button type="button" class="rule-info-button" data-rule-info="${key}" aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`;
+  return `<button type="button" class="rule-info-button" data-rule-info="${key}"`
+    + ` aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`;
 }
 
 function ruleInfoText(key) {
@@ -789,7 +791,8 @@ function ensureRulesCodeDisplay() {
   const row = document.createElement('span');
   row.className = 'room-codes';
   row.innerHTML = '<span><span id="roomCodeLabel">Raumcode:</span> <code id="roomCodeDisplay"></code></span><span>'
-    + '<span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code> <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';
+    + '<span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code>'
+    + ' <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';
   heading.append(row);
   if (roomButton) row.firstElementChild.append(roomButton);
   $('copyRulesCode').addEventListener('click', copyRulesCode);

@@ -50,7 +50,8 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
 
 - Übernahme und Aufbereitung der Wortliste aus dem quja-Projekt.
 - Prüfstatus: sicher gültig, regelbasiert ableitbar, unbekannt/manuell zu prüfen oder ungültig.
-- Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.
+- Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die
+  Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.
 - Lernmodus mit einer Liste aller gelegten Wörter und ihrer Übersetzungen.
 - Wortbestandteile und Begründung der Gültigkeit anzeigen.
 
@@ -135,7 +136,8 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
   echten Partie als Text ausprobieren.
 - Persönliche Statistiken wie längstes Wort, höchste Runde und beste Punktzahl.
 - Lernbericht mit den in einer Partie verwendeten Wörtern.
-- Auswertung nach Runde oder Partie mit theoretisch erreichbarer Punktzahl, übersehenen Wörtern, erstmals verwendeten Wörtern und Wortvielfalt.
+- Auswertung nach Runde oder Partie mit theoretisch erreichbarer Punktzahl,
+  übersehenen Wörtern, erstmals verwendeten Wörtern und Wortvielfalt.
 - Alternative Wörter erst nach Runden- oder Partiende anzeigen, wenn ohne Hilfe gespielt wurde.
 
 ### Zug- und Wort-Historie

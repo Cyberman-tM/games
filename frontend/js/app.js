@@ -49,8 +49,10 @@ bind('participants', 'click', async event => {
   if (!button || !session) return;
   const participant = session.state.participants.find(item => item.id === button.dataset.transferLeader);
   if (!participant) return;
-  if (!window.confirm(uiText(`Anführerrolle an ${participant.displayName} übertragen?`, `Transfer room leadership to ${participant.displayName}?`)))
-    return;
+  const question = uiText(
+    `Anführerrolle an ${participant.displayName} übertragen?`,
+    `Transfer room leadership to ${participant.displayName}?`);
+  if (!window.confirm(question)) return;
   try {
     session = {
       ...session,
