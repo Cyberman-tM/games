@@ -1853,3 +1853,91 @@ body>main>header { border-bottom: 0; }
   .npc-picker-card { grid-template-columns: 2.5rem minmax(0,1fr); }
   .npc-picker-card > button { grid-column: 2; justify-self: start; }
 }
+/* Tutorial: the offer on the landing page, the button in the footer and the tour through the practice room. */
+.tutorial-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  max-width: calc(760px - 2rem);
+  margin: 1rem auto 0;
+  padding: .75rem 1rem;
+  border: 1px solid var(--gold);
+  border-radius: .5rem;
+  background: #15232c;
+}
+.tutorial-offer[hidden] { display: none; }
+.tutorial-offer > div { flex: 1 1 16rem; }
+.tutorial-offer strong { color: var(--gold); }
+.tutorial-offer p { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; }
+.tutorial-offer button { width: auto; margin: 0; }
+button.tutorial-secondary { background: transparent; border-color: var(--line); color: var(--text); }
+button.tutorial-secondary:hover:not(:disabled) { background: #263944; }
+/* Looks like the links next to it. */
+.site-footer #tutorialButton {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  text-decoration: underline;
+}
+/* Fills the screen, so that nothing below it can be used. */
+.tutorial-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+}
+.tutorial-dialog::backdrop { background: transparent; }
+/* The shadow darkens everything around the explained area. */
+.tutorial-spotlight {
+  position: fixed;
+  border-radius: .5rem;
+  box-shadow: 0 0 0 3px var(--gold), 0 0 0 200vmax rgb(0 0 0 / .68);
+}
+.tutorial-arrow {
+  position: fixed;
+  width: 40px;
+  height: 40px;
+  fill: var(--gold);
+  stroke: #101820;
+}
+.tutorial-arrow[hidden] { display: none; }
+.tutorial-arrow[data-side="right"] { rotate: -90deg; }
+.tutorial-arrow[data-side="left"] { rotate: 90deg; }
+.tutorial-arrow[data-side="above"] { rotate: 180deg; }
+.tutorial-arrow path { animation: tutorial-arrow 1s ease-in-out infinite alternate; }
+@keyframes tutorial-arrow {
+  from { transform: translateY(1px); }
+  to { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-arrow path { animation: none; }
+}
+.tutorial-card {
+  position: fixed;
+  width: min(23rem, calc(100vw - 1rem));
+  max-height: calc(100% - 1rem);
+  padding: 1rem;
+  border: 1px solid var(--gold);
+  border-radius: .6rem;
+  background: var(--panel);
+  box-shadow: 0 6px 20px #000a;
+  overflow-y: auto;
+}
+.tutorial-card h2 { margin: 0 0 .5rem; }
+.tutorial-card p { margin: 0; line-height: 1.45; }
+.tutorial-card footer { display: flex; align-items: center; gap: .5rem; margin: 1rem 0 0; padding: 0; }
+.tutorial-card footer button { width: auto; margin: 0; }
+#tutorialProgress { flex: 1; color: var(--muted); font-size: .85rem; text-align: center; white-space: nowrap; }

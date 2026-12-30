@@ -15,6 +15,7 @@ Erledigte Punkte hier löschen.
   die Meldung im Browser an?
 - Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
+- Am echten Handy: Das Tutorial zeigt in jedem Schritt Bereich, Pfeil und Text.
 - Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
   auch nach einer gespeicherten Spieler-Reihenfolge.
 - Gegen Azure: Meldungen von beq im Chat und Reaktionen in der Historie, auch wenn

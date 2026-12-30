@@ -26,6 +26,11 @@ und deren Wartezustand `WaitingRoom`.
   lassen sich die lokalen Daten löschen.
 - Datenschutz und Spielanleitung öffnen sich als Popup, damit niemand dafür den
   Raum verlässt.
+- Wer weder ein gespeichertes Profil noch das Tutorial gesehen oder abgelehnt
+  hat, bekommt es oben auf der Seite angeboten. In der Fußzeile lässt es sich
+  jederzeit wieder starten, aber nicht in einem Raum.
+- Das Tutorial führt durch einen erfundenen Scrabble-Raum. Er besteht nur im
+  Browser, dafür geht keine Anfrage an die API.
 
 ## Profil
 

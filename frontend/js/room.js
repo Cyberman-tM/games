@@ -285,7 +285,7 @@ function show(state) {
   document
     .querySelectorAll('[data-remove-npc]')
     .forEach(button => button.addEventListener('click', () => removeNpc(button.dataset.removeNpc)));
-  if (isLeader)
+  if (isLeader && !tutorialRunning())
     ensureNpcWordCache()
       .then(() => maybeRunNpcTurn(state, isLeader))
       .catch(error => console.warn('[NPC] Wortliste nicht verfügbar', error));
