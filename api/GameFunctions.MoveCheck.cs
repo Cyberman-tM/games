@@ -68,7 +68,7 @@ public sealed partial class GameFunctions
         var penalty = enclosesVowel ? Math.Min(wordPoints, EnclosedVowelPenalty(options.EnclosedVowelRule)) : 0;
         var bonus = FullHandBonus(options, positions.Count, hand.Count, handSize);
         var fullPoints = wordPoints - penalty + bonus;
-        var hintPenalty = withHint ? HintPenalty(options.WordHintRule, fullPoints) : 0;
+        var hintPenalty = withHint ? HintPenalty(options, fullPoints) : 0;
         return (new(
             placed.Tiles,
             placed.Ids,
@@ -145,8 +145,8 @@ public sealed partial class GameFunctions
     }
 
     // Half of the points of the turn. With an odd number, the player keeps the larger half.
-    private static int HintPenalty(WordHintRule rule, int points) =>
-        rule == WordHintRule.HalfPoints ? points / 2 : 0;
+    private static int HintPenalty(RuleOptions options, int points) =>
+        options.HintHalvesPoints && options.WordHintRule != WordHintRule.Forbidden ? points / 2 : 0;
 
     // Only a hand that was full before the turn counts, not the last few tiles at the end of a game.
     private static int FullHandBonus(RuleOptions options, int placedTiles, int handTiles, int handSize) =>

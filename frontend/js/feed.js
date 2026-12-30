@@ -349,16 +349,20 @@ function historyWordTiles(item) {
 }
 
 // The meanings of a word or of its parts, one line per reading. See dictionaries in BACKEND_CONTRACT.md.
-function wordMeaningText(word, dictionary) {
+// Without showWord, the text does not give the word away.
+function wordMeaningText(word, dictionary, showWord = true) {
   const translate = meaning => uiText(meaning.german, meaning.english) || '';
   const partOfSpeech = meaning => (meaning.partOfSpeech ?? '').split(':')[0];
   return (dictionary?.analyses ?? []).map(parts => {
     if (parts.length === 1) {
       const meanings = parts[0].meanings.map(meaning => `${translate(meaning)} (${partOfSpeech(meaning)})`);
-      return `${word}: ${meanings.join(' / ')}`;
+      return `${showWord ? `${word}: ` : ''}${meanings.join(' / ')}`;
     }
-    const described = parts.map(part => `${part.text} (${part.meanings.map(translate).join(' / ')})`);
-    return `${word} = ${described.join(' + ')}`;
+    const described = parts.map(part => {
+      const meanings = part.meanings.map(translate).join(' / ');
+      return showWord ? `${part.text} (${meanings})` : meanings;
+    });
+    return `${showWord ? `${word} = ` : ''}${described.join(' + ')}`;
   }).join('\n');
 }
 

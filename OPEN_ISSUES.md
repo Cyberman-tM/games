@@ -25,6 +25,8 @@ Erledigte Punkte hier löschen.
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
   Historie.
+- In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
+  und ihre Verteilung auf die Voreinstellungen?
 - Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
 - Mehrbrowser-Abnahmetest gegen Azure.
 - Gegen Azure: [Managed Avatar](docs/managed-avatars.md) anlegen, übernehmen, sperren und

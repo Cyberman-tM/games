@@ -5,7 +5,7 @@ entstanden. Zum Satz gehören zwölf normale Würfel und ein Starterwürfel. Rau
 Reihenfolge und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Der Standardregelcode ist `IAAA-CAAS-QAEV`. Er entspricht der
+Der Standardregelcode ist `IAAA-CAAK-QAEN`. Er entspricht der
 [Voreinstellung](game-rules.md#voreinstellungen) **Anfänger**.
 
 ## Seiten der normalen Würfel

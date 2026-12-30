@@ -28,7 +28,8 @@ ist jede Regel einzeln änderbar, das Regelpanel zeigt dann **Angepasst**.
 
 | Regel | Anfänger | Fortgeschrittene | Experten |
 | --- | --- | --- | --- |
-| Worthilfe | erlaubt | halbe Punkte | nicht erlaubt |
+| Scrabble: Worthilfe | volles Wort | nur Konsonanten | keine |
+| Dice: Worthilfe | volles Wort | nur Übersetzung | keine |
 | Zugzeit | unbegrenzt | 5 Minuten | 2 Minuten |
 | Scrabble: Bonus für die ganze Hand | nein | 2 Punkte je Stein | 2 Punkte je Stein |
 | Scrabble: Minuspunkte für Reststeine | nein | Abzug | Abzug, wer fertig ist, bekommt die Punkte |

@@ -539,7 +539,7 @@ function updateTurnButton() {
   dicePreviews.get($('result'))?.setBusy(!ready);
   const {empty} = turnPayload();
   $('passTurn').disabled = $('wordHint').disabled = !ready;
-  $('wordHint').hidden = wordHintRule() === 0 || !players.some(player => player.id === session?.participantId);
+  $('wordHint').hidden = wordHintRule() === wordHintKinds.none || !players.some(player => player.id === session?.participantId);
   $('checkTurn').disabled = $('endTurn').disabled = !ready || empty;
   $('recallTiles').disabled = empty || pending;
 }

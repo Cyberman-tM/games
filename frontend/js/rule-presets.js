@@ -8,39 +8,39 @@ const durationRules = ['totalTime', 'scoreTarget', 'roundCount'];
 const rulePresets = {
   beginner: {
     name: () => uiText('Anfänger', 'Beginners'),
-    shared: {wordHint: 2, turnTime: 0},
+    shared: {wordHint: wordHintKinds.fullWord, turnTime: 0},
     scrabble: {fullHandBonus: 0, leftoverTiles: 0},
     dice: {enclosedVowel: 0},
     description: {
       scrabble: () => uiText(
-        'Worthilfe frei, kein Zeitlimit, keine Minuspunkte.',
-        'Free word help, no time limit, no penalties.'
+        'Worthilfe zeigt das volle Wort, kein Zeitlimit, keine Minuspunkte.',
+        'Word help shows the full word, no time limit, no penalties.'
       ),
       dice: () => uiText(
-        'Worthilfe frei, kein Zeitlimit, Vokale einschließen erlaubt.',
-        'Free word help, no time limit, enclosing vowels is allowed.'
+        'Worthilfe zeigt das volle Wort, kein Zeitlimit, Vokale einschließen erlaubt.',
+        'Word help shows the full word, no time limit, enclosing vowels is allowed.'
       )
     }
   },
   advanced: {
     name: () => uiText('Fortgeschrittene', 'Advanced'),
-    shared: {wordHint: 1, turnTime: 3},
-    scrabble: {fullHandBonus: 2, leftoverTiles: 1},
-    dice: {enclosedVowel: 1},
+    shared: {turnTime: 3},
+    scrabble: {wordHint: wordHintKinds.consonants, fullHandBonus: 2, leftoverTiles: 1},
+    dice: {wordHint: wordHintKinds.translation, enclosedVowel: 1},
     description: {
       scrabble: () => uiText(
-        'Worthilfe für halbe Punkte, 5 Minuten pro Zug, Bonus für die ganze Hand, Minuspunkte für Reststeine.',
-        'Word help for half the points, 5 minutes per turn, bonus for the whole hand, penalty for leftover tiles.'
+        'Worthilfe zeigt nur Konsonanten, 5 Minuten pro Zug, Bonus für die ganze Hand, Minuspunkte für Reststeine.',
+        'Word help shows only consonants, 5 minutes per turn, bonus for the whole hand, penalty for leftover tiles.'
       ),
       dice: () => uiText(
-        'Worthilfe für halbe Punkte, 5 Minuten pro Zug, 2 Punkte Abzug für das Einschließen von Vokalen.',
-        'Word help for half the points, 5 minutes per turn, 2 points off for enclosing vowels.'
+        'Worthilfe zeigt nur die Übersetzung, 5 Minuten pro Zug, 2 Punkte Abzug für das Einschließen von Vokalen.',
+        'Word help shows only the translation, 5 minutes per turn, 2 points off for enclosing vowels.'
       )
     }
   },
   expert: {
     name: () => uiText('Experten', 'Experts'),
-    shared: {wordHint: 0, turnTime: 2},
+    shared: {wordHint: wordHintKinds.none, turnTime: 2},
     scrabble: {fullHandBonus: 2, leftoverTiles: 2},
     dice: {enclosedVowel: 3},
     description: {
