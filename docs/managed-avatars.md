@@ -27,10 +27,16 @@ https://example.invalid/games/#managed=ID&claim=SECRET
 ```
 
 The landing page reads the code from the URL fragment and sends it in the
-body of `POST /api/managed/{id}/claim`. On success, it imports the returned
-profile, enables **Remember profile data in this browser**, saves the profile
-in local storage and removes the fragment from the address bar. With the
-imported avatar selected, the form locks the managed display name.
+body of `POST /api/managed/{id}/claim`. On success, it saves and selects the avatar,
+sets its language, enables **Remember profile data in this browser** and removes the
+fragment from the address bar.
+
+The browser keeps all claimed avatars in local storage under `klingon-managed-avatars`,
+separate from the profile. They appear by name in the avatar selection, so players can switch
+between them and their own avatar. With a managed avatar selected, the form shows and locks its
+name. The player's own name and avatar settings come back with the next own avatar. The saved
+profile always contains the player's own data and refers to a selected managed avatar by
+`managedId`. **Remove from this browser** deletes an avatar there. The link brings it back.
 
 The returned avatar contains a `proof`, which the browser sends when entering a room. The room
 state leaves it out, so that others in the room cannot copy the avatar.

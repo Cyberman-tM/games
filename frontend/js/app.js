@@ -31,16 +31,8 @@ document.addEventListener('click', event => highlightEntryOf(event.target), {cap
 bind('downloadGame', 'click', downloadGame);
 bind('chatForm', 'submit', submitComment);
 bind('closeAdminNotice', 'click', closeAdminNotice);
-bind('avatarType', 'change', () => {
-  const managed = $('avatarType').value === 'managed';
-  if (!managed) {
-    managedAvatar = null;
-    managedName = null;
-  }
-  $('name').disabled = managed;
-  updateAvatarConfigurationVisibility();
-  updateAvatarPreview();
-});
+bind('avatarType', 'change', () => chooseAvatar($('avatarType').value));
+bind('removeManagedAvatar', 'click', removeManagedAvatar);
 bind('name', 'input', updateAvatarPreview);
 bind('initials', 'input', () => {
   initialsCustomized = true;
@@ -95,15 +87,10 @@ bind('declineTutorial', 'click', rememberTutorial);
 // Local data deleted in the privacy dialog must not be saved again when entering a room.
 window.addEventListener('storage', event => {
   if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
+  if (event.key === MANAGED_AVATARS_KEY) reloadManagedAvatars();
 });
 bind('color', 'input', () => {$('colorEnabled').checked = true;});
-bind('rememberProfile', 'change', async () => {
-  if (!$('rememberProfile').checked) {
-    localStorage.removeItem(PROFILE_KEY);
-    return;
-  }
-  saveProfile(await profile());
-});
+bind('rememberProfile', 'change', saveProfile);
 $('uiLanguage').value = localStorage.getItem(UI_LANGUAGE_KEY) === 'en' ? 'en' : 'de';
 document.documentElement.lang = $('uiLanguage').value;
 $('uiLanguage').onchange = event => {
@@ -124,6 +111,7 @@ $('piqadDecoration').onchange = event => {
 };
 ensureAvatarControls();
 const storedProfile = readStoredProfile();
+renderAvatarTypes();
 if (storedProfile) {
   fillProfile(storedProfile);
   $('rememberProfile').checked = true;

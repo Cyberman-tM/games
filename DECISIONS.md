@@ -71,7 +71,8 @@ und Raumnamen sind serverweit eindeutig. Azure verwaltet Namensreservierungen
 über `NameClaims`. Das Browserprofil wird über die Option „Profildaten in
 diesem Browser merken“ gespeichert. Ein erfolgreicher Import eines
 [Managed Avatars](docs/managed-avatars.md) aktiviert die Option und speichert
-das übernommene Profil direkt. Die Avatar-Vorschau wird im Client aufgebaut.
+das Profil direkt. Übernommene Managed Avatare merkt sich der Browser getrennt
+vom Profil, damit man zwischen ihnen und dem eigenen Avatar wechseln kann. Die Avatar-Vorschau wird im Client aufgebaut.
 
 ## Änderungen während der Testphase
 

@@ -393,7 +393,7 @@ async function enter(path, role, roomName = '') {
   }
   try {
     const currentProfile = await profile();
-    saveProfile(currentProfile);
+    await saveProfile();
     const body = {profile: currentProfile, role};
     if (path === '/api/rooms') {
       body.roomName = roomName;

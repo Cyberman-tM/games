@@ -40,6 +40,9 @@ und deren Wartezustand `WaitingRoom`.
 - Das Profil wird nur mit „Profildaten in diesem Browser merken“ lokal
   gespeichert. Der Import eines [Managed Avatars](docs/managed-avatars.md)
   schaltet die Option ein.
+- Übernommene Managed Avatare bleiben unabhängig von dieser Option im Browser,
+  bis man sie dort entfernt. Sie stehen mit ihrem Namen in der Avatar-Auswahl.
+  Beim Wechsel zurück kommen der eigene Name und Avatar wieder.
 - Session-Tokens werden nie dauerhaft gespeichert. Der Tab merkt sie sich im
   `sessionStorage`, bis man den Raum verlässt oder den Tab schließt.
 

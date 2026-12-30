@@ -2,8 +2,6 @@
 
 let initialsCustomized = false;
 let savedGravatarHash = null;
-let managedAvatar = null;
-let managedName = null;
 let avatarColorTarget = 'background';
 const avatarColorPresets = {
   steel: {background: '#536572', text: '#ffffff'},
@@ -249,20 +247,26 @@ function updateAvatarHint(type) {
       'Die Gravatar-E-Mail wird nur im Browser in eine Bild-ID umgewandelt.',
       'The Gravatar email is converted to an image ID only in this browser.'
     ),
-    managed: uiText(
-      'Managed Avatare werden über einen privaten Claim-Link übernommen.',
-      'Managed avatars are imported through a private claim link.'
-    )
+    managed: managedAvatar
+      ? uiText(
+        'Name und Bild sind fest vergeben. Der Avatar bleibt in diesem Browser gespeichert, auch wenn du einen anderen wählst.',
+        'Name and picture are fixed. The avatar stays saved in this browser even if you choose another one.'
+      )
+      : uiText(
+        'Managed Avatare werden über einen privaten Claim-Link übernommen.',
+        'Managed avatars are imported through a private claim link.'
+      )
   }[type];
   $('avatarHint').textContent = text ?? '';
   $('avatarHint').hidden = !text;
+  $('removeManagedAvatar').textContent = uiText('Aus diesem Browser entfernen', 'Remove from this browser');
+  $('removeManagedAvatar').hidden = !managedAvatar;
 }
 
 function updateAvatarConfigurationVisibility() {
-  const type = $('avatarType')?.value;
+  const type = managedAvatar ? 'managed' : $('avatarType')?.value;
   updateAvatarHint(type);
   if (type === 'motif') loadMotifs();
-  if ($('managedAvatarStatus')) $('managedAvatarStatus').hidden = true;
   const detail = $('avatarCustomize');
   if (!detail) return;
   const ids = ['initials', 'initialsFont', 'initialsColor', 'avatarMotif', 'gravatarEmail'];
@@ -272,8 +276,8 @@ function updateAvatarConfigurationVisibility() {
     if (labels[id]) labels[id].hidden = true;
   });
   if (colorPanel) colorPanel.hidden = true;
-  detail.hidden = type === 'none';
-  detail.open = type !== 'none';
+  detail.hidden = type === 'none' || type === 'managed';
+  detail.open = !detail.hidden;
   const visible = {
     initials: ['initials', 'initialsFont', 'initialsColor'],
     motif: ['avatarMotif'],
@@ -284,19 +288,6 @@ function updateAvatarConfigurationVisibility() {
     if (labels[id]) labels[id].hidden = false;
   });
   if (type === 'initials' || type === 'motif') if (colorPanel) colorPanel.hidden = false;
-  if (type === 'managed') {
-    let status = $('managedAvatarStatus');
-    if (!status) {
-      status = document.createElement('p');
-      status.id = 'managedAvatarStatus';
-      status.className = 'hint';
-      detail.append(status);
-    }
-    status.textContent = managedAvatar
-      ? uiText('Managed Avatar geladen.', 'Managed avatar loaded.')
-      : uiText('Kein Managed Avatar verfügbar.', 'No managed avatar is available.');
-    status.hidden = false;
-  }
 }
 
 function ensureAvatarControls() {
@@ -392,8 +383,8 @@ function ensureMilitaryPreset() {
 
 function currentAvatarPreview() {
   const type = $('avatarType')?.value || 'none';
-  return type === 'managed' && managedAvatar
-    ? managedAvatar
+  return managedAvatar
+    ? managedAvatar.avatar
     : {
       type,
       initials: $('initials')?.value.trim().slice(0, 12),
@@ -431,26 +422,4 @@ function updateAvatarPreview() {
   target.innerHTML = avatarMarkup({avatar: currentAvatarPreview()})
     || '<span class="avatar-preview-placeholder" aria-hidden="true"></span>';
   updateLandingAvatarPreview();
-}
-
-async function claimManagedAvatar() {
-  const params = new URLSearchParams(location.hash.slice(1));
-  const id = params.get('managed');
-  const claim = params.get('claim');
-  if (!id || !claim) return;
-  try {
-    const result = await call(
-      `/api/managed/${encodeURIComponent(id)}/claim`,
-      {method: 'POST', body: JSON.stringify({claimCode: claim})},
-      null
-    );
-    fillProfile(result.profile);
-    $('rememberProfile').checked = true;
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(result.profile));
-    $('extraProfile').open = false;
-    history.replaceState(null, '', location.pathname + location.search);
-    setError(uiText('Managed-Avatar wurde übernommen.', 'Managed avatar imported.'));
-  } catch (e) {
-    setError(errorText(e));
-  }
 }

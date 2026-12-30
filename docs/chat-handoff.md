@@ -39,6 +39,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [games.js](../frontend/js/games.js) | Was jedes Spiel anbietet, Gegenstück zu `GameCatalog.cs` |
 | [rules.js](../frontend/js/rules.js) | Regelcode, Regelbereich, Spielauswahl |
 | [avatar.js](../frontend/js/avatar.js) | Avatare, Motive, Initialen, pIqaD |
+| [managed-avatars.js](../frontend/js/managed-avatars.js) | Managed Avatare übernehmen, merken, auswählen und entfernen |
 | [profile.js](../frontend/js/profile.js) | Spielerprofil |
 | [players.js](../frontend/js/players.js) | Spielerliste und Reihenfolge |
 | [scrabble.js](../frontend/js/scrabble.js) | Scrabble-Brett, Ablage, Züge (Absenden auch für Dice) |

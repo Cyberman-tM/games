@@ -135,13 +135,6 @@ function applyAvatarLanguage() {
 
 function applyAvatarOptions() {
   const options = {
-    avatarType: uiText([
-      'Kein Avatar',
-      'Initialen',
-      'Motiv',
-      'Gravatar',
-      'Managed Avatar'
-    ], ['No avatar', 'Initials', 'Motif', 'Gravatar', 'Managed avatar']),
     initialsFont: ['Normal', 'Lexend', 'pIqaD'],
     avatarBackground: uiText(['Stahl', 'Karmesin', 'Gold', 'Dunkel'], ['Steel', 'Crimson', 'Gold', 'Dark'])
   };
@@ -164,6 +157,7 @@ function applyAvatarOptions() {
     }
     if ([...select.options].some(option => option.value === current)) select.value = current;
   }
+  renderAvatarTypes();
   renderMotifOptions();
   const select = $('avatarBackground');
   if (select && !select.querySelector('option[value="military"]')) {
