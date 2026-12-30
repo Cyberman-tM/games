@@ -441,7 +441,8 @@ async function setStarter() {
   }
 }
 
-// Both games show these buttons in the same order. Actions of a single game follow behind a separator.
+// Both games show these buttons in the same order. Actions of a single game follow behind a separator,
+// the buttons that end the turn stand on the right.
 function ensureTurnActions() {
   if ($('endTurn')) return;
   const actions = document.querySelector('.game-actions');
@@ -451,23 +452,25 @@ function ensureTurnActions() {
   rotateButton.type = 'button';
   rotateButton.addEventListener('click', () => rotateTile(selectedTile));
   actions.append(rotateButton);
-  for (const [id, run] of [
+  const gameSpecific = document.createElement('div');
+  gameSpecific.className = 'game-specific-actions';
+  const turnEnd = document.createElement('div');
+  turnEnd.className = 'turn-end-actions';
+  for (const [id, run, parent = actions] of [
     ['recallTiles', recallTiles],
     ['wordHint', showWordHints],
     ['checkTurn', checkTurn],
-    ['endTurn', submitTurn],
-    ['passTurn', passTurn]
+    ['endTurn', submitTurn, turnEnd],
+    ['passTurn', passTurn, turnEnd]
   ]) {
     const button = document.createElement('button');
     button.id = id;
     button.type = 'button';
     button.disabled = true;
     button.addEventListener('click', run);
-    actions.append(button);
+    parent.append(button);
   }
-  const gameSpecific = document.createElement('div');
-  gameSpecific.className = 'game-specific-actions';
-  actions.append(gameSpecific);
+  actions.append(gameSpecific, turnEnd);
   applyTurnActionLanguage();
   updateRotateButton();
 }
