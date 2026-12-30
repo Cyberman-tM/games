@@ -16,6 +16,7 @@ public sealed partial class GameFunctions
     // Per person in the room, in addition to the limit for all requests of an address in RateLimit.cs.
     private static readonly RateLimiter CommentLimiter = new(maxRequests: 5, windowSeconds: 10);
     private static readonly RateLimiter ReactionLimiter = new(maxRequests: 10, windowSeconds: 5);
+    private const int MaxShownComments = 100;
 
     [Function("AddComment")]
     public async Task<HttpResponseData> AddComment(
@@ -162,18 +163,24 @@ public sealed partial class GameFunctions
     private async Task<IReadOnlyList<CommentDto>> ReadComments(string code)
     {
         if (comments is null) return Array.Empty<CommentDto>();
-        var result = new List<CommentDto>();
+        // The names contain the numbers of the comments, so older ones do not have to be downloaded.
+        var names = new List<(long Sequence, string Name)>();
         await foreach (var blob in comments.GetBlobsAsync(prefix: $"{code.ToUpperInvariant()}/"))
+            if (long.TryParse(Path.GetFileNameWithoutExtension(blob.Name), out var sequence))
+                names.Add((sequence, blob.Name));
+
+        var result = new List<CommentDto>();
+        foreach (var (_, name) in names.OrderBy(item => item.Sequence).TakeLast(MaxShownComments))
         {
             try
             {
-                var response = await comments.GetBlobClient(blob.Name).DownloadContentAsync();
+                var response = await comments.GetBlobClient(name).DownloadContentAsync();
                 var comment = response.Value.Content.ToObjectFromJson<CommentDto>(JsonOptions);
                 if (comment is not null) result.Add(comment);
             }
             catch (RequestFailedException) { }
         }
-        return result.OrderBy(item => item.Sequence).TakeLast(100).ToArray();
+        return result;
     }
 
     private async Task<IReadOnlyList<HistoryEventDto>> ReadHistory(string code, TableEntity room)
