@@ -464,6 +464,7 @@ function openRoom(nextSession) {
   storeSession(nextSession);
   lastContact = Date.now();
   $('setup').hidden = true;
+  $('extraProfile').open = false; // So that it is closed when the player comes back to the landing page.
   $('room').hidden = false;
   document.querySelector('main').classList.add('game-room-active');
   setError('');

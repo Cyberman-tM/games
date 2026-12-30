@@ -18,7 +18,7 @@ public enum BoardMultiplierSet
     Preset2 = 2,
     Preset3 = 3,
     Preset4 = 4,
-    Preset5 = 5,
+    Random = 5,
     LeaderDefined = 6,
     Reserved = 7
 }

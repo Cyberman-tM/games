@@ -273,7 +273,8 @@ Wirkung. Das Regelpanel zeigt sie nicht an.
 | Wert | Bedeutung |
 | ---: | --- |
 | 0 | Keine Spezialbereiche |
-| 1–5 | Vordefinierte Bereichssätze |
+| 1–4 | Vordefinierte Bereichssätze |
+| 5 | Zufällig: Felder oder Bereiche werden für jede Partie neu ausgelost |
 | 6 | Vom Spielführer festgelegte Bereiche. Sie stehen im Raum, nicht im Regelcode |
 | 7 | Reserviert |
 
