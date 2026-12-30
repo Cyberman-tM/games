@@ -14,6 +14,14 @@
       <p class="subtitle">Gemeinsam spielen. <span id="klingonMotto" lang="tlh">Qapla'</span>!</p>
     </header>
     <section id="setup" class="landing">
+      <section id="tutorialOffer" class="tutorial-offer" aria-labelledby="tutorialOfferTitle" hidden>
+        <div>
+          <strong id="tutorialOfferTitle">Neu hier?</strong>
+          <p id="tutorialOfferText"></p>
+        </div>
+        <button id="acceptTutorial" type="button">Tutorial ansehen</button>
+        <button id="declineTutorial" class="tutorial-secondary" type="button">Nein, danke</button>
+      </section>
       <div class="card landing-profile">
         <p class="revision">Revision: <strong id="appRevision"></strong></p>
         <div class="grid">
@@ -206,6 +214,7 @@
     <footer class="site-footer">
       <a id="privacyLink" href="privacy.html">Datenschutz und gespeicherte Daten</a>
       <a id="howToPlayLink" href="how-to-play.html">Spielanleitung</a>
+      <button id="tutorialButton" type="button">Tutorial</button>
     </footer>
   </main>
   <script src="config.js?v=__BUILD_REVISION__"></script>
@@ -229,6 +238,7 @@
   <script src="js/landing.js?v=__BUILD_REVISION__"></script>
   <script src="js/leader-tools.js?v=__BUILD_REVISION__"></script>
   <script src="js/room.js?v=__BUILD_REVISION__"></script>
+  <script src="js/tutorial.js?v=__BUILD_REVISION__"></script>
   <script src="js/app.js?v=__BUILD_REVISION__"></script>
 </body>
 </html>

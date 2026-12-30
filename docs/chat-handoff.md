@@ -51,6 +51,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [results.js](../frontend/js/results.js) | Endstand und neue Partie |
 | [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |
 | [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
+| [tutorial.js](../frontend/js/tutorial.js) | Tutorial: Angebot, Texte der Schritte, Übungsraum |
 | [leader-tools.js](../frontend/js/leader-tools.js) | Werkzeuge der Spielführung |
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
 | [heartbeat-worker.js](../frontend/js/heartbeat-worker.js) | Takt für das Lebenszeichen, läuft auch in Hintergrund-Tabs |

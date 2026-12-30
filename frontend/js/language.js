@@ -18,6 +18,7 @@ function setCheckText(id, text) {
 
 function updatePageNavigation() {
   const inRoom = !$('room').hidden;
+  $('tutorialButton').hidden = inRoom; // The tour needs the room view for itself.
   document.title = inRoom ? 'tlhIngan Quj wIQuj' : 'tlhIngan Quj';
 }
 
@@ -28,6 +29,7 @@ function applyStaticLanguage() {
   if (revision) revision.firstChild.textContent = uiText('Revision: ', 'Revision: ');
   $('privacyLink').textContent = uiText('Datenschutz und gespeicherte Daten', 'Privacy and stored data');
   $('howToPlayLink').textContent = uiText('Spielanleitung', 'How to play');
+  applyTutorialLanguage();
   updatePageNavigation();
 }
 

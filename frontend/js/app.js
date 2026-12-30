@@ -89,6 +89,9 @@ window.addEventListener('resize', syncFeedHeight);
 bind('leave', 'click', leaveRoom);
 bind('privacyLink', 'click', openHelpPage);
 bind('howToPlayLink', 'click', openHelpPage);
+bind('tutorialButton', 'click', startTutorial);
+bind('acceptTutorial', 'click', startTutorial);
+bind('declineTutorial', 'click', rememberTutorial);
 // Local data deleted in the privacy dialog must not be saved again when entering a room.
 window.addEventListener('storage', event => {
   if (event.key === PROFILE_KEY && event.newValue === null) $('rememberProfile').checked = false;
@@ -158,6 +161,7 @@ applyAvatarColorLanguage();
 updateAvatarConfigurationVisibility();
 loadLandingChangelog();
 prepareRoomLink();
+offerTutorial();
 ensureRoomControls();
 startHeartbeatTimer();
 resumeSession();
