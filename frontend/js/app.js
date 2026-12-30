@@ -76,6 +76,7 @@ document.addEventListener('keydown', event => {
     document.querySelectorAll('.participant-details[open]').forEach(detail => detail.removeAttribute('open'));
 });
 window.addEventListener('resize', syncFeedHeight);
+$('room').addEventListener('wheel', keepPageStill, {passive: false});
 bind('leave', 'click', leaveRoom);
 bind('privacyLink', 'click', openHelpPage);
 bind('howToPlayLink', 'click', openHelpPage);

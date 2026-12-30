@@ -47,7 +47,7 @@ Vorrat reicht. Die Neuverteilung nach einer Passfolge gilt unabhängig
 von Bit `18`.
 
 Das Mausrad wechselt über einem unbestätigten Stein zwischen Konsonant und
-Vokalen. Langes Drücken zeigt alle sechs Buchstaben zur Auswahl, **Stein
+Vokalen. Über der Ablage und kurz nach dem Drehen scrollt die Seite nicht. Langes Drücken zeigt alle sechs Buchstaben zur Auswahl, **Stein
 drehen** schaltet den ausgewählten Stein weiter. In der Ablage lassen sich
 Steine ziehen und nach Punktwert oder Alphabet sortieren. Ein Doppelklick auf
 einen unbestätigten Stein auf dem Brett legt ihn zurück.

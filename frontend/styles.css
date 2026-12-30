@@ -377,13 +377,15 @@ a { color: var(--gold); }
 }
 .rules-code-editor #rulesEditHint.rules-code-error { display: block; visibility: visible; }
 .game-stage>.room-shoulder-info {
+  /* Distance from the edge of the stage. The board can be narrower than the stage. */
+  --shoulder-offset: calc((100% - var(--board-width)) / 2 + 2rem);
   position: absolute;
   z-index: 3;
   top: 1.4rem;
-  left: 2rem;
+  left: var(--shoulder-offset);
   right: auto;
   width: 18rem;
-  max-width: calc(50% - 2.5rem);
+  max-width: calc(var(--board-width) / 2 - 2.5rem);
   max-height: none;
   margin: 0;
   padding: .7rem;
@@ -401,7 +403,7 @@ a { color: var(--gold); }
   text-align: center;
   text-shadow: 0 1px 1px #fff8;
 }
-.game-stage>#gameInfo { left: auto; right: 2rem; }
+.game-stage>#gameInfo { left: auto; right: var(--shoulder-offset); }
 .game-stage>.room-shoulder-info strong { color: #243746; font-size: 1.12rem; }
 .game-stage>.room-shoulder-info .room-info-label { color: #8a5a00; font-size: .7rem; }
 .avatar-colors {
@@ -632,6 +634,8 @@ a { color: var(--gold); }
   min-height: 0;
   padding: 1rem;
 }
+/* The room shows the name of the game instead of the page title. That leaves more height for the board. */
+.game-room-active>header { display: none; }
 .game-room {
   --board-background: #e8e4d8;
   --board-field-background: #f1eee5;
@@ -683,6 +687,7 @@ a { color: var(--gold); }
 .room-players { grid-area: players; }
 .room-panel { min-width: 0; }
 .game-stage {
+  --board-width: 100%;
   grid-area: stage;
   position: relative;
   min-width: 0;
@@ -785,6 +790,11 @@ a { color: var(--gold); }
 .game-room .room-heading button { margin: 0; }
 .game-room .result { margin: 0; }
 .game-room .feed-panel { min-height: 0; }
+/* In a low window the board gets smaller, so that the tiles and buttons below it stay visible.
+   21rem is the height of everything above and below the board, 410 / 270 are its proportions. */
+@media (min-width:1051px) {
+  .game-stage { --board-width: clamp(560px, (100vh - 21rem) * 410 / 270, 100%); }
+}
 @media (max-width:1050px) {
   .game-room-active { max-width: 1100px; }
   .game-room {
@@ -973,7 +983,7 @@ a {
   .dice-letter { transition: none; }
 }
 
-.game-board-frame { position: relative; min-width: 0; }
+.game-board-frame { position: relative; align-self: center; width: var(--board-width); min-width: 0; }
 .game-results {
   position: absolute;
   z-index: 8;

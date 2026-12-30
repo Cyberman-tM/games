@@ -68,6 +68,21 @@ function ensureRoomControls() {
   }
 }
 
+const wheelPauseMs = 500;
+let lastWheelTurn = -Infinity;
+
+// The mouse wheel turns tiles and dice. The page must not scroll away when the mouse is just beside them:
+// never over the rack, and nowhere in the room for a moment after a turn.
+function keepPageStill(event) {
+  // A tile or die that has turned has already stopped the scrolling.
+  if (event.defaultPrevented) {
+    lastWheelTurn = event.timeStamp;
+    return;
+  }
+  if (event.ctrlKey) return; // Zooms the page.
+  if (event.target.closest('.tile-rack') || event.timeStamp - lastWheelTurn < wheelPauseMs) event.preventDefault();
+}
+
 function formatDuration(seconds) {
   const value = Math.max(0, Math.floor(Number(seconds) || 0));
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
