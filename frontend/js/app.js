@@ -90,6 +90,7 @@ window.addEventListener('storage', event => {
 });
 bind('color', 'input', () => {$('colorEnabled').checked = true;});
 bind('country', 'input', clearCountryHint);
+bind('country', 'input', suggestCountries);
 bind('country', 'change', updateCountryField);
 bind('country', 'focus', () => $('country').select()); // The suggestions only appear once the old name is replaced.
 bind('rememberProfile', 'change', saveProfile);
