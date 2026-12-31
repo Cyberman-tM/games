@@ -269,6 +269,28 @@ public sealed partial class GameFunctions
         return AdvanceDiceTurn(room, playerId, players);
     }
 
+    // Takes the dice of a checked word out of the hand and moves on. Returns the event that follows the word, if any.
+    private static (string Type, JsonElement Data)? PlayDiceTurn(
+        TableEntity room,
+        string playerId,
+        IReadOnlyList<TableEntity> players,
+        HashSet<string> playedIds,
+        bool reachedTarget)
+    {
+        var hands = ReadDiceHands(room);
+        var usedDice = ReadUsedDice(room);
+        foreach (var tile in hands[playerId].Where(tile => playedIds.Contains(tile.Id)))
+            usedDice.Add(tile.DieId!);
+        hands[playerId].RemoveAll(tile => playedIds.Contains(tile.Id));
+        room["DiceHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room["DiceUsedIdsJson"] = JsonSerializer.Serialize(usedDice, JsonOptions);
+        // The current leg is played to its end first.
+        if (reachedTarget) room["ScoreTargetReached"] = true;
+        return DiceExhausted(usedDice)
+            ? FinishDiceLeg(room, players, "dice_exhausted")
+            : AdvanceDiceTurn(room, playerId, players);
+    }
+
     // Moves on to the next player, round or leg. Returns the event that follows the turn, if any.
     // players: the active ones. Who was offline when the dice were dealt waits for the next deal.
     private static (string Type, JsonElement Data)? AdvanceDiceTurn(
