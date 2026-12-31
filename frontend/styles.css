@@ -695,8 +695,9 @@ a { color: var(--gold); }
 .game-room-meta {
   order: 2;
   display: flex;
-  gap: 1rem;
+  gap: .6rem;
   align-items: center;
+  justify-content: flex-end;
   color: var(--muted);
   font-size: .9rem;
   box-sizing: border-box;
@@ -708,7 +709,10 @@ a { color: var(--gold); }
   white-space: nowrap;
 }
 .game-room-meta>* { flex: 0 0 auto; }
+.game-room-meta>#rulesButton { margin: 0; }
+/* In front of the buttons, so that they stay in place when the text appears. */
 .game-room-meta>#connection {
+  order: -1;
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -730,6 +734,11 @@ a { color: var(--gold); }
 #connection .connection-gap { stroke: var(--panel); stroke-width: 6.5; }
 #connection:not(.connection-lost) :is(.connection-gap, .connection-slash) { display: none; }
 #connection.connection-lost { color: #ff9d9d; font-weight: 600; }
+/* No room for the text beside the game title. The crossed-out symbol and its tooltip remain. */
+@media (min-width:701px) and (max-width:950px) {
+  .game-room-meta { flex: none; width: auto; }
+  #connection .connection-text { font-size: 0; }
+}
 .room-players { grid-area: players; }
 .room-panel { min-width: 0; }
 .game-stage {
@@ -1930,7 +1939,7 @@ body>main>header { border-bottom: 0; }
   font-size: 1.1rem;
 }
 @media (max-width:700px) {
-  .game-room-meta { flex: none; flex-wrap: wrap; width: 100%; gap: .5rem 1rem; }
+  .game-room-meta { flex: none; flex-wrap: wrap; justify-content: flex-start; width: 100%; gap: .5rem .6rem; }
   .game-room-meta>#connection { flex: none; }
   /* Turn and game information stand above the board, because the board is too small for them. */
   .game-stage { flex-flow: row wrap; }
