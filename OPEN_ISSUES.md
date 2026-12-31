@@ -15,7 +15,7 @@ Erledigte Punkte hier löschen.
   die Meldung im Browser an? Ebenso die Limits für Chat und Reaktionen.
 - Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
-- Am echten Handy: Beide Tutorials zeigen in jedem Schritt Bereich, Pfeil und Text.
+- Am echten Handy: Alle drei Tutorials zeigen in jedem Schritt Bereich, Pfeil und Text.
 - Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
   auch nach einer gespeicherten Spieler-Reihenfolge.
 - Gegen Azure: Meldungen von beq im Chat und Reaktionen in der Historie, auch wenn
@@ -43,7 +43,7 @@ Erledigte Punkte hier löschen.
 
 ## Lücken
 
-- Für Boggle gibt es noch kein Tutorial und keine NPCs.
+- Für Boggle gibt es noch keine NPCs.
 - Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
   Functions Core Tools und Azurite.
 - Missbrauchsschutz: Wer entfernt wurde, kann wieder beitreten. In Azure sind eine

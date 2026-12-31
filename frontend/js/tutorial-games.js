@@ -215,10 +215,276 @@ const tutorialDiceSteps = {
   }
 };
 
+const tutorialBoggleSteps = {
+  players: {
+    target: () => [$('participants')],
+    title: () => uiText('Spieler und Zuschauer', 'Players and spectators'),
+    text: () => uiText(
+      'Bei Boggle spielen alle gleichzeitig, jeder für sich. Niemand muss warten, bis er am Zug ist.\n'
+        + 'Hier siehst du, wer mitspielt und wie viele Punkte jeder hat.\n'
+        + 'Ein Klick auf einen Namen zeigt mehr.\nbeq ist kein Mensch, sondern meldet Ereignisse im Chat.',
+      'In Boggle, everyone plays at the same time and on their own. Nobody has to wait for a turn.\n'
+        + 'Here you can see who is playing and how many points everyone has.\n'
+        + 'Click a name to see more.\nbeq is not a person but reports events in the chat.'
+    )
+  },
+  dice: {
+    target: () => [boggleView.grid],
+    title: () => uiText('Die neun Würfel', 'The nine dice'),
+    text: () => uiText(
+      'Alle sehen dieselben neun Würfel und suchen darin klingonische Worte.\n'
+        + 'Fast jeder Würfel zeigt einen Konsonanten und einen Vokal. Du kannst beide verwenden.\n'
+        + 'Zeigt er statt des Vokals ein Trefoil, gibt es nur den Konsonanten.',
+      'Everyone sees the same nine dice and looks for Klingon words in them.\n'
+        + 'Almost every die shows a consonant and a vowel. You can use both.\n'
+        + 'If it shows a trefoil instead of the vowel, there is only the consonant.'
+    )
+  },
+  word: {
+    prepare: () => clickTutorialBoggleWord(),
+    target: () => [boggleView.grid],
+    title: () => uiText('Ein Wort anklicken', 'Clicking a word'),
+    text: () => uiText(
+      'Klicke die Würfel der Reihe nach an. Es gilt der Buchstabe, der oben steht.\n'
+        + 'Mit dem Mausrad oder durch langes Drücken drehst du einen Würfel.\n'
+        + 'Hier entsteht „Qapla\'“ (Erfolg). Die Würfel des Worts sind rot umrandet, der benutzte Buchstabe ist gelb.\n'
+        + 'Ein zweiter Klick auf den letzten Würfel nimmt den Buchstaben zurück.',
+      'Click the dice one after the other. The letter at the top is the one that counts.\n'
+        + 'Turn a die with the mouse wheel or a long press.\n'
+        + 'Here “Qapla\'” (success) is formed. The dice of the word have a red border, the letter in use is yellow.\n'
+        + 'A second click on the last die takes the letter back.'
+    )
+  },
+  sides: {
+    prepare: () => clickTutorialBoggleWord(),
+    target: () => [boggleView.grid.children[tutorialBoggleSharedDie]],
+    title: () => uiText('Ein Würfel, eine Seite', 'One die, one side'),
+    text: () => uiText(
+      'Ein Würfel darf in einem Wort mehrmals vorkommen, aber immer mit derselben Seite. '
+        + 'Dieser hier liefert beide a von „Qapla\'“.\n'
+        + '„ma\'“ geht hier nicht, denn m und a sind zwei Seiten desselben Würfels.\n'
+        + 'Direkt hintereinander zählt derselbe Würfel nie.\n'
+        + 'Schwieriger wird es mit den Regeln „Nur benachbarte Würfel“ und „Jeder Würfel nur einmal pro Wort“.',
+      'A die may appear several times in a word, but always with the same side. '
+        + 'This one provides both letters a of “Qapla\'”.\n'
+        + '“ma\'” is not possible here, because m and a are two sides of the same die.\n'
+        + 'The same die never counts twice in a row.\n'
+        + 'It gets harder with the rules for neighboring dice only and for using each die only once per word.'
+    )
+  },
+  entry: {
+    prepare: () => clickTutorialBoggleWord(),
+    target: () => [boggleView.entry],
+    title: () => uiText('Deine Worte', 'Your words'),
+    text: () => uiText(
+      'Du kannst ein Wort auch einfach tippen, das Spiel findet die Würfel selbst. '
+        + 'Achte auf Groß- und Kleinbuchstaben.\n'
+        + '„Wort hinzufügen“ oder die Eingabetaste übernimmt es in deine Liste.\n'
+        + 'Ein Klick auf ein Wort der Liste streicht es wieder.\n'
+        + 'Ob es ein Wort wirklich gibt, erfährst du erst in der Auswertung.',
+      'You can also simply type a word, and the game finds the dice itself. '
+        + 'Mind upper and lower case.\n'
+        + '“Add word” or the Enter key puts it into your list.\n'
+        + 'Click a word in the list to remove it again.\n'
+        + 'Whether a word really exists is only shown in the evaluation.'
+    )
+  },
+  time: {
+    target: () => [document.querySelector('.boggle .dice-preview-label')],
+    title: () => uiText('Durchgänge und Zeit', 'Sets and time'),
+    text: () => uiText(
+      'Eine Partie besteht aus mehreren Durchgängen, jeder mit neuen Würfeln.\n'
+        + 'Hier siehst du, welcher Durchgang läuft und wie viel Zeit noch bleibt. Üblich sind drei Minuten.\n'
+        + 'Im Übungsraum steht die Uhr still.',
+      'A game consists of several sets, each with new dice.\n'
+        + 'Here you can see which set is being played and how much time is left. Three minutes are usual.\n'
+        + 'In the practice room, the clock stands still.'
+    )
+  },
+  actions: {
+    target: () => boggleView.actions,
+    title: () => uiText('Drehen und beenden', 'Turning and ending'),
+    text: () => uiText(
+      '„Würfel drehen“ dreht alle Würfel auf einmal. Das siehst nur du.\n'
+        + 'Fällt dir nichts mehr ein, klicke auf „Runde beenden“. Der Durchgang endet vorzeitig, '
+        + 'sobald alle Spieler das wollen. Bis dahin kannst du weitersuchen.',
+      '“Turn dice” turns all dice at once. Only you can see that.\n'
+        + 'If you are out of ideas, click “End round”. The set ends early '
+        + 'as soon as all players want it. Until then you can go on looking for words.'
+    )
+  },
+  result: {
+    prepare: () => showTutorialBoggleResult(),
+    target: () => [boggleView.results.querySelector('.boggle-summary')],
+    title: () => uiText('Die Auswertung', 'The evaluation'),
+    text: () => uiText(
+      'Nach dem Durchgang siehst du, wie viele Punkte und gültige Worte jeder hat. '
+        + 'Konsonanten bringen Punkte, Vokale nicht.\n'
+        + 'Darunter stehen alle gefundenen Worte mit Übersetzung.\n'
+        + 'Zeigst du auf ein Wort oder tippst es an, werden seine Würfel markiert, hier „Qapla\'“.',
+      'After the set you can see how many points and valid words everyone has. '
+        + 'Consonants score points, vowels do not.\n'
+        + 'Below are all words that were found, with their translation.\n'
+        + 'Point at a word or tap it to mark its dice, here “Qapla\'”.'
+    )
+  },
+  missed: {
+    prepare: () => showTutorialBoggleResult(),
+    // The word that does not exist and the table below it. The table comes first, so that all of it is scrolled into view.
+    target: () => [
+      boggleView.results.querySelector('.boggle-table:last-child'),
+      boggleView.results.querySelector('.boggle-wrong')
+    ],
+    title: () => uiText('Falsche und verpasste Worte', 'Wrong and missed words'),
+    text: () => uiText(
+      'Worte, die es nicht gibt, sind durchgestrichen. Ob sie Punkte kosten, legen die Regeln fest.\n'
+        + 'Ganz unten stehen die besten Worte, die niemand gefunden hat. So lernst du mit jedem Durchgang neue dazu.',
+      'Words that do not exist are crossed out. The rules decide whether they cost points.\n'
+        + 'At the very bottom are the best words that nobody found. That way you learn new ones with every set.'
+    )
+  },
+  history: {
+    prepare: () => {
+      showTutorialBoggleResult();
+      selectFeedTab('history');
+    },
+    target: () => [$('roomFeed')],
+    title: () => uiText('Historie', 'History'),
+    text: () => uiText(
+      'Die Historie zeigt, wann ein Durchgang begonnen und geendet hat und wie viele Punkte er jedem gebracht hat.',
+      'The history shows when a set began and ended and how many points it brought everyone.'
+    )
+  },
+  leader: {
+    prepare: () => showTutorialBoggleResult(),
+    target: () => [$('leaderActions')],
+    title: () => uiText('Spielführung', 'Game management'),
+    text: () => uiText(
+      'Wer einen Raum erstellt, ist Spielführer und sieht diese Knöpfe.\n'
+        + 'Damit startest und beendest du die Partie. Nach jeder Auswertung geht es erst weiter, '
+        + 'wenn du auf „Nächster Durchgang“ klickst.\n'
+        + 'NPCs gibt es bei Boggle noch nicht, aber du kannst auch allein üben.',
+      'Whoever creates a room is its leader and sees these buttons.\n'
+        + 'Use them to start and end the game. After each evaluation, the game only continues '
+        + 'when you click “Next set”.\n'
+        + 'There are no NPCs in Boggle yet, but you can also practice alone.'
+    )
+  }
+};
+
+const tutorialBoggleWord = [0, 1, 2, 3, 1, 4]; // The dice of "Qapla'".
+const tutorialBoggleSharedDie = 1; // Provides both letters a.
+const tutorialBoggleOwnWords = ['batlh', "be'", 'HoS']; // Found before the tour begins.
+
+// The set of the tour: [consonant, vowel, number of the die], row by row.
+const tutorialBoggleDice = [
+  ['Q', 'e', '09'], ['m', 'a', '12'], ['p', 'o', '10'],
+  ['l', 'u', '04'], ["'", 'I', '08'], ['b', 'u', '02'],
+  ['tlh', null, '06'], ['H', 'I', '11'], ['S', 'o', '07']
+].map(([consonant, vowel, dieId]) => ({consonant, vowel, dieId}));
+
+// Found words: [word, points, positions of the finders in the player order, part of speech, German, English].
+// Without a meaning the word does not exist.
+const tutorialBoggleFound = [
+  ["Qapla'", 8, [0], 'n', 'Erfolg', 'success'],
+  ['Qob', 6, [1], 'v', 'gefährlich sein', 'be dangerous'],
+  ['batlh', 6, [0, 1], 'n', 'Ehre', 'honor'],
+  ['bom', 5, [2], 'n', 'Lied', 'song'],
+  ["be'", 4, [0, 2], 'n', 'Frau', 'woman'],
+  ['loS', 4, [1], 'v', 'warten (auf)', 'wait (for)'],
+  ['HoS', 3, [0], 'v', 'stark sein', 'be strong'],
+  ['Sob', 0, [2]]
+];
+
+// The best words of these dice that nobody found: [word, points, part of speech, German, English].
+const tutorialBoggleMissed = [
+  ['bIQSIp', 10, 'n', 'Wasserstoff', 'hydrogen'],
+  ["lo'laHbe'", 10, 'v', 'wertlos sein', 'be worthless'],
+  ['tlhombuS', 10, 'n', 'Nahrungssorte', 'type of food']
+];
+const tutorialBogglePossible = 375;
+
+function resetTutorialBoggle() {
+  removeBoggle(); // Otherwise the dice would stay turned.
+  setMoveMessage('');
+  showTutorialRoom(tutorialState());
+  boggleView.words = tutorialBoggleOwnWords;
+  renderBoggleWords(boggleView);
+}
+
+// Turns and clicks the dice like a player would.
+function clickTutorialBoggleWord() {
+  turnBoggleDie(boggleView, tutorialBoggleSharedDie);
+  for (const die of tutorialBoggleWord) useBoggleDie(boggleView, die);
+}
+
+function tutorialBoggleHistory(players) {
+  const scores = players.map(({id, displayName, totalPoints}) => ({participantId: id, displayName, points: totalPoints}));
+  return [
+    {type: 'leg_result', data: {leg: 1, scores}},
+    {type: 'leg_end', data: {leg: 1, reason: 'time_expired'}},
+    {type: 'leg_start', data: {leg: 2}}
+  ].map((item, index) => ({...item, sequence: index + 1, displayName: 'beq'}));
+}
+
+// The set is over, and everyone gets the points for the found words.
+function showTutorialBoggleResult() {
+  const {state} = session;
+  const words = tutorialBoggleFound.map(([word, points, players, partOfSpeech]) =>
+    ({word, points, players, valid: Boolean(partOfSpeech)}));
+  const scores = state.playerOrder.map((id, position) => {
+    const own = words.filter(word => word.players.includes(position));
+    return {
+      participantId: id,
+      displayName: state.participants.find(player => player.id === id).displayName,
+      points: own.reduce((sum, word) => sum + word.points, 0),
+      words: own.filter(word => word.valid).length
+    };
+  });
+  const result = {
+    leg: state.diceLeg,
+    dice: state.boggleDice,
+    scores,
+    words,
+    missed: tutorialBoggleMissed.map(([word, points]) => ({word, points})),
+    possible: tutorialBogglePossible
+  };
+  rememberTutorialMeanings();
+  showTutorialRoom({
+    ...state,
+    diceLegFinished: true,
+    turnDeadline: null,
+    participants: state.participants.map(participant => {
+      const points = scores.find(score => score.participantId === participant.id)?.points;
+      return points === undefined
+        ? participant
+        : {...participant, totalPoints: participant.totalPoints + points, lastWordPoints: points};
+    }),
+    history: [
+      ...state.history,
+      {sequence: 4, type: 'leg_result', displayName: 'beq', data: result},
+      {sequence: 5, type: 'leg_end', displayName: 'beq', data: {leg: state.diceLeg, reason: 'time_expired'}}
+    ]
+  });
+  markBoggleResultWord(boggleView, tutorialBoggleFound[0][0]);
+}
+
+// With these translations the evaluation does not have to ask the dictionary on the server.
+function rememberTutorialMeanings() {
+  const found = tutorialBoggleFound.map(([word, , , ...meaning]) => [word, ...meaning]);
+  const missed = tutorialBoggleMissed.map(([word, , ...meaning]) => [word, ...meaning]);
+  for (const [word, partOfSpeech, german, english] of [...found, ...missed]) {
+    if (partOfSpeech)
+      boggleMeanings.set(word, {analyses: [[{text: word, meanings: [{partOfSpeech, german, english}]}]]});
+  }
+}
+
 // words: the moves so far, each with the placed tiles and those of the word that were on the board before.
 // A Scrabble tile is [row, column, consonant, face]. A face that is not the consonant is one of its vowels.
 // A die is [row, column, consonant, face, number of the die, vowel, second consonant of the starter die].
 // All dice show sides that exist in api/data/scrabble-dice.json.
+// A game without words on a board has points and history instead.
+// remainingSeconds: what the clock shows. reset: runs before each step. leave: runs at the end of the tour.
 const tutorialGames = {
   scrabble: {
     description: () => uiText('Steine legen auf dem großen Brett', 'Placing tiles on the large board'),
@@ -323,5 +589,44 @@ const tutorialGames = {
       {id: 'tutorial-die-1', face: 'gh', row: 5, column: 6}
     ],
     state: {diceTurn: 3, diceLeg: 1, diceRound: 1, roundLimit: 2, remainingTiles: 6}
+  },
+  boggle: {
+    description: () => uiText('Alle suchen gleichzeitig Worte in neun Würfeln', 'Everyone looks for words in nine dice at once'),
+    steps: [
+      tutorialSharedSteps.welcome,
+      tutorialBoggleSteps.players,
+      tutorialBoggleSteps.dice,
+      tutorialBoggleSteps.word,
+      tutorialBoggleSteps.sides,
+      tutorialBoggleSteps.entry,
+      tutorialBoggleSteps.time,
+      tutorialBoggleSteps.actions,
+      tutorialBoggleSteps.result,
+      tutorialBoggleSteps.missed,
+      tutorialSharedSteps.chat,
+      tutorialBoggleSteps.history,
+      tutorialSharedSteps.rules,
+      tutorialBoggleSteps.leader,
+      tutorialSharedSteps.header,
+      tutorialSharedSteps.end
+    ],
+    playerOrder: [tutorialPlayerId, 'tutorial-valkris', 'tutorial-torg'],
+    points: {[tutorialPlayerId]: 8, 'tutorial-valkris': 14, 'tutorial-torg': 7},
+    history: tutorialBoggleHistory,
+    hand: [],
+    remainingSeconds: 144,
+    state: {
+      diceLeg: 2,
+      roundLimit: 3,
+      turnTimeLimitSeconds: 180,
+      currentTurnParticipantId: null,
+      boggleDice: tutorialBoggleDice,
+      boggleEndIds: []
+    },
+    reset: resetTutorialBoggle,
+    leave: () => {
+      removeBoggle();
+      boggleMeanings.clear(); // The dictionary knows more than the tour, for example the links to the wiki.
+    }
   }
 };

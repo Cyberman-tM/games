@@ -108,7 +108,7 @@ function renderBoggle(board, state) {
       setMoveMessage(''); // The evaluation is no longer pending.
     }
   }
-  if (phase === 'running') setBoggleDeadline(boggleView, state.turnDeadline);
+  if (phase === 'running' && !tutorialRunning()) setBoggleDeadline(boggleView, state.turnDeadline);
   setBoggleStatus(state);
   boggleView.setTexts();
   if (result) renderBoggleResult(boggleView, result.data);
@@ -586,7 +586,7 @@ function boggleWordsRequest({gameId, leg}, words) {return JSON.stringify({gameId
 // Gets the stored words once and then sends the whole list after every change, one request at a time.
 async function syncBoggleWords(view) {
   clearTimeout(view.timers.send);
-  if (view.syncing) return;
+  if (view.syncing || tutorialRunning()) return; // The practice room exists only in the browser.
   view.syncing = true;
   const {run} = view;
   const isCurrent = () => boggleView === view && run === sessionRun;

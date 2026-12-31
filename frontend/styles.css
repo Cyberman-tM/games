@@ -2184,6 +2184,8 @@ button.tutorial-secondary:hover:not(:disabled) { background: #263944; }
   overflow: hidden;
 }
 .tutorial-dialog::backdrop { background: transparent; }
+/* Otherwise the dice would stay on top and cover the explained words on a phone. */
+body:has(> .tutorial-dialog) .boggle-summary { position: static; }
 /* The shadow darkens everything around the explained area. */
 .tutorial-spotlight {
   position: fixed;
