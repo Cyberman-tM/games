@@ -335,6 +335,7 @@ function show(state) {
   }
   maybeRunNpcTurn(state, isLeader);
   markCurrentTurn(players, state);
+  markBoggleEndWishes(state);
   showBoggleWordCounts();
   renderFeed(state);
   renderAdminNotice(state);

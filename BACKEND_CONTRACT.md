@@ -397,6 +397,7 @@ immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
 | --- | --- |
 | `GET /rooms/{roomCode}/boggle-words` | Eigene Worte des Durchgangs: `{ gameId, leg, words }` |
 | `POST /rooms/{roomCode}/boggle-words` | Dieselben Felder ersetzen die ganze Liste. Die Antwort ist die gespeicherte Liste. |
+| `POST /rooms/{roomCode}/boggle-end` | `{ gameId, leg, wantsEnd }`: Der Spieler will den Durchgang vorzeitig beenden, mit `wantsEnd: false` nicht mehr. Ergebnis ist der Raumzustand. |
 | `GET /dictionary/meanings?words=SoS,qoq` | Öffentlich. Je Wort derselbe Eintrag wie in `dictionaries` bei `validate_turn`, höchstens 50 Worte. |
 
 - **`boggleDice`:** die neun Würfel, zeilenweise von links oben. Felder wie bei der Hand
@@ -407,10 +408,14 @@ immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
   `409 version_conflict` bei veralteter `gameId` oder `leg`.
 - **Zeit:** Listen nimmt er bis zwei Sekunden nach `turnDeadline` an, danach folgt
   `409 leg_finished`. Drei Sekunden nach `turnDeadline` wertet er aus.
+- **`boggleEndIds`:** Kennungen der Spieler, die beenden wollen, sonst `null`, wenn kein
+  Durchgang läuft. Wollen es alle Spieler, die online sind, rückt `turnDeadline` auf zwei
+  Sekunden nach jetzt vor. Danach läuft alles wie beim Ende der Zeit, und `/boggle-end`
+  antwortet mit `409 leg_finished`.
 - **`boggleWordCounts`:** Nur Zuschauer bekommen es, in der Antwort von `/heartbeat` und
   solange der Durchgang läuft: `{ "<participantId>": 12 }`, die Zahl der ungeprüften Worte
   je Spieler. Sonst ist es `null`. Eine neue Raumversion gibt es für einzelne Worte nicht.
-- **`leg_result`:** die Auswertung, direkt vor `leg_end` (`reason: "time_expired"`) oder
+- **`leg_result`:** die Auswertung, direkt vor `leg_end` (`reason: "time_expired"` oder `"all_agreed"`) oder
   `game_end`. Bei `no_players` entfällt sie.
 
 | Feld in `leg_result` | Bedeutung |
@@ -418,7 +423,7 @@ immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
 | `leg`, `dice` | Durchgang und seine Würfel |
 | `scores` | Je Spieler `participantId`, `displayName`, `points` und `words`, die Zahl der gültigen Worte |
 | `words` | Je Wort `word`, `points`, `valid` und in `players` die Positionen der Finder in `scores` |
-| `missed` | Höchstens 20 nicht gefundene Worte mit `word` und `points`, die besten zuerst |
+| `missed` | Höchstens 10 nicht gefundene Worte mit `word` und `points`, die besten zuerst |
 | `possible` | Zahl der möglichen Worte aus dem Wörterbuch |
 
 ## Verwaltung

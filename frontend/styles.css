@@ -1048,7 +1048,7 @@ a {
 .boggle-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, 34rem, max(16rem, 100vh - 27rem));
+  width: calc(.9 * min(100%, 34rem, max(16rem, 100vh - 27rem)));
   margin-inline: auto;
 }
 .boggle-grid .dice-die { clip-path: polygon(50% 1%, 99% 50%, 50% 99%, 1% 50%); }
@@ -1109,7 +1109,25 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: .5rem 1.5rem;
+  /* The dice stay visible while scrolling, because pointing at a word marks them. */
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding-bottom: .4rem;
+  background: var(--board-background);
 }
+/* The dice of the word below the pointer: a red edge, and the side that the word uses is bright. */
+.boggle-marking .dice-slot > .dice-die:not(.boggle-used-consonant, .boggle-used-vowel) { opacity: .4; }
+.boggle-marking .dice-die:is(.boggle-used-consonant, .boggle-used-vowel)::before { background: var(--red); }
+.boggle-marking .dice-die.boggle-used-consonant::after {
+  inset: 3px;
+  background: linear-gradient(to bottom, #ffd23f 50%, #b9a27a 50%);
+}
+.boggle-marking .dice-die.boggle-used-vowel::after {
+  inset: 3px;
+  background: linear-gradient(to bottom, #b9a27a 50%, #ffd23f 50%);
+}
+.boggle-table .boggle-marked { background: #10182018; }
 .boggle-summary .boggle-grid {
   flex: none;
   width: 9rem;
@@ -1149,8 +1167,13 @@ a {
 .boggle-table .boggle-wrong { color: #5d5648; }
 .boggle-table .boggle-wrong th { text-decoration: line-through; }
 @media (max-width:700px) {
-  .boggle-grid { width: min(100%, 24rem); }
-  .boggle-results { max-height: none; }
+  .boggle-grid { width: calc(.9 * min(100%, 24rem)); }
+  /* The page itself scrolls, so nothing in between may scroll. Otherwise the dice would not stay visible. */
+  .boggle-results { max-height: none; overflow: visible; }
+  .board-scroll:has(> .boggle-board) { overflow: visible; }
+  .boggle-table { font-size: .82rem; }
+  .boggle-table :is(th, td) { padding-right: .3rem; overflow-wrap: anywhere; }
+  .boggle-table :is(thead th, tbody th) { overflow-wrap: normal; }
   .boggle-entry form { flex-wrap: wrap; }
   .boggle-entry form input { flex-basis: 100%; }
   .boggle-entry .boggle-add { flex: 1; }

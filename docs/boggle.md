@@ -55,6 +55,11 @@ Standardfall drei Minuten, zur Wahl stehen zwei, drei oder fünf Minuten und ein
 Wert. Die Uhr läuft am Server. Danach wertet er aus, und der Spielführer startet den
 nächsten Durchgang mit **Nächster Durchgang**.
 
+Mit **Runde beenden** wünscht sich ein Spieler das vorzeitige Ende des Durchgangs. In der
+Spielerliste steht dann bei ihm „Möchte beenden“. Er kann weitersuchen und den Wunsch
+zurücknehmen. Sobald alle Spieler beenden wollen, endet der Durchgang nach zwei Sekunden.
+Wer offline ist, hält die anderen nicht auf.
+
 Eine Partie hat im Standardfall drei Durchgänge. Zusätzlich ist ein Punkteziel
 einstellbar, es beendet die Partie nach dem Durchgang, in dem es erreicht wird. Beendet
 der Spielführer die Partie vorher, zählt der laufende Durchgang mit den bis dahin
@@ -79,8 +84,9 @@ Partie.
   für alle.
 
 Im Spielbereich steht nach dem Durchgang für jedes Wort die Übersetzung, die Punkte und
-wer es gefunden hat. Die Würfel sind verkleinert weiter zu sehen. Darunter stehen bis zu
-20 Worte aus dem Wörterbuch, die niemand gefunden hat, die mit den meisten Punkten
+wer es gefunden hat. Die Würfel sind verkleinert weiter zu sehen. Zeigt man auf ein Wort
+oder tippt es an, werden seine Würfel mit der verwendeten Seite markiert. Geht ein Wort auf
+mehrere Arten, ist es eine davon. Darunter stehen bis zu 10 Worte aus dem Wörterbuch, die niemand gefunden hat, die mit den meisten Punkten
 zuerst.
 
 ## Zuschauer

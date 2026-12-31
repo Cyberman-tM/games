@@ -454,6 +454,7 @@ function historyLabel(item) {
   if (item.type === 'leg_end') {
     const label = uiText(`Durchgang ${data.leg} beendet`, `Set ${data.leg} ended`);
     if (data.reason === 'all_passed') return `${label}: ${uiText('Alle haben gepasst', 'everyone passed')}`;
+    if (data.reason === 'all_agreed') return `${label}: ${uiText('Alle wollten beenden', 'everyone wanted to end it')}`;
     if (data.reason === 'dice_exhausted') return `${label}: ${uiText('Alle Würfel liegen', 'all dice played')}`;
     return label;
   }

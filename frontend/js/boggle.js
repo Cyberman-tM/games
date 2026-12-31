@@ -105,6 +105,7 @@ function renderBoggle(board, state) {
       setMoveMessage(''); // The evaluation is no longer pending.
     }
   }
+  if (phase === 'running') setBoggleDeadline(boggleView, state.turnDeadline);
   setBoggleStatus(state);
   boggleView.setTexts();
   if (result) renderBoggleResult(boggleView, result.data);
@@ -139,6 +140,18 @@ function showBoggleWordCounts() {
   }
 }
 
+// Everyone sees who wants to end the set, so that the others know who is waiting for them.
+function markBoggleEndWishes({boggleEndIds}) {
+  if (!boggleEndIds?.length) return;
+  for (const row of document.querySelectorAll('#players .participant-row')) {
+    if (!boggleEndIds.includes(row.dataset.playerId)) continue;
+    const badge = document.createElement('span');
+    badge.className = 'current-turn-badge';
+    badge.textContent = uiText('Möchte beenden', 'Wants to end');
+    row.querySelector('.participant-turn-status')?.append(badge);
+  }
+}
+
 function createBoggleView(state, phase) {
   const element = document.createElement('div');
   element.className = `boggle boggle-${phase}`;
@@ -154,6 +167,7 @@ function createBoggleView(state, phase) {
     view.results = document.createElement('div');
     view.results.className = 'boggle-results';
     element.append(view.results);
+    bindBoggleResults(view);
     return view;
   }
   view.grid = createBoggleGrid(view.dice, phase === 'running');
@@ -257,6 +271,14 @@ function addBoggleEntry(view, state, guessing) {
   turnAll.addEventListener('click', () => turnBoggleDice(view, view.dice.keys()));
   $('rotateTile').after(turnAll);
   view.actions = [turnAll];
+  if (!guessing) {
+    view.endButton = document.createElement('button');
+    view.endButton.type = 'button';
+    view.endButton.className = 'boggle-end';
+    view.endButton.addEventListener('click', () => toggleBoggleEnd(view));
+    turnAll.after(view.endButton);
+    view.actions.push(view.endButton);
+  }
   view.setTexts = () => setBoggleEntryTexts(view);
 
   view.field.addEventListener('input', () => readBoggleField(view));
@@ -271,12 +293,48 @@ function addBoggleEntry(view, state, guessing) {
     if (button) removeBoggleWord(view, button.dataset.word);
   });
   bindBoggleDice(view);
-  const remaining = new Date(state.turnDeadline).getTime() - Date.now();
-  view.timers.end = setTimeout(() => closeBoggleEntry(view), Math.max(0, remaining));
   // On a touch screen this would open the keyboard on top of the dice.
   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && document.activeElement !== $('chatInput'))
     view.field.focus({preventScroll: true});
   if (!guessing) syncBoggleWords(view); // Gets the words that were found before a reload.
+}
+
+// The end moves forward when all players want to end the set.
+function setBoggleDeadline(view, deadline) {
+  if (view.closed || view.deadline === deadline) return;
+  view.deadline = deadline;
+  clearTimeout(view.timers.end);
+  const remaining = new Date(deadline).getTime() - Date.now();
+  view.timers.end = setTimeout(() => closeBoggleEntry(view), Math.max(0, remaining));
+}
+
+function wantsBoggleEnd() {return Boolean(session?.state.boggleEndIds?.includes(session.participantId));}
+
+async function toggleBoggleEnd(view) {
+  const {endButton, run, gameId, leg} = view;
+  if (view.closed || endButton.disabled) return;
+  endButton.disabled = true;
+  try {
+    const body = JSON.stringify({gameId, leg, wantsEnd: !wantsBoggleEnd()});
+    const state = await call(`/api/rooms/${view.session.roomCode}/boggle-end`, {method: 'POST', body}, view.session);
+    await applyRoomState(state, run);
+  } catch (error) {
+    // The set may have ended at the same moment. Then the evaluation follows anyway.
+    if (boggleView === view && error.message !== 'leg_finished') fail(error, run, {moveMessage: errorText(error)});
+  } finally {
+    if (!view.closed) endButton.disabled = false;
+  }
+}
+
+function setBoggleEndText({endButton}) {
+  const isWaiting = wantsBoggleEnd();
+  endButton.textContent = isWaiting ? uiText('Doch weiterspielen', 'Keep playing') : uiText('Runde beenden', 'End round');
+  endButton.title = isWaiting
+    ? uiText('Nimmt deinen Wunsch zurück, die Runde zu beenden.', 'Takes back your wish to end the round.')
+    : uiText(
+      'Die Runde endet vorzeitig, sobald alle Spieler das wollen. Bis dahin kannst du weitersuchen.',
+      'The round ends early as soon as all players want it. Until then you can go on looking for words.'
+    );
 }
 
 function setBoggleEntryTexts(view) {
@@ -294,6 +352,7 @@ function setBoggleEntryTexts(view) {
     'Dreht alle Würfel, die nicht im aktuellen Wort sind. Einen einzelnen drehst du mit langem Drücken oder dem Mausrad.',
     'Turns all dice that are not in the current word. Turn a single one with a long press or the mouse wheel.'
   );
+  if (view.endButton) setBoggleEndText(view);
   labelBoggleDice(view);
   renderBoggleWords(view);
 }
@@ -532,7 +591,7 @@ async function syncBoggleWords(view) {
   }
 }
 
-// The time is up: nothing more can be added, and the last words are sent at once.
+// The time is up or everyone wants to end the set: nothing more can be added, and the last words are sent at once.
 function closeBoggleEntry(view) {
   if (boggleView !== view) return;
   view.closed = true;
@@ -542,7 +601,7 @@ function closeBoggleEntry(view) {
     ...view.actions
   ]) control.disabled = true;
   setBoggleText(view, '');
-  setMoveMessage(uiText('Zeit um, Auswertung läuft …', 'Time is up, evaluating …'));
+  setMoveMessage(uiText('Durchgang zu Ende, Auswertung läuft …', 'The set is over, evaluating …'));
   if (!view.guessing) syncBoggleWords(view);
 }
 
@@ -589,9 +648,39 @@ function renderBoggleResult(view, data) {
   if (view.markup !== markup) {
     view.markup = markup;
     view.results.innerHTML = markup;
+    markBoggleResultWord(view, view.markedWord);
     requestAnimationFrame(syncFeedHeight);
   }
   loadBoggleMeanings(view, data);
+}
+
+// Pointing at a word marks its dice. On a touch screen the mark stays until another word is tapped.
+function bindBoggleResults(view) {
+  const markRow = event => {
+    const row = event.target.closest('tr[data-word]');
+    if (row) markBoggleResultWord(view, row.dataset.word);
+    else if (event.pointerType === 'mouse') markBoggleResultWord(view, null);
+  };
+  view.results.addEventListener('pointerover', markRow);
+  view.results.addEventListener('focusin', markRow);
+  view.results.addEventListener('focusout', () => markBoggleResultWord(view, null));
+  view.results.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') markBoggleResultWord(view, null);
+  });
+}
+
+// If a word can be formed in several ways, this shows one of them.
+function markBoggleResultWord(view, word) {
+  view.markedWord = word;
+  const path = word ? findBogglePath(splitKlingonLetters(word), view.dice, boggleRules()) ?? [] : [];
+  view.results.querySelector('.boggle-grid').classList.toggle('boggle-marking', path.length > 0);
+  view.results.querySelectorAll('.dice-die').forEach((element, index) => {
+    const side = path.find(step => step.die === index)?.side;
+    element.classList.toggle('boggle-used-consonant', side === boggleSides.consonant);
+    element.classList.toggle('boggle-used-vowel', side === boggleSides.vowel);
+  });
+  view.results.querySelectorAll('tr[data-word]').forEach(row =>
+    row.classList.toggle('boggle-marked', path.length > 0 && row.dataset.word === word));
 }
 
 // The words of a spectator, rated with the same rules as BoggleResult in the API.
@@ -646,7 +735,7 @@ function boggleResultRow({word, points, valid}, {finders, isOwn}) {
     ? wordMeaningText(word, dictionary, false)
     : uiText('Dieses Wort gibt es nicht.', 'This word does not exist.');
   const classes = [!valid && 'boggle-wrong', isOwn && 'boggle-own'].filter(Boolean).join(' ');
-  return `<tr class="${classes}"><th scope="row">${name}</th><td>${escapeHtml(meaning)}</td>`
+  return `<tr class="${classes}" data-word="${escapeHtml(word)}"><th scope="row">${name}</th><td>${escapeHtml(meaning)}</td>`
     + `<td>${numberText(points)}</td>${finders === undefined ? '' : `<td>${escapeHtml(finders)}</td>`}</tr>`;
 }
 

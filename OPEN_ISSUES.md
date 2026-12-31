@@ -27,6 +27,7 @@ Erledigte Punkte hier löschen.
   Historie.
 - Gegen Azure: [Boggle](docs/boggle.md) mit mehreren Browsern. Kommen Worte aus den letzten
   Sekunden noch an, und erscheint die Auswertung bei allen? Sehen Zuschauer den Wortzähler?
+  Endet der Durchgang mit „Runde beenden“ bei allen gleichzeitig?
 - In größeren Testrunden: Passen bei Boggle Dauer, Punkte und Voreinstellungen? Sollen auch
   Spieler den Wortzähler sehen?
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
