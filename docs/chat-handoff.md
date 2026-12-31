@@ -14,6 +14,7 @@ Nur lesen, was die Aufgabe berührt.
 | Thema | Dokument |
 | --- | --- |
 | Arbeitsanweisungen und Git | [AGENTS.md](../AGENTS.md) |
+| Spiel lokal im Browser testen | [README.md](../README.md#lokal-testen) |
 | Gemeinsames Verhalten aller Spiele, Räume, Verbindungsabbruch | [game-rules.md](game-rules.md) |
 | Scrabble | [scrabble-rules.md](scrabble-rules.md) |
 | Scrabble Dice | [scrabble-dice.md](scrabble-dice.md) |

@@ -61,10 +61,11 @@ Spätere Beitritte ändern die gespeicherte Rangliste nicht.
 
 ## Eine Spiellogik
 
-Die Serverlogik liegt nur in der Azure-API. Der frühere lokale Testserver
-bildete sie in JavaScript nach. Jede Regel musste dadurch doppelt gepflegt
-werden, und beide Fassungen liefen auseinander. Lokale Tests sollen künftig
-die echte API verwenden.
+Maßgeblich ist nur die Serverlogik der Azure-API. Der
+[lokale Testserver](README.md#lokal-testen) bildet sie in JavaScript nach. Er
+dient zum Ausprobieren im Browser und für Aufnahmen und wird nicht
+veröffentlicht. Weichen beide voneinander ab, gilt die API, und der Testserver
+wird angepasst.
 
 ## Identität und Profile
 

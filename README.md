@@ -14,14 +14,31 @@ Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
 
 ## Lokal testen
 
-Derzeit gibt es keinen lokalen Server. Der frühere Nachbau der API in
-JavaScript wurde entfernt, damit die Spiellogik nur noch in `api/` liegt.
-Vorgesehen ist, die echte API lokal mit den Azure Functions Core Tools und
-dem Speicher-Emulator Azurite zu starten.
+Der [Testserver](scripts/test-server.mjs) liefert das Frontend aus und bildet die
+API in JavaScript nach. Er braucht nur Node ab Version 22.13, keine Pakete und
+kein Azure:
 
-Die [Frontend-Konfiguration](frontend/config.js) verweist auf Azure. Für
-einen lokalen Test müssen `API_BASE_URL` und `SIGNAL_BASE_URL` auf die
-lokale API und den lokalen Blob-Speicher zeigen. Diese Änderung nicht committen.
+```powershell
+node scripts/test-server.mjs
+```
+
+| Was | Adresse oder Aufruf |
+| --- | --- |
+| Spiel | `http://localhost:7072/frontend/` |
+| Admin-Seite, ohne Anmeldung | `http://localhost:7072/api/manage` |
+| Anderer Port | `node scripts/test-server.mjs 7080` |
+| Boggle-Durchgänge mit 45 Sekunden | `node scripts/test-server.mjs 7072 45` |
+
+- Er läuft, bis man ihn mit Strg+C beendet. In Scripten im Hintergrund starten und
+  auf die Ausgabe `Testserver: http://localhost:…` warten.
+- Immer `localhost` verwenden, nicht `127.0.0.1`. Andere Geräte erreichen ihn nicht.
+- Räume und Partien liegen nur im Arbeitsspeicher und sind nach dem Beenden weg.
+- Änderungen am Frontend gelten nach dem Neuladen der Seite. Nach Änderungen in
+  `api/data/` oder am Testserver selbst muss er neu gestartet werden.
+- [frontend/config.js](frontend/config.js) verweist auf Azure und bleibt unverändert.
+  Der Testserver liefert stattdessen eine eigene Konfiguration aus.
+- Er ersetzt keinen Test gegen Azure. Ändern sich Regeln oder Endpunkte in `api/`,
+  muss er [mitgezogen werden](DECISIONS.md#eine-spiellogik).
 
 ## Änderungshistorie
 

@@ -43,8 +43,9 @@ Erledigte Punkte hier löschen.
 
 ## Lücken
 
-- Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
-  Functions Core Tools und Azurite.
+- Die echte API läuft lokal noch nicht. Vorgesehen sind dafür Azure Functions Core
+  Tools und Azurite. Bis dahin gibt es nur den nachgebildeten
+  [Testserver](README.md#lokal-testen).
 - Missbrauchsschutz: Wer entfernt wurde, kann wieder beitreten. In Azure sind eine
   Kostenwarnung und eine Höchstzahl an Instanzen einzustellen. Der Signal-Blob
   wird an der API vorbei abgefragt und hat kein Limit.
