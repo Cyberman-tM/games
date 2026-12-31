@@ -1991,6 +1991,20 @@ button.tutorial-secondary:hover:not(:disabled) { background: #263944; }
   font: inherit;
   text-decoration: underline;
 }
+.tutorial-choice {
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--gold);
+  border-radius: .6rem;
+  background: var(--panel);
+  color: var(--text);
+}
+.tutorial-choice::backdrop { background: rgb(0 0 0 / .68); }
+.tutorial-choice h2 { margin: 0 0 .75rem; }
+.tutorial-choice form { display: grid; gap: .5rem; }
+.tutorial-choice button { width: 100%; margin: 0; }
+.tutorial-choice button > * { display: block; }
+.tutorial-choice button > span { margin-top: .15rem; font-size: .9rem; font-weight: normal; }
 /* Fills the screen, so that nothing below it can be used. */
 .tutorial-dialog {
   position: fixed;

@@ -80,8 +80,8 @@ $('room').addEventListener('wheel', keepPageStill, {passive: false});
 bind('leave', 'click', leaveRoom);
 bind('privacyLink', 'click', openHelpPage);
 bind('howToPlayLink', 'click', openHelpPage);
-bind('tutorialButton', 'click', startTutorial);
-bind('acceptTutorial', 'click', startTutorial);
+bind('tutorialButton', 'click', chooseTutorial);
+bind('acceptTutorial', 'click', chooseTutorial);
 bind('declineTutorial', 'click', rememberTutorial);
 // Local data deleted in the privacy dialog must not be saved again when entering a room.
 window.addEventListener('storage', event => {
