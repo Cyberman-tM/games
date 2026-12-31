@@ -2025,6 +2025,7 @@ body>main>header { border-bottom: 0; }
 .participant-origin { display: flex; align-items: center; gap: .35rem; font-size: .82rem; line-height: 1.2; }
 .participant-origin .language-flag { width: 1.15rem; height: auto; vertical-align: middle; }
 .participant-turn-status .current-turn-badge { margin: 0; }
+.participant-cannot-play { color: #ff9d9d; font-size: .75rem; font-weight: 400; line-height: 1.2; }
 .participant-summary-content .participant-name { color: var(--text); }
 .participant-player-meta > .participant-name {
   font-weight: 600;

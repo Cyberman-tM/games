@@ -365,6 +365,15 @@ async function addNpc() {
   } catch (error) {fail(error, run);}
 }
 
+// Without a skill for the current game, the NPC cannot play it.
+function npcSkillName(skill) {
+  return {
+    easy: uiText('Anfänger', 'Beginner'),
+    medium: uiText('Fortgeschritten', 'Advanced'),
+    strong: uiText('Experte', 'Expert')
+  }[skill];
+}
+
 function npcCardMarkup(profile, state) {
   const players = state.participants.filter(player => player.role === 'player');
   const npc = players.find(player => player.npcCatalogId === profile.id);
@@ -393,12 +402,7 @@ function npcCardMarkup(profile, state) {
     pref.allowNounSuffixes ? uiText('Nominal-Suffixe', 'noun suffixes') : '',
     prefixes[pref.verbPrefixes]
   ].filter(Boolean).join(' · ');
-  const abilityLabel = {
-    easy: uiText('Anfänger', 'Beginner'),
-    medium: uiText('Fortgeschritten', 'Advanced'),
-    strong: uiText('Experte', 'Expert')
-  }[ability]
-    || uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
+  const abilityLabel = npcSkillName(ability) ?? uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
   const language = npcLanguages()[npc?.npcLanguage];
   const button = npcId
     ? `<button type="button" data-npc-id="${escapeHtml(npcId)}">${uiText('Entfernen', 'Remove')}</button>`

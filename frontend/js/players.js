@@ -311,23 +311,22 @@ function participantMarkup(p, scoreTarget) {
   const labelledName = p.isNpc ? `<span class="participant-npc-label">(NPC)</span> ${name}` : name;
   const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
   const offline = p.departed ? departedPlayerMarkup(p.id) : p.online ? '' : offlinePlayerMarkup();
+  const npcSkill = p.isNpc ? npcSkillName(p.npcDifficulty) : '';
+  const cannotPlay = uiText('Kann dieses Spiel nicht', 'Cannot play this game');
+  const npcHint = p.isNpc && !npcSkill && !p.departed
+    ? `<span class="participant-cannot-play">${cannotPlay}</span>`
+    : '';
   const nameLine = `<span class="participant-name" title="${name}">${labelledName}</span>`;
   const summary = p.role === 'player'
     ? `<span class="participant-summary-content">${avatarSlot}<span class="participant-player-meta">${nameLine}`
-      + `<span class="participant-turn-status">${offline}</span>`
+      + `<span class="participant-turn-status">${offline}${npcHint}</span>`
       + `${origin ? `<span class="participant-origin">${origin}</span>` : ''}${points}</span></span>`
     : `<span class="participant-summary-content">${avatarSlot}<span class="participant-summary-text">`
       + `<span class="participant-first-line">${nameLine}${systemBadge}${origin}${offline}</span></span></span>`;
-  const npcDifficulty = {
-    easy: uiText('Anfänger', 'Beginner'),
-    medium: uiText('Fortgeschritten', 'Advanced'),
-    strong: uiText('Experte', 'Expert')
-  }[p.npcDifficulty]
-    || uiText('Anfänger', 'Beginner');
   const popup = `<div class="participant-popup"><div class="participant-popup-avatar">${largeAvatar}</div>`
     + `<div class="participant-popup-details">`
     + `<strong>${labelledName}</strong>${profileDetails}`
-    + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}`
+    + `${p.isNpc ? `<span>${npcSkill ? `${uiText('Stärke', 'Skill')}: ${npcSkill}` : cannotPlay}</span>` : ''}`
     + `${transfer}${manage}${removeNpc}</div></div>`;
   return `<li class="participant-row participant-${escapeHtml(p.role)}" data-player-id="${escapeHtml(p.id)}"><details class="participant-details">`
     + `<summary>${summary}</summary>${popup}</details></li>`;
