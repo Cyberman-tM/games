@@ -29,7 +29,7 @@ Erledigte Punkte hier löschen.
   Sekunden noch an, und erscheint die Auswertung bei allen? Sehen Zuschauer den Wortzähler?
   Endet der Durchgang mit „Runde beenden“ bei allen gleichzeitig?
 - In größeren Testrunden: Passen bei Boggle Dauer, Punkte und Voreinstellungen? Sollen auch
-  Spieler den Wortzähler sehen?
+  Spieler den Wortzähler sehen? Sind die [NPCs](npc/README.md#boggle) zu stark oder zu schwach?
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
   und ihre Verteilung auf die Voreinstellungen?
 - Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
@@ -43,7 +43,6 @@ Erledigte Punkte hier löschen.
 
 ## Lücken
 
-- Für Boggle gibt es noch keine NPCs.
 - Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
   Functions Core Tools und Azurite.
 - Missbrauchsschutz: Wer entfernt wurde, kann wieder beitreten. In Azure sind eine

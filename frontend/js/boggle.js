@@ -44,7 +44,7 @@ function boggleDiceTouch(first, second) {
 }
 
 // The dice and their sides for the letters, or null. The same die never comes twice in a row.
-// FitsBoggleDice in the API searches in the same way.
+// FitsBoggleDice in the API and fitsDice in npc/boggle-npc.mjs search in the same way.
 function findBogglePath(letters, dice, {adjacent, once}) {
   const tried = new Set();
   const path = [];

@@ -55,7 +55,8 @@ const VERB_PREFIX_GROUPS = [
 const KINDS_BY_PART = {noun: 'n', verb: 'ti', transitiveVerb: 't'};
 
 // How close a move should come to the best one: 1 is the best move, 0.35 about a third of it.
-const SHARE_OF_BEST = {easy: 0.35, medium: 0.65, strong: 1};
+// In Boggle, words worth more than this share of the best one stay hidden from the NPC.
+export const SHARE_OF_BEST = {easy: 0.35, medium: 0.65, strong: 1};
 // Moves offered for the server check. Usually the first one is accepted.
 const MAX_ATTEMPTS = 20;
 
@@ -66,8 +67,7 @@ export function selectMoves(
   {difficulty = 'easy', preferences = null, preferMoreTiles = false, random = Math.random} = {}
 ) {
   const tileCount = move => preferMoreTiles ? move.tiles.length : 0;
-  const preferredParts = preferences?.preferredPartsOfSpeech ?? [];
-  const preferredKinds = preferredParts.map(part => KINDS_BY_PART[part] ?? '').join('');
+  const preferredKinds = kindsOf(preferences?.preferredPartsOfSpeech ?? []);
   const preferred = moves.filter(move => hasKind(move.kinds, preferredKinds));
   const pool = preferred.length ? preferred : moves;
   const worth = move => preferences?.strategy === 'tiles' ? move.tiles.length : move.points;
@@ -118,17 +118,26 @@ export function hasKind(wordKinds, kinds) {
   return [...kinds].some(kind => wordKinds?.includes(kind));
 }
 
+export function kindsOf(partsOfSpeech) {
+  return partsOfSpeech.map(part => KINDS_BY_PART[part] ?? '').join('');
+}
+
+// The dictionary words an NPC uses. lists: the result of readWords.
+export function ownWords(preferences, {lexicon, nouns, stems}) {
+  if (preferences.wordScope === 'stems') return stems;
+  return preferences.partsOfSpeech?.includes('noun') ? nouns : lexicon;
+}
+
 export function createWordNpc({words}) {
-  const {lexicon, nouns, verbs, stems} = readWords(words);
+  const lists = readWords(words);
+  const {lexicon, nouns, verbs} = lists;
   const facesByWord = new Map([...lexicon.keys()].map(word => [word, tokenize(word)]));
 
   // boardTiles[].points and hand[].points are the points a tile adds to a word.
   // fullHandBonus: points for a move that uses the whole hand.
   function findMoves({boardTiles = [], hand = [], difficulty = 'easy', preferences = {}, fullHandBonus = 0} = {}) {
     const position = createPosition(boardTiles, hand);
-    const sourceWords = preferences.wordScope === 'stems'
-      ? stems
-      : preferences.partsOfSpeech?.includes('noun') ? nouns : lexicon;
+    const sourceWords = ownWords(preferences, lists);
     const candidates = new Map();
     const addDerived = (word, faces, kinds) => {
       if (!sourceWords.has(word) && !candidates.has(word) && lettersAvailable(faces, position))
@@ -280,7 +289,8 @@ function startCells(faces, [dr, dc], position) {
   return starts.values();
 }
 
-function tokenize(word) {
+// Null if the word has characters that are no Klingon letters.
+export function tokenize(word) {
   const faces = [];
   for (let index = 0; index < word.length;) {
     // "ngh" is n and gh, because there is no letter h.

@@ -12,6 +12,8 @@ let npcWorkerRequest = 0;
 let npcTurnInFlight = null;
 let npcTurnHandled = null;
 let npcFailedTurn = {key: null, attempts: 0};
+const NPC_BOGGLE_INTERVAL_MS = 5000;
+let npcBoggleLeg = null; // The running set in which this browser looks for the words of the NPCs.
 let npcLanguage = null; // The last choice for new NPCs. Until then, the preferred language of the leader.
 
 // words maps every word to its kinds, for example {"legh": "t"}. See BACKEND_CONTRACT.md.
@@ -220,6 +222,85 @@ async function playNpcTurn(npc, run, giveUp) {
     }
   }
   if (stillOnTurn()) await pass();
+}
+
+// ----- Boggle: all NPCs look for words at the same time, there are no turns -----
+
+// Called with every new state. Starts with a new set and stops when it is over or somebody else leads the room.
+function runBoggleNpcs(state, isLeader) {
+  const npcs = state.participants.filter(player => player.isNpc && player.role === 'player');
+  const isRunning = state.gameKey === 'boggle' && state.gameStatus === 'active' && !state.diceLegFinished;
+  const key = isLeader && isRunning && npcs.length && !tutorialRunning()
+    ? JSON.stringify([sessionRun, state.gameId, state.diceLeg])
+    : null;
+  const deadline = new Date(state.turnDeadline).getTime();
+  if (key && npcBoggleLeg?.key === key) {
+    npcBoggleLeg.deadline = deadline; // Moves forward when all players want to end the set.
+    return;
+  }
+  clearInterval(npcBoggleLeg?.timer);
+  npcBoggleLeg = null;
+  if (!key) return;
+  const {adjacent, once} = boggleRules();
+  const leg = {
+    key,
+    run: sessionRun,
+    session,
+    gameId: state.gameId,
+    leg: state.diceLeg,
+    dice: state.boggleDice,
+    rules: {adjacent, once, derived: ruleValue(currentRulePayload(), 'derivedWords') === 1},
+    duration: state.turnTimeLimitSeconds * 1000,
+    startsAt: deadline - state.turnTimeLimitSeconds * 1000,
+    deadline,
+    npcs: npcs.map(npc => ({npc, plan: null, sent: 0, busy: false}))
+  };
+  npcBoggleLeg = leg;
+  leg.timer = setInterval(() => sendBoggleNpcWords(leg), NPC_BOGGLE_INTERVAL_MS);
+  sendBoggleNpcWords(leg);
+}
+
+function sendBoggleNpcWords(leg) {
+  if (leg.run !== sessionRun || Date.now() > leg.deadline + 1000) {
+    clearInterval(leg.timer);
+    return;
+  }
+  for (const player of leg.npcs) playBoggleNpc(leg, player);
+}
+
+// Sends the words the NPC has found up to now. The list is always complete, so a failed attempt needs no repair.
+async function playBoggleNpc(leg, player) {
+  if (player.busy) return;
+  player.busy = true;
+  try {
+    player.plan ??= await planBoggleNpcWords(leg, player.npc);
+    const now = Math.min(Date.now(), leg.deadline);
+    const words = player.plan.filter(({at}) => leg.startsAt + at * leg.duration <= now).map(({word}) => word);
+    if (npcBoggleLeg !== leg || leg.run !== sessionRun || words.length <= player.sent) return;
+    await call(
+      `/api/rooms/${leg.session.roomCode}/npcs/${encodeURIComponent(player.npc.id)}/boggle-words`,
+      {method: 'POST', body: JSON.stringify({gameId: leg.gameId, leg: leg.leg, words})},
+      leg.session
+    );
+    player.sent = words.length;
+  } catch (error) {
+    console.warn('[NPC] Boggle-Worte konnten nicht gesendet werden, neuer Versuch folgt', error);
+  } finally {
+    player.busy = false;
+  }
+}
+
+async function planBoggleNpcWords(leg, npc) {
+  return findNpcMoves(await ensureNpcWordCache(), {
+    gameKey: 'boggle',
+    dice: leg.dice,
+    rules: leg.rules,
+    points: tilePointValues,
+    minutes: leg.duration / 60000,
+    difficulty: npc.npcDifficulty ?? 'easy',
+    preferences: npc.npcPreferences,
+    seed: `${leg.gameId}:${leg.leg}:${npc.id}`
+  });
 }
 
 // The languages in which NPCs write to the chat.

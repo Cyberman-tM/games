@@ -69,7 +69,11 @@ der Spielführer die Partie vorher, zählt der laufende Durchgang mit den bis da
 gefundenen Worten.
 
 Wer kurz offline ist, behält seine Worte. Wer den Raum verlässt oder Zuschauer wird,
-verliert die Worte des laufenden Durchgangs. NPCs spielen bei Boggle noch nicht mit.
+verliert die Worte des laufenden Durchgangs.
+
+[NPCs](../npc/README.md#boggle) suchen gleichzeitig mit. Je nach Stärke finden sie weniger
+und billigere Worte, und manche ihrer Worte gibt es gar nicht. Beim vorzeitigen Beenden
+werden sie nicht gefragt.
 
 ## Auswertung und Wertung
 
@@ -125,6 +129,5 @@ Eine Liste hat höchstens 300 Worte.
 
 ## Später
 
-- NPCs.
 - Ein Vokal- oder Jokerwürfel. Denkbar ist auch, dass das Trefoil für einen beliebigen
   Vokal steht.

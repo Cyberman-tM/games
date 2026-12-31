@@ -1,7 +1,8 @@
 import {createWordNpc, selectHints, selectMoves} from './word-npc.mjs';
 import {createDiceNpc} from './dice-npc.mjs';
+import {createBoggleNpc} from './boggle-npc.mjs';
 
-const createNpc = {scrabble: createWordNpc, dice: createDiceNpc};
+const createNpc = {scrabble: createWordNpc, dice: createDiceNpc, boggle: createBoggleNpc};
 let dictionary = {version: null, words: {}};
 let npcs = {};
 self.addEventListener('message', event => {
@@ -12,6 +13,11 @@ self.addEventListener('message', event => {
     npcs = {};
   }
   npcs[gameKey] ??= createNpc[gameKey](dictionary);
+  // Boggle has no moves, but a list of words for the whole leg.
+  if (gameKey === 'boggle') {
+    self.postMessage({requestId, moves: npcs.boggle.planWords({...search, preferences: preferences ?? {}})});
+    return;
+  }
   const moves = npcs[gameKey].findMoves({...search, preferences: preferences ?? {}});
   // hintCount: the word help for a player asks for that many words.
   if (search.hintCount) {

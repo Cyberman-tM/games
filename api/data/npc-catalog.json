@@ -15,6 +15,7 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0,
+        "wrongWordChance": 0.05,
         "thinkSeconds": 1.5,
         "wordScope": "dictionary",
         "preferredPartsOfSpeech": [],
@@ -26,7 +27,8 @@
       },
       "abilities": {
         "scrabble": "medium",
-        "dice": "strong"
+        "dice": "strong",
+        "boggle": "medium"
       },
       "messages": {
         "tlh": {
@@ -107,6 +109,7 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0,
+        "wrongWordChance": 0.1,
         "thinkSeconds": 2,
         "wordScope": "dictionary",
         "preferredPartsOfSpeech": [],
@@ -118,7 +121,8 @@
       },
       "abilities": {
         "scrabble": "medium",
-        "dice": null
+        "dice": null,
+        "boggle": null
       },
       "messages": {
         "tlh": {
@@ -156,6 +160,7 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0,
+        "wrongWordChance": 0.1,
         "thinkSeconds": 2,
         "wordScope": "dictionary",
         "preferredPartsOfSpeech": ["transitiveVerb"],
@@ -167,7 +172,8 @@
       },
       "abilities": {
         "scrabble": "strong",
-        "dice": null
+        "dice": null,
+        "boggle": null
       },
       "messages": {
         "tlh": {
@@ -205,6 +211,7 @@
       "preferences": {
         "strategy": "tiles",
         "passChance": 0.2,
+        "wrongWordChance": 0.3,
         "thinkSeconds": 4,
         "wordScope": "stems",
         "preferredPartsOfSpeech": [
@@ -219,7 +226,8 @@
       },
       "abilities": {
         "scrabble": "easy",
-        "dice": "easy"
+        "dice": "easy",
+        "boggle": "easy"
       },
       "messages": {
         "tlh": {
@@ -298,6 +306,7 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0.1,
+        "wrongWordChance": 0.1,
         "thinkSeconds": 2,
         "wordScope": "dictionary",
         "preferredPartsOfSpeech": [],
@@ -309,7 +318,8 @@
       },
       "abilities": {
         "scrabble": "easy",
-        "dice": null
+        "dice": null,
+        "boggle": null
       },
       "messages": {
         "tlh": {
@@ -347,6 +357,7 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0.1,
+        "wrongWordChance": 0.1,
         "thinkSeconds": 2,
         "wordScope": "dictionary",
         "preferredPartsOfSpeech": [],
@@ -358,7 +369,8 @@
       },
       "abilities": {
         "scrabble": "easy",
-        "dice": null
+        "dice": null,
+        "boggle": null
       },
       "messages": {
         "tlh": {
@@ -396,6 +408,7 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0.1,
+        "wrongWordChance": 0.1,
         "thinkSeconds": 2,
         "wordScope": "dictionary",
         "preferredPartsOfSpeech": [],
@@ -407,7 +420,8 @@
       },
       "abilities": {
         "scrabble": "easy",
-        "dice": null
+        "dice": null,
+        "boggle": null
       },
       "messages": {
         "tlh": {

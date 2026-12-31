@@ -341,6 +341,7 @@ function show(state) {
     npcWordListCheckedRun = null;
   }
   maybeRunNpcTurn(state, isLeader);
+  runBoggleNpcs(state, isLeader);
   markCurrentTurn(players, state);
   markBoggleEndWishes(state);
   showBoggleWordCounts();

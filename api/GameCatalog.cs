@@ -12,7 +12,7 @@ public static class GameCatalog
         new("dice", RuleCode.DiceDefault, HasStarterTile: false, SupportsNpcs: true);
 
     public static readonly GameDefinition Boggle =
-        new("boggle", RuleCode.BoggleDefault, HasStarterTile: false, SupportsNpcs: false);
+        new("boggle", RuleCode.BoggleDefault, HasStarterTile: false, SupportsNpcs: true);
 
     private static readonly GameDefinition[] Games = [Scrabble, Dice, Boggle];
 
