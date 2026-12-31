@@ -32,10 +32,13 @@ drehen, innerhalb eines Worts nicht. Mit den Würfeln `q`/`e`, `b`/`a` und `t`/`
 **Derselbe Würfel zählt nie zweimal direkt hintereinander.** Für das `tt` in `qettaH`
 braucht man also zwei Würfel mit `t`.
 
+Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen. Im Standardfall
+ist die Lage der Würfel egal.
+
 Zwei Regeln bestimmen, wie schwer die Suche ist. Sie sind unabhängig voneinander:
 
 - **Nur benachbarte Würfel** (im Standardfall aus): Aufeinanderfolgende Buchstaben
-  müssen auf Würfeln liegen, die sich berühren, auch über Eck. Hin und zurück ist
+  müssen auf Würfeln liegen, die sich berühren, auch diagonal. Hin und zurück ist
   erlaubt, `qaq` geht also auch hier.
 - **Jeder Würfel nur einmal pro Wort** (im Standardfall aus).
 

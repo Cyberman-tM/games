@@ -596,9 +596,11 @@ function ruleInfoText(key) {
         + 'Then the leader starts the next one with newly rolled dice. The scores continue.'
     },
     adjacentDice: {
-      de: 'Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch über Eck.\n'
+      de: 'Aus: Die Lage der Würfel ist egal.\n'
+        + 'Ein: Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch diagonal. '
         + 'Hin und zurück ist erlaubt.',
-      en: 'Consecutive letters must be on dice that touch each other, corners included.\n'
+      en: 'Off: The position of the dice does not matter.\n'
+        + 'On: Consecutive letters must be on dice that touch each other, including diagonally. '
         + 'Going back and forth is allowed.'
     },
     eachDieOnce: {
@@ -800,10 +802,15 @@ function updateRulesPanel(state) {
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
     </div>`;
-  else if (boggle) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
-    'Alle suchen gleichzeitig Worte in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.',
-    'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.'
-  )}</p>
+  else if (boggle) content.innerHTML = `${nextGameHint}<div class="hint paragraphs">${paragraphsMarkup(uiText(
+    'Alle suchen gleichzeitig Worte in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.\n'
+      + 'Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen. Je nach Einstellung ist die Lage '
+      + 'der Würfel egal, oder aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, '
+      + 'auch diagonal.',
+    'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.\n'
+      + 'Unlike in Scrabble, the letters do not have to be in a line. Depending on the settings, the position of the '
+      + 'dice does not matter, or consecutive letters must be on dice that touch each other, including diagonally.'
+  ))}</div>
     <div class="rules-group"><h3>${uiText('Worte', 'Words')}</h3>
       <ul>${renderFields(['adjacentDice', 'eachDieOnce', 'derivedWords', 'sharedWords', 'wrongWords'])}</ul>
     </div>
