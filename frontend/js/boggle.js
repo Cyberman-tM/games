@@ -353,8 +353,10 @@ function setBoggleEntryTexts(view) {
   back.setAttribute('aria-label', back.title);
   entry.querySelector('.boggle-add').textContent = uiText('Wort hinzufügen', 'Add word');
   view.actions[0].title = uiText(
-    'Dreht alle Würfel, die nicht im aktuellen Wort sind. Einen einzelnen drehst du mit langem Drücken oder dem Mausrad.',
-    'Turns all dice that are not in the current word. Turn a single one with a long press or the mouse wheel.'
+    'Dreht alle Würfel, die nicht im aktuellen Wort sind.\n'
+      + 'Einen einzelnen drehst du mit langem Drücken oder dem Mausrad.',
+    'Turns all dice that are not in the current word.\n'
+      + 'Turn a single one with a long press or the mouse wheel.'
   );
   if (view.endButton) setBoggleEndText(view);
   labelBoggleDice(view);

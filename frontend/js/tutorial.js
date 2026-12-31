@@ -190,7 +190,7 @@ function createTutorialDialog() {
     <section class="tutorial-card">
       <div aria-live="polite">
         <h2 id="tutorialTitle"></h2>
-        <p id="tutorialText"></p>
+        <div id="tutorialText" class="paragraphs"></div>
       </div>
       <footer>
         <button id="tutorialQuit" class="tutorial-secondary" type="button">${uiText('Beenden', 'Quit')}</button>
@@ -237,7 +237,7 @@ function showTutorialStep(index) {
   updateRulesToggleLabel();
   prepare?.();
   $('tutorialTitle').textContent = title();
-  $('tutorialText').textContent = text();
+  $('tutorialText').innerHTML = paragraphsMarkup(text());
   $('tutorialProgress').textContent = `${index + 1} / ${steps.length}`;
   $('tutorialBack').hidden = index === 0;
   $('tutorialNext').textContent = index === steps.length - 1

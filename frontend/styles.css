@@ -155,6 +155,8 @@ small,
   color: var(--muted);
   font-size: .9rem;
 }
+.paragraphs > p { margin: 0; }
+.paragraphs > p + p { margin-top: .5em; }
 button {
   background: var(--red);
   border-color: #d15a6a;
@@ -1915,7 +1917,6 @@ body>main>header { border-bottom: 0; }
   font-size: .95rem;
 }
 .rules-info-popup p {
-  margin: 0;
   font-size: .86rem;
   line-height: 1.35;
 }
@@ -2211,7 +2212,7 @@ button.tutorial-secondary:hover:not(:disabled) { background: #263944; }
   overflow-y: auto;
 }
 .tutorial-card h2 { margin: 0 0 .5rem; }
-.tutorial-card p { margin: 0; line-height: 1.45; }
+.tutorial-card p { line-height: 1.45; }
 .tutorial-card footer { display: flex; align-items: center; gap: .5rem; margin: 1rem 0 0; padding: 0; }
 .tutorial-card footer button { width: auto; margin: 0; }
 #tutorialProgress { flex: 1; color: var(--muted); font-size: .85rem; text-align: center; white-space: nowrap; }
