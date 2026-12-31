@@ -134,7 +134,7 @@ function showBoggleWordCounts() {
     label.className = 'participant-word-count';
     label.textContent = count === 1
       ? uiText('1 Wort (ungeprüft)', '1 word (unchecked)')
-      : uiText(`${count} Wörter (ungeprüft)`, `${count} words (unchecked)`);
+      : uiText(`${count} Worte (ungeprüft)`, `${count} words (unchecked)`);
     row.querySelector('.participant-player-meta').append(label);
   }
 }
@@ -486,8 +486,8 @@ function renderBoggleWords({entry, words, closed, guessing}) {
       + `${closed ? ' disabled' : ''}>${text}</button></li>`;
   }).join('');
   const count = guessing
-    ? uiText(`Mitraten ohne Wertung, deine Wörter: ${words.length}`, `Guess along without scoring, your words: ${words.length}`)
-    : uiText(`Deine Wörter: ${words.length}`, `Your words: ${words.length}`);
+    ? uiText(`Mitraten ohne Wertung, deine Worte: ${words.length}`, `Guess along without scoring, your words: ${words.length}`)
+    : uiText(`Deine Worte: ${words.length}`, `Your words: ${words.length}`);
   const counter = entry.querySelector('.boggle-count');
   if (counter.textContent !== count) counter.textContent = count;
   const list = entry.querySelector('.boggle-words');
@@ -566,7 +566,7 @@ function renderBoggleResult(view, data) {
   const names = data.scores.map(score => score.displayName);
   const own = data.scores.findIndex(score => score.participantId === session?.participantId);
   const scores = data.scores.toSorted((a, b) => b.points - a.points).map(({displayName, points, words}) => {
-    const count = words === 1 ? uiText('1 Wort', '1 word') : uiText(`${words} Wörter`, `${words} words`);
+    const count = words === 1 ? uiText('1 Wort', '1 word') : uiText(`${words} Worte`, `${words} words`);
     return `<li><strong>${escapeHtml(displayName)}</strong> ${pointsText(points)} <small>(${count})</small></li>`;
   }).join('');
   const found = data.words.map(item => boggleResultRow(item, {
@@ -574,7 +574,7 @@ function renderBoggleResult(view, data) {
     isOwn: item.players.includes(own) || view.guesses.includes(item.word)
   })).join('');
   const missedTitle = uiText(
-    `Nicht gefunden, die besten ${data.missed.length} (möglich waren ${data.possible} Wörter)`,
+    `Nicht gefunden, die besten ${data.missed.length} (möglich waren ${data.possible} Worte)`,
     `Not found, the best ${data.missed.length} (${data.possible} words were possible)`
   );
   const missed = data.missed
@@ -583,7 +583,7 @@ function renderBoggleResult(view, data) {
   const markup = `<div class="boggle-summary">${createBoggleGrid(data.dice, false).outerHTML}<ul>${scores}</ul></div>`
     + boggleGuessesMarkup(view.guesses, data)
     + (found
-      ? boggleResultTable(uiText('Gefundene Wörter', 'Found words'), found, true)
+      ? boggleResultTable(uiText('Gefundene Worte', 'Found words'), found, true)
       : `<p>${uiText('Niemand hat ein Wort gefunden.', 'Nobody has found a word.')}</p>`)
     + (missed ? boggleResultTable(missedTitle, missed, false) : '');
   if (view.markup !== markup) {
@@ -617,7 +617,7 @@ function rateBoggleGuesses(guesses, data) {
 function boggleGuessesMarkup(guesses, data) {
   if (!guesses.length) return '';
   const rated = rateBoggleGuesses(guesses, data);
-  if (!rated) return `<p>${uiText('Deine Wörter werden geprüft …', 'Checking your words …')}</p>`;
+  if (!rated) return `<p>${uiText('Deine Worte werden geprüft …', 'Checking your words …')}</p>`;
   const total = rated.reduce((sum, item) => sum + item.points, 0);
   const rank = 1 + data.scores.filter(({points}) => points > total).length;
   const summary = uiText(
@@ -626,7 +626,7 @@ function boggleGuessesMarkup(guesses, data) {
   );
   const rows = rated.map(item => boggleResultRow(item, {})).join('');
   return `<p class="boggle-guess-result">${summary}</p>`
-    + boggleResultTable(uiText('Deine Wörter (ohne Wertung)', 'Your words (without scoring)'), rows, false);
+    + boggleResultTable(uiText('Deine Worte (ohne Wertung)', 'Your words (without scoring)'), rows, false);
 }
 
 function boggleResultTable(title, rows, withFinders) {

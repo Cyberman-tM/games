@@ -183,7 +183,7 @@ function ruleFields() {
     [
       'ruleMultipleWords',
       'multipleWords',
-      uiText('Mehrere Wörter pro Zug erlauben', 'Allow multiple words per turn'),
+      uiText('Mehrere Worte pro Zug erlauben', 'Allow multiple words per turn'),
       null,
       'multiple'
     ],
@@ -236,14 +236,14 @@ function ruleFields() {
     [
       'ruleSharedWords',
       'sharedWords',
-      uiText('Gemeinsame Wörter zählen nicht', 'Shared words do not count'),
+      uiText('Gemeinsame Worte zählen nicht', 'Shared words do not count'),
       null,
       'sharedWords'
     ],
     [
       'ruleWrongWords',
       'wrongWords',
-      uiText('Falsche Wörter', 'Wrong words'),
+      uiText('Falsche Worte', 'Wrong words'),
       uiText(['Kein Abzug', '1 Punkt Abzug', '2 Punkte Abzug'], ['No penalty', '1 point off', '2 points off']),
       'wrongWords'
     ],
@@ -486,7 +486,7 @@ function ruleInfoText(key) {
       en: 'Sets the maximum number of tiles a player may hold. Game default uses the hand size defined for this game type.'
     },
     multiple: {
-      de: 'Bei ausgeschalteter Option müssen alle neu gelegten Steine zu einem Wort gehören. Weitere Wörter, die dabei senkrecht oder waagerecht entstehen, zählen ebenfalls.',
+      de: 'Bei ausgeschalteter Option müssen alle neu gelegten Steine zu einem Wort gehören. Weitere Worte, die dabei senkrecht oder waagerecht entstehen, zählen ebenfalls.',
       en: 'When disabled, all newly placed tiles must belong to one word. Additional words formed horizontally or vertically still count.'
     },
     scope: {
@@ -518,7 +518,7 @@ function ruleInfoText(key) {
       en: 'At the end of the game, each player loses the points of the consonants still in their hand, however the game ends. Scores may become negative. Optionally, the player who emptied their hand with the last turn gets the points taken from all others.'
     },
     wordHint: {
-      de: 'Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. Der Chat meldet das jedes Mal. Hier stellst du ein, welche der eigenen Buchstaben dabei zu sehen sind. Fehlende deckt man einzeln per Klick auf, das kostet nichts. Was schon auf dem Brett liegt, ist immer zu sehen.',
+      de: 'Wer am Zug ist, kann sich mögliche Worte mit Übersetzung zeigen lassen. Der Chat meldet das jedes Mal. Hier stellst du ein, welche der eigenen Buchstaben dabei zu sehen sind. Fehlende deckt man einzeln per Klick auf, das kostet nichts. Was schon auf dem Brett liegt, ist immer zu sehen.',
       en: 'The player on turn can ask for possible words with their translation. The chat reports this every time. This sets which of their own letters are shown. Missing letters can be revealed one by one with a click at no cost. Letters already on the board are always shown.'
     },
     hintHalfPoints: {
@@ -550,7 +550,7 @@ function ruleInfoText(key) {
       en: 'Off: A die may appear several times in a word, but always with the same side. From q/e and b/a you can make qaq, but not baq. On: Each die counts for only one letter of the word.'
     },
     derivedWords: {
-      de: 'Aus: Es zählen nur Wörter, die so im Wörterbuch stehen. Ein: Auch Wörter mit Präfixen und Suffixen zählen, zum Beispiel qoqDaq.',
+      de: 'Aus: Es zählen nur Worte, die so im Wörterbuch stehen. Ein: Auch Worte mit Präfixen und Suffixen zählen, zum Beispiel qoqDaq.',
       en: 'Off: Only words that are in the dictionary count. On: Words with prefixes and suffixes count as well, for example qoqDaq.'
     },
     sharedWords: {
@@ -735,10 +735,10 @@ function updateRulesPanel(state) {
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
     </div>`;
   else if (boggle) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
-    'Alle suchen gleichzeitig Wörter in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.',
+    'Alle suchen gleichzeitig Worte in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.',
     'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.'
   )}</p>
-    <div class="rules-group"><h3>${uiText('Wörter', 'Words')}</h3>
+    <div class="rules-group"><h3>${uiText('Worte', 'Words')}</h3>
       <ul>${renderFields(['adjacentDice', 'eachDieOnce', 'derivedWords', 'sharedWords', 'wrongWords'])}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
@@ -749,7 +749,7 @@ function updateRulesPanel(state) {
     <div class="rules-group"><h3>${uiText('Globale Regeln', 'Global rules')}</h3>
       <ul>
         <li>${uiText(
-    'Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.',
+    'Worte verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.',
     'Words run horizontally or vertically. Diagonal contact is allowed.'
   )}</li>
         <li>${uiText(

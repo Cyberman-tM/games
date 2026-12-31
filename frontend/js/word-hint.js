@@ -27,14 +27,14 @@ async function showWordHints() {
   }
   const halfPoints = ruleValue(currentRulePayload(), 'hintHalfPoints') === 1;
   if (halfPoints && wordHintTurn !== turn && !window.confirm(uiText(
-    'Worthilfe verwenden? Werden Wörter gefunden, zählt dieser Zug nur die halben Punkte.',
+    'Worthilfe verwenden? Werden Worte gefunden, zählt dieser Zug nur die halben Punkte.',
     'Use the word help? If words are found, this turn only counts half of the points.'
   ))) return;
   const onTurn = () => run === sessionRun && session?.state.gameStatus === 'active'
     && currentTurnKey(session.state) === turn;
   const request = turnRequest = {run};
   updateTurnButton();
-  setMoveMessage(uiText('Wörter werden gesucht …', 'Searching for words …'));
+  setMoveMessage(uiText('Worte werden gesucht …', 'Searching for words …'));
   try {
     const hints = await findWordHints(current);
     if (!onTurn()) return;

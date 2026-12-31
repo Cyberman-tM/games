@@ -25,7 +25,7 @@ Erledigte Punkte hier löschen.
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
   Historie.
-- Gegen Azure: [Boggle](docs/boggle.md) mit mehreren Browsern. Kommen Wörter aus den letzten
+- Gegen Azure: [Boggle](docs/boggle.md) mit mehreren Browsern. Kommen Worte aus den letzten
   Sekunden noch an, und erscheint die Auswertung bei allen? Sehen Zuschauer den Wortzähler?
 - In größeren Testrunden: Passen bei Boggle Dauer, Punkte und Voreinstellungen? Sollen auch
   Spieler den Wortzähler sehen?

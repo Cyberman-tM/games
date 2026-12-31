@@ -11,7 +11,7 @@ offene Entscheidungen stehen in den Spielbeschreibungen für
 - [Offene Regelfragen bei Scrabble](scrabble-rules.md#offene-entscheidungen).
 - Joker bei Scrabble. Das gedruckte Spiel enthält einige, vor allem um die Zahl der
   Steine für die Schachtel aufzurunden. Denkbar sind zwei Verwendungen: als
-  beliebiger Stein oder als Abstandhalter zwischen Wörtern, um einen Satz zu bilden.
+  beliebiger Stein oder als Abstandhalter zwischen Worten, um einen Satz zu bilden.
 - Zug zurücknehmen mit Zustimmung der Mitspieler.
 - Verbleibende Buchstaben als optionale Spielhilfe anzeigen. Die Anzahl ist bereits zu sehen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
@@ -35,13 +35,13 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
 - Raumname zusätzlich zur Raumkennung im teilbaren Link übergeben.
 - Optional die aktiven Spieler eines Raums direkt in der Lobby anzeigen.
 
-## Wörter, Prüfung und Lernen
+## Worte, Prüfung und Lernen
 
 - Übernahme und Aufbereitung der Wortliste aus dem quja-Projekt.
 - Prüfstatus: sicher gültig, regelbasiert ableitbar, unbekannt/manuell zu prüfen oder ungültig.
-- Für nicht-kanonische, abgeleitete oder nur regelbasierte Wörter den Prüfstatus und die
+- Für nicht-kanonische, abgeleitete oder nur regelbasierte Worte den Prüfstatus und die
   Wortquelle anzeigen; nur bei sicherer Zuordnung verlinken.
-- Lernmodus mit einer Liste aller gelegten Wörter und ihrer Übersetzungen.
+- Lernmodus mit einer Liste aller gelegten Worte und ihrer Übersetzungen.
 - Wortbestandteile und Begründung der Gültigkeit anzeigen.
 
 ### Klingonische Besonderheiten
@@ -52,8 +52,8 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
 - Wörterbuch unabhängig vom Spiel öffnen, sofern das Regelprofil dies erlaubt.
 - Weitere Übersetzungssprachen über die bereits angezeigten deutschen und
   englischen Wörterbucheinträge hinaus.
-- Mehrdeutige Wörter mit der gemeinten Bedeutung versehen.
-- Regeloption, die nur Wörter aus ausgewählten Kategorien zulässt.
+- Mehrdeutige Worte mit der gemeinten Bedeutung versehen.
+- Regeloption, die nur Worte aus ausgewählten Kategorien zulässt.
   Dafür braucht die Wortliste verlässliche Kategoriezuordnungen.
 - Wörterbuchversion pro Partie speichern.
 - Optionale Aussprachehilfe, falls Audioaufnahmen verfügbar sind.
@@ -124,10 +124,10 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
   Züge, eine KI formuliert nur den Kommentar. Erster Schritt: den Kommentar zu einer
   echten Partie als Text ausprobieren.
 - Persönliche Statistiken wie längstes Wort, höchste Runde und beste Punktzahl.
-- Lernbericht mit den in einer Partie verwendeten Wörtern.
+- Lernbericht mit den in einer Partie verwendeten Worten.
 - Auswertung nach Runde oder Partie mit theoretisch erreichbarer Punktzahl,
-  übersehenen Wörtern, erstmals verwendeten Wörtern und Wortvielfalt.
-- Alternative Wörter erst nach Runden- oder Partiende anzeigen, wenn ohne Hilfe gespielt wurde.
+  übersehenen Worten, erstmals verwendeten Worten und Wortvielfalt.
+- Alternative Worte erst nach Runden- oder Partiende anzeigen, wenn ohne Hilfe gespielt wurde.
 
 ### Zug- und Wort-Historie
 
@@ -137,7 +137,7 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
 
 ## Bedienkomfort und Layout
 
-- Persönlicher Notizbereich für mögliche Wörter.
+- Persönlicher Notizbereich für mögliche Worte.
 - Vollbildmodus.
 - Brett unabhängig vom restlichen Interface vergrößern.
 - Brett drehen oder spiegeln, ohne die Spielkoordinaten zu verändern.

@@ -51,7 +51,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [scrabble-dice.js](../frontend/js/scrabble-dice.js) | Dice-Brett |
 | [boggle.js](../frontend/js/boggle.js) | Boggle: Würfelfeld, Eingabe, eigene Wortliste, Auswertung |
 | [npc.js](../frontend/js/npc.js) | NPCs auswählen und ziehen lassen |
-| [word-hint.js](../frontend/js/word-hint.js) | Worthilfe: Wörter suchen, zeigen und legen |
+| [word-hint.js](../frontend/js/word-hint.js) | Worthilfe: Worte suchen, zeigen und legen |
 | [feed.js](../frontend/js/feed.js) | Chat und Historie |
 | [results.js](../frontend/js/results.js) | Endstand und neue Partie |
 | [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |
@@ -83,8 +83,8 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.Turns.cs](../api/GameFunctions.Turns.cs) | Zugwechsel, Zeitlimits, Ende bei Scrabble |
 | [GameFunctions.Hands.cs](../api/GameFunctions.Hands.cs) | Steinvorrat und Hände |
 | [GameFunctions.Dice.cs](../api/GameFunctions.Dice.cs) | Durchgänge, Runden und Würfel bei Scrabble Dice |
-| [GameFunctions.Boggle.cs](../api/GameFunctions.Boggle.cs) | Boggle: Würfel auslegen, Wörter annehmen, Durchgang auswerten |
-| [GameFunctions.Board.cs](../api/GameFunctions.Board.cs) | Spielfeld, gebildete Wörter, Punkte je Stein |
+| [GameFunctions.Boggle.cs](../api/GameFunctions.Boggle.cs) | Boggle: Würfel auslegen, Worte annehmen, Durchgang auswerten |
+| [GameFunctions.Board.cs](../api/GameFunctions.Board.cs) | Spielfeld, gebildete Worte, Punkte je Stein |
 | [GameFunctions.History.cs](../api/GameFunctions.History.cs) | Chat, Historie, Punktestände |
 | [GameFunctions.Export.cs](../api/GameFunctions.Export.cs) | Partie als Datei zum Herunterladen |
 

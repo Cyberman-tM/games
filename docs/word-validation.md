@@ -1,13 +1,13 @@
 # Klingonische Wortprüfung
 
-Die Azure-API bildet waagerechte und senkrechte Wörter
+Die Azure-API bildet waagerechte und senkrechte Worte
 aus Brett und neu gelegten Steinen. Jeder neu gelegte Stein muss zu
-mindestens einem dieser Wörter gehören. Die Wortprüfung verwendet das
+mindestens einem dieser Worte gehören. Die Wortprüfung verwendet das
 vollständige Wort und ist unabhängig vom
 [Punkteumfang](rule-code-format.md#punkteumfang). Die Prüfung gilt für
 Wortzüge in Scrabble und Scrabble Dice sowie für das Starterwort
 in normalem Scrabble. Bei [Boggle](boggle.md) gelten ohne die Regel **Ableitungen
-erlauben** nur Wörter aus der Wortdatenbank.
+erlauben** nur Worte aus der Wortdatenbank.
 
 ## Normalisierung
 
@@ -31,7 +31,7 @@ ursprüngliche Schreibweise.
 - Die exakten Schreibweisen in der Ausnahmeliste sind erlaubt, auch wenn Wörterbuchtreffer oder zulässige Silben fehlen.
   Aktuelle Beispiele sind `qIrq`, `pIqarD` und `'oqranD`.
   [Ausnahmeliste](../api/data/word-exceptions.json)
-- Wörter aus der Wortdatenbank gelten in exakter Schreibweise. `Do` und
+- Worte aus der Wortdatenbank gelten in exakter Schreibweise. `Do` und
   `cha` sind Treffer. `cha` besteht aus `ch` und `a`.
 - Ableitungen gelten, wenn ein Stamm aus der Datenbank mit erlaubten
   Affixen kombiniert wird.

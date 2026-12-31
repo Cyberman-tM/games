@@ -96,7 +96,7 @@ sortieren. Die Übersicht links zeigt dieselbe Reihenfolge.
 **Zug beenden** geht nur mit gelegten Steinen oder Würfeln. **Passen** geht im
 eigenen Zug immer, nach einer Rückfrage. Was schon auf dem Brett liegt, kommt dabei
 zurück auf die Hand. **Zurückholen** nimmt alles Unbestätigte vom Brett, ohne den Zug
-zu beenden. **Zug prüfen** zeigt auch die Übersetzung der gebildeten Wörter.
+zu beenden. **Zug prüfen** zeigt auch die Übersetzung der gebildeten Worte.
 
 ## Chat und Reaktionen
 
@@ -110,7 +110,7 @@ Gegen Spam sind pro Person höchstens 5 Nachrichten in 10 Sekunden und 10 Reakti
 
 Bei Scrabble zeigt das Brett den Zug zu einem Eintrag der Historie, wenn man mit der
 Maus darüberfährt, ihn antippt oder mit der Tastatur ansteuert. Die gelegten Steine
-sind kräftig umrandet, die übrigen Steine der gebildeten Wörter dünner.
+sind kräftig umrandet, die übrigen Steine der gebildeten Worte dünner.
 
 **Partie herunterladen** unter der Historie speichert die ganze Partie als JSON-Datei.
 Nach Partieende enthält sie auch, was jeder vor seinen Zügen auf der Hand hatte.

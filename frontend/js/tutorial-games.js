@@ -114,7 +114,7 @@ const tutorialScrabbleSteps = {
     target: () => [document.querySelector('.board-scroll')],
     title: () => uiText('Das Spielbrett', 'The board'),
     text: () => uiText(
-      'Hier entstehen die klingonischen Wörter, waagrecht und senkrecht. '
+      'Hier entstehen die klingonischen Worte, waagrecht und senkrecht. '
         + 'Oben stehen der Spieler am Zug, die Runde und die Spielzeit, unten die verbleibenden Steine. '
         + 'Am Handy ist das Brett breiter als der Bildschirm. Wische dann zur Seite.',
       'This is where the Klingon words are formed, across and down. '
@@ -142,7 +142,7 @@ const tutorialScrabbleSteps = {
     title: () => uiText('Ein Wort legen', 'Placing a word'),
     text: () => uiText(
       'Ziehe einen Stein auf ein Feld, oder klicke erst den Stein und dann das Feld an. '
-        + 'Neue Wörter schließen an vorhandene an. Hier wird das b von „be\'“ zu „bom“ (Lied) verlängert. '
+        + 'Neue Worte schließen an vorhandene an. Hier wird das b von „be\'“ zu „bom“ (Lied) verlängert. '
         + 'Ein Doppelklick holt einen Stein zurück.',
       'Drag a tile onto a square, or click the tile first and then the square. '
         + 'New words connect to existing ones. Here the b of “be\'” is extended to “bom” (song). '
@@ -156,7 +156,7 @@ const tutorialDiceSteps = {
     target: () => [document.querySelector('.dice-grid')],
     title: () => uiText('Das Spielbrett', 'The board'),
     text: () => uiText(
-      'Hier entstehen die klingonischen Wörter, waagrecht und senkrecht. '
+      'Hier entstehen die klingonischen Worte, waagrecht und senkrecht. '
         + 'Die Würfel stehen auf der Spitze. Es gilt immer der Buchstabe, der oben steht. '
         + 'Am Handy siehst du nur den bespielten Teil des Bretts. Er wächst beim Legen mit.',
       'This is where the Klingon words are formed, across and down. '
@@ -193,7 +193,7 @@ const tutorialDiceSteps = {
     title: () => uiText('Ein Wort legen', 'Placing a word'),
     text: () => uiText(
       'Ziehe einen Würfel auf ein Feld, oder klicke erst den Würfel und dann das Feld an. '
-        + 'Neue Wörter schließen an vorhandene an. Hier wird das S von „Soj“ zu „Sogh“ (Lieutenant), '
+        + 'Neue Worte schließen an vorhandene an. Hier wird das S von „Soj“ zu „Sogh“ (Lieutenant), '
         + 'dafür wurde das H zum o gedreht. Ein Doppelklick holt einen Würfel zurück.',
       'Drag a die onto a square, or click the die first and then the square. '
         + 'New words connect to existing ones. Here the S of “Soj” becomes “Sogh” (lieutenant). '

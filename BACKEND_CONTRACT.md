@@ -127,7 +127,7 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 
 `words` ordnet jedem Wort seine Verwendung zu, zum Beispiel
 `{ "legh": "t", "maS": "nt", "wej": "n", "'ej": "" }`: `n` für Nomen, `t` für
-transitive und `i` für intransitive Verben. Bei gleich geschriebenen Wörtern
+transitive und `i` für intransitive Verben. Bei gleich geschriebenen Worten
 stehen mehrere Buchstaben, bei anderen Wortarten keiner.
 
 `language` ist die Sprache, in der der NPC im Chat schreibt: `tlh`, `de`, `en` oder
@@ -329,9 +329,9 @@ Token gilt als Lebenszeichen.
 
 ### Worthilfe
 
-Der Browser sucht die Wörter selbst und prüft sie mit `validate_turn`. Mit
+Der Browser sucht die Worte selbst und prüft sie mit `validate_turn`. Mit
 `"hint": true` im `payload` rechnet der Server dabei so, als wäre die Hilfe schon
-verwendet. Bevor der Client die Wörter zeigt, meldet er sie mit `use_hint` und leerem
+verwendet. Bevor der Client die Worte zeigt, meldet er sie mit `use_hint` und leerem
 `payload`. Die Antwort ist der Raumzustand. Ab dann gilt der Abzug aus dem
 [Regelcode](docs/rule-code-format.md#worthilfe) für diesen Zug. beq meldet
 `hint_used` mit `player` und `halfPoints` in `data`. Ein zweiter Aufruf im selben Zug
@@ -395,9 +395,9 @@ immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `GET /rooms/{roomCode}/boggle-words` | Eigene Wörter des Durchgangs: `{ gameId, leg, words }` |
+| `GET /rooms/{roomCode}/boggle-words` | Eigene Worte des Durchgangs: `{ gameId, leg, words }` |
 | `POST /rooms/{roomCode}/boggle-words` | Dieselben Felder ersetzen die ganze Liste. Die Antwort ist die gespeicherte Liste. |
-| `GET /dictionary/meanings?words=SoS,qoq` | Öffentlich. Je Wort derselbe Eintrag wie in `dictionaries` bei `validate_turn`, höchstens 50 Wörter. |
+| `GET /dictionary/meanings?words=SoS,qoq` | Öffentlich. Je Wort derselbe Eintrag wie in `dictionaries` bei `validate_turn`, höchstens 50 Worte. |
 
 - **`boggleDice`:** die neun Würfel, zeilenweise von links oben. Felder wie bei der Hand
   in Dice, vor dem Start `null`.
@@ -408,18 +408,18 @@ immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
 - **Zeit:** Listen nimmt er bis zwei Sekunden nach `turnDeadline` an, danach folgt
   `409 leg_finished`. Drei Sekunden nach `turnDeadline` wertet er aus.
 - **`boggleWordCounts`:** Nur Zuschauer bekommen es, in der Antwort von `/heartbeat` und
-  solange der Durchgang läuft: `{ "<participantId>": 12 }`, die Zahl der ungeprüften Wörter
-  je Spieler. Sonst ist es `null`. Eine neue Raumversion gibt es für einzelne Wörter nicht.
+  solange der Durchgang läuft: `{ "<participantId>": 12 }`, die Zahl der ungeprüften Worte
+  je Spieler. Sonst ist es `null`. Eine neue Raumversion gibt es für einzelne Worte nicht.
 - **`leg_result`:** die Auswertung, direkt vor `leg_end` (`reason: "time_expired"`) oder
   `game_end`. Bei `no_players` entfällt sie.
 
 | Feld in `leg_result` | Bedeutung |
 | --- | --- |
 | `leg`, `dice` | Durchgang und seine Würfel |
-| `scores` | Je Spieler `participantId`, `displayName`, `points` und `words`, die Zahl der gültigen Wörter |
+| `scores` | Je Spieler `participantId`, `displayName`, `points` und `words`, die Zahl der gültigen Worte |
 | `words` | Je Wort `word`, `points`, `valid` und in `players` die Positionen der Finder in `scores` |
-| `missed` | Höchstens 20 nicht gefundene Wörter mit `word` und `points`, die besten zuerst |
-| `possible` | Zahl der möglichen Wörter aus dem Wörterbuch |
+| `missed` | Höchstens 20 nicht gefundene Worte mit `word` und `points`, die besten zuerst |
+| `possible` | Zahl der möglichen Worte aus dem Wörterbuch |
 
 ## Verwaltung
 
