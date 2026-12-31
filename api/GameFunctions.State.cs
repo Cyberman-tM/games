@@ -228,7 +228,7 @@ public sealed partial class GameFunctions
             Text(room, "GameId"),
             gameKey,
             await ReadComments(code),
-            WithoutHands(fullHistory.TakeLast(200)),
+            WithoutExportData(fullHistory.TakeLast(200)),
             Text(room, "CurrentTurnParticipantId"),
             starter,
             StoredRulesCode(room),

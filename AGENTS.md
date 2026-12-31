@@ -5,7 +5,9 @@
 - REST-Verträge in Frontend und Azure-API synchron halten. Den Testserver
   `scripts/test-server.mjs` dabei mitziehen.
 - Zum Testen im Browser und für Aufnahmen den
-  [lokalen Testserver](README.md#lokal-testen) verwenden, nicht Azure.
+  [lokalen Testserver](docs/test-server.md) verwenden, nicht Azure. Er kann auch
+  exportierte Partien wiedergeben. Seine Schnittstelle `/api/replay/` stabil halten
+  und nicht in `api/` nachbauen.
 - Bis auf Widerruf ist keine Abwärtskompatibilität erforderlich; bestehende
   Daten- und API-Formate dürfen bei Änderungen angepasst werden.
 - Nach Änderungen mindestens `dotnet build api` und bei Frontend-Änderungen

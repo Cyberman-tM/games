@@ -91,6 +91,7 @@ public sealed partial class GameFunctions
         room["RoundStarted"] = true;
         room["GameStatus"] = "active";
         room["StartedAt"] = startedAt;
+        room["GameBeganAt"] = startedAt; // Unlike StartedAt, it does not move with the pauses between two legs.
         room["LastActivityAt"] = startedAt;
         SetTurnDeadline(room, startedAt);
         var startComment = GameEventComment(room, new HistoryEventDto(
@@ -321,7 +322,7 @@ public sealed partial class GameFunctions
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
                      "DiceLeg", "DiceLegOpenerId", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount",
                      "RedealSequence", "ScrabbleRound", "NextRulesJson", "LastEventsJson", "BoggleDiceJson",
-                     "BoggleEndIdsJson", "BoggleEndedEarly" })
+                     "BoggleEndIdsJson", "BoggleEndedEarly", "GameBeganAt", "DeparturesJson", "HintTurn", "HintUsedAt" })
             room.Remove(field);
     }
 

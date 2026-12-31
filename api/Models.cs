@@ -133,6 +133,8 @@ public record CommentDto(
     bool IsAdmin = false);
 // Reactions: participant id and the name of the reaction.
 // Hand: what the player held before the turn. Only the export of a finished game shows it.
+// ReactionTimes: participant id and the time of the reaction. HintUsedAt: when the player used the word help in
+// this turn. Only the export shows these two.
 public record HistoryEventDto(
     long Sequence,
     string Type,
@@ -143,7 +145,9 @@ public record HistoryEventDto(
     DateTimeOffset CreatedAt,
     JsonElement Data,
     IReadOnlyDictionary<string, string>? Reactions = null,
-    IReadOnlyList<TileDto>? Hand = null);
+    IReadOnlyList<TileDto>? Hand = null,
+    IReadOnlyDictionary<string, string>? ReactionTimes = null,
+    DateTimeOffset? HintUsedAt = null);
 // The whole game as a file. The fields are described in BACKEND_CONTRACT.md.
 public record GameExportDto(
     int FormatVersion,
@@ -174,7 +178,15 @@ public record ExportParticipantDto(
     bool Departed,
     string? Color = null,
     AvatarConfig? Avatar = null,
-    ExportNpcDto? Npc = null);
+    ExportNpcDto? Npc = null,
+    string? Language = null,
+    DateTimeOffset? DepartedAt = null);
+// When a player left the running game and what the export shows of them afterwards.
+public record DepartureDto(
+    DateTimeOffset At,
+    string? Color = null,
+    AvatarConfig? Avatar = null,
+    string? Language = null);
 public record ExportNpcDto(string? CatalogId, string? Difficulty, string? Species, string? Gender, string? Notes);
 public record ReactionRequest(string? GameId = null, string? Reaction = null);
 public record SessionDto(

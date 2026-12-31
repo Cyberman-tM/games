@@ -228,7 +228,9 @@ public sealed partial class GameFunctions
         var options = RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
         if (options.WordHintRule == WordHintRule.Forbidden) return Error(req, HttpStatusCode.Conflict, "hint_not_allowed");
         if (HintUsed(room, player.RowKey)) return await Json(req, HttpStatusCode.OK, await State(code, room));
+        var usedAt = DateTimeOffset.UtcNow;
         room["HintTurn"] = HintTurn(room, player.RowKey);
+        room["HintUsedAt"] = usedAt;
         var comment = GameEventComment(room, new HistoryEventDto(
             0,
             "hint_used",
@@ -236,7 +238,7 @@ public sealed partial class GameFunctions
             Text(room, "GameId"),
             SystemParticipant.Id,
             SystemParticipant.DisplayName,
-            DateTimeOffset.UtcNow,
+            usedAt,
             JsonSerializer.SerializeToElement(
                 new { player = Text(player, "DisplayName"), halfPoints = options.HintHalvesPoints },
                 JsonOptions)));
