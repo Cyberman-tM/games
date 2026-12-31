@@ -41,6 +41,8 @@ public sealed partial class GameFunctions
         }
         else if (IsNpc(caller)) return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (Text(participant, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        // Boggle has no turns. Its words come in through BoggleWords.
+        if (RoomGameKey(room) == "boggle") return Error(req, HttpStatusCode.BadRequest, "invalid_request");
         var dice = RoomGameKey(room) == "dice";
         if (dice && room.GetInt32("DiceRound") is null) return Error(req, HttpStatusCode.Conflict, "game_not_ready");
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");

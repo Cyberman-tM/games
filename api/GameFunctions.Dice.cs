@@ -10,6 +10,7 @@ namespace KlingonGames.Api;
 // Legs, rounds and dice of Scrabble Dice.
 // A game has several legs. Each leg starts with an empty board and the next player, the scores continue.
 // Within a leg, a round is one turn of every player.
+// Boggle uses the same legs with the pause between them, see GameFunctions.Boggle.cs.
 public sealed partial class GameFunctions
 {
     private static Dictionary<string, List<TileDto>> ReadDiceHands(TableEntity room) =>
@@ -183,7 +184,9 @@ public sealed partial class GameFunctions
         if (room.GetBoolean("ScoreTargetReached") == true) return "score_target_reached";
         if (TotalTimeExpired(room, DateTimeOffset.UtcNow)) return "total_time_expired";
         var leg = room.GetInt32("DiceLeg") ?? 1;
-        return RoundLimit(room) is int startsPerPlayer && leg >= (long)startsPerPlayer * playerCount
+        // Nobody starts a leg of Boggle, so its limit counts the legs themselves.
+        var legsPerLimit = RoomGameKey(room) == "boggle" ? 1 : playerCount;
+        return RoundLimit(room) is int limit && leg >= (long)limit * legsPerLimit
             ? "leg_limit_reached"
             : null;
     }
@@ -221,12 +224,12 @@ public sealed partial class GameFunctions
         await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
             && x.GetString("Role") == "player"))
             players.Add(player);
-        var next = StartNextDiceLeg(room, players);
+        var next = RoomGameKey(room) == "boggle" ? StartNextBoggleLeg(room) : StartNextDiceLeg(room, players);
         if (await AppendHistory(
             code,
             room,
             next.Type,
-            "dice",
+            RoomGameKey(room),
             Text(room, "GameId"),
             leader.RowKey,
             Text(leader, "DisplayName"),

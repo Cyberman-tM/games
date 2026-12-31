@@ -248,9 +248,10 @@ public sealed partial class GameFunctions
             gameKey == "scrabble" && gameStatus != "waiting" ? ScrabbleRound(room) : null,
             RoundLimit(room),
             NextRules(room),
-            gameKey == "dice" ? room.GetInt32("DiceLeg") : null,
+            gameKey == "scrabble" ? null : room.GetInt32("DiceLeg"),
             DiceLegFinished(room),
-            IsPrivate(room));
+            IsPrivate(room),
+            gameKey == "boggle" && gameStatus != "waiting" ? ReadBoggleDice(room) : null);
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

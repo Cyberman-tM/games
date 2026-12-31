@@ -73,6 +73,7 @@ public sealed partial class GameFunctions
                 room,
                 PlayersInTurnOrder(room, players).Select(player => player.RowKey).ToArray(),
                 ordered.Select(player => player.RowKey).ToArray());
+        else if (RoomGameKey(room) == "boggle") StartBoggleLeg(room);
         else if (tileSet is not null)
         {
             room["ScrabbleRound"] = 1;
@@ -157,7 +158,15 @@ public sealed partial class GameFunctions
         if (GameStatus(room) == "ended") return await Json(req, HttpStatusCode.OK, await State(code, room));
         if (ScrabbleTimeExpired(room, DateTimeOffset.UtcNow))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
-        var end = RoomGameKey(room) == "dice" ? EndDiceGame(room, "manual") : EndScrabbleGame(room, "manual");
+        if (RoomGameKey(room) == "boggle" && !DiceLegFinished(room))
+        {
+            if (!KlingonDictionary.IsAvailable)
+                return Error(req, HttpStatusCode.ServiceUnavailable, "dictionary_unavailable");
+            return await FinishBoggleLeg(code, room, current)
+                ? await Json(req, HttpStatusCode.OK, await State(code, room))
+                : Error(req, HttpStatusCode.Conflict, "version_conflict");
+        }
+        var end = RoomGameKey(room) == "scrabble" ? EndScrabbleGame(room, "manual") : EndDiceGame(room, "manual");
         if (await AppendHistory(
             code,
             room,
@@ -311,7 +320,7 @@ public sealed partial class GameFunctions
                      "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
                      "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
                      "DiceLeg", "DiceLegOpenerId", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount",
-                     "RedealSequence", "ScrabbleRound", "NextRulesJson", "LastEventsJson" })
+                     "RedealSequence", "ScrabbleRound", "NextRulesJson", "LastEventsJson", "BoggleDiceJson" })
             room.Remove(field);
     }
 
@@ -373,39 +382,41 @@ public sealed partial class GameFunctions
             room["PlayerOrderJson"] = JsonSerializer.Serialize(order.Where(id => id != playerId), JsonOptions);
     }
 
-    private static JsonElement? StarterTiles(string word)
+    private static readonly string[] Consonants =
+    [
+        "tlh", "ng", "gh", "ch", "b", "D", "H", "j", "l", "m", "n", "p", "q", "Q", "r", "S", "t", "v", "w", "y", "'"
+    ];
+    private static readonly string[] Vowels = ["a", "e", "I", "o", "u"];
+
+    // The letters of a word, for example tlh, I, ng, a, n. Null if it contains anything else.
+    private static List<string>? SplitLetters(string word)
     {
-        var consonants = new[]
-        {
-            "tlh", "ng", "gh", "ch", "b", "D", "H", "j", "l", "m", "n", "p", "q", "Q", "r", "S", "t", "v", "w", "y",
-            "'"
-        };
-        var vowels = new[] { "a", "e", "I", "o", "u" };
-        var tiles = new List<object>();
+        var letters = new List<string>();
         for (var position = 0; position < word.Length;)
         {
             // "ngh" is n and gh, because there is no letter h.
-            var consonant = word[position..].StartsWith("ngh", StringComparison.Ordinal)
+            var letter = word[position..].StartsWith("ngh", StringComparison.Ordinal)
                 ? "n"
-                : consonants.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
-            if (consonant is not null)
-            {
-                tiles.Add(new
-                {
-                    row = 0,
-                    column = 11,
-                    consonant,
-                    face = consonant,
-                    points = TilePoints.GetValueOrDefault(consonant)
-                });
-                position += consonant.Length;
-                continue;
-            }
-            var vowel = vowels.FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
-            if (vowel is null) return null;
-            tiles.Add(new { row = 0, column = 11, consonant = "n", face = vowel, points = 0 });
-            position += vowel.Length;
+                : Consonants.Concat(Vowels)
+                    .FirstOrDefault(value => word[position..].StartsWith(value, StringComparison.Ordinal));
+            if (letter is null) return null;
+            letters.Add(letter);
+            position += letter.Length;
         }
+        return letters;
+    }
+
+    private static JsonElement? StarterTiles(string word)
+    {
+        if (SplitLetters(word) is not { } letters) return null;
+        var tiles = letters.Select(letter => new
+        {
+            row = 0,
+            column = 11,
+            consonant = Vowels.Contains(letter) ? "n" : letter,
+            face = letter,
+            points = TilePoints.GetValueOrDefault(letter)
+        }).ToList();
         // The middle column starts on the second board row.
         var start = 1 + (11 - tiles.Count) / 2;
         var positioned = tiles.Select((tile, index) =>

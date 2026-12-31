@@ -6,13 +6,8 @@ namespace KlingonGames.Api;
 // Turn order, time limits and the end of a Scrabble game.
 public sealed partial class GameFunctions
 {
-    private static readonly int[] TurnTimeProfiles = [0, 1, 2, 5, 10, 15, 30];
-
-    private static int TurnTimeSecondsForRules(RuleCodeValue rules, int customMinutes)
-    {
-        var profile = RuleCode.Options(rules).TurnTimeProfile;
-        return (profile == 7 ? Math.Max(1, customMinutes) : TurnTimeProfiles[profile]) * 60;
-    }
+    private static int TurnTimeSecondsForRules(RuleCodeValue rules, int customMinutes) =>
+        RuleCode.TurnTimeMinutes(rules, customMinutes) * 60;
 
     private static int TurnTimeLimitSeconds(TableEntity room)
     {
@@ -29,10 +24,13 @@ public sealed partial class GameFunctions
             ? RuleCode.ScoreTargetPoints(rules, room.GetInt32("CustomScoreTargetPoints"))
             : null;
 
+    // In Boggle nobody is on turn. The deadline is the end of the leg for everyone.
     private static void SetTurnDeadline(TableEntity room, DateTimeOffset now)
     {
         var limit = TurnTimeLimitSeconds(room);
-        if (limit > 0 && !string.IsNullOrWhiteSpace(Text(room, "CurrentTurnParticipantId")))
+        var isRunning = RoomGameKey(room) == "boggle"
+            || !string.IsNullOrWhiteSpace(Text(room, "CurrentTurnParticipantId"));
+        if (limit > 0 && isRunning)
             room["TurnDeadline"] = now.AddSeconds(limit);
         else room.Remove("TurnDeadline");
     }
@@ -155,6 +153,7 @@ public sealed partial class GameFunctions
     {
         if (GameStatus(room) != "active" || history is null) return room;
         var now = DateTimeOffset.UtcNow;
+        if (RoomGameKey(room) == "boggle") return await FinishBoggleLegIfDue(code, room, now);
         if (ScrabbleTimeExpired(room, now))
         {
             var end = EndScrabbleGame(room, "total_time_expired");

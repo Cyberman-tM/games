@@ -6,6 +6,7 @@ const gameCatalog = {
   scrabble: {
     id: 0,
     name: 'Scrabble',
+    hasHand: true,
     hasStarterTile: true,
     hasLegs: false,
     supportsNpcs: true,
@@ -19,6 +20,7 @@ const gameCatalog = {
   dice: {
     id: 1,
     name: 'Scrabble Dice',
+    hasHand: true,
     hasStarterTile: false,
     hasLegs: true,
     supportsNpcs: true,
@@ -26,6 +28,20 @@ const gameCatalog = {
     limits: {
       scoreTarget: [25, 50, 75, 100, 150],
       totalTime: [5, 10, 15, 20, 30, 45],
+      roundCount: [1, 2, 3, 4, 5]
+    }
+  },
+  boggle: {
+    id: 2,
+    name: 'Boggle',
+    hasHand: false,
+    hasStarterTile: false,
+    hasLegs: true,
+    supportsNpcs: false,
+    baseRules: {roundCount: 3},
+    limits: {
+      scoreTarget: [50, 100, 150, 250, 500],
+      totalTime: [],
       roundCount: [1, 2, 3, 4, 5]
     }
   }

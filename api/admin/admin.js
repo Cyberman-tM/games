@@ -1,7 +1,7 @@
 // Admin page. Names come from players, so they are only ever set as text and never as HTML.
 
 const $ = id => document.getElementById(id);
-const gameNames = {scrabble: 'Scrabble', dice: 'Scrabble Dice'};
+const gameNames = {scrabble: 'Scrabble', dice: 'Scrabble Dice', boggle: 'Boggle'};
 const statusNames = {waiting: 'wartet auf Start', active: 'Partie läuft', ended: 'Partie beendet'};
 const errorTexts = {
   login_failed: 'Die Anmeldung bei GitHub hat nicht geklappt. Bitte versuche es noch einmal.',

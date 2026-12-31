@@ -25,6 +25,9 @@ Erledigte Punkte hier löschen.
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
   Historie.
+- Gegen Azure: [Boggle](docs/boggle.md) mit mehreren Browsern. Kommen Wörter aus den letzten
+  Sekunden noch an, und erscheint die Auswertung bei allen?
+- In größeren Testrunden: Passen bei Boggle Dauer, Punkte und Voreinstellungen?
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
   und ihre Verteilung auf die Voreinstellungen?
 - Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
@@ -38,6 +41,7 @@ Erledigte Punkte hier löschen.
 
 ## Lücken
 
+- Für Boggle gibt es noch kein Tutorial und keine NPCs.
 - Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
   Functions Core Tools und Azurite.
 - Missbrauchsschutz: Wer entfernt wurde, kann wieder beitreten. In Azure sind eine

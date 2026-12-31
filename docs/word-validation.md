@@ -6,7 +6,8 @@ mindestens einem dieser Wörter gehören. Die Wortprüfung verwendet das
 vollständige Wort und ist unabhängig vom
 [Punkteumfang](rule-code-format.md#punkteumfang). Die Prüfung gilt für
 Wortzüge in Scrabble und Scrabble Dice sowie für das Starterwort
-in normalem Scrabble.
+in normalem Scrabble. Bei [Boggle](boggle.md) gelten ohne die Regel **Ableitungen
+erlauben** nur Wörter aus der Wortdatenbank.
 
 ## Normalisierung
 

@@ -1,0 +1,602 @@
+// Boggle: nine dice for everyone, the own words and the evaluation after each set. See docs/boggle.md.
+
+const boggleColumns = 3;
+const boggleDiceCount = 9;
+const maxBoggleWords = 300;
+const maxBoggleLetters = 40;
+const maxBoggleRequestLength = 4000; // A little less than the server accepts.
+const BOGGLE_SEND_DELAY_MS = 1000;
+const BOGGLE_RETRY_DELAY_MS = 2000;
+const BOGGLE_TURN_DELAY_MS = 500;
+// The server evaluates 3 seconds after the end, so that the last words can arrive.
+const BOGGLE_EVALUATION_DELAY_MS = 3200;
+const meaningsPerRequest = 50;
+const boggleSides = {consonant: 1, vowel: 2};
+// "ngh" is n and gh, because there is no letter h.
+const boggleLetterPattern = /n(?=gh)|tlh|ng|gh|ch|[bDHjlmnpqQrStvwy'aeIou]/gy;
+
+let boggleView = null; // What is shown now: the running set, its evaluation or the empty field before the start.
+const boggleMeanings = new Map(); // Word -> dictionary entry, for the evaluation.
+let boggleMeaningsPending = false;
+
+// ----- Words and dice -----
+
+// Null if the text has characters that are no Klingon letters.
+function splitKlingonLetters(text) {
+  const letters = text.match(boggleLetterPattern) ?? [];
+  return letters.join('') === text ? letters : null;
+}
+
+function boggleRules() {
+  const payload = currentRulePayload();
+  return {
+    adjacent: ruleValue(payload, 'adjacentDice') === 1,
+    once: ruleValue(payload, 'eachDieOnce') === 1
+  };
+}
+
+function boggleDiceTouch(first, second) {
+  const rows = Math.floor(first / boggleColumns) - Math.floor(second / boggleColumns);
+  const columns = first % boggleColumns - second % boggleColumns;
+  return first !== second && Math.abs(rows) <= 1 && Math.abs(columns) <= 1;
+}
+
+// The dice and their sides for the letters, or null. FitsBoggleDice in the API searches in the same way.
+function findBogglePath(letters, dice, {adjacent, once}) {
+  const tried = new Set();
+  const path = [];
+
+  // shown: two bits for each die. 0 = not used yet, otherwise one of boggleSides.
+  function place(index, previous, shown) {
+    if (index === letters.length) return true;
+    const key = `${index}:${previous}:${shown}`;
+    if (tried.has(key)) return false;
+    tried.add(key);
+    for (let die = 0; die < dice.length; die++) {
+      const side = boggleSideOf(dice[die], letters[index]);
+      const shownSide = (shown >> (die * 2)) & 3;
+      if (!side || (shownSide && (once || shownSide !== side))) continue;
+      if (adjacent && previous >= 0 && !boggleDiceTouch(previous, die)) continue;
+      path.push({die, side});
+      if (place(index + 1, die, shown | (side << (die * 2)))) return true;
+      path.pop();
+    }
+    return false;
+  }
+
+  return place(0, -1, 0) ? path : null;
+}
+
+function boggleSideOf({consonant, vowel}, letter) {
+  if (letter === consonant) return boggleSides.consonant;
+  return letter === vowel ? boggleSides.vowel : 0;
+}
+
+function boggleLetterOn({consonant, vowel}, side) {return side === boggleSides.vowel ? vowel : consonant;}
+
+// Whether exactly these dice, in this order, are allowed as the beginning of a word.
+function isBogglePathAllowed(path, {adjacent, once}) {
+  return path.every(({die, side}, index) => {
+    const earlier = path.slice(0, index).filter(step => step.die === die);
+    if (earlier.length && (once || earlier[0].side !== side)) return false;
+    return !adjacent || index === 0 || boggleDiceTouch(path[index - 1].die, die);
+  });
+}
+
+// ----- Display -----
+
+function renderBoggle(board, state) {
+  const isPlayer = ownRole(session) === 'player';
+  const result = state.history?.findLast(item => item.type === 'leg_result' && item.data?.leg === state.diceLeg);
+  let phase = 'idle';
+  if (result) phase = 'result';
+  else if (state.gameStatus === 'active') phase = 'running';
+  const key = JSON.stringify([sessionRun, state.roomCode, state.gameId, state.diceLeg, phase, isPlayer]);
+  if (boggleView?.key !== key || boggleView.element.parentElement !== board) {
+    removeBoggle();
+    boggleView = createBoggleView(state, phase, isPlayer);
+    boggleView.key = key;
+    board.replaceChildren(boggleView.element);
+    if (phase === 'running' && isPlayer) addBoggleEntry(boggleView, state);
+    if (phase === 'result') setMoveMessage(''); // The evaluation is no longer pending.
+  }
+  setBoggleStatus(state);
+  boggleView.setTexts();
+  if (result) renderBoggleResult(boggleView, result.data);
+}
+
+function removeBoggle() {
+  if (!boggleView) return;
+  const {element, entry, actions = [], timers} = boggleView;
+  Object.values(timers).forEach(clearTimeout);
+  for (const part of [element, entry, ...actions]) part?.remove();
+  boggleView = null;
+}
+
+function createBoggleView(state, phase, isPlayer) {
+  const element = document.createElement('div');
+  element.className = `boggle boggle-${phase}`;
+  // The time has its own element, so that screen readers do not read it out every second.
+  element.innerHTML = '<span class="dice-preview-label"><span role="status"></span><span class="dice-time"></span></span>';
+  const view = {
+    element,
+    dice: state.boggleDice ?? [],
+    timers: {},
+    setTexts: () => {}
+  };
+  if (phase === 'result') {
+    view.results = document.createElement('div');
+    view.results.className = 'boggle-results';
+    element.append(view.results);
+    return view;
+  }
+  view.grid = createBoggleGrid(view.dice, isPlayer && phase === 'running');
+  element.append(view.grid);
+  if (phase === 'running' && !isPlayer) view.setTexts = () => labelBoggleDice(view);
+  return view;
+}
+
+function boggleDieMarkup({consonant, vowel}, playable) {
+  const second = vowel
+    ? `<span class="dice-letter">${escapeHtml(vowel)}</span>`
+    : '<span class="dice-letter dice-trefoil" aria-hidden="true"></span>';
+  return `<div class="dice-slot"><button type="button" class="dice-die"${playable ? '' : ' disabled'}>`
+    + `<span class="dice-letter">${escapeHtml(consonant)}</span>${second}</button></div>`;
+}
+
+// Before the start there are no dice yet, only their places.
+function createBoggleGrid(dice, playable) {
+  const grid = document.createElement('div');
+  grid.className = 'boggle-grid';
+  grid.setAttribute('role', 'group');
+  grid.innerHTML = dice.length
+    ? dice.map(die => boggleDieMarkup(die, playable)).join('')
+    : '<div class="dice-slot"><span class="dice-target"></span></div>'.repeat(boggleDiceCount);
+  return grid;
+}
+
+function setBoggleStatus(state) {
+  const {adjacent, once} = boggleRules();
+  const total = state.roundLimit ? ` / ${state.roundLimit}` : '';
+  const leg = state.diceLeg != null ? `${uiText('Durchgang', 'Set')} ${state.diceLeg}${total}` : '';
+  let labels = [leg];
+  if (state.gameStatus === 'waiting') labels = [uiText('Wartet auf den Start', 'Waiting for start')];
+  else if (state.gameStatus === 'ended') labels = [uiText('Partie beendet', 'Game ended'), leg];
+  else if (state.diceLegFinished) labels.push(uiText('beendet', 'ended'));
+  else {
+    if (adjacent) labels.push(uiText('nur benachbarte Würfel', 'only neighboring dice'));
+    if (once) labels.push(uiText('jeder nur einmal pro Wort', 'each only once per word'));
+  }
+  const text = labels.filter(Boolean).join(' · ');
+  const status = boggleView.element.querySelector('[role="status"]');
+  if (status.textContent !== text) status.textContent = text;
+}
+
+// The side that lies on top. Within the current word a die keeps the side that the word uses.
+function boggleTopSide(view, die) {
+  return view.path?.find(step => step.die === die)?.side ?? view.turned?.[die] ?? boggleSides.consonant;
+}
+
+function labelBoggleDice(view) {
+  view.grid.setAttribute('aria-label', uiText('Boggle-Würfel', 'Boggle dice'));
+  view.grid.querySelectorAll('.dice-die').forEach((element, index) => {
+    const die = view.dice[index];
+    const side = boggleTopSide(view, index);
+    const top = boggleLetterOn(die, side);
+    const bottom = side === boggleSides.vowel ? die.consonant : die.vowel;
+    const used = Boolean(view.path?.some(step => step.die === index));
+    const place = uiText(
+      `Reihe ${Math.floor(index / boggleColumns) + 1}, Spalte ${index % boggleColumns + 1}`,
+      `Row ${Math.floor(index / boggleColumns) + 1}, column ${index % boggleColumns + 1}`
+    );
+    const sides = uiText(`oben ${top}, unten ${bottom ?? 'Trefoil'}`, `top ${top}, bottom ${bottom ?? 'Trefoil'}`);
+    element.classList.toggle('dice-flipped', side === boggleSides.vowel);
+    element.setAttribute('aria-label', `${place}: ${sides}`);
+    element.setAttribute('aria-pressed', String(used));
+    // Vowels never count, so they show no points.
+    if (tileVowels.includes(top)) delete element.parentElement.dataset.dicePoints;
+    else element.parentElement.dataset.dicePoints = pointsText(tilePoints({consonant: top}));
+  });
+}
+
+// ----- Finding words -----
+
+function addBoggleEntry(view, state) {
+  Object.assign(view, {
+    session,
+    run: sessionRun,
+    gameId: state.gameId,
+    leg: state.diceLeg,
+    rules: boggleRules(),
+    turned: view.dice.map(() => boggleSides.consonant),
+    path: [],
+    words: [],
+    loaded: false,
+    changed: false,
+    syncing: false
+  });
+  const entry = document.createElement('div');
+  entry.className = 'boggle-entry';
+  entry.innerHTML = `<form><input type="text" maxlength="120" autocomplete="off" autocapitalize="none"
+      autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <button type="button" class="boggle-back"></button><button type="submit" class="boggle-add"></button></form>
+    <p class="boggle-count" aria-live="polite"></p><ul class="boggle-words"></ul>`;
+  document.querySelector('.tile-rack').append(entry);
+  view.entry = entry;
+  view.field = entry.querySelector('input');
+  const turnAll = document.createElement('button');
+  turnAll.type = 'button';
+  turnAll.className = 'boggle-turn';
+  turnAll.addEventListener('click', () => turnBoggleDice(view, view.dice.keys()));
+  $('rotateTile').after(turnAll);
+  view.actions = [turnAll];
+  view.setTexts = () => setBoggleEntryTexts(view);
+
+  view.field.addEventListener('input', () => readBoggleField(view));
+  view.field.addEventListener('keydown', event => handleBoggleFieldKey(view, event));
+  entry.querySelector('.boggle-back').addEventListener('click', () => removeBoggleLetter(view));
+  entry.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    addBoggleWord(view);
+  });
+  entry.querySelector('.boggle-words').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) removeBoggleWord(view, button.dataset.word);
+  });
+  bindBoggleDice(view);
+  const remaining = new Date(state.turnDeadline).getTime() - Date.now();
+  view.timers.end = setTimeout(() => closeBoggleEntry(view), Math.max(0, remaining));
+  // On a touch screen this would open the keyboard on top of the dice.
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && document.activeElement !== $('chatInput'))
+    view.field.focus({preventScroll: true});
+  syncBoggleWords(view); // Gets the words that were found before a reload.
+}
+
+function setBoggleEntryTexts(view) {
+  const {entry, field} = view;
+  field.placeholder = uiText('Wort tippen oder anklicken', 'Type a word or click dice');
+  field.setAttribute('aria-label', uiText('Wort', 'Word'));
+  const back = entry.querySelector('.boggle-back');
+  back.textContent = '⌫';
+  back.title = uiText('Letzten Buchstaben löschen', 'Delete the last letter');
+  back.setAttribute('aria-label', back.title);
+  entry.querySelector('.boggle-add').textContent = uiText('Wort hinzufügen', 'Add word');
+  const [turnAll] = view.actions;
+  turnAll.textContent = uiText('Würfel drehen', 'Turn dice');
+  turnAll.title = uiText(
+    'Dreht alle Würfel, die nicht im aktuellen Wort sind. Einen einzelnen drehst du mit langem Drücken oder dem Mausrad.',
+    'Turns all dice that are not in the current word. Turn a single one with a long press or the mouse wheel.'
+  );
+  labelBoggleDice(view);
+  renderBoggleWords(view);
+}
+
+function bindBoggleDice(view) {
+  const {grid} = view;
+  const dieAt = event => {
+    const die = event.target.closest('.dice-die');
+    return die && !die.disabled ? [...grid.querySelectorAll('.dice-die')].indexOf(die) : -1;
+  };
+  let press = null;
+  let ignoreClick = false;
+  const endPress = () => {
+    clearTimeout(press?.timer);
+    press = null;
+  };
+  // The focus stays in the text field, so that clicking and typing can be mixed.
+  grid.addEventListener('mousedown', event => event.preventDefault());
+  grid.addEventListener('click', event => {
+    const die = dieAt(event);
+    // Clicks by keyboard have detail 0.
+    if (die >= 0 && !(ignoreClick && event.detail !== 0)) useBoggleDie(view, die);
+    ignoreClick = false;
+  });
+  grid.addEventListener('pointerdown', event => {
+    endPress();
+    ignoreClick = false;
+    const die = dieAt(event);
+    if (die < 0 || !event.isPrimary || event.button !== 0) return;
+    press = {x: event.clientX, y: event.clientY};
+    press.timer = setTimeout(() => {
+      ignoreClick = true;
+      turnBoggleDice(view, [die]);
+    }, BOGGLE_TURN_DELAY_MS);
+  });
+  grid.addEventListener('pointermove', event => {
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= DRAG_START_DISTANCE) endPress();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) grid.addEventListener(type, endPress);
+  // A long press must not open the menu of the browser.
+  grid.addEventListener('contextmenu', event => event.preventDefault());
+  grid.addEventListener('wheel', event => {
+    const die = dieAt(event);
+    if (die < 0 || event.ctrlKey) return;
+    event.preventDefault();
+    turnBoggleDice(view, [die]);
+  }, {passive: false});
+  grid.addEventListener('keydown', event => {
+    if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    event.stopPropagation(); // Otherwise it would be typed into the text field.
+    turnBoggleDice(view, [dieAt(event)]);
+  });
+}
+
+// Dice of the current word keep their side, and those with a Trefoil have only one letter.
+function turnBoggleDice(view, dice) {
+  if (view.closed) return;
+  for (const die of dice) {
+    if (!view.dice[die]?.vowel || view.path?.some(step => step.die === die)) continue;
+    view.turned[die] = view.turned[die] === boggleSides.vowel ? boggleSides.consonant : boggleSides.vowel;
+  }
+  labelBoggleDice(view);
+}
+
+function useBoggleDie(view, die) {
+  if (view.closed) return;
+  setMoveMessage('');
+  const {dice, field, rules} = view;
+  const step = {die, side: boggleTopSide(view, die)};
+  const text = field.value + boggleLetterOn(dice[die], step.side);
+  // First exactly the clicked dice. Other dice with the same letters may work where these do not.
+  const clicked = view.path && [...view.path, step];
+  const letters = splitKlingonLetters(text);
+  const path = clicked && isBogglePathAllowed(clicked, rules)
+    ? clicked
+    : letters && findBogglePath(letters, dice, rules);
+  if (!path) {
+    setMoveMessage(boggleRefusal(view, die));
+    return;
+  }
+  field.value = text;
+  view.path = path;
+  labelBoggleDice(view);
+}
+
+function boggleRefusal({path, rules}, die) {
+  if (path && rules.once && path.some(step => step.die === die))
+    return uiText('Jeder Würfel zählt nur einmal pro Wort.', 'Each die counts only once per word.');
+  if (path?.length && rules.adjacent && !boggleDiceTouch(path.at(-1).die, die))
+    return uiText('Dieser Würfel liegt nicht neben dem letzten.', 'This die is not next to the last one.');
+  return uiText('Das geht mit diesen Würfeln nicht.', 'This is not possible with these dice.');
+}
+
+// path is null while the text cannot be formed, for example after the first letter of "ch".
+function readBoggleField(view) {
+  const {field, dice, rules} = view;
+  // Phones write typographic apostrophes.
+  const text = field.value.replace(/[’‘`´]/g, "'").replace(/\s/g, '');
+  if (text !== field.value) field.value = text;
+  setMoveMessage('');
+  const letters = splitKlingonLetters(text);
+  view.path = letters && letters.length <= maxBoggleLetters ? findBogglePath(letters, dice, rules) : null;
+  labelBoggleDice(view);
+}
+
+function setBoggleText(view, text) {
+  view.field.value = text;
+  readBoggleField(view);
+}
+
+// A letter such as tlh goes as a whole.
+function removeBoggleLetter(view) {
+  const {field, path} = view;
+  const text = field.value;
+  const letters = splitKlingonLetters(text);
+  if (!letters) {
+    setBoggleText(view, text.slice(0, -1));
+    return;
+  }
+  const clicked = path?.slice(0, -1);
+  setBoggleText(view, letters.slice(0, -1).join(''));
+  if (clicked) view.path = clicked; // Keeps the chosen dice instead of searching again.
+  labelBoggleDice(view);
+}
+
+function handleBoggleFieldKey(view, event) {
+  const {field} = view;
+  const atEnd = field.selectionStart === field.selectionEnd && field.selectionEnd === field.value.length;
+  if (event.key === 'Escape') setBoggleText(view, '');
+  else if (event.key === 'Backspace' && atEnd && !event.ctrlKey && !event.altKey && !event.metaKey) removeBoggleLetter(view);
+  else return;
+  event.preventDefault();
+}
+
+function addBoggleWord(view) {
+  const word = view.field.value;
+  if (view.closed || !word) return;
+  const letters = splitKlingonLetters(word);
+  let refusal = '';
+  if (!letters) refusal = uiText(
+    `„${word}“ ist nicht klingonisch geschrieben. Achte auf Groß- und Kleinbuchstaben.`,
+    `“${word}” is not Klingon spelling. Mind upper and lower case.`
+  );
+  else if (letters.length < 2) refusal = uiText('Ein Wort hat mindestens zwei Buchstaben.', 'A word has at least two letters.');
+  else if (!view.path) refusal = uiText(
+    `„${word}“ geht mit diesen Würfeln nicht.`,
+    `“${word}” is not possible with these dice.`
+  );
+  else if (view.words.includes(word)) refusal = uiText(`„${word}“ hast du schon.`, `You already have “${word}”.`);
+  else if (!hasRoomForBoggleWord(view, word)) refusal = errorText(new Error('too_many_words'));
+  if (refusal) {
+    setMoveMessage(refusal);
+    view.field.select();
+    return;
+  }
+  view.words.push(word);
+  setBoggleText(view, '');
+  boggleWordsChanged(view);
+}
+
+function hasRoomForBoggleWord(view, word) {
+  return view.words.length < maxBoggleWords
+    && new Blob([boggleWordsRequest(view, [...view.words, word])]).size <= maxBoggleRequestLength;
+}
+
+function removeBoggleWord(view, word) {
+  if (view.closed) return;
+  view.words = view.words.filter(item => item !== word);
+  boggleWordsChanged(view);
+}
+
+function boggleWordsChanged(view) {
+  view.changed = true;
+  renderBoggleWords(view);
+  clearTimeout(view.timers.send);
+  view.timers.send = setTimeout(() => syncBoggleWords(view), BOGGLE_SEND_DELAY_MS);
+}
+
+// The newest word comes first.
+function renderBoggleWords({entry, words, closed}) {
+  const hint = uiText('streichen', 'remove');
+  const markup = words.toReversed().map(word => {
+    const text = escapeHtml(word);
+    return `<li><button type="button" data-word="${text}" title="${hint}" aria-label="${text}, ${hint}"`
+      + `${closed ? ' disabled' : ''}>${text}</button></li>`;
+  }).join('');
+  const count = uiText(`Deine Wörter: ${words.length}`, `Your words: ${words.length}`);
+  const counter = entry.querySelector('.boggle-count');
+  if (counter.textContent !== count) counter.textContent = count;
+  const list = entry.querySelector('.boggle-words');
+  // Unchanged content stays, so that a chat message does not take the focus away.
+  if (list.dataset.markup === markup) return;
+  list.dataset.markup = markup;
+  list.innerHTML = markup;
+  requestAnimationFrame(syncFeedHeight);
+}
+
+function boggleWordsRequest({gameId, leg}, words) {return JSON.stringify({gameId, leg, words});}
+
+// Gets the stored words once and then sends the whole list after every change, one request at a time.
+async function syncBoggleWords(view) {
+  clearTimeout(view.timers.send);
+  if (view.syncing) return;
+  view.syncing = true;
+  const {run} = view;
+  const isCurrent = () => boggleView === view && run === sessionRun;
+  const path = `/api/rooms/${view.session.roomCode}/boggle-words`;
+  try {
+    if (!view.loaded) {
+      const stored = await call(path, {}, view.session);
+      if (!isCurrent()) return;
+      view.words = [...new Set([...stored.words, ...view.words])];
+      view.loaded = true;
+      renderBoggleWords(view);
+    }
+    while (view.changed) {
+      view.changed = false;
+      await call(path, {method: 'POST', body: boggleWordsRequest(view, view.words)}, view.session);
+      if (!isCurrent()) return;
+    }
+  } catch (error) {
+    if (!isCurrent()) return;
+    view.changed = true;
+    if (error.unreachable || error.status === 429)
+      view.timers.send = setTimeout(() => syncBoggleWords(view), BOGGLE_RETRY_DELAY_MS);
+    else fail(error, run, {moveMessage: errorText(error)});
+  } finally {
+    view.syncing = false;
+  }
+}
+
+// The time is up: nothing more can be added, and the last words are sent at once.
+function closeBoggleEntry(view) {
+  if (boggleView !== view) return;
+  view.closed = true;
+  for (const control of [
+    ...view.entry.querySelectorAll('input, button'),
+    ...view.grid.querySelectorAll('button'),
+    ...view.actions
+  ]) control.disabled = true;
+  setBoggleText(view, '');
+  setMoveMessage(uiText('Zeit um, Auswertung läuft …', 'Time is up, evaluating …'));
+  syncBoggleWords(view);
+}
+
+// Typing works wherever the focus is, except in other fields and in dialogs.
+document.addEventListener('keydown', event => {
+  const view = boggleView;
+  if (!view?.field || view.closed || $('room').hidden || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) || document.querySelector('dialog[open]')) return;
+  if (event.key === 'Enter' && event.target === document.body) {
+    addBoggleWord(view);
+    return;
+  }
+  if (event.key !== 'Backspace' && (event.key.length !== 1 || event.key === ' ')) return;
+  view.field.focus({preventScroll: true});
+  view.field.setSelectionRange(view.field.value.length, view.field.value.length);
+});
+
+// ----- Evaluation -----
+
+function renderBoggleResult(view, data) {
+  const names = data.scores.map(score => score.displayName);
+  const own = data.scores.findIndex(score => score.participantId === session?.participantId);
+  const scores = data.scores.toSorted((a, b) => b.points - a.points).map(({displayName, points, words}) => {
+    const count = words === 1 ? uiText('1 Wort', '1 word') : uiText(`${words} Wörter`, `${words} words`);
+    return `<li><strong>${escapeHtml(displayName)}</strong> ${pointsText(points)} <small>(${count})</small></li>`;
+  }).join('');
+  const found = data.words.map(item => boggleResultRow(item, {
+    finders: item.players.map(position => names[position]).join(', '),
+    isOwn: item.players.includes(own)
+  })).join('');
+  const missedTitle = uiText(
+    `Nicht gefunden, die besten ${data.missed.length} (möglich waren ${data.possible} Wörter)`,
+    `Not found, the best ${data.missed.length} (${data.possible} words were possible)`
+  );
+  const missed = data.missed.map(item => boggleResultRow({...item, valid: true}, {})).join('');
+  const markup = `<div class="boggle-summary">${createBoggleGrid(data.dice, false).outerHTML}<ul>${scores}</ul></div>`
+    + (found
+      ? boggleResultTable(uiText('Gefundene Wörter', 'Found words'), found, true)
+      : `<p>${uiText('Niemand hat ein Wort gefunden.', 'Nobody has found a word.')}</p>`)
+    + (missed ? boggleResultTable(missedTitle, missed, false) : '');
+  if (view.markup !== markup) {
+    view.markup = markup;
+    view.results.innerHTML = markup;
+    requestAnimationFrame(syncFeedHeight);
+  }
+  loadBoggleMeanings(view, data);
+}
+
+function boggleResultTable(title, rows, withFinders) {
+  const finders = withFinders ? `<th scope="col">${uiText('Gefunden von', 'Found by')}</th>` : '';
+  return `<table class="boggle-table"><caption>${escapeHtml(title)}</caption><thead><tr>`
+    + `<th scope="col">${uiText('Wort', 'Word')}</th><th scope="col">${uiText('Übersetzung', 'Translation')}</th>`
+    + `<th scope="col">${uiText('Punkte', 'Points')}</th>${finders}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function boggleResultRow({word, points, valid}, {finders, isOwn}) {
+  const dictionary = boggleMeanings.get(word);
+  const url = uiText(dictionary?.wikiUrlDe, dictionary?.wikiUrlEn);
+  const name = url
+    ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(word)}</a>`
+    : escapeHtml(word);
+  const meaning = valid
+    ? wordMeaningText(word, dictionary, false)
+    : uiText('Dieses Wort gibt es nicht.', 'This word does not exist.');
+  const classes = [!valid && 'boggle-wrong', isOwn && 'boggle-own'].filter(Boolean).join(' ');
+  return `<tr class="${classes}"><th scope="row">${name}</th><td>${escapeHtml(meaning)}</td>`
+    + `<td>${numberText(points)}</td>${finders === undefined ? '' : `<td>${escapeHtml(finders)}</td>`}</tr>`;
+}
+
+// The room only has the words. Their translations come from the dictionary, in several requests if there are many.
+async function loadBoggleMeanings(view, data) {
+  const missing = [...data.words.filter(item => item.valid), ...data.missed]
+    .map(item => item.word)
+    .filter(word => !boggleMeanings.has(word))
+    .slice(0, meaningsPerRequest);
+  if (!missing.length || boggleMeaningsPending) return;
+  boggleMeaningsPending = true;
+  try {
+    const query = missing.map(encodeURIComponent).join(',');
+    const meanings = await call(`/api/dictionary/meanings?words=${query}`, {}, null);
+    for (const word of missing) boggleMeanings.set(word, meanings[word] ?? null);
+  } catch (error) {
+    // The table is complete without them. The next change in the room tries it again.
+    console.warn('[Boggle] Übersetzungen nicht verfügbar', error);
+    return;
+  } finally {
+    boggleMeaningsPending = false;
+  }
+  if (boggleView === view) renderBoggleResult(view, data);
+}

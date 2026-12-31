@@ -290,7 +290,10 @@ public sealed partial class GameFunctions
                 var hands = ReadScrabbleHands(room);
                 if (hands.Remove(playerId)) room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
                 if (status == "active" && wasPlayer) room.Remove("ScrabblePassedIdsJson");
-                if (noPlayersLeft) gameEvent = EndScrabbleGame(room, "no_players");
+                if (noPlayersLeft)
+                    gameEvent = RoomGameKey(room) == "boggle"
+                        ? EndDiceGame(room, "no_players")
+                        : EndScrabbleGame(room, "no_players");
                 else if (wasTurn && status == "active")
                 {
                     var order = PlayersInTurnOrder(room, active.Append(participant));

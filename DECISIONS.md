@@ -1,7 +1,7 @@
 # Technische Entscheidungen
 
 Die [Spielregeln](docs/game-rules.md) führen zu den Entscheidungen für
-Scrabble und Scrabble Dice.
+Scrabble, Scrabble Dice und Boggle.
 Das [Regelcode-Format](docs/rule-code-format.md) enthält Bitbelegung und
 Profilwerte. Der [Backend-Vertrag](BACKEND_CONTRACT.md) beschreibt die
 Schnittstelle.
@@ -28,7 +28,9 @@ liegen gemeinsam mit dem Spielzustand in der Raumzeile. Dadurch werden ein
 Zug samt Hand und der Beginn einer Folgepartie jeweils in einem Schritt
 gespeichert. Bei Scrabble Dice liegen dort außerdem Zugreihenfolge,
 Rundennummer, Zugkennung, verbrauchte Würfel und Passzüge der laufenden
-Runde.
+Runde. Bei Boggle schreiben alle gleichzeitig, deshalb liegen die Wörter dort in der
+Teilnehmerzeile. So blockieren die Spieler einander nicht. In die Historie kommen die
+Wörter erst mit der Auswertung.
 
 Die vom Spielführer konfigurierte Zugreihenfolge gehört zum Raum.
 Sie bleibt bei einer Revanche oder beim Spieltypwechsel erhalten.
@@ -43,7 +45,7 @@ meldet Anwesenheit sowie Versionen und Sequenzen. Die Historie des Servers
 bleibt für alle Clients maßgeblich.
 
 Die Verlaufsliste zeigt höchstens 200 Historienereignisse. Brett und
-Punktestände stehen separat im Raumzustand. In beiden Spieltypen
+Punktestände stehen separat im Raumzustand. Bei Scrabble und Dice
 bleibt das Brett über Runden hinweg belegt. Bei Scrabble Dice leert es
 sich mit jedem neuen Durchgang. Der Server leitet Brett
 und Punktestände aus der vollständigen Partiehistorie ab,
