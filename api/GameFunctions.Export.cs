@@ -10,7 +10,8 @@ namespace KlingonGames.Api;
 // The current or last game as a file, for replays, statistics and the like.
 public sealed partial class GameFunctions
 {
-    private const int ExportFormatVersion = 1;
+    // scripts/replay.mjs reads this format as well.
+    private const int ExportFormatVersion = 2;
 
     // Writes the rules as names instead of numbers, so that the file explains itself.
     private static readonly JsonSerializerOptions ExportRuleOptions = new(JsonOptions)
@@ -43,7 +44,7 @@ public sealed partial class GameFunctions
             RoomGameKey(room),
             Text(room, "GameId"),
             GameStatus(room),
-            room.GetDateTimeOffset("StartedAt"),
+            room.GetDateTimeOffset("GameBeganAt"),
             ExportRules(room),
             TilePoints,
             await ExportParticipants(room, people),
@@ -61,6 +62,10 @@ public sealed partial class GameFunctions
         Text(room, "RoomName") is { } name && !name.Contains(room.RowKey, StringComparison.OrdinalIgnoreCase)
             ? name
             : null;
+
+    // What the room state shows of the events.
+    private static HistoryEventDto[] WithoutExportData(IEnumerable<HistoryEventDto> events) =>
+        WithoutHands(events).Select(entry => entry with { ReactionTimes = null, HintUsedAt = null }).ToArray();
 
     private static HistoryEventDto[] WithoutHands(IEnumerable<HistoryEventDto> events) =>
         events.Select(entry => entry with { Hand = null }).ToArray();
@@ -81,27 +86,61 @@ public sealed partial class GameFunctions
         List<TableEntity> people)
     {
         var departed = ReadDepartedPlayers(room);
+        var departures = ReadDepartures(room);
         using var catalog = people.Exists(IsNpc)
             ? await ReadNpcCatalog()
             : null;
         var result = people.Select(person =>
         {
-            // The file may be passed on, so it leaves out what identifies a person outside of the game.
-            var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(person, "ProfileJson") ?? "{}", JsonOptions);
+            var profile = ExportProfile(person);
+            var hasDeparted = departed.ContainsKey(person.RowKey);
             return new ExportParticipantDto(
                 person.RowKey,
                 Text(person, "DisplayName") ?? "",
                 Text(person, "Role")!,
-                departed.ContainsKey(person.RowKey),
+                hasDeparted,
                 profile?.Color,
-                profile?.Avatar is { } avatar ? avatar with { Proof = null, GravatarHash = null } : null,
-                IsNpc(person) ? ExportNpc(room, person, catalog!.RootElement) : null);
+                profile?.Avatar,
+                IsNpc(person) ? ExportNpc(room, person, catalog!.RootElement) : null,
+                profile?.Language,
+                hasDeparted ? departures.GetValueOrDefault(person.RowKey)?.At : null);
         }).ToList();
         result.AddRange(departed
             .Where(player => !people.Exists(person => person.RowKey == player.Key))
-            .Select(player => new ExportParticipantDto(player.Key, player.Value, "player", Departed: true)));
+            .Select(player =>
+            {
+                var departure = departures.GetValueOrDefault(player.Key);
+                return new ExportParticipantDto(
+                    player.Key,
+                    player.Value,
+                    "player",
+                    Departed: true,
+                    departure?.Color,
+                    departure?.Avatar,
+                    Language: departure?.Language,
+                    DepartedAt: departure?.At);
+            }));
         return result;
     }
+
+    // The file may be passed on, so it leaves out what identifies a person outside of the game.
+    private static ParticipantProfile? ExportProfile(TableEntity person)
+    {
+        var profile = JsonSerializer.Deserialize<ParticipantProfile>(Text(person, "ProfileJson") ?? "{}", JsonOptions);
+        return profile is null
+            ? null
+            : profile with
+            {
+                Discord = null,
+                Country = null,
+                Avatar = profile.Avatar is { } avatar ? avatar with { Proof = null, GravatarHash = null } : null
+            };
+    }
+
+    private static Dictionary<string, DepartureDto> ReadDepartures(TableEntity room) =>
+        JsonSerializer.Deserialize<Dictionary<string, DepartureDto>>(
+            Text(room, "DeparturesJson") ?? "{}",
+            JsonOptions) ?? new();
 
     private static ExportNpcDto ExportNpc(TableEntity room, TableEntity npc, JsonElement catalog)
     {

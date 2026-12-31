@@ -116,7 +116,8 @@ Anfänger, Fortgeschrittene und Experten gibt es schon als
 
 ## Spielverlauf und Statistiken
 
-- Replay mit Schritt-für-Schritt-Navigation.
+- Replay mit Schritt-für-Schritt-Navigation im Spiel selbst. Nur im
+  [Testserver](test-server.md#partie-wiedergeben) gibt es das schon.
 - Import von Partien. Den [Export](../BACKEND_CONTRACT.md#export) gibt es schon.
 - Niedrige Priorität: „Sportvideo“ aus einer exportierten Partie. Eine Zusammenfassung
   von 60 bis 90 Sekunden mit den besten Momenten, dem peinlichsten Zug und dem Finale,

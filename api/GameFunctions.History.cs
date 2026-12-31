@@ -138,7 +138,14 @@ public sealed partial class GameFunctions
                 var stored = (await blob.DownloadContentAsync()).Value;
                 if (stored.Content.ToObjectFromJson<HistoryEventDto>(JsonOptions) is not { } entry)
                     return "event_not_found";
-                var updated = entry with { Reactions = WithReaction(entry.Reactions, participantId, reaction) };
+                var updated = entry with
+                {
+                    Reactions = WithEntry(entry.Reactions, participantId, reaction),
+                    ReactionTimes = WithEntry(
+                        entry.ReactionTimes,
+                        participantId,
+                        reaction is null ? null : DateTimeOffset.UtcNow.ToString("O"))
+                };
                 await blob.UploadAsync(BinaryData.FromObjectAsJson(updated, JsonOptions), new BlobUploadOptions
                 {
                     Conditions = new BlobRequestConditions { IfMatch = stored.Details.ETag }
@@ -151,14 +158,15 @@ public sealed partial class GameFunctions
         return "version_conflict";
     }
 
-    private static Dictionary<string, string>? WithReaction(
-        IReadOnlyDictionary<string, string>? reactions,
+    // Copies the entries with a new value for one participant. Without a value, the entry goes away.
+    private static Dictionary<string, string>? WithEntry(
+        IReadOnlyDictionary<string, string>? entries,
         string participantId,
-        string? reaction)
+        string? value)
     {
-        var result = new Dictionary<string, string>(reactions ?? new Dictionary<string, string>());
-        if (reaction is null) result.Remove(participantId);
-        else result[participantId] = reaction;
+        var result = new Dictionary<string, string>(entries ?? new Dictionary<string, string>());
+        if (value is null) result.Remove(participantId);
+        else result[participantId] = value;
         return result.Count > 0 ? result : null;
     }
 
@@ -375,6 +383,10 @@ public sealed partial class GameFunctions
         if (!await SaveHistory(code, LastEvents(room))) return null;
         var sequence = (room.GetInt64("HistorySequence") ?? 0) + 1;
         if (type == "game_end") data = await GameEndData(code, room, data);
+        // Has to be read before the number of the last event changes.
+        var hintUsedAt = type is "word" or "empty_turn" or "timeout" && actorId is not null && HintUsed(room, actorId)
+            ? room.GetDateTimeOffset("HintUsedAt")
+            : null;
         var entry = WithSystemAuthor(new HistoryEventDto(
             sequence,
             type,
@@ -384,11 +396,19 @@ public sealed partial class GameFunctions
             displayName,
             DateTimeOffset.UtcNow,
             data,
-            Hand: hand));
+            Hand: hand,
+            HintUsedAt: hintUsedAt));
         if (followUp is { Type: "game_end" } end)
             followUp = (end.Type, await GameEndData(code, room, end.Data, entry));
         var nextEntry = followUp is { } next
-            ? WithSystemAuthor(entry with { Sequence = sequence + 1, Type = next.Type, Data = next.Data, Hand = null })
+            ? WithSystemAuthor(entry with
+            {
+                Sequence = sequence + 1,
+                Type = next.Type,
+                Data = next.Data,
+                Hand = null,
+                HintUsedAt = null
+            })
             : null;
         comment ??= GameEventComment(room, nextEntry ?? entry);
         room["HistorySequence"] = followUp.HasValue ? sequence + 1 : sequence;

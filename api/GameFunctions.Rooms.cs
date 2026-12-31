@@ -185,8 +185,15 @@ public sealed partial class GameFunctions
             ["LeftGameId"] = inActiveGame ? Text(room, "GameId") ?? "" : "",
             ["DisplayName"] = Text(participant, "DisplayName") ?? "",
             ["JoinedAt"] = participant.GetDateTimeOffset("JoinedAt") ?? DateTimeOffset.UtcNow,
-            ["SessionTokenHash"] = Text(participant, "SessionTokenHash") ?? ""
+            ["SessionTokenHash"] = Text(participant, "SessionTokenHash") ?? "",
+            ["DepartureJson"] = JsonSerializer.Serialize(DepartureOf(participant), JsonOptions)
         };
+    }
+
+    private static DepartureDto DepartureOf(TableEntity participant)
+    {
+        var profile = ExportProfile(participant);
+        return new(DateTimeOffset.UtcNow, profile?.Color, profile?.Avatar, profile?.Language);
     }
 
     // Players who have been offline for too long lose their place as if they had left. They can join again.
@@ -243,6 +250,12 @@ public sealed partial class GameFunctions
                 var departed = ReadDepartedPlayers(room);
                 departed[playerId] = displayName;
                 room["DepartedPlayersJson"] = JsonSerializer.Serialize(departed, JsonOptions);
+                if (Text(participant, "DepartureJson") is { } departure)
+                {
+                    var departures = ReadDepartures(room);
+                    departures[playerId] = JsonSerializer.Deserialize<DepartureDto>(departure, JsonOptions)!;
+                    room["DeparturesJson"] = JsonSerializer.Serialize(departures, JsonOptions);
+                }
             }
             if (participant.GetBoolean("RemovedByLeader") == true) RememberRemoval(room, participant);
 

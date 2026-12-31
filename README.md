@@ -29,12 +29,10 @@ node scripts/test-server.mjs
 | Anderer Port | `node scripts/test-server.mjs 7080` |
 | Boggle-Durchgänge mit 45 Sekunden | `node scripts/test-server.mjs 7072 45` |
 
-- Er läuft, bis man ihn mit Strg+C beendet. In Scripten im Hintergrund starten und
-  auf die Ausgabe `Testserver: http://localhost:…` warten.
-- Immer `localhost` verwenden, nicht `127.0.0.1`. Andere Geräte erreichen ihn nicht.
-- Räume und Partien liegen nur im Arbeitsspeicher und sind nach dem Beenden weg.
-- Änderungen am Frontend gelten nach dem Neuladen der Seite. Nach Änderungen in
-  `api/data/` oder am Testserver selbst muss er neu gestartet werden.
+- Er läuft, bis man ihn mit Strg+C beendet. Räume und Partien sind danach weg.
+- Er kann eine heruntergeladene Partie als Zuschaueransicht wiedergeben, zum Beispiel
+  für Videoaufnahmen. Das und alles Weitere steht in
+  [docs/test-server.md](docs/test-server.md).
 - [frontend/config.js](frontend/config.js) verweist auf Azure und bleibt unverändert.
   Der Testserver liefert stattdessen eine eigene Konfiguration aus.
 - Er ersetzt keinen Test gegen Azure. Ändern sich Regeln oder Endpunkte in `api/`,

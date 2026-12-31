@@ -4,8 +4,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath} from 'node:url';
+import {createReplay} from './replay.mjs';
 
-// Local stand-in for the Azure API, for browser tests and recordings only. See "Lokal testen" in ../README.md.
+// Local stand-in for the Azure API, for browser tests and recordings only. See ../docs/test-server.md.
 // Always serves the current files of this repo and never contacts Azure.
 // Usage: node scripts/test-server.mjs [port] [seconds per Boggle leg]
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -231,6 +232,7 @@ const reportEvent = (room, event) => room.comments.push({
   event
 });
 const hintTurn = (room, player) => `${room.gameId}:${room.history.length}:${player.id}`;
+const hintUsedAtOf = (room, player) => room.hintTurn === hintTurn(room, player) ? room.hintUsedAt : null;
 const setTurnDeadline = room => {
   const limit = turnTimeLimitSeconds(room);
   room.turnDeadline = limit > 0 && room.currentTurnParticipantId ? now() + limit * 1000 : null;
@@ -238,11 +240,13 @@ const setTurnDeadline = room => {
 // The hand is stored with the turn, but only the export of a finished game shows it.
 const handOf = (room, player) => [...(room.gameKey === 'dice' ? room.diceHands?.get(player.id) : player.hand) ?? []];
 const withoutHand = ({hand, ...entry}) => entry;
-function appendSystemHistory(room, type, data, hand) {
+// What the room state shows of an event.
+const withoutExportData = ({hand, reactionTimes, hintUsedAt, ...entry}) => entry;
+function appendSystemHistory(room, type, data, turn = {}) {
   const sequence = room.history.length + 1;
   room.history.push({
     sequence, type, gameKey:room.gameKey || 'scrabble', gameId:room.gameId || 'temporary',
-    actorId:systemParticipant.id, displayName:systemParticipant.displayName, createdAt:new Date().toISOString(), data, hand
+    actorId:systemParticipant.id, displayName:systemParticipant.displayName, createdAt:new Date().toISOString(), data, ...turn
   });
   if (['leg_end','game_end'].includes(type)) reportEvent(room, room.history.at(-1));
   return sequence;
@@ -323,8 +327,11 @@ function depart(room, p) {
   const wasLeader = p.id === room.leaderParticipantId, wasTurn = p.id === room.currentTurnParticipantId;
   const order = wasTurn ? playersInTurnOrder(room).filter(x => x === p || isOnline(x)) : [];
   if (p.role === 'player' && (room.gameStatus === 'active' ||
-      (room.gameStatus === 'ended' && room.finalStandings?.some(player => player.participantId === p.id))))
+      (room.gameStatus === 'ended' && room.finalStandings?.some(player => player.participantId === p.id)))) {
     room.departedPlayers.set(p.id, p.profile.name);
+    room.departures ??= new Map();
+    room.departures.set(p.id, {at:new Date().toISOString(), profile:p.profile});
+  }
   if (p.role === 'player' && room.gameStatus === 'active') room.scrabblePassedIds?.clear();
   room.participants.delete(p.id);
   room.diceHands?.delete(p.id);
@@ -342,6 +349,7 @@ function depart(room, p) {
   room.version++;
 }
 const expireTurn = room => {
+  if (room.replay) return false; // Only the file decides what happens there.
   if (hasOnlineHuman(room))
     for (const p of playersInJoinOrder(room)) if (!p.isNpc && now() - p.lastSeen >= 60000) depart(room, p);
   if (room.gameStatus !== 'active') return false;
@@ -381,7 +389,7 @@ const expireTurn = room => {
     skippedParticipantId:current.id,
     skippedDisplayName:current.profile.name,
     timeLimitSeconds:turnTimeLimitSeconds(room)
-  }, handOf(room, current));
+  }, {hand:handOf(room, current), hintUsedAt:hintUsedAtOf(room, current)});
   if (room.gameKey === 'dice') {
     if (!offline) room.dicePassedIds.add(current.id);
     advanceDiceTurn(room, current.id, players.filter(isOnline));
@@ -511,7 +519,7 @@ const closeRoom = room => {
   room.diceHands?.clear();
 };
 const closeIfAbandoned = room => {
-  if (room.lifecycle !== 'open') return;
+  if (room.lifecycle !== 'open' || room.replay) return;
   const lastHumanSeen = Math.max(0, ...[...room.participants.values()].filter(p => !p.isNpc).map(p => p.lastSeen));
   if (now()-lastHumanSeen < abandonedRoomMs) return;
   closeRoom(room);
@@ -886,7 +894,8 @@ function resetGame(room) {
     bag:null, initialHandShortage:null, diceRound:null, diceTurn:null, diceOrder:null, diceHands:null, diceUsedIds:null,
     finalStandings:null, dicePassedIds:null, scrabblePassedIds:null, redealSequence:null,
     scrabbleRound:null, nextRules:null, diceLeg:null, targetReached:false, allPassCount:0,
-    boggleDice:null, boggleWords:null, diceLegFinished:false
+    boggleDice:null, boggleWords:null, diceLegFinished:false, gameBeganAt:null, departures:null,
+    hintTurn:null, hintUsedAt:null
   });
   for (const player of playersInJoinOrder(room)) {
     player.hand = [];
@@ -976,7 +985,7 @@ function state(room) {
       ? [...room.boggleEndIds]
       : null,
     comments:room.comments.slice(-100),
-    history:history.slice(-200).map(withoutHand),
+    history:history.slice(-200).map(withoutExportData),
     finalStandings:room.finalStandings ?? null,
     starterDieParticipantId:room.gameKey === 'dice' && room.participants.has(starterDieParticipantId)
       ? starterDieParticipantId
@@ -985,9 +994,15 @@ function state(room) {
     redealSequence:room.redealSequence ?? null, diceLeg:room.diceLeg ?? null,
     initialHandShortage:room.gameStatus === 'waiting' && room.gameKey === 'scrabble'
       ? getInitialHandShortage(resolveTileSet(room.rulesCode), players.length)
-      : room.initialHandShortage ?? null
+      : room.initialHandShortage ?? null,
+    ...room.limits // Only in a replay: the limits from the file.
   };
 }
+const exportProfile = ({color, avatar, language}) => ({
+  color:color ?? null,
+  avatar:avatar ? {...avatar, proof:null, gravatarHash:null} : null,
+  language:language ?? null
+});
 function exportGame(room) {
   const {turnTimeLimitSeconds, totalTimeLimitSeconds, scoreTargetPoints, roundLimit, ...current} = state(room);
   const ended = room.gameStatus === 'ended';
@@ -998,16 +1013,21 @@ function exportGame(room) {
     const npc = isNpc
       ? {catalogId:npcCatalogId, difficulty:npcDifficulty, species:entry.species, gender:entry.gender, notes:entry.notes}
       : null;
-    const avatar = profile.avatar ? {...profile.avatar, proof:null, gravatarHash:null} : null;
-    return {id, displayName, role, departed:room.departedPlayers.has(id), color:profile.color ?? null, avatar, npc};
+    const departed = room.departedPlayers.has(id);
+    return {
+      id, displayName, role, departed, ...exportProfile(profile), npc,
+      departedAt:departed ? room.departures.get(id).at : null
+    };
   });
-  for (const [id, displayName] of room.departedPlayers)
-    if (!people.some(person => person.id === id))
-      participants.push({id, displayName, role:'player', departed:true, color:null, avatar:null, npc:null});
+  for (const [id, displayName] of room.departedPlayers) {
+    if (people.some(person => person.id === id)) continue;
+    const {at, profile} = room.departures.get(id);
+    participants.push({id, displayName, role:'player', departed:true, ...exportProfile(profile), npc:null, departedAt:at});
+  }
   return {
-    formatVersion:1, exportedAt:new Date().toISOString(),
+    formatVersion:2, exportedAt:new Date().toISOString(),
     roomName:room.name.includes(room.code) ? null : room.name, gameKey:room.gameKey, gameId:room.gameId,
-    gameStatus:room.gameStatus, startedAt:current.startedAt,
+    gameStatus:room.gameStatus, startedAt:room.gameBeganAt ? new Date(room.gameBeganAt).toISOString() : null,
     rules:{
       rulesCode:current.rulesCode, options:ruleOptions(current.rulesCode),
       turnTimeLimitSeconds, totalTimeLimitSeconds, scoreTargetPoints, roundLimit
@@ -1064,7 +1084,7 @@ const roomList = (name = '') => [...rooms.values()]
     roomLifecycle:x.room.lifecycle,
     gameStatus:x.room.gameStatus
   }));
-const nameInUse = name => [...rooms.values()].some(room => [...room.participants.values()].some(p =>
+const nameInUse = name => [...rooms.values()].some(room => !room.replay && [...room.participants.values()].some(p =>
   isOnline(p) && p.profile.name.trim().toLowerCase() === name.trim().toLowerCase()));
 
 // Admin page without login: "Boss" is always logged in until he logs out. "nobody" does not exist on GitHub.
@@ -1135,7 +1155,7 @@ const adminOverview = () => ({
   inactiveRoomMinutes: 120,
   avatars: avatars.map(({claimCode, ...avatar}) => avatar),
   motifs,
-  rooms: [...rooms.values()].filter(room => room.lifecycle === 'open').map(room => ({
+  rooms: [...rooms.values()].filter(room => room.lifecycle === 'open' && !room.replay).map(room => ({
     roomCode: room.code,
     roomName: room.name,
     isPrivate: room.isPrivate,
@@ -1227,6 +1247,11 @@ async function handleAdmin(req, res, parts) {
   return json(res, 200, adminOverview());
 }
 
+const handleReplay = createReplay({
+  rooms, code, token, session, gameKeyForRules, ruleOptions, resolveTileSet,
+  pageUrl:`http://localhost:${port}/frontend/`
+});
+
 const server = http.createServer(async (req,res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
@@ -1240,6 +1265,10 @@ const server = http.createServer(async (req,res) => {
   const parts = u.pathname.split('/').filter(Boolean);
   try {
     if (parts[0] === 'api' && parts[1] === 'manage') return await handleAdmin(req, res, parts);
+    if (parts[0] === 'api' && parts[1] === 'replay' && parts.length === 3) {
+      const {status, value} = await handleReplay(req, parts[2]);
+      return json(res, status, value);
+    }
     // As in Azure, the room list deletes the signals of closed rooms.
     if (req.method === 'GET' && u.pathname === '/api/rooms')
       for (const room of rooms.values()) if (room.closedReason) room.signalDeleted = true;
@@ -1278,6 +1307,7 @@ const server = http.createServer(async (req,res) => {
     if (req.method === 'GET' && parts[0] === 'signals' && parts.length === 2) {
       const room = rooms.get(parts[1].replace(/\.json$/, '').toUpperCase());
       if (!room) return error(res, 404, 'room_not_found');
+      await room.replay?.nextVersion();
       res.writeHead(200, {
         'content-type':'text/plain; charset=utf-8',
         'cache-control':'no-store',
@@ -1369,6 +1399,8 @@ const server = http.createServer(async (req,res) => {
       if (!room) return error(res,404,'room_not_found');
       if (room.closedReason && ['participants', 'state', 'heartbeat'].includes(parts[3]))
         return error(res,410,room.closedReason);
+      if (room.replay && !['GET state', 'GET hand', 'POST heartbeat'].includes(`${req.method} ${parts[3]}`))
+        return error(res,409,'replay_read_only');
       if (req.method === 'POST' && parts[3] === 'participants' && parts.length === 4) {
         const b = await body(req);
         const requestedRole = b.role ?? 'player';
@@ -1632,6 +1664,7 @@ const server = http.createServer(async (req,res) => {
           room.bag = bag;
         }
         room.startedAt = now();
+        room.gameBeganAt = room.startedAt; // Unlike startedAt, it does not move with the pauses between two legs.
         room.roundStarted = true;
         if (!boggle) setTurnDeadline(room);
         room.gameStatus = 'active';
@@ -1774,6 +1807,7 @@ const server = http.createServer(async (req,res) => {
           if (!wordHint) return error(res,409,"hint_not_allowed");
           if (room.hintTurn !== hintTurn(room, actor)) {
             room.hintTurn = hintTurn(room, actor);
+            room.hintUsedAt = new Date().toISOString();
             reportEvent(room, {
               sequence:0,
               type:'hint_used',
@@ -1781,7 +1815,7 @@ const server = http.createServer(async (req,res) => {
               gameId:room.gameId,
               actorId:'system-beq',
               displayName:'beq',
-              createdAt:new Date().toISOString(),
+              createdAt:room.hintUsedAt,
               data:{player:actor.profile.name, halfPoints:hintHalfPoints}
             });
             room.version++;
@@ -1801,7 +1835,8 @@ const server = http.createServer(async (req,res) => {
             displayName:actor.profile.name,
             createdAt:new Date().toISOString(),
             data:{reason:'empty_turn', points:0, tiles:[], round, leg},
-            hand:handOf(room, actor)
+            hand:handOf(room, actor),
+            hintUsedAt:hintUsedAtOf(room, actor)
           });
           if (dice) {
             room.dicePassedIds.add(actor.id);
@@ -1922,7 +1957,8 @@ const server = http.createServer(async (req,res) => {
             round,
             leg
           },
-          hand:handOf(room, actor)
+          hand:handOf(room, actor),
+          hintUsedAt:hintUsedAtOf(room, actor)
         });
         if (dice) {
           availableHand.filter(tile => playedIds.has(tile.id)).forEach(tile => room.diceUsedIds.add(tile.dieId));
@@ -1961,17 +1997,19 @@ const server = http.createServer(async (req,res) => {
         if (b.gameId !== room.gameId) return error(res,409,'version_conflict');
         const entry = room.history.find(item => item.sequence === Number(parts[4]));
         if (!entry) return error(res,404,'event_not_found');
-        entry.reactions = {...entry.reactions};
-        if (b.reaction) entry.reactions[p.id] = b.reaction;
-        else delete entry.reactions[p.id];
-        if (!Object.keys(entry.reactions).length) delete entry.reactions;
+        for (const [field, value] of [['reactions', b.reaction], ['reactionTimes', new Date().toISOString()]]) {
+          entry[field] = {...entry[field]};
+          if (b.reaction) entry[field][p.id] = value;
+          else delete entry[field][p.id];
+          if (!Object.keys(entry[field]).length) delete entry[field];
+        }
         room.version++;
         return json(res,200,state(room));
       }
       if (req.method === 'POST' && parts[3] === 'heartbeat') {
         p.lastSeen = now();
         expireTurn(room);
-        const countsWords = p.role === 'spectator' && room.gameKey === 'boggle'
+        const countsWords = p.role === 'spectator' && room.gameKey === 'boggle' && !room.replay
           && room.gameStatus === 'active' && !room.diceLegFinished;
         const boggleWordCounts = countsWords
           ? Object.fromEntries(playersInJoinOrder(room).map(({id}) => [id, room.boggleWords.get(id)?.length ?? 0]))
@@ -1986,6 +2024,7 @@ const server = http.createServer(async (req,res) => {
       if (req.method === 'GET' && parts[3] === 'state') {
         p.lastSeen = now();
         expireTurn(room);
+        room.replay?.seen();
         return json(res,200,state(room));
       }
       if (req.method === 'POST' && parts[3] === 'roll') {

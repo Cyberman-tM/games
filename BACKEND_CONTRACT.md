@@ -215,19 +215,23 @@ beendete Partie als JSON, solange der Raum besteht. Der Client speichert sie als
 
 | Feld | Bedeutung |
 | --- | --- |
-| `formatVersion`, `exportedAt` | Version des Formats (`1`) und Zeitpunkt des Exports. |
-| `roomName`, `gameKey`, `gameId`, `gameStatus`, `startedAt` | Wie im Raumzustand. `roomName` ist `null`, wenn er den Raumcode enthält, also bei Räumen ohne eigenen Namen. Bei Dice ist `startedAt` um die Pausen zwischen den Durchgängen verschoben. |
+| `formatVersion`, `exportedAt` | Version des Formats (`2`) und Zeitpunkt des Exports. |
+| `roomName`, `gameKey`, `gameId`, `gameStatus` | Wie im Raumzustand. `roomName` ist `null`, wenn er den Raumcode enthält, also bei Räumen ohne eigenen Namen. |
+| `startedAt` | Beginn der Partie. Anders als im Raumzustand verschiebt er sich nicht um die Pausen zwischen den Durchgängen. |
 | `rules` | `rulesCode`, seine Einstellungen mit Namen in `options` und die wirksamen Limits. |
 | `tilePoints` | Punkte je Konsonant. |
-| `participants` | `id`, `displayName`, `role`, `departed`, `color`, `avatar`. Bei NPCs zusätzlich `npc` mit `catalogId`, `difficulty`, `species`, `gender`, `notes`. Zuschauer sind dabei, weil auch sie reagieren. |
+| `participants` | `id`, `displayName`, `role`, `departed`, `color`, `avatar`, `language`. Bei NPCs zusätzlich `npc` mit `catalogId`, `difficulty`, `species`, `gender`, `notes`. Bei Ausgeschiedenen `departedAt`, der Zeitpunkt ihres Austritts. Zuschauer sind dabei, weil auch sie reagieren. |
 | `playerOrder` | Zugreihenfolge. |
-| `events` | Alle Historienereignisse. `word`, `empty_turn` und `timeout` haben zusätzlich `hand`, die Hand vor dem Zug. |
+| `events` | Alle Historienereignisse. `word`, `empty_turn` und `timeout` haben zusätzlich `hand`, die Hand vor dem Zug, und `hintUsedAt`, falls der Spieler in diesem Zug die Worthilfe benutzt hat. `reactionTimes` enthält zu jeder Reaktion in `reactions` ihren Zeitpunkt: `{ "<participantId>": "<Zeit>" }`. |
 | `finalStandings` | Rangliste nach Partieende. |
 | `remainingHands` | Hände am Ende der Partie, je Teilnehmerkennung. |
 
 `hand` und `remainingHands` sind bis zum Partieende `null`, sonst sähe man die Steine
-der anderen. Im Raumzustand ist `hand` immer `null`. Der Chat fehlt im Export, ebenso
-Raumcode, Discord, Land und Gravatar-Kennung, weil die Datei weitergegeben werden kann.
+der anderen. Im Raumzustand sind `hand`, `hintUsedAt` und `reactionTimes` immer `null`.
+Der Chat fehlt im Export, ebenso Raumcode, Discord, Land und Gravatar-Kennung, weil die
+Datei weitergegeben werden kann.
+
+Der Testserver kann die Datei [wiedergeben](docs/test-server.md#partie-wiedergeben).
 
 ### Meldungen im Chat
 
