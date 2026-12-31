@@ -11,7 +11,10 @@ public static class GameCatalog
     public static readonly GameDefinition Dice =
         new("dice", RuleCode.DiceDefault, HasStarterTile: false, SupportsNpcs: true);
 
-    private static readonly GameDefinition[] Games = [Scrabble, Dice];
+    public static readonly GameDefinition Boggle =
+        new("boggle", RuleCode.BoggleDefault, HasStarterTile: false, SupportsNpcs: false);
+
+    private static readonly GameDefinition[] Games = [Scrabble, Dice, Boggle];
 
     public static GameDefinition? Find(string? key) => Games.FirstOrDefault(game => game.Key == key);
 }

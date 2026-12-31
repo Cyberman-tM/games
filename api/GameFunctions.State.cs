@@ -43,6 +43,7 @@ public sealed partial class GameFunctions
         room = await RemoveOfflinePlayers(code, room);
         room = await ExpireTurnIfNeeded(code, room);
         room = await ReplaceOfflineLeader(code, room, participant);
+        var boggleWordCounts = Text(participant, "Role") == "spectator" ? await BoggleWordCounts(code, room) : null;
         return await Json(
             req,
             HttpStatusCode.OK,
@@ -55,7 +56,8 @@ public sealed partial class GameFunctions
                 ApiVersion,
                 BackendVersion,
                 room.GetInt64("CommentSequence") ?? 0,
-                room.GetInt64("HistorySequence") ?? 0));
+                room.GetInt64("HistorySequence") ?? 0,
+                boggleWordCounts));
     }
 
     // An offline leader loses the role as if they had left. It stays with them while no other human player is online.
@@ -248,9 +250,10 @@ public sealed partial class GameFunctions
             gameKey == "scrabble" && gameStatus != "waiting" ? ScrabbleRound(room) : null,
             RoundLimit(room),
             NextRules(room),
-            gameKey == "dice" ? room.GetInt32("DiceLeg") : null,
+            gameKey == "scrabble" ? null : room.GetInt32("DiceLeg"),
             DiceLegFinished(room),
-            IsPrivate(room));
+            IsPrivate(room),
+            gameKey == "boggle" && gameStatus != "waiting" ? ReadBoggleDice(room) : null);
     }
 
     private static Dictionary<string, string> ReadDepartedPlayers(TableEntity room) =>

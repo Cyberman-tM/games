@@ -31,7 +31,7 @@ const ruleBits = {
   refillHand: [18, 1],
   wordHint: [19, 7],
   hintHalfPoints: [22, 1],
-  // From bit 32 on, every game has its own rules. The last three belong to Scrabble Dice.
+  // From bit 32 on, every game has its own rules: first Scrabble, then Scrabble Dice, then Boggle.
   handSize: [32, 15],
   multipleWords: [36, 1],
   scoringScope: [37, 7],
@@ -41,11 +41,18 @@ const ruleBits = {
   leftoverTiles: [46, 3],
   enclosedVowel: [32, 3],
   minimumTwoDice: [34, 1],
-  firstWordAllDice: [35, 1]
+  firstWordAllDice: [35, 1],
+  adjacentDice: [32, 1],
+  eachDieOnce: [33, 1],
+  derivedWords: [34, 1],
+  sharedWords: [35, 1],
+  wrongWords: [36, 3]
 };
 const unusedSharedBits = ((1n << 9n) - 1n) << 23n;
 const unusedScrabbleBits = unusedSharedBits | (((1n << 12n) - 1n) << 48n);
 const unusedDiceBits = unusedSharedBits | (((1n << 24n) - 1n) << 36n);
+// Boggle has no total time and no turns, so it does not use the rules in bits 7 to 9 and 16 to 22 either.
+const unusedBoggleBits = (7n << 7n) | (((1n << 16n) - 1n) << 16n) | (((1n << 22n) - 1n) << 38n);
 // These profiles take their value from the room.
 const customRuleProfiles = {turnTime: 7, totalTime: 7, scoreTarget: 6, roundCount: 6};
 // Values of the rule wordHint: what the word help shows at first.
@@ -72,6 +79,9 @@ function hasReservedRuleValue(gameId, payload) {
   if (wordHint > wordHintKinds.translation) return true;
   if (gameId === gameCatalog.dice.id) return (payload & unusedDiceBits) !== 0n
     || [wordHintKinds.consonants, wordHintKinds.vowels].includes(wordHint);
+  if (gameId === gameCatalog.boggle.id) return (payload & unusedBoggleBits) !== 0n
+    || !Object.hasOwn(boggleTimeProfiles, ruleValue(payload, 'turnTime'))
+    || ruleValue(payload, 'wrongWords') === 3;
   return (payload & unusedScrabbleBits) !== 0n
     || ruleValue(payload, 'scoringScope') > 5
     || ruleValue(payload, 'boardMultipliers') === 7
@@ -129,6 +139,8 @@ function wordScopeLabels() {
 }
 
 const turnTimeProfiles = [0, 1, 2, 5, 10, 15, 30];
+// Boggle always has a time limit. The other profiles do not exist there, 7 is the custom value.
+const boggleTimeProfiles = {1: 2, 2: 3, 3: 5, 7: null};
 
 // An option without a name does not exist in the current game.
 function ruleFields() {
@@ -136,10 +148,16 @@ function ruleFields() {
   const custom = uiText('Freie Eingabe', 'Leader-defined');
   const minutes = value => `${value} min`;
   const dice = session?.state?.gameKey === 'dice';
+  const boggle = session?.state?.gameKey === 'boggle';
   const {limits} = gameOf(session?.state);
-  const roundCountName = value => dice
-    ? uiText(`Jeder beginnt ${value}×`, `Everyone starts ${value}×`)
-    : `${value} ${uiText('Runden', 'rounds')}`;
+  const roundCountName = value => {
+    if (dice) return uiText(`Jeder beginnt ${value}×`, `Everyone starts ${value}×`);
+    if (!boggle) return `${value} ${uiText('Runden', 'rounds')}`;
+    return value === 1 ? uiText('1 Durchgang', '1 set') : `${value} ${uiText('Durchgänge', 'sets')}`;
+  };
+  const turnTimeNames = boggle
+    ? [null, ...[1, 2, 3].map(profile => minutes(boggleTimeProfiles[profile])), null, null, null, custom]
+    : [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom];
   const allPassNames = dice
     ? uiText(
       [
@@ -195,6 +213,41 @@ function ruleFields() {
       'firstWordAllDice'
     ],
     [
+      'ruleAdjacentDice',
+      'adjacentDice',
+      uiText('Nur benachbarte Würfel', 'Only neighboring dice'),
+      null,
+      'adjacentDice'
+    ],
+    [
+      'ruleEachDieOnce',
+      'eachDieOnce',
+      uiText('Jeder Würfel nur einmal pro Wort', 'Each die only once per word'),
+      null,
+      'eachDieOnce'
+    ],
+    [
+      'ruleDerivedWords',
+      'derivedWords',
+      uiText('Ableitungen erlauben', 'Allow derived words'),
+      null,
+      'derivedWords'
+    ],
+    [
+      'ruleSharedWords',
+      'sharedWords',
+      uiText('Gemeinsame Wörter zählen nicht', 'Shared words do not count'),
+      null,
+      'sharedWords'
+    ],
+    [
+      'ruleWrongWords',
+      'wrongWords',
+      uiText('Falsche Wörter', 'Wrong words'),
+      uiText(['Kein Abzug', '1 Punkt Abzug', '2 Punkte Abzug'], ['No penalty', '1 point off', '2 points off']),
+      'wrongWords'
+    ],
+    [
       'ruleRefillHand',
       'refillHand',
       uiText('Hand auffüllen', 'Refill hand'),
@@ -224,15 +277,15 @@ function ruleFields() {
     [
       'ruleTurnTimeLimit',
       'turnTime',
-      uiText('Zugzeitlimit', 'Turn time limit'),
-      [unlimited, ...turnTimeProfiles.slice(1).map(minutes), custom]
+      boggle ? uiText('Dauer eines Durchgangs', 'Length of a set') : uiText('Zugzeitlimit', 'Turn time limit'),
+      turnTimeNames
     ],
     [
       'ruleScoreTarget',
       'scoreTarget',
       uiText('Punkteziel', 'Score target'),
       [unlimited, ...limits.scoreTarget.map(value => `${value} ${uiText('Punkte', 'points')}`), custom],
-      dice ? 'diceLimits' : undefined
+      dice || boggle ? 'diceLimits' : undefined
     ],
     [
       'ruleAllPass',
@@ -251,9 +304,9 @@ function ruleFields() {
     [
       'ruleRoundCount',
       'roundCount',
-      dice ? uiText('Durchgänge', 'Sets') : uiText('Rundenlimit', 'Round limit'),
+      dice || boggle ? uiText('Durchgänge', 'Sets') : uiText('Rundenlimit', 'Round limit'),
       [unlimited, ...limits.roundCount.map(roundCountName), custom],
-      dice ? 'legs' : undefined
+      {dice: 'legs', boggle: 'boggleLegs'}[session?.state?.gameKey]
     ],
     [
       'ruleFullHandBonus',
@@ -293,9 +346,10 @@ function renderRuleField({id, label, options, info}) {
     ruleRoundCount: [
       'ruleCustomRoundLimit',
       2147483647,
-      session?.state?.gameKey === 'dice'
-        ? uiText('So oft beginnt jeder Spieler', 'How often each player starts')
-        : uiText('Anzahl Runden', 'Number of rounds')
+      {
+        dice: uiText('So oft beginnt jeder Spieler', 'How often each player starts'),
+        boggle: uiText('Anzahl Durchgänge', 'Number of sets')
+      }[session?.state?.gameKey] ?? uiText('Anzahl Runden', 'Number of rounds')
     ]
   }[id];
   const customInput = custom
@@ -341,9 +395,10 @@ function updateCustomRuleFields() {
   }
 }
 
-// Without word help there is nothing that could cost points.
+// Without word help there is nothing that could cost points. Boggle has no word help at all.
 function updateHintPointsField() {
   const field = $('ruleHintHalfPoints');
+  if (!field) return;
   const hasHelp = Number($('ruleWordHint').value) !== wordHintKinds.none;
   if (!hasHelp) field.checked = false;
   field.disabled = !hasHelp || $('rulesCodeEditor').readOnly;
@@ -482,6 +537,30 @@ function ruleInfoText(key) {
       de: 'Nach jedem Durchgang startet der Spielführer den nächsten. Dabei wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Es beginnt der nächste Spieler.',
       en: 'After each set, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
     },
+    boggleLegs: {
+      de: 'Nach jedem Durchgang seht ihr die Auswertung. Dann startet der Spielführer den nächsten mit neu geworfenen Würfeln, die Punkte laufen weiter.',
+      en: 'After each set, you see the evaluation. Then the leader starts the next one with newly rolled dice. The scores continue.'
+    },
+    adjacentDice: {
+      de: 'Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch über Eck. Hin und zurück ist erlaubt, zweimal hintereinander derselbe Würfel nicht.',
+      en: 'Consecutive letters must be on dice that touch each other, corners included. Going back and forth is allowed, using the same die twice in a row is not.'
+    },
+    eachDieOnce: {
+      de: 'Aus: Ein Würfel darf in einem Wort mehrmals vorkommen, aber immer mit derselben Seite. Aus q/e und b/a wird qaq, aber nicht baq. Ein: Jeder Würfel zählt nur für einen Buchstaben des Worts.',
+      en: 'Off: A die may appear several times in a word, but always with the same side. From q/e and b/a you can make qaq, but not baq. On: Each die counts for only one letter of the word.'
+    },
+    derivedWords: {
+      de: 'Aus: Es zählen nur Wörter, die so im Wörterbuch stehen. Ein: Auch Wörter mit Präfixen und Suffixen zählen, zum Beispiel qoqDaq.',
+      en: 'Off: Only words that are in the dictionary count. On: Words with prefixes and suffixes count as well, for example qoqDaq.'
+    },
+    sharedWords: {
+      de: 'Ein: Ein Wort, das mehrere Spieler gefunden haben, zählt für niemanden, wie beim klassischen Boggle. Aus: Es zählt für alle, die es gefunden haben.',
+      en: 'On: A word found by several players counts for nobody, as in classic Boggle. Off: It counts for everyone who found it.'
+    },
+    wrongWords: {
+      de: 'Ob es ein Wort gibt, zeigt erst die Auswertung. Hier stellst du ein, ob jedes falsche Wort Punkte kostet. Der Punktestand kann dabei negativ werden.',
+      en: 'Only the evaluation shows whether a word exists. This sets whether each wrong word costs points. Scores may become negative.'
+    },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',
       en: 'When enabled, new tiles are drawn automatically after a valid turn until the hand size is reached or the bag is empty.'
@@ -597,6 +676,7 @@ function updateRulesPanel(state) {
   updateGameSelection(state);
   const en = isEnglish();
   const dice = state.gameKey === 'dice';
+  const boggle = state.gameKey === 'boggle';
   const ended = state.gameStatus === 'ended';
   const editable = canConfigureGame(state);
   const settings = state.nextRules ?? state;
@@ -627,8 +707,11 @@ function updateRulesPanel(state) {
   const renderFields = rules => rules
     .map(name => renderRuleField(fields.find(({rule}) => rule === name)))
     .join('');
+  const customTurnTimeLabel = boggle
+    ? uiText('Minuten pro Durchgang', 'Minutes per set')
+    : uiText('Minuten pro Zug', 'Minutes per turn');
   const customTurnTime = `<li class="rule-field" data-custom-rule-field hidden>
-    <label class="rule-field-label" for="ruleCustomTurnTime">${uiText('Minuten pro Zug', 'Minutes per turn')}</label>
+    <label class="rule-field-label" for="ruleCustomTurnTime">${customTurnTimeLabel}</label>
     <input id="ruleCustomTurnTime" type="number" min="1" max="60" step="1" required></li>`;
   const nextGameHint = ended
     ? `<p class="hint">${uiText('Regeln für die nächste Partie', 'Rules for the next game')}</p>`
@@ -650,6 +733,16 @@ function updateRulesPanel(state) {
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
+    </div>`;
+  else if (boggle) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
+    'Alle suchen gleichzeitig Wörter in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.',
+    'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.'
+  )}</p>
+    <div class="rules-group"><h3>${uiText('Wörter', 'Words')}</h3>
+      <ul>${renderFields(['adjacentDice', 'eachDieOnce', 'derivedWords', 'sharedWords', 'wrongWords'])}</ul>
+    </div>
+    <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
+      <ul>${renderFields(['turnTime'])}${customTurnTime}${renderFields(['roundCount', 'scoreTarget'])}</ul>
     </div>`;
   else content.innerHTML = `
     ${nextGameHint}
@@ -686,9 +779,11 @@ function updateRulesPanel(state) {
     : 1;
   $('ruleCustomTurnTime').value = Math.max(1, customMinutes);
   $('ruleCustomScoreTarget').value = usesCustomValue(decoded, 'scoreTarget') ? settings.scoreTargetPoints ?? '' : '';
-  $('ruleCustomTotalTime').value = usesCustomValue(decoded, 'totalTime') && settings.totalTimeLimitSeconds != null
-    ? settings.totalTimeLimitSeconds / 60
-    : '';
+  const customTotalTime = $('ruleCustomTotalTime'); // Boggle has no total time.
+  if (customTotalTime)
+    customTotalTime.value = usesCustomValue(decoded, 'totalTime') && settings.totalTimeLimitSeconds != null
+      ? settings.totalTimeLimitSeconds / 60
+      : '';
   $('ruleCustomRoundLimit').value = usesCustomValue(decoded, 'roundCount') ? settings.roundLimit ?? '' : '';
   previewRulesCode();
 }

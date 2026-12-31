@@ -220,7 +220,7 @@ public sealed partial class GameFunctions
         catch (JsonException) { return null; }
     }
 
-    private static string? QueryValue(Uri url, string key)
+    internal static string? QueryValue(Uri url, string key)
         => url.Query
             .TrimStart('?')
             .Split('&', StringSplitOptions.RemoveEmptyEntries)

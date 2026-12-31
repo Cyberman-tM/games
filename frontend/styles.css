@@ -1032,6 +1032,130 @@ a {
   .dice-letter { transition: none; }
 }
 
+/* Boggle: the dice or the evaluation on the board, the own words in the rack. */
+.game-room .board-surface.boggle-board {
+  display: block;
+  min-height: 0;
+  aspect-ratio: auto;
+  padding: clamp(.55rem, 1.5vw, 1.3rem);
+  background: var(--board-background);
+  color: #101820;
+  font: 400 1rem/1.4 var(--ui-font);
+  text-align: left;
+  text-shadow: none;
+}
+/* 27rem is the height of everything above and below the dice. */
+.boggle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 34rem, max(16rem, 100vh - 27rem));
+  margin-inline: auto;
+}
+.boggle-grid .dice-die { clip-path: polygon(50% 1%, 99% 50%, 50% 99%, 1% 50%); }
+.boggle-grid .dice-slot > .dice-die { cursor: pointer; touch-action: manipulation; }
+.boggle-grid .dice-slot > .dice-die:disabled { cursor: default; }
+.boggle-grid .dice-letter { font-size: clamp(.6rem, 26cqw, 2.6rem); }
+/* The points stand in the free corner, so that they do not cover the die above. */
+.boggle-grid .dice-slot[data-dice-points]:has(> .dice-die:is(:hover, :focus-visible))::after {
+  top: 4%;
+  bottom: auto;
+  left: 0;
+  transform: none;
+}
+.boggle-grid .dice-die:focus-visible::before { background: var(--red); }
+.boggle-grid .dice-die:focus-visible::after { inset: 4px; }
+.boggle-entry form {
+  display: flex;
+  align-items: stretch;
+  gap: .5rem;
+}
+.boggle-entry form input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  font-family: "Lexend", system-ui, sans-serif;
+}
+.boggle-entry form button { flex: none; margin: 0; }
+.boggle-count {
+  margin: .55rem 0 .3rem;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.boggle-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  max-height: 6.5rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.boggle-words button {
+  margin: 0;
+  padding: .2rem .5rem;
+  border-color: var(--line);
+  background: #101820;
+  color: var(--text);
+  font: 400 .9rem/1.3 "Lexend", system-ui, sans-serif;
+}
+.boggle-results {
+  max-height: max(22rem, 100vh - 21rem);
+  overflow-y: auto;
+}
+.boggle-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.5rem;
+}
+.boggle-summary .boggle-grid {
+  flex: none;
+  width: 9rem;
+  margin: 0;
+}
+.boggle-summary ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.boggle-summary small { color: inherit; }
+.boggle-guess-result { margin: .9rem 0 0; font-weight: 700; }
+.participant-word-count { color: var(--gold); font-size: .82rem; line-height: 1.2; }
+.boggle-table {
+  width: 100%;
+  margin-top: .9rem;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+.boggle-table caption {
+  padding-bottom: .2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: left;
+}
+.boggle-table :is(th, td) {
+  padding: .25rem .5rem .25rem 0;
+  border-bottom: 1px solid #10182033;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+.boggle-table tbody th { min-width: 4rem; font-family: "Lexend", system-ui, sans-serif; font-weight: 400; }
+.boggle-table a { color: #7a1c2e; }
+.boggle-table .boggle-own th { font-weight: 700; }
+.boggle-table .boggle-wrong { color: #5d5648; }
+.boggle-table .boggle-wrong th { text-decoration: line-through; }
+@media (max-width:700px) {
+  .boggle-grid { width: min(100%, 24rem); }
+  .boggle-results { max-height: none; }
+  .boggle-entry form { flex-wrap: wrap; }
+  .boggle-entry form input { flex-basis: 100%; }
+  .boggle-entry .boggle-add { flex: 1; }
+}
+
 .game-board-frame { position: relative; align-self: center; width: var(--board-width); min-width: 0; }
 .game-results {
   position: absolute;
@@ -1991,6 +2115,20 @@ button.tutorial-secondary:hover:not(:disabled) { background: #263944; }
   font: inherit;
   text-decoration: underline;
 }
+.tutorial-choice {
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--gold);
+  border-radius: .6rem;
+  background: var(--panel);
+  color: var(--text);
+}
+.tutorial-choice::backdrop { background: rgb(0 0 0 / .68); }
+.tutorial-choice h2 { margin: 0 0 .75rem; }
+.tutorial-choice form { display: grid; gap: .5rem; }
+.tutorial-choice button { width: 100%; margin: 0; }
+.tutorial-choice button > * { display: block; }
+.tutorial-choice button > span { margin-top: .15rem; font-size: .9rem; font-weight: normal; }
 /* Fills the screen, so that nothing below it can be used. */
 .tutorial-dialog {
   position: fixed;

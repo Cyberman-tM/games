@@ -516,11 +516,11 @@ function applyTurnActionLanguage() {
   }
 }
 
-// Scrabble Dice has its own button for this.
+// The other games have their own buttons for this.
 function updateRotateButton() {
   const button = $('rotateTile');
   if (!button) return;
-  button.hidden = session?.state?.gameKey === 'dice';
+  button.hidden = roomGameKey() !== 'scrabble';
   button.disabled = !selectedTile;
 }
 

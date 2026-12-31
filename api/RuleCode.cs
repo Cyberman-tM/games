@@ -40,7 +40,12 @@ public readonly record struct RuleOptions(
     bool MinimumTwoDice,
     bool FirstWordAllDice,
     int FullHandBonusPerTile,
-    LeftoverTileRule LeftoverTileRule);
+    LeftoverTileRule LeftoverTileRule,
+    bool AdjacentDice,
+    bool EachDieOnce,
+    bool AllowDerivedWords,
+    bool SharedWordsScoreNothing,
+    WrongWordRule WrongWordRule);
 
 // What happens when every player has passed. In Dice this ends the leg, not the whole game.
 public enum AllPassRule
@@ -81,6 +86,15 @@ public enum LeftoverTileRule
     Reserved = 3
 }
 
+// Boggle only: what a word costs that does not exist.
+public enum WrongWordRule
+{
+    Free = 0,
+    OnePointOff = 1,
+    TwoPointsOff = 2,
+    Reserved = 3
+}
+
 public static class RuleCode
 {
     // Not Base64: "~" replaces "-", so that a hyphen always separates the groups of a code.
@@ -113,6 +127,19 @@ public static class RuleCode
     private const int MinimumTwoDiceShift = 34;
     private const int FirstWordAllDiceShift = 35;
     private const long UnusedDiceBits = UnusedSharedBits | (MaxPayload & ~((1L << 36) - 1));
+    private const int AdjacentDiceShift = 32;
+    private const int EachDieOnceShift = 33;
+    private const int DerivedWordsShift = 34;
+    private const int SharedWordsShift = 35;
+    private const int WrongWordShift = 36;
+    // Boggle has no turns, no hands and no word help, and its legs already limit the total time.
+    private const long UnusedBoggleBits = UnusedSharedBits
+        | (7L << TotalTimeShift)
+        | (3L << AllPassShift)
+        | (1L << RefillHandShift)
+        | (7L << WordHintShift)
+        | (1L << HintHalvesPointsShift)
+        | (MaxPayload & ~((1L << 38) - 1));
 
     public const int ExtendedGameId = 0xF;
     public const int CurrentSchemaVersion = 2;
@@ -129,11 +156,19 @@ public static class RuleCode
             | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift)
             | ((long)WordHintRule.FullWord << WordHintShift)
             | (1L << FirstWordAllDiceShift));
+    // Three legs of three minutes.
+    public static string BoggleDefault => Encode(
+        BoggleGameId,
+        CurrentSchemaVersion,
+        BoggleGameId | (2L << TurnTimeShift) | (3L << RoundCountShift));
+
+    private const int BoggleGameId = 2;
 
     public static string? GameKey(RuleCodeValue rules) => rules.GameId switch
     {
         0 => "scrabble",
         1 => "dice",
+        BoggleGameId => "boggle",
         _ => null
     };
 
@@ -180,7 +215,7 @@ public static class RuleCode
         if (gameId == ExtendedGameId || schemaVersion != CurrentSchemaVersion) return false;
         if ((int)(body & 255) != Checksum(schemaVersion, payload)) return false;
         var decoded = new RuleCodeValue(gameId, schemaVersion, payload);
-        if (gameId is 0 or 1 && HasReservedValue(decoded)) return false;
+        if (GameKey(decoded) is not null && HasReservedValue(decoded)) return false;
         value = decoded;
         return true;
     }
@@ -196,6 +231,10 @@ public static class RuleCode
         if (rules.GameId == 1)
             return (rules.Payload & UnusedDiceBits) != 0
                 || options.WordHintRule is WordHintRule.Consonants or WordHintRule.Vowels;
+        if (rules.GameId == BoggleGameId)
+            return (rules.Payload & UnusedBoggleBits) != 0
+                || options.TurnTimeProfile is 0 or 4 or 5 or 6
+                || options.WrongWordRule == WrongWordRule.Reserved;
         return (rules.Payload & UnusedScrabbleBits) != 0
             || options.ScoringScope > ScoringScope.AllOwnTilesStarterAndForeign
             || options.BoardMultiplierSet == BoardMultiplierSet.Reserved
@@ -206,32 +245,52 @@ public static class RuleCode
     {
         int Profile(int shift) => (int)((rules.Payload >> shift) & 7);
         bool IsSet(int shift) => (rules.Payload & (1L << shift)) != 0;
+        int TwoBits(int shift) => (int)((rules.Payload >> shift) & 3);
+        var scrabble = rules.GameId == 0;
         var dice = rules.GameId == 1;
-        var additionalTiles = dice ? 0 : (int)((rules.Payload >> HandSizeShift) & 15);
+        var boggle = rules.GameId == BoggleGameId;
+        var additionalTiles = scrabble ? (int)((rules.Payload >> HandSizeShift) & 15) : 0;
         return new(
             additionalTiles == 0 ? 0 : additionalTiles + 1,
-            !dice && IsSet(MultipleWordsShift),
-            dice ? ScoringScope.NewOwnTiles : (ScoringScope)Profile(ScoringScopeShift),
+            scrabble && IsSet(MultipleWordsShift),
+            scrabble ? (ScoringScope)Profile(ScoringScopeShift) : ScoringScope.NewOwnTiles,
             IsSet(RefillHandShift),
             Profile(TurnTimeShift),
-            dice ? BoardMultiplierSet.None : (BoardMultiplierSet)Profile(BoardMultiplierShift),
+            scrabble ? (BoardMultiplierSet)Profile(BoardMultiplierShift) : BoardMultiplierSet.None,
             Profile(TotalTimeShift),
             Profile(ScoreTargetShift),
             Profile(RoundCountShift),
-            (AllPassRule)((rules.Payload >> AllPassShift) & 3),
+            (AllPassRule)TwoBits(AllPassShift),
             (WordHintRule)Profile(WordHintShift),
             IsSet(HintHalvesPointsShift),
-            dice ? (EnclosedVowelRule)((rules.Payload >> EnclosedVowelShift) & 3) : EnclosedVowelRule.Allowed,
+            dice ? (EnclosedVowelRule)TwoBits(EnclosedVowelShift) : EnclosedVowelRule.Allowed,
             dice && IsSet(MinimumTwoDiceShift),
             dice && IsSet(FirstWordAllDiceShift),
-            dice ? 0 : Profile(FullHandBonusShift),
-            dice ? LeftoverTileRule.Free : (LeftoverTileRule)((rules.Payload >> LeftoverTilesShift) & 3));
+            scrabble ? Profile(FullHandBonusShift) : 0,
+            scrabble ? (LeftoverTileRule)TwoBits(LeftoverTilesShift) : LeftoverTileRule.Free,
+            boggle && IsSet(AdjacentDiceShift),
+            boggle && IsSet(EachDieOnceShift),
+            boggle && IsSet(DerivedWordsShift),
+            boggle && IsSet(SharedWordsShift),
+            boggle ? (WrongWordRule)TwoBits(WrongWordShift) : WrongWordRule.Free);
+    }
+
+    // Minutes of a turn, in Boggle of a leg. 0 means no limit. Profile 7 uses the custom value of the room.
+    private static readonly int[] TurnTimes = [0, 1, 2, 5, 10, 15, 30];
+    private static readonly int[] BoggleTimes = [0, 2, 3, 5];
+
+    public static int TurnTimeMinutes(RuleCodeValue rules, int customMinutes)
+    {
+        var profile = Options(rules).TurnTimeProfile;
+        if (profile == 7) return Math.Max(1, customMinutes);
+        return rules.GameId == BoggleGameId ? BoggleTimes[profile] : TurnTimes[profile];
     }
 
     // Values of the limit profiles by game number, starting with profile 1. The same lists are in frontend/js/games.js.
-    private static readonly int[][] ScoreTargets = [[50, 100, 150, 250, 500], [25, 50, 75, 100, 150]];
+    private static readonly int[][] ScoreTargets =
+        [[50, 100, 150, 250, 500], [25, 50, 75, 100, 150], [50, 100, 150, 250, 500]];
     private static readonly int[][] TotalTimeMinutes = [[15, 30, 60, 90, 120, 180], [5, 10, 15, 20, 30, 45]];
-    private static readonly int[][] RoundCounts = [[5, 10, 15, 20, 30], [1, 2, 3, 4, 5]];
+    private static readonly int[][] RoundCounts = [[5, 10, 15, 20, 30], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]];
 
     public static int? ScoreTargetPoints(RuleCodeValue rules, int? customPoints) =>
         LimitValue(ScoreTargets, rules, Options(rules).ScoreTargetProfile, customPoints);
@@ -239,7 +298,7 @@ public static class RuleCode
     public static int? TotalTimeLimitMinutes(RuleCodeValue rules, int? customMinutes) =>
         LimitValue(TotalTimeMinutes, rules, Options(rules).TotalTimeProfile, customMinutes);
 
-    // Scrabble: number of rounds. Dice: how often each player starts a leg.
+    // Scrabble: number of rounds. Dice: how often each player starts a leg. Boggle: number of legs.
     public static int? RoundLimit(RuleCodeValue rules, int? customRounds) =>
         LimitValue(RoundCounts, rules, Options(rules).RoundCountProfile, customRounds);
 

@@ -162,6 +162,7 @@ Spieltyp, `gameId` die einzelne Partie.
 | `scrabbleRound` | Runde ab 1, nur bei Scrabble. |
 | `redealSequence` | Ereignisnummer der letzten Neuverteilung. Ändert sie sich, fragt der Client die Hand neu ab. |
 | `diceLeg`, `diceLegFinished`, `diceRound`, `diceTurn`, `starterDieParticipantId` | Siehe [Scrabble Dice](#scrabble-dice). |
+| `boggleDice` | Siehe [Boggle](#boggle). |
 | `finalStandings` | Rangliste nach Partieende mit `displayName`, `totalPoints`, `participantId`, `departed`, absteigend nach Punkten. `leftoverPoints` ist der Abzug oder Gewinn durch Reststeine und in `totalPoints` schon enthalten. |
 | `history`, `comments` | Die letzten 200 Ereignisse und 100 Kommentare. `isAdmin: true` kennzeichnet Nachrichten von der Admin-Seite. |
 
@@ -241,7 +242,7 @@ gelten sie vor dem Start und nach Partieende.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `POST /rooms/{roomCode}/game` | `{ "gameKey": "scrabble" }` oder `"dice"`. Während einer Partie `409 game_switch_unavailable`. |
+| `POST /rooms/{roomCode}/game` | `{ "gameKey": "scrabble" }`, `"dice"` oder `"boggle"`. Während einer Partie `409 game_switch_unavailable`. |
 | `POST /rooms/{roomCode}/rules` | `rulesCode` und die freien Werte seiner Profile, siehe unten. |
 | `POST /rooms/{roomCode}/player-order` | `{ gameId, playerIds }` mit jeder aktuellen Spielerkennung genau einmal. |
 | `POST /rooms/{roomCode}/starter` | Nur Scrabble: `{ "word": "…" }`, höchstens elf Lautzeichen. |
@@ -275,7 +276,7 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | `GET /rooms/{roomCode}/hand` | Eigene Hand `{ tiles, granted }`. Ein Stein hat `id`, `consonant`, `points`. |
 | `POST /rooms/{roomCode}/actions` | Zug prüfen (`validate_turn`), beenden (`end_turn`), [Worthilfe](#worthilfe) melden (`use_hint`) oder Würfel neu werfen (`reroll_die`). |
 | `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
-| `POST /rooms/{roomCode}/next-leg` | Nur Dice: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist das Limit der Durchgänge erreicht, weil jemand gegangen ist, endet die Partie. |
+| `POST /rooms/{roomCode}/next-leg` | Nur Dice und Boggle: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist das Limit der Durchgänge erreicht, weil jemand gegangen ist, endet die Partie. |
 
 Ein Wortzug nennt jeden neu gelegten Stein einmal, mit der `id` aus `/hand`,
 und die aktuelle `gameId`:
@@ -352,7 +353,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 | `hand_emptied` | Hand nach einem Wortzug leer, Vorrang vor dem Rundenlimit |
 | `round_limit_reached` | Rundenlimit erreicht, Vorrang vor einer Neuverteilung |
 | `all_passed` | Nur Scrabble: Alle haben gepasst und die [Regel für die Passrunde](docs/rule-code-format.md#passrunde) beendet die Partie |
-| `leg_limit_reached` | Nur Dice: Jeder Spieler hat so oft begonnen wie eingestellt |
+| `leg_limit_reached` | Dice: Jeder Spieler hat so oft begonnen wie eingestellt. Boggle: Alle Durchgänge sind gespielt |
 | `total_time_expired` | Gesamtzeit abgelaufen |
 | `manual` | Vom Spielführer beendet |
 | `no_players` | Kein menschlicher Spieler mehr im Raum |
@@ -384,6 +385,41 @@ beenden die Partie erst nach dem laufenden Durchgang. `roundLimit` zählt hier, 
 - **`starterDieParticipantId`:** Empfänger des Starterwürfels, sonst `null`. Er
   wechselt, solange im Durchgang noch kein Wort liegt. Dann fragt der Client die Hand
   neu ab.
+
+### Boggle
+
+Standardregelcode ist `IAAA-AAAA-YCIM`. Niemand ist am Zug, `currentTurnParticipantId` ist
+immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
+`diceLegFinished` gelten wie bei Dice, `turnDeadline` ist das Ende des Durchgangs und
+`roundLimit` die Zahl der Durchgänge.
+
+| Methode und Pfad | Eingabe und Ergebnis |
+| --- | --- |
+| `GET /rooms/{roomCode}/boggle-words` | Eigene Wörter des Durchgangs: `{ gameId, leg, words }` |
+| `POST /rooms/{roomCode}/boggle-words` | Dieselben Felder ersetzen die ganze Liste. Die Antwort ist die gespeicherte Liste. |
+| `GET /dictionary/meanings?words=SoS,qoq` | Öffentlich. Je Wort derselbe Eintrag wie in `dictionaries` bei `validate_turn`, höchstens 50 Wörter. |
+
+- **`boggleDice`:** die neun Würfel, zeilenweise von links oben. Felder wie bei der Hand
+  in Dice, vor dem Start `null`.
+- **Annahme:** Der Server prüft nur, ob ein Wort mit den Würfeln und Regeln geht, sonst
+  folgt `400 word_not_on_dice`. Ob es das Wort gibt, verrät er erst mit der Auswertung.
+  Weitere Fehler: `400 too_many_words` bei mehr als 300, `403 forbidden` für Zuschauer,
+  `409 version_conflict` bei veralteter `gameId` oder `leg`.
+- **Zeit:** Listen nimmt er bis zwei Sekunden nach `turnDeadline` an, danach folgt
+  `409 leg_finished`. Drei Sekunden nach `turnDeadline` wertet er aus.
+- **`boggleWordCounts`:** Nur Zuschauer bekommen es, in der Antwort von `/heartbeat` und
+  solange der Durchgang läuft: `{ "<participantId>": 12 }`, die Zahl der ungeprüften Wörter
+  je Spieler. Sonst ist es `null`. Eine neue Raumversion gibt es für einzelne Wörter nicht.
+- **`leg_result`:** die Auswertung, direkt vor `leg_end` (`reason: "time_expired"`) oder
+  `game_end`. Bei `no_players` entfällt sie.
+
+| Feld in `leg_result` | Bedeutung |
+| --- | --- |
+| `leg`, `dice` | Durchgang und seine Würfel |
+| `scores` | Je Spieler `participantId`, `displayName`, `points` und `words`, die Zahl der gültigen Wörter |
+| `words` | Je Wort `word`, `points`, `valid` und in `players` die Positionen der Finder in `scores` |
+| `missed` | Höchstens 20 nicht gefundene Wörter mit `word` und `points`, die besten zuerst |
+| `possible` | Zahl der möglichen Wörter aus dem Wörterbuch |
 
 ## Verwaltung
 
@@ -429,7 +465,7 @@ Erklärung:
   sich und nur im Arbeitsspeicher. Bei IPv6 zählt das /64-Netz.
 - `413 request_too_large`: Der Inhalt der Anfrage ist größer als 4 KB, bei den Bildern
   der Admin-Seite (`/manage/avatars…`, `/manage/motifs…`) größer als 450 KB. Die längsten
-  Inhalte des Spiels haben etwa 1,5 KB.
+  Inhalte des Spiels haben etwa 1,5 KB, nur eine sehr lange Wortliste bei Boggle hat mehr.
 - `400 invalid_request`: Der Inhalt passt nicht. Das gilt für alles, was kürzer als
   12 Byte oder kein JSON-Objekt ist, ganz ohne Inhalt ist eine Anfrage aber erlaubt, wo
   der Endpunkt keinen braucht. Kein Text darf länger als 500 Zeichen sein oder

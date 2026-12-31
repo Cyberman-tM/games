@@ -4,14 +4,19 @@
 // How long a game lasts is no question of experience, so a preset leaves these rules alone.
 const durationRules = ['totalTime', 'scoreTarget', 'roundCount'];
 
-// The numbers are the values from docs/rule-code-format.md. "shared" applies to every game.
+// The numbers are the values from docs/rule-code-format.md. "shared" applies to every game that has no value of its own.
 const rulePresets = {
   beginner: {
     name: () => uiText('Anfänger', 'Beginners'),
     shared: {wordHint: wordHintKinds.fullWord, turnTime: 0},
     scrabble: {fullHandBonus: 0, leftoverTiles: 0},
     dice: {enclosedVowel: 0},
+    boggle: {wordHint: wordHintKinds.none, turnTime: 2},
     description: {
+      boggle: () => uiText(
+        'Alle Würfel sind frei kombinierbar und dürfen in einem Wort mehrmals vorkommen.',
+        'All dice can be combined freely and may appear several times in a word.'
+      ),
       scrabble: () => uiText(
         'Worthilfe zeigt das volle Wort, kein Zeitlimit, keine Minuspunkte.',
         'Word help shows the full word, no time limit, no penalties.'
@@ -27,7 +32,12 @@ const rulePresets = {
     shared: {turnTime: 3},
     scrabble: {wordHint: wordHintKinds.consonants, fullHandBonus: 2, leftoverTiles: 1},
     dice: {wordHint: wordHintKinds.translation, enclosedVowel: 1},
+    boggle: {turnTime: 2, adjacentDice: 1},
     description: {
+      boggle: () => uiText(
+        'Nur benachbarte Würfel, sie dürfen in einem Wort mehrmals vorkommen.',
+        'Only neighboring dice, they may appear several times in a word.'
+      ),
       scrabble: () => uiText(
         'Worthilfe zeigt nur Konsonanten, 5 Minuten pro Zug, Bonus für die ganze Hand, Minuspunkte für Reststeine.',
         'Word help shows only consonants, 5 minutes per turn, bonus for the whole hand, penalty for leftover tiles.'
@@ -43,7 +53,12 @@ const rulePresets = {
     shared: {wordHint: wordHintKinds.none, turnTime: 2},
     scrabble: {fullHandBonus: 2, leftoverTiles: 2},
     dice: {enclosedVowel: 3},
+    boggle: {turnTime: 2, adjacentDice: 1, eachDieOnce: 1},
     description: {
+      boggle: () => uiText(
+        'Nur benachbarte Würfel, jeder nur einmal pro Wort.',
+        'Only neighboring dice, each only once per word.'
+      ),
       scrabble: () => uiText(
         'Keine Worthilfe, 2 Minuten pro Zug, Bonus für die ganze Hand. '
           + 'Die Punkte der Reststeine gehen an den, der fertig ist.',

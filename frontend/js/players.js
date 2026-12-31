@@ -276,12 +276,15 @@ function participantMarkup(p, scoreTarget) {
   const origin = `${language}${countryFlag(profile.country)}`;
   const currentPoints = p.totalPoints ?? 0;
   const lastWordPoints = p.lastWordPoints ?? 0;
+  const [lastPointsLabel, lastPointsTitle] = session?.state?.gameKey === 'boggle'
+    ? [uiText('Letzter Durchgang', 'Last set'), uiText('Punkte im letzten Durchgang', 'Points in the last set')]
+    : [uiText('Letzter Wortzug', 'Last word turn'), uiText('Punkte im letzten Wortzug', 'Points last word turn')];
   const hasTarget = scoreTarget > 0;
   const total = `<span title="${uiText('Punkte insgesamt', 'Total points')}">${numberText(currentPoints)}</span>`;
   const detail = hasTarget
     ? `<span title="${uiText('Punkteziel', 'Score target')}">/ ${escapeHtml(scoreTarget)}</span>`
     : `<span aria-hidden="true">·</span>`
-      + `<span title="${uiText('Punkte im letzten Wortzug', 'Points last word turn')}">${escapeHtml(lastWordPoints)}</span>`;
+      + `<span title="${lastPointsTitle}">${numberText(lastWordPoints)}</span>`;
   const points = p.role === 'player'
     ? `<span class="participant-points${hasTarget ? ' participant-points-target' : ''}"`
       + ` data-points-label="${uiText('Punkte:', 'Points:')}">${total}${detail}</span>`
@@ -291,7 +294,7 @@ function participantMarkup(p, scoreTarget) {
   const profileDetails = p.isSystem
     ? `<span>${uiText('Meldet automatische Spielereignisse.', 'Reports automatic game events.')}</span>`
     : p.role === 'player'
-      ? `<span>${uiText('Letzter Wortzug', 'Last word turn')}: ${escapeHtml(lastWordPoints)}</span>`
+      ? `<span>${lastPointsLabel}: ${numberText(lastWordPoints)}</span>`
       : '';
   const currentIsLeader = session?.state?.participants?.some(item => item.id === session.participantId && item.isLeader);
   const transfer = currentIsLeader && p.role === 'player' && !p.isNpc && p.online && !p.isLeader && !p.departed
@@ -326,7 +329,7 @@ function participantMarkup(p, scoreTarget) {
     + `<strong>${labelledName}</strong>${profileDetails}`
     + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}`
     + `${transfer}${manage}${removeNpc}</div></div>`;
-  return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details">`
+  return `<li class="participant-row participant-${escapeHtml(p.role)}" data-player-id="${escapeHtml(p.id)}"><details class="participant-details">`
     + `<summary>${summary}</summary>${popup}</details></li>`;
 }
 
@@ -334,7 +337,7 @@ function markCurrentTurn(players, state) {
   if (state.gameStatus !== 'active') return;
   const activePlayers = state.participants.filter(player => player.role === 'player');
   const currentId = state.currentTurnParticipantId ||
-    (state.gameKey !== 'dice' && activePlayers.length === 1 ? activePlayers[0].id : null);
+    (!gameOf(state).hasLegs && activePlayers.length === 1 ? activePlayers[0].id : null);
   document.querySelectorAll('#players .participant-row').forEach((row, index) => {
     if (players[index]?.departed || players[index]?.id !== currentId) return;
     row.classList.add('participant-current-turn');

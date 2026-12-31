@@ -77,6 +77,22 @@ braucht alle Würfel, die Passrunde hat den Wert `2` und die Worthilfe zeigt das
 Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 [Scrabble Dice](scrabble-dice.md).
 
+### Boggle
+
+| Payload-Bits | Größe | Bedeutung |
+| --- | ---: | --- |
+| 32 | 1 Bit | Nur benachbarte Würfel |
+| 33 | 1 Bit | Jeder Würfel nur einmal pro Wort |
+| 34 | 1 Bit | Ableitungen erlauben |
+| 35 | 1 Bit | Gemeinsame Wörter zählen nicht |
+| 36–37 | 2 Bit | Falsche Wörter: `0` = kein Abzug, `1` = 1 Punkt, `2` = 2 Punkte, `3` = reserviert |
+| 38–59 | 22 Bit | Frei |
+
+Aus dem gemeinsamen Teil verwendet Boggle nur Zugzeit, Punkteziel und Rundenzahl. Die
+Bits 7–9 und 16–31 müssen `0` sein. Im Standardcode `IAAA-AAAA-YCIM` dauert ein
+Durchgang drei Minuten, die Partie hat drei Durchgänge, alles andere ist aus. Die Wirkung
+der Regeln steht unter [Boggle](boggle.md).
+
 ### Einzelne Regeln
 
 Bei Bit `36 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
@@ -110,7 +126,8 @@ betreffenden Worts.
 
 - `0`: klingonisches Scrabble mit Standardcode `IAAA-AAAM-AABC`
 - `1`: Scrabble Dice mit Standardcode `IAAA-CAAK-QAEN`. Das Regelpanel zeigt den Code an.
-- `2` bis `14`: Platz für weitere Spielvarianten
+- `2`: Boggle mit Standardcode `IAAA-AAAA-YCIM`
+- `3` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
 ### Zugzeitprofil
@@ -120,18 +137,22 @@ Bei Raumerstellung, ohne angegebenen Wert oder beim API-Wert `0` gilt für
 dieses Profil eine Minute. Beim Kopieren des Regelcodes wird das Profil
 übertragen, der Minutenwert bleibt Raumkonfiguration.
 
-| Wert | Bedeutung |
-| ---: | --- |
-| 0 | Kein Zugzeitlimit |
-| 1 | 1 Minute |
-| 2 | 2 Minuten |
-| 3 | 5 Minuten |
-| 4 | 10 Minuten |
-| 5 | 15 Minuten |
-| 6 | 30 Minuten |
-| 7 | Freier Wert aus dem Raum |
+Bei Boggle ist es die Dauer eines Durchgangs, ein Limit gibt es dort immer.
+
+| Wert | Scrabble und Scrabble Dice | Boggle |
+| ---: | --- | --- |
+| 0 | Kein Zugzeitlimit | ungültig |
+| 1 | 1 Minute | 2 Minuten |
+| 2 | 2 Minuten | 3 Minuten |
+| 3 | 5 Minuten | 5 Minuten |
+| 4 | 10 Minuten | ungültig |
+| 5 | 15 Minuten | ungültig |
+| 6 | 30 Minuten | ungültig |
+| 7 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
 
 ### Gesamtzeitprofil
+
+Boggle hat keine Gesamtzeit.
 
 | Wert | Scrabble | Scrabble Dice |
 | ---: | --- | --- |
@@ -153,9 +174,9 @@ Raum einen freien Wert von 1 bis 1440 Minuten separat vom Regelcode.
 
 Die Partie endet nach einem bestätigten Wortzug, sobald ein Spieler die
 festgelegte Gesamtpunktzahl erreicht oder überschreitet. Dice spielt vorher
-den laufenden Durchgang zu Ende.
+den laufenden Durchgang zu Ende. Boggle prüft das Ziel nach jedem Durchgang.
 
-| Wert | Scrabble | Scrabble Dice |
+| Wert | Scrabble und Boggle | Scrabble Dice |
 | ---: | --- | --- |
 | 0 | Kein Punkteziel | Kein Punkteziel |
 | 1 | 50 Punkte | 25 Punkte |
@@ -176,17 +197,18 @@ Bei Scrabble begrenzt das Profil die Anzahl vollständig gespielter Runden. Eine
 Runde umfasst dabei weiterhin genau einen Zug jedes teilnehmenden Spielers in
 der festgelegten Reihenfolge. Bei Dice legt es fest, wie oft jeder Spieler einen
 Durchgang beginnt. Mit vier Spielern und dem Wert `2` sind das acht Durchgänge.
+Bei Boggle ist es die Zahl der Durchgänge.
 
-| Wert | Scrabble | Scrabble Dice |
-| ---: | --- | --- |
-| 0 | Keine Begrenzung | Keine Begrenzung |
-| 1 | 5 Runden | Jeder beginnt einmal |
-| 2 | 10 Runden | Jeder beginnt zweimal |
-| 3 | 15 Runden | Jeder beginnt dreimal |
-| 4 | 20 Runden | Jeder beginnt viermal |
-| 5 | 30 Runden | Jeder beginnt fünfmal |
-| 6 | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
-| 7 | Reserviert | Reserviert |
+| Wert | Scrabble | Scrabble Dice | Boggle |
+| ---: | --- | --- | --- |
+| 0 | Keine Begrenzung | Keine Begrenzung | Keine Begrenzung |
+| 1 | 5 Runden | Jeder beginnt einmal | 1 Durchgang |
+| 2 | 10 Runden | Jeder beginnt zweimal | 2 Durchgänge |
+| 3 | 15 Runden | Jeder beginnt dreimal | 3 Durchgänge |
+| 4 | 20 Runden | Jeder beginnt viermal | 4 Durchgänge |
+| 5 | 30 Runden | Jeder beginnt fünfmal | 5 Durchgänge |
+| 6 | Freier Wert aus dem Raum | Freier Wert aus dem Raum | Freier Wert aus dem Raum |
+| 7 | Reserviert | Reserviert | Reserviert |
 
 Für Profil `6` speichert der Raum eine positive ganze Zahl
 separat vom Regelcode. Bei Scrabble gilt: Wortzug, Pass und abgelaufene Zugzeit zählen

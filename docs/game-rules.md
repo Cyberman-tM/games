@@ -1,8 +1,9 @@
 # Spielregeln
 
-Dieses Dokument beschreibt, was für beide Spiele gilt. Die Besonderheiten
-stehen unter [Klingonisches Scrabble](scrabble-rules.md) und
-[Scrabble Dice](scrabble-dice.md). Beide verwenden dieselbe
+Dieses Dokument beschreibt, was für alle Spiele gilt. Die Besonderheiten
+stehen unter [Klingonisches Scrabble](scrabble-rules.md),
+[Scrabble Dice](scrabble-dice.md) und [Boggle](boggle.md). Bei Boggle spielen alle
+gleichzeitig, was hier über Züge und Hände steht, gilt dort nicht. Alle verwenden dieselbe
 [Wortprüfung](word-validation.md) und dieselben
 [Buchstabenwerte](scrabble-rules.md#wortbildung-und-wertung).
 
@@ -33,10 +34,12 @@ ist jede Regel einzeln änderbar, das Regelpanel zeigt dann **Angepasst**.
 | --- | --- | --- | --- |
 | Scrabble: Worthilfe | volles Wort | nur Konsonanten | keine |
 | Dice: Worthilfe | volles Wort | nur Übersetzung | keine |
-| Zugzeit | unbegrenzt | 5 Minuten | 2 Minuten |
+| Scrabble und Dice: Zugzeit | unbegrenzt | 5 Minuten | 2 Minuten |
 | Scrabble: Bonus für die ganze Hand | nein | 2 Punkte je Stein | 2 Punkte je Stein |
 | Scrabble: Minuspunkte für Reststeine | nein | Abzug | Abzug, wer fertig ist, bekommt die Punkte |
 | Dice: Vokal einschließen | erlaubt | 2 Punkte Abzug | verboten |
+| Boggle: Nur benachbarte Würfel | nein | ja | ja |
+| Boggle: Jeder Würfel nur einmal pro Wort | nein | nein | ja |
 
 Alles andere entspricht den Standardregeln des Spiels. Gesamtzeit, Punkteziel und
 Runden gehören nicht dazu, im Regelpanel bleiben sie beim Wechsel erhalten. Die
@@ -50,15 +53,15 @@ nicht kennt, ist ausgeblendet. Was gerade nicht möglich ist, ist ausgegraut.
 Oben stehen die Werkzeuge, die es in allen Spielen gibt. Darunter folgen nach einem
 Trennstrich die Werkzeuge, die zu einem einzelnen Spiel gehören.
 
-| Werkzeug | Scrabble | Dice | Möglich |
-| --- | --- | --- | --- |
-| Partie starten | ja | ja | vor dem Start und nach Partieende |
-| Partie beenden | ja | ja | während der Partie |
-| Spieler-Reihenfolge | ja | ja | vor dem Start und nach Partieende |
-| NPC hinzufügen | ja | ja | vor dem Start und nach Partieende |
-| Raum privat oder öffentlich machen | ja | ja | jederzeit |
-| Starterstein setzen | ja | nein | vor dem Start und nach Partieende |
-| Nächster Durchgang | nein | ja | wenn ein Durchgang beendet ist |
+| Werkzeug | Scrabble | Dice | Boggle | Möglich |
+| --- | --- | --- | --- | --- |
+| Partie starten | ja | ja | ja | vor dem Start und nach Partieende |
+| Partie beenden | ja | ja | ja | während der Partie |
+| Spieler-Reihenfolge | ja | ja | ja | vor dem Start und nach Partieende |
+| NPC hinzufügen | ja | ja | nein | vor dem Start und nach Partieende |
+| Raum privat oder öffentlich machen | ja | ja | ja | jederzeit |
+| Starterstein setzen | ja | nein | nein | vor dem Start und nach Partieende |
+| Nächster Durchgang | nein | ja | ja | wenn ein Durchgang beendet ist |
 
 ### Mitspieler verwalten
 

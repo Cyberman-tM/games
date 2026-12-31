@@ -297,9 +297,11 @@ function renderLegBanner(state) {
   banner.innerHTML = markup;
 }
 
-// Names and points of everyone who placed a word in this set, best first.
+// Names and points of everyone who placed a word in this set, best first. Boggle has them in a single entry.
 function legPoints(history, leg) {
   const totals = new Map();
+  const result = history.findLast(item => item.type === 'leg_result' && item.data?.leg === leg);
+  for (const {displayName, points} of result?.data.scores ?? []) totals.set(displayName, points);
   for (const item of history) {
     if (item.type !== 'word' || item.data?.leg !== leg) continue;
     totals.set(item.displayName, (totals.get(item.displayName) ?? 0) + recordedMovePoints(item));
@@ -407,6 +409,7 @@ function historyMultipleWordMarkup(item) {
 
 function historyLabelMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
+  if (item.type === 'leg_result') return escapeHtml(historyLabel(item)); // Its words belong to several players.
   if (Array.isArray(data.words) && data.words.length > 1) return historyMultipleWordMarkup(item);
   if (item.type === 'starter' || item.word || data.word) return historyWordMarkup(item);
   return escapeHtml(historyLabel(item));
@@ -437,6 +440,12 @@ function historyLabel(item) {
   }
   if (item.type === 'empty_turn') return uiText('Leerer Zug', 'Empty turn');
   if (item.type === 'redeal') return `${uiText('Alle haben gepasst', 'Everyone passed')}. ${redealText(item)}.`;
+  if (item.type === 'leg_start' && !data.starter) // In Boggle, everyone starts at the same time.
+    return uiText(`Durchgang ${data.leg} beginnt`, `Set ${data.leg} begins`);
+  if (item.type === 'leg_result') {
+    const points = legPoints([item], data.leg).map(([name, total]) => `${name} ${pointsText(total)}`);
+    return `${uiText('Auswertung', 'Evaluation')}: ${points.join(', ')}`;
+  }
   if (item.type === 'leg_start')
     return uiText(
       `Durchgang ${data.leg} beginnt, Startspieler ist ${data.starter}`,

@@ -86,11 +86,14 @@ function applyGeneratedLanguage() {
     [...rack.options].forEach((option, index) => {option.textContent = labels[index];});
   }
   const move = $('moveMessage');
-  if (move) move.placeholder = uiText('Zugmeldung', 'Move message');
+  if (move) move.placeholder = session?.state?.gameKey === 'boggle'
+    ? uiText('Meldungen', 'Messages')
+    : uiText('Zugmeldung', 'Move message');
   const tileRack = document.querySelector('.tile-rack');
-  const rackLabel = session?.state?.gameKey === 'dice'
-    ? uiText('Eigene Würfel', 'Own dice')
-    : uiText('Eigene Spielsteine', 'Own tiles');
+  const rackLabel = {
+    dice: uiText('Eigene Würfel', 'Own dice'),
+    boggle: uiText('Eigene Wörter', 'Own words')
+  }[session?.state?.gameKey] ?? uiText('Eigene Spielsteine', 'Own tiles');
   tileRack?.setAttribute('aria-label', rackLabel);
   const rackHeading = tileRack?.querySelector('h2');
   if (rackHeading) rackHeading.textContent = rackLabel;

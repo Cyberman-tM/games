@@ -1,6 +1,6 @@
 # Einstieg für einen neuen Chat
 
-Klingonisches Scrabble und Scrabble Dice sind spielbar. Was offen ist, steht in
+Klingonisches Scrabble, Scrabble Dice und Boggle sind spielbar. Was offen ist, steht in
 [OPEN_ISSUES.md](../OPEN_ISSUES.md). Eine nächste Aufgabe ist nicht festgelegt.
 
 Jeder Push auf `main` startet das Deployment nach Azure und GitHub Pages. Den
@@ -14,9 +14,10 @@ Nur lesen, was die Aufgabe berührt.
 | Thema | Dokument |
 | --- | --- |
 | Arbeitsanweisungen und Git | [AGENTS.md](../AGENTS.md) |
-| Gemeinsames Verhalten beider Spiele, Räume, Verbindungsabbruch | [game-rules.md](game-rules.md) |
+| Gemeinsames Verhalten aller Spiele, Räume, Verbindungsabbruch | [game-rules.md](game-rules.md) |
 | Scrabble | [scrabble-rules.md](scrabble-rules.md) |
 | Scrabble Dice | [scrabble-dice.md](scrabble-dice.md) |
+| Boggle | [boggle.md](boggle.md) |
 | NPCs | [npc/README.md](../npc/README.md) |
 | Wortprüfung | [word-validation.md](word-validation.md) |
 | Regelcode und Profilwerte | [rule-code-format.md](rule-code-format.md) |
@@ -48,6 +49,7 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [board-keys.js](../frontend/js/board-keys.js) | Scrabble mit der Tastatur: Bewegen auf dem Brett, Buchstabenwahl, Beschriftung der Felder |
 | [tile-press.js](../frontend/js/tile-press.js) | Scrabble-Steine: langes Drücken und Ziehen mit dem Finger |
 | [scrabble-dice.js](../frontend/js/scrabble-dice.js) | Dice-Brett |
+| [boggle.js](../frontend/js/boggle.js) | Boggle: Würfelfeld, Eingabe, eigene Wortliste, Auswertung |
 | [npc.js](../frontend/js/npc.js) | NPCs auswählen und ziehen lassen |
 | [word-hint.js](../frontend/js/word-hint.js) | Worthilfe: Wörter suchen, zeigen und legen |
 | [feed.js](../frontend/js/feed.js) | Chat und Historie |
@@ -55,7 +57,8 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |
 | [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
 | [create-room.js](../frontend/js/create-room.js) | Formular für einen neuen Raum |
-| [tutorial.js](../frontend/js/tutorial.js) | Tutorial: Angebot, Texte der Schritte, Übungsraum |
+| [tutorial.js](../frontend/js/tutorial.js) | Tutorial: Angebot, Auswahl des Spiels, Übungsraum, Ablauf |
+| [tutorial-games.js](../frontend/js/tutorial-games.js) | Tutorial: Schritte, Texte und Beispielzug je Spiel |
 | [leader-tools.js](../frontend/js/leader-tools.js) | Werkzeuge der Spielführung |
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
 | [heartbeat-worker.js](../frontend/js/heartbeat-worker.js) | Takt für das Lebenszeichen, läuft auch in Hintergrund-Tabs |
@@ -80,6 +83,7 @@ Die API liegt in `api/`. Die Klasse `GameFunctions` ist auf mehrere Dateien vert
 | [GameFunctions.Turns.cs](../api/GameFunctions.Turns.cs) | Zugwechsel, Zeitlimits, Ende bei Scrabble |
 | [GameFunctions.Hands.cs](../api/GameFunctions.Hands.cs) | Steinvorrat und Hände |
 | [GameFunctions.Dice.cs](../api/GameFunctions.Dice.cs) | Durchgänge, Runden und Würfel bei Scrabble Dice |
+| [GameFunctions.Boggle.cs](../api/GameFunctions.Boggle.cs) | Boggle: Würfel auslegen, Wörter annehmen, Durchgang auswerten |
 | [GameFunctions.Board.cs](../api/GameFunctions.Board.cs) | Spielfeld, gebildete Wörter, Punkte je Stein |
 | [GameFunctions.History.cs](../api/GameFunctions.History.cs) | Chat, Historie, Punktestände |
 | [GameFunctions.Export.cs](../api/GameFunctions.Export.cs) | Partie als Datei zum Herunterladen |

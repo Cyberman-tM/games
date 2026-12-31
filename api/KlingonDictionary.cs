@@ -203,6 +203,15 @@ internal static class KlingonDictionary
             ? "invalid_w_coda" : "invalid_word_form";
     }
 
+    public static bool IsAvailable => Stems(EntryCondition).Count > 0;
+
+    // Also contains phrases and affixes, which are written with spaces and hyphens.
+    public static IReadOnlySet<string> AllEntries => Stems(EntryCondition);
+
+    // Without derived words, unlike WordError.
+    public static bool IsEntry(string word) =>
+        WordExceptions.Value.Contains(word) || Stems(EntryCondition).Contains(word);
+
     private static string ToXifanHol(string word)
     {
         var converted = word.Replace("tlh", "x", StringComparison.Ordinal)

@@ -114,7 +114,10 @@ public record RoomStateDto(
     RuleSettingsDto? NextRules = null,
     int? DiceLeg = null,
     bool DiceLegFinished = false,
-    bool IsPrivate = false);
+    bool IsPrivate = false,
+    IReadOnlyList<TileDto>? BoggleDice = null);
+// The words a player has found in the current leg. The whole list is sent every time.
+public record BoggleWordsDto(string GameId = "", int Leg = 0, IReadOnlyList<string>? Words = null);
 public record CommentRequest(string Text = "");
 // Event: set instead of a text if the comment reports something about the game. The client words it in its language.
 // IsAdmin: sent on the admin page. The name alone proves nothing, because players choose theirs freely.
@@ -179,6 +182,7 @@ public record SessionDto(
     RoomStateDto State,
     string ApiVersion,
     string BackendVersion);
+// BoggleWordCounts: participant id and number of words that have not been checked yet. Only spectators get it.
 public record HeartbeatDto(
     long RoomVersion,
     string RoomLifecycle,
@@ -188,7 +192,8 @@ public record HeartbeatDto(
     string ApiVersion,
     string BackendVersion,
     long CommentSequence = 0,
-    long HistorySequence = 0);
+    long HistorySequence = 0,
+    IReadOnlyDictionary<string, int>? BoggleWordCounts = null);
 public record RoomListItemDto(
     string RoomCode,
     string RoomName,

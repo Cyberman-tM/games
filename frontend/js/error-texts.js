@@ -277,6 +277,10 @@ const errorTexts = {
     de: 'Zu viele Anfragen. Bitte warte ein paar Sekunden.',
     en: 'Too many requests. Please wait a few seconds.'
   },
+  too_many_words: {
+    de: 'Deine Liste ist voll. Streiche ein Wort, um ein anderes hinzuzufügen.',
+    en: 'Your list is full. Remove a word to add another one.'
+  },
   two_dice_required: {
     de: 'Nach den eingestellten Regeln musst du mindestens zwei Würfel legen oder passen.',
     en: 'With the current rules, you have to place at least two dice or pass.'
@@ -292,6 +296,10 @@ const errorTexts = {
   vowel_enclosed: {
     de: 'Nach den eingestellten Regeln darfst du einen liegenden Vokal nicht auf beiden Seiten einschließen.',
     en: 'With the current rules, you may not enclose a vowel on the board on both sides.'
+  },
+  word_not_on_dice: {
+    de: 'Mindestens ein Wort geht mit diesen Würfeln nicht.',
+    en: 'At least one word is not possible with these dice.'
   },
   word_must_connect: {
     de: 'Jede neu gelegte Wortgruppe muss waagerecht oder senkrecht an bereits liegende Steine anschließen.',

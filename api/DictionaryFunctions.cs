@@ -37,6 +37,28 @@ public sealed class DictionaryFunctions
         return response;
     }
 
+    private const int MaxMeanings = 50;
+    private static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web);
+
+    // Translations of several words at once, separated by commas. Boggle shows them after a leg.
+    [Function("GetMeanings")]
+    public async Task<HttpResponseData> GetMeanings(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "dictionary/meanings")] HttpRequestData req)
+    {
+        var words = (GameFunctions.QueryValue(req.Url, "words") ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.Ordinal)
+            .Take(MaxMeanings);
+        var response = req.CreateResponse(System.Net.HttpStatusCode.OK);
+        response.Headers.Add("Content-Type", "application/json; charset=utf-8");
+        response.Headers.Add("Cache-Control", "public, max-age=3600");
+        response.Headers.Add("Access-Control-Allow-Origin", "*");
+        await response.WriteStringAsync(JsonSerializer.Serialize(
+            words.ToDictionary(word => word, KlingonDictionary.Lookup, StringComparer.Ordinal),
+            WebOptions));
+        return response;
+    }
+
     private sealed record WordList(IReadOnlyDictionary<string, string> Words, string Version);
 
     private static volatile WordList? cachedWordList;

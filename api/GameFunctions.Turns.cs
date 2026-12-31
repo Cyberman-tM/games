@@ -6,13 +6,8 @@ namespace KlingonGames.Api;
 // Turn order, time limits and the end of a Scrabble game.
 public sealed partial class GameFunctions
 {
-    private static readonly int[] TurnTimeProfiles = [0, 1, 2, 5, 10, 15, 30];
-
-    private static int TurnTimeSecondsForRules(RuleCodeValue rules, int customMinutes)
-    {
-        var profile = RuleCode.Options(rules).TurnTimeProfile;
-        return (profile == 7 ? Math.Max(1, customMinutes) : TurnTimeProfiles[profile]) * 60;
-    }
+    private static int TurnTimeSecondsForRules(RuleCodeValue rules, int customMinutes) =>
+        RuleCode.TurnTimeMinutes(rules, customMinutes) * 60;
 
     private static int TurnTimeLimitSeconds(TableEntity room)
     {
@@ -29,10 +24,13 @@ public sealed partial class GameFunctions
             ? RuleCode.ScoreTargetPoints(rules, room.GetInt32("CustomScoreTargetPoints"))
             : null;
 
+    // In Boggle nobody is on turn. The deadline is the end of the leg for everyone.
     private static void SetTurnDeadline(TableEntity room, DateTimeOffset now)
     {
         var limit = TurnTimeLimitSeconds(room);
-        if (limit > 0 && !string.IsNullOrWhiteSpace(Text(room, "CurrentTurnParticipantId")))
+        var isRunning = RoomGameKey(room) == "boggle"
+            || !string.IsNullOrWhiteSpace(Text(room, "CurrentTurnParticipantId"));
+        if (limit > 0 && isRunning)
             room["TurnDeadline"] = now.AddSeconds(limit);
         else room.Remove("TurnDeadline");
     }
@@ -48,6 +46,9 @@ public sealed partial class GameFunctions
             : null;
 
     private static int ScrabbleRound(TableEntity room) => room.GetInt32("ScrabbleRound") ?? 1;
+
+    private static int? CurrentRound(TableEntity room) =>
+        RoomGameKey(room) == "dice" ? room.GetInt32("DiceRound") : ScrabbleRound(room);
 
     // Scrabble ends as soon as the time is up. Dice finishes the current leg first, see FinishDiceLeg.
     private static bool ScrabbleTimeExpired(TableEntity room, DateTimeOffset now) =>
@@ -77,6 +78,33 @@ public sealed partial class GameFunctions
         DealMissingHand(room, nextPlayerId);
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
         return null;
+    }
+
+    // Takes the tiles of a checked word out of the hand, refills it if the rules say so, and moves on.
+    // Returns the event that follows the word, if any.
+    private static (string Type, JsonElement Data)? PlayScrabbleTurn(
+        TableEntity room,
+        string playerId,
+        List<TableEntity> ordered,
+        HashSet<string> playedIds,
+        bool reachedTarget,
+        bool refillHand,
+        int handSize)
+    {
+        var hands = ReadScrabbleHands(room);
+        var hand = hands[playerId];
+        hand.RemoveAll(tile => playedIds.Contains(tile.Id));
+        var bag = JsonSerializer.Deserialize<List<string>>(Text(room, "BagJson") ?? "[]", JsonOptions) ?? new();
+        if (refillHand) hand.AddRange(DrawHand(bag, handSize - hand.Count));
+        // The next turn may deal a hand, so the hand and the bag have to be stored before.
+        room["BagJson"] = JsonSerializer.Serialize(bag, JsonOptions);
+        room["ScrabbleHandsJson"] = JsonSerializer.Serialize(hands, JsonOptions);
+        room.Remove("ScrabblePassedIdsJson");
+        if (reachedTarget) return EndScrabbleGame(room, "score_target_reached");
+        if (hand.Count == 0) return EndScrabbleGame(room, "hand_emptied");
+        var index = ordered.FindIndex(player => player.RowKey == playerId);
+        var nextPlayerId = ordered[(index + 1) % ordered.Count].RowKey;
+        return AdvanceScrabbleTurn(room, nextPlayerId, index == ordered.Count - 1);
     }
 
     // Saves a pass and returns the event that follows it, if any.
@@ -125,6 +153,7 @@ public sealed partial class GameFunctions
     {
         if (GameStatus(room) != "active" || history is null) return room;
         var now = DateTimeOffset.UtcNow;
+        if (RoomGameKey(room) == "boggle") return await FinishBoggleLegIfDue(code, room, now);
         if (ScrabbleTimeExpired(room, now))
         {
             var end = EndScrabbleGame(room, "total_time_expired");
@@ -157,7 +186,7 @@ public sealed partial class GameFunctions
         var currentIndex = ordered.FindIndex(p => p.RowKey == currentId);
         if (currentIndex < 0) return room;
         var dice = RoomGameKey(room) == "dice";
-        var round = dice ? room.GetInt32("DiceRound") : ScrabbleRound(room);
+        var round = CurrentRound(room);
         var leg = room.GetInt32("DiceLeg");
         var hand = PrivateHand(room, ordered[currentIndex]).Tiles;
         (string Type, JsonElement Data)? followUp;

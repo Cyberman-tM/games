@@ -226,6 +226,13 @@ public sealed partial class GameFunctions
                 }
                 continue;
             }
+            if (entry.Type == "leg_result")
+            {
+                foreach (var player in entry.Data.GetProperty("scores").Deserialize<BoggleScore[]>(JsonOptions) ?? [])
+                    scores[player.ParticipantId] =
+                        (scores.GetValueOrDefault(player.ParticipantId).Total + player.Points, player.Points);
+                continue;
+            }
             if (entry.Type != "word" || entry.ActorId is not string actorId) continue;
             var points = entry.Data.TryGetProperty("points", out var scoreValue)
                 && scoreValue.ValueKind == JsonValueKind.Number &&
@@ -298,7 +305,9 @@ public sealed partial class GameFunctions
 
     private static HistoryEventDto WithSystemAuthor(HistoryEventDto entry)
     {
-        if (entry.Type is not ("starter" or "timeout" or "redeal" or "leg_start" or "leg_end" or "game_end")) return entry;
+        if (entry.Type is not ("starter" or "timeout" or "redeal"
+            or "leg_start" or "leg_result" or "leg_end" or "game_end"))
+            return entry;
         if (entry.Type == "timeout"
             && entry.ActorId != SystemParticipant.Id
             && entry.Data.ValueKind == JsonValueKind.Object &&

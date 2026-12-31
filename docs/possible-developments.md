@@ -2,7 +2,8 @@
 
 Diese Liste sammelt Ideen für spätere Ausbaustufen. Aktuelle Regeln und
 offene Entscheidungen stehen in den Spielbeschreibungen für
-[Scrabble](scrabble-rules.md) und [Scrabble Dice](scrabble-dice.md).
+[Scrabble](scrabble-rules.md), [Scrabble Dice](scrabble-dice.md) und
+[Boggle](boggle.md#später).
 
 ## Spiele und Regeln
 
@@ -15,18 +16,6 @@ offene Entscheidungen stehen in den Spielbeschreibungen für
 - Verbleibende Buchstaben als optionale Spielhilfe anzeigen. Die Anzahl ist bereits zu sehen.
 - Aussetzen, individuell aufgeben oder eine Partie gemeinsam vorzeitig beenden.
 - Unterbrochene Partien später fortsetzen.
-
-### Boggle
-
-Für Boggle werden die [Scrabble-Dice-Würfel](scrabble-dice.md) fest
-vorgelegt. Alle Spieler beginnen mit derselben Anordnung. Jeder Spieler
-kann die Würfel in seiner eigenen Ansicht drehen und damit pro Würfel
-zwischen Konsonant und Vokal wechseln. Die Änderungen gelten nur für
-diesen Spieler.
-
-Ein Spieler markiert ein Wort, indem er die Würfel in Buchstabenreihenfolge
-anklickt. Anschließend fügt er das markierte Wort seinem persönlichen
-Wortpool hinzu.
 
 ### Benannte Regelsets
 
