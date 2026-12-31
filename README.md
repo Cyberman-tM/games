@@ -61,7 +61,7 @@ Partiehistorie verfügbar.
 - [Scrabble-Regeln](docs/scrabble-rules.md) – Spielablauf, Wertung und offene Entscheidungen
 - [Scrabble Dice](docs/scrabble-dice.md) – Würfelsatz, Zugprüfung und Rundenwechsel
 - [Boggle](docs/boggle.md) – Wortsuche auf Zeit, Auswertung und Bedienung
-- [Wortprüfung](docs/word-validation.md) – zulässige Wörter und Ableitungen
+- [Wortprüfung](docs/word-validation.md) – zulässige Worte und Ableitungen
 - [NPCs](npc/README.md) – Profile, Stärken und Zugsuche
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten

@@ -490,20 +490,20 @@ function applyTurnActionLanguage() {
     wordHint: [
       uiText('Worthilfe', 'Word help'),
       uiText(
-        'Zeigt mögliche Wörter mit Übersetzung. Der Chat meldet das.',
+        'Zeigt mögliche Worte mit Übersetzung. Der Chat meldet das.',
         'Shows possible words with their translation. The chat reports this.'
       )
     ],
     checkTurn: [
       uiText('Zug prüfen', 'Check move'),
       uiText(
-        'Prüft die gelegten Wörter und zeigt Punkte und Übersetzung, ohne den Zug zu beenden',
+        'Prüft die gelegten Worte und zeigt Punkte und Übersetzung, ohne den Zug zu beenden',
         'Checks the placed words and shows points and translation without ending your turn'
       )
     ],
     endTurn: [
       uiText('Zug beenden', 'End turn'),
-      uiText('Bestätigt die gelegten Wörter und beendet deinen Zug', 'Submits the placed words and ends your turn')
+      uiText('Bestätigt die gelegten Worte und beendet deinen Zug', 'Submits the placed words and ends your turn')
     ],
     passTurn: [
       uiText('Passen', 'Pass'),

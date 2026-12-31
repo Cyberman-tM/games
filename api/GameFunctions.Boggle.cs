@@ -17,11 +17,13 @@ public sealed partial class GameFunctions
     private const int MaxBoggleWords = 300;
     // Longer than any real word. It keeps the search for the dice short.
     private const int MaxBoggleLetters = 40;
-    private const int MaxMissedWords = 20;
+    private const int MaxMissedWords = 10;
     // The browsers send their last words when the time is up. The server waits a little longer than it accepts them,
     // so that a request that is still running does not miss the evaluation.
     private static readonly TimeSpan BoggleLastWords = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan BoggleEvaluation = TimeSpan.FromSeconds(3);
+    // When everyone wants to end the leg, the browsers need a moment to notice it and to send their last words.
+    private static readonly TimeSpan BoggleEarlyEnd = TimeSpan.FromSeconds(2);
 
     private sealed record BogglePlayer(string Id, string Name, IReadOnlyList<string> Words);
 
@@ -44,6 +46,8 @@ public sealed partial class GameFunctions
             JsonOptions);
         room["DiceLeg"] = (room.GetInt32("DiceLeg") ?? 0) + 1;
         room.Remove("CurrentTurnParticipantId");
+        room.Remove("BoggleEndIdsJson");
+        room.Remove("BoggleEndedEarly");
         SetTurnDeadline(room, DateTimeOffset.UtcNow);
     }
 
@@ -99,6 +103,79 @@ public sealed partial class GameFunctions
         return await Json(req, HttpStatusCode.OK, new BoggleWordsDto(gameId, leg, words));
     }
 
+    // A player wants to end the leg before the time is up, or takes that back.
+    [Function("BoggleEnd")]
+    public async Task<HttpResponseData> BoggleEnd(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/boggle-end")] HttpRequestData req,
+        string code)
+    {
+        var player = await Authenticate(req, code);
+        if (player is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (Text(player, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "forbidden");
+        if (await ReadInput<BoggleEndRequest>(req) is not { } input)
+            return Error(req, HttpStatusCode.BadRequest, "invalid_request");
+        // Several players may click at the same time, so a conflict only means to try it again.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var room = await FindRoom(code);
+            if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
+            if (RoomGameKey(room) != "boggle") return Error(req, HttpStatusCode.Conflict, "game_not_ready");
+            if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
+            if (input.GameId != Text(room, "GameId") || input.Leg != room.GetInt32("DiceLeg"))
+                return Error(req, HttpStatusCode.Conflict, "version_conflict");
+            var now = DateTimeOffset.UtcNow;
+            if (DiceLegFinished(room) || BoggleEndedEarly(room) || room.GetDateTimeOffset("TurnDeadline") <= now)
+                return Error(req, HttpStatusCode.Conflict, "leg_finished");
+            var ids = ReadBoggleEndIds(room);
+            var changed = input.WantsEnd ? ids.Add(player.RowKey) : ids.Remove(player.RowKey);
+            if (!changed) return await Json(req, HttpStatusCode.OK, await State(code, room));
+            room["BoggleEndIdsJson"] = JsonSerializer.Serialize(ids, JsonOptions);
+            room["LastActivityAt"] = now;
+            EndBoggleLegIfAgreed(room, await ReadPlayers(code), now);
+            if (await SaveBoggleRoom(code, room)) return await Json(req, HttpStatusCode.OK, await State(code, room));
+        }
+        return Error(req, HttpStatusCode.Conflict, "version_conflict");
+    }
+
+    private static HashSet<string> ReadBoggleEndIds(TableEntity room) =>
+        JsonSerializer.Deserialize<HashSet<string>>(Text(room, "BoggleEndIdsJson") ?? "[]", JsonOptions) ?? [];
+
+    private static bool BoggleEndedEarly(TableEntity room) => room.GetBoolean("BoggleEndedEarly") == true;
+
+    private async Task<List<TableEntity>> ReadPlayers(string code)
+    {
+        var players = new List<TableEntity>();
+        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
+            && x.GetString("Role") == "player"))
+            players.Add(player);
+        return players;
+    }
+
+    // Moves the end of the leg forward if all players want it. Everything after that is the same as when the time is up.
+    // Players who are offline do not hold up the others.
+    private static bool EndBoggleLegIfAgreed(TableEntity room, List<TableEntity> players, DateTimeOffset now)
+    {
+        var ids = ReadBoggleEndIds(room);
+        var active = ActivePlayers(players);
+        if (active.Count == 0 || !active.TrueForAll(player => ids.Contains(player.RowKey))) return false;
+        room["BoggleEndedEarly"] = true;
+        if (room.GetDateTimeOffset("TurnDeadline") > now + BoggleEarlyEnd) room["TurnDeadline"] = now + BoggleEarlyEnd;
+        return true;
+    }
+
+    // False if the room has changed in the meantime.
+    private async Task<bool> SaveBoggleRoom(string code, TableEntity room)
+    {
+        room["Version"] = Version(room) + 1;
+        try { await rooms.UpdateEntityAsync(room, room.ETag, TableUpdateMode.Replace); }
+        catch (RequestFailedException ex) when (ex.Status == 412)
+        {
+            return false;
+        }
+        await PublishSignal(code, Version(room));
+        return true;
+    }
+
     private static string BoggleLegKey(TableEntity room) => $"{Text(room, "GameId")}:{room.GetInt32("DiceLeg")}";
 
     // Words of an earlier leg do not count anymore.
@@ -112,17 +189,16 @@ public sealed partial class GameFunctions
     private async Task<Dictionary<string, int>?> BoggleWordCounts(string code, TableEntity room)
     {
         if (RoomGameKey(room) != "boggle" || GameStatus(room) != "active" || DiceLegFinished(room)) return null;
-        var counts = new Dictionary<string, int>();
-        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
-            && x.GetString("Role") == "player"))
-            counts[player.RowKey] = ReadBoggleWords(room, player).Length;
-        return counts;
+        return (await ReadPlayers(code)).ToDictionary(
+            player => player.RowKey,
+            player => ReadBoggleWords(room, player).Length);
     }
 
     private static RuleOptions BoggleRules(TableEntity room) =>
         RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
 
-    // Whether the word can be formed. Each die shows only one of its two sides within a word.
+    // Whether the word can be formed. Each die shows only one of its two sides within a word,
+    // and there is always another die between two uses of the same one.
     // frontend/js/boggle.js searches in the same way.
     private static bool FitsBoggleDice(string word, IReadOnlyList<TileDto> dice, RuleOptions rules)
     {
@@ -136,6 +212,7 @@ public sealed partial class GameFunctions
             if (!tried.Add((index, previous, shown))) return false;
             for (var die = 0; die < dice.Count; die++)
             {
+                if (die == previous) continue;
                 var side = dice[die].Consonant == letters[index] ? 1 : dice[die].Vowel == letters[index] ? 2 : 0;
                 if (side == 0) continue;
                 var shownSide = (shown >> (die * 2)) & 3;
@@ -199,22 +276,28 @@ public sealed partial class GameFunctions
     // Without the dictionary all words would be wrong, so the evaluation waits until it can be read again.
     private async Task<TableEntity> FinishBoggleLegIfDue(string code, TableEntity room, DateTimeOffset now)
     {
-        var isDue = !DiceLegFinished(room) && room.GetDateTimeOffset("TurnDeadline") + BoggleEvaluation <= now;
-        if (!isDue || !KlingonDictionary.IsAvailable) return room;
-        return await FinishBoggleLeg(code, room)
-            ? room
-            : (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
+        if (DiceLegFinished(room)) return room;
+        bool saved;
+        if (room.GetDateTimeOffset("TurnDeadline") + BoggleEvaluation <= now)
+        {
+            if (!KlingonDictionary.IsAvailable) return room;
+            saved = await FinishBoggleLeg(code, room);
+        }
+        else
+        {
+            // The last player who did not agree may have left or gone offline.
+            var isWaiting = !BoggleEndedEarly(room) && ReadBoggleEndIds(room).Count > 0;
+            if (!isWaiting || !EndBoggleLegIfAgreed(room, await ReadPlayers(code), now)) return room;
+            saved = await SaveBoggleRoom(code, room);
+        }
+        return saved ? room : (await rooms.GetEntityAsync<TableEntity>("room", code.ToUpperInvariant())).Value;
     }
 
     // Evaluates the leg. After that the leader goes on, or the game is over.
     // endedBy: the leader, if they end the whole game now. False if the room has changed in the meantime.
     private async Task<bool> FinishBoggleLeg(string code, TableEntity room, TableEntity? endedBy = null)
     {
-        var players = new List<TableEntity>();
-        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
-            && x.GetString("Role") == "player"))
-            players.Add(player);
-        var ordered = PlayersInTurnOrder(room, players);
+        var ordered = PlayersInTurnOrder(room, await ReadPlayers(code));
         var result = BoggleResult(
             room,
             ordered.Select(player => new BogglePlayer(
@@ -229,7 +312,7 @@ public sealed partial class GameFunctions
                 room["ScoreTargetReached"] = true;
         }
         var followUp = endedBy is null
-            ? FinishDiceLeg(room, ordered, "time_expired")
+            ? FinishDiceLeg(room, ordered, BoggleEndedEarly(room) ? "all_agreed" : "time_expired")
             : EndDiceGame(room, "manual");
         return await AppendHistory(
             code,

@@ -109,7 +109,7 @@ Ist eine Zugzeit eingestellt, zählt ihr Ablauf als Passen.
 Gewertet werden nur die neu gelegten Buchstaben, mit denselben Werten wie beim
 [normalen Scrabble](scrabble-rules.md#wortbildung-und-wertung). Der
 Starterwürfel zählt null Punkte. Alle neu
-gebildeten Wörter müssen gültig sein. Ein leerer Zug zählt als Passen.
+gebildeten Worte müssen gültig sein. Ein leerer Zug zählt als Passen.
 
 ## Brett und Bedienung
 

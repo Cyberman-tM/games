@@ -28,9 +28,9 @@ liegen gemeinsam mit dem Spielzustand in der Raumzeile. Dadurch werden ein
 Zug samt Hand und der Beginn einer Folgepartie jeweils in einem Schritt
 gespeichert. Bei Scrabble Dice liegen dort außerdem Zugreihenfolge,
 Rundennummer, Zugkennung, verbrauchte Würfel und Passzüge der laufenden
-Runde. Bei Boggle schreiben alle gleichzeitig, deshalb liegen die Wörter dort in der
+Runde. Bei Boggle schreiben alle gleichzeitig, deshalb liegen die Worte dort in der
 Teilnehmerzeile. So blockieren die Spieler einander nicht. In die Historie kommen die
-Wörter erst mit der Auswertung.
+Worte erst mit der Auswertung.
 
 Die vom Spielführer konfigurierte Zugreihenfolge gehört zum Raum.
 Sie bleibt bei einer Revanche oder beim Spieltypwechsel erhalten.

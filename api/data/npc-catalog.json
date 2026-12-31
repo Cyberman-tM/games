@@ -148,7 +148,7 @@
       "nameEn": "Qorvaq",
       "species": "Klingone",
       "gender": "male",
-      "notes": "Greift gern offensiv zu langen Wörtern.",
+      "notes": "Greift gern offensiv zu langen Worten.",
       "avatar": {
         "type": "image",
         "url": "assets/avatars/qorvaq.jpg"
@@ -254,9 +254,9 @@
             "Du bist schlau. Ich will auch schlau sein."
           ],
           "pass": [
-            "Keine Wörter. Ich passe.",
+            "Keine Worte. Ich passe.",
             "Du spielst jetzt.",
-            "Falsche Wörter."
+            "Falsche Worte."
           ]
         },
         "en": {

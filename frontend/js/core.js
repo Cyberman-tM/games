@@ -32,6 +32,11 @@ function escapeHtml(value) {
   }[c]));
 }
 
+// Every line of the text becomes a paragraph. The element around them has the class "paragraphs".
+function paragraphsMarkup(text) {
+  return text.split('\n').map(line => `<p>${escapeHtml(line)}</p>`).join('');
+}
+
 function markInvalid(id) {
   const field = $(id);
   field.classList.add('invalid');

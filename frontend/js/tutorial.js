@@ -20,8 +20,15 @@ function tutorialTile([row, column, consonant, face, dieId, vowel, alternateCons
   return dieId ? {...tile, dieId, vowel, alternateConsonant} : tile;
 }
 
+// The total and the points of the last word or set.
+function tutorialPoints(id) {
+  const {points, words} = tutorialGame();
+  if (points) return {totalPoints: points[id], lastWordPoints: points[id]};
+  const wordPoints = words.find(move => move.playerId === id)?.points ?? 0;
+  return {totalPoints: wordPoints, lastWordPoints: wordPoints};
+}
+
 function tutorialParticipant(id, displayName, motif, background, extra = {}) {
-  const points = tutorialGame().words.find(move => move.playerId === id)?.points ?? 0;
   return {
     id,
     displayName,
@@ -31,33 +38,13 @@ function tutorialParticipant(id, displayName, motif, background, extra = {}) {
     isSystem: false,
     isNpc: false,
     profile: {name: displayName, avatar: {type: 'motif', motif, background}, language: 'tlh'},
-    totalPoints: points,
-    lastWordPoints: points,
+    ...tutorialPoints(id),
     ...extra
   };
 }
 
-// Looks like the room state of the API, see BACKEND_CONTRACT.md.
-function tutorialState() {
-  const game = tutorialGame();
-  const ownName = $('name').value.trim() || uiText('Du', 'You');
-  const own = tutorialParticipant(tutorialPlayerId, ownName, 'batleth', 'crimson', {isLeader: true});
-  own.profile.language = $('playerLanguage').value;
-  const players = [
-    own,
-    tutorialParticipant('tutorial-valkris', 'Valkris', 'bop', 'steel'),
-    tutorialParticipant('tutorial-torg', 'Torg', 'trefoil', 'gold', {isNpc: true, npcDifficulty: 'easy'})
-  ];
-  const system = {
-    id: 'system-beq',
-    displayName: 'beq',
-    role: 'spectator',
-    isLeader: false,
-    online: true,
-    isSystem: true,
-    profile: {name: 'beq', language: '', avatar: {type: 'system', url: 'assets/avatar-beq.png'}}
-  };
-  const history = game.words.map(({playerId, word, points, placed, existing = []}, index) => {
+function tutorialWordHistory({words, state}, players) {
+  return words.map(({playerId, word, points, placed, existing = []}, index) => {
     const tiles = placed.map(tutorialTile);
     const wordTiles = [...tiles, ...existing.map(tutorialTile)]
       .sort((a, b) => a.row - b.row || a.column - b.column);
@@ -69,7 +56,7 @@ function tutorialState() {
       data: {
         move: index + 1,
         round: 1,
-        leg: game.state.diceLeg,
+        leg: state.diceLeg,
         word,
         points,
         tiles,
@@ -77,6 +64,35 @@ function tutorialState() {
       }
     };
   });
+}
+
+// Looks like the room state of the API, see BACKEND_CONTRACT.md.
+function tutorialState() {
+  const game = tutorialGame();
+  const ownName = $('name').value.trim() || uiText('Du', 'You');
+  const own = tutorialParticipant(tutorialPlayerId, ownName, 'batleth', 'crimson', {isLeader: true});
+  own.profile.language = $('playerLanguage').value;
+  const players = [
+    own,
+    tutorialParticipant('tutorial-valkris', 'Valkris', 'bop', 'steel'),
+    tutorialParticipant(
+      'tutorial-torg',
+      'Torg',
+      'trefoil',
+      'gold',
+      gameCatalog[tutorialGameKey].supportsNpcs ? {isNpc: true, npcDifficulty: 'easy'} : {}
+    )
+  ];
+  const system = {
+    id: 'system-beq',
+    displayName: 'beq',
+    role: 'spectator',
+    isLeader: false,
+    online: true,
+    isSystem: true,
+    profile: {name: 'beq', language: '', avatar: {type: 'system', url: 'assets/avatar-beq.png'}}
+  };
+  const history = game.history?.(players) ?? tutorialWordHistory(game, players);
   const comments = [
     {displayName: 'beq', event: {type: 'game_start', gameKey: tutorialGameKey, data: {}}},
     {displayName: 'Valkris', color: '#e5b84b', text: "nuqneH! Qapla'!"},
@@ -95,8 +111,9 @@ function tutorialState() {
     rulesCode: presetRulesCode('beginner', tutorialGameKey),
     currentTurnParticipantId: tutorialPlayerId,
     turnTimeLimitSeconds: 0,
+    turnDeadline: game.remainingSeconds ? new Date(Date.now() + game.remainingSeconds * 1000).toISOString() : null,
     startedAt: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
-    boardTiles: history.flatMap(({sequence, data}) => data.tiles.map(tile => ({...tile, sequence}))),
+    boardTiles: history.flatMap(({sequence, data}) => (data.tiles ?? []).map(tile => ({...tile, sequence}))),
     comments: comments.map((comment, index) => ({...comment, sequence: index + 1})),
     history,
     ...game.state
@@ -104,6 +121,13 @@ function tutorialState() {
 }
 
 function tutorialRunning() {return session?.roomCode === tutorialRoomCode;}
+
+function showTutorialRoom(state) {
+  session = {...session, state};
+  show(state);
+  // The remaining time stands still, because nobody should have to hurry through the tour.
+  if (state.turnDeadline) clearInterval(roomClockTimer);
+}
 
 // Somebody who is in a room or on the way back into it must not lose the place there.
 function tutorialPossible() {return !session && !sessionStorage.getItem(SESSION_KEY);}
@@ -174,7 +198,7 @@ function startTutorial(gameKey) {
   document.querySelector('main').classList.add('game-room-active');
   setError('');
   setConnected(true);
-  show(state);
+  showTutorialRoom(state);
   createTutorialDialog().showModal();
   showTutorialStep(0);
 }
@@ -190,7 +214,7 @@ function createTutorialDialog() {
     <section class="tutorial-card">
       <div aria-live="polite">
         <h2 id="tutorialTitle"></h2>
-        <p id="tutorialText"></p>
+        <div id="tutorialText" class="paragraphs"></div>
       </div>
       <footer>
         <button id="tutorialQuit" class="tutorial-secondary" type="button">${uiText('Beenden', 'Quit')}</button>
@@ -219,6 +243,7 @@ function finishTutorial() {
   $('tutorialDialog').remove();
   rememberTutorial();
   if (!tutorialRunning()) return;
+  tutorialGame().leave?.();
   stopPolling();
   session = null;
   showLanding();
@@ -232,12 +257,13 @@ function showTutorialStep(index) {
   const {title, text, prepare} = steps[index];
   // Every step starts from the same room, so that going back works too.
   recallTiles();
+  tutorialGame().reset?.();
   selectFeedTab('chat');
   $('rulesPanel').hidden = true;
   updateRulesToggleLabel();
   prepare?.();
   $('tutorialTitle').textContent = title();
-  $('tutorialText').textContent = text();
+  $('tutorialText').innerHTML = paragraphsMarkup(text());
   $('tutorialProgress').textContent = `${index + 1} / ${steps.length}`;
   $('tutorialBack').hidden = index === 0;
   $('tutorialNext').textContent = index === steps.length - 1

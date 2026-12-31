@@ -54,7 +54,7 @@ Spiel seine Felder selbst fest.
 | --- | ---: | --- |
 | 32–35 | 4 Bit | Handgröße: `0` = Spielstandard, sonst Wert + 1 |
 | 36 | 1 Bit | An mehreren Stellen pro Zug anlegen erlauben |
-| 37–39 | 3 Bit | Punkteumfang innerhalb gebildeter Wörter |
+| 37–39 | 3 Bit | Punkteumfang innerhalb gebildeter Worte |
 | 40–42 | 3 Bit | Brett-/Punkte-Multiplikatorsatz, noch ohne Wirkung |
 | 43–45 | 3 Bit | [Bonus für die ganze Hand](#bonus-für-die-ganze-hand) |
 | 46–47 | 2 Bit | [Minuspunkte für Reststeine](#minuspunkte-für-reststeine) |
@@ -84,8 +84,8 @@ Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 | 32 | 1 Bit | Nur benachbarte Würfel |
 | 33 | 1 Bit | Jeder Würfel nur einmal pro Wort |
 | 34 | 1 Bit | Ableitungen erlauben |
-| 35 | 1 Bit | Gemeinsame Wörter zählen nicht |
-| 36–37 | 2 Bit | Falsche Wörter: `0` = kein Abzug, `1` = 1 Punkt, `2` = 2 Punkte, `3` = reserviert |
+| 35 | 1 Bit | Gemeinsame Worte zählen nicht |
+| 36–37 | 2 Bit | Falsche Worte: `0` = kein Abzug, `1` = 1 Punkt, `2` = 2 Punkte, `3` = reserviert |
 | 38–59 | 22 Bit | Frei |
 
 Aus dem gemeinsamen Teil verwendet Boggle nur Zugzeit, Punkteziel und Rundenzahl. Die
@@ -96,7 +96,7 @@ der Regeln steht unter [Boggle](boggle.md).
 ### Einzelne Regeln
 
 Bei Bit `36 = 0` müssen alle neu gelegten Steine in einem gemeinsamen Wort
-liegen. Weitere waagerechte und senkrechte Wörter, die dabei entstehen,
+liegen. Weitere waagerechte und senkrechte Worte, die dabei entstehen,
 werden geprüft und gewertet. Bei `36 = 1` sind auch getrennte Wortgruppen
 in einem Zug möglich. Bei belegtem Brett braucht jede Gruppe ihren eigenen
 orthogonalen Anschluss an bereits liegende Steine. Mehrere Gruppen dürfen
@@ -237,7 +237,7 @@ ein Spieleraustritt eine angefangene Passrunde.
 
 ### Worthilfe
 
-Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. beq meldet
+Wer am Zug ist, kann sich mögliche Worte mit Übersetzung zeigen lassen. beq meldet
 das einmal pro Zug im Chat. Die Bits 19–21 legen fest, welche Buchstaben zuerst zu
 sehen sind:
 

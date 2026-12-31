@@ -155,6 +155,8 @@ small,
   color: var(--muted);
   font-size: .9rem;
 }
+.paragraphs > p { margin: 0; }
+.paragraphs > p + p { margin-top: .5em; }
 button {
   background: var(--red);
   border-color: #d15a6a;
@@ -693,8 +695,9 @@ a { color: var(--gold); }
 .game-room-meta {
   order: 2;
   display: flex;
-  gap: 1rem;
+  gap: .6rem;
   align-items: center;
+  justify-content: flex-end;
   color: var(--muted);
   font-size: .9rem;
   box-sizing: border-box;
@@ -706,7 +709,10 @@ a { color: var(--gold); }
   white-space: nowrap;
 }
 .game-room-meta>* { flex: 0 0 auto; }
+.game-room-meta>#rulesButton { margin: 0; }
+/* In front of the buttons, so that they stay in place when the text appears. */
 .game-room-meta>#connection {
+  order: -1;
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -728,6 +734,11 @@ a { color: var(--gold); }
 #connection .connection-gap { stroke: var(--panel); stroke-width: 6.5; }
 #connection:not(.connection-lost) :is(.connection-gap, .connection-slash) { display: none; }
 #connection.connection-lost { color: #ff9d9d; font-weight: 600; }
+/* No room for the text beside the game title. The crossed-out symbol and its tooltip remain. */
+@media (min-width:701px) and (max-width:950px) {
+  .game-room-meta { flex: none; width: auto; }
+  #connection .connection-text { font-size: 0; }
+}
 .room-players { grid-area: players; }
 .room-panel { min-width: 0; }
 .game-stage {
@@ -1048,7 +1059,7 @@ a {
 .boggle-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, 34rem, max(16rem, 100vh - 27rem));
+  width: calc(.9 * min(100%, 34rem, max(16rem, 100vh - 27rem)));
   margin-inline: auto;
 }
 .boggle-grid .dice-die { clip-path: polygon(50% 1%, 99% 50%, 50% 99%, 1% 50%); }
@@ -1109,7 +1120,31 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: .5rem 1.5rem;
+  /* The dice stay visible while scrolling, because pointing at a word marks them. */
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding-bottom: .4rem;
+  background: var(--board-background);
 }
+/* The dice of a word: a red edge, and the side that the word uses is bright.
+   While looking for words the used side is always on top. In the evaluation it may be either one. */
+.boggle-grid .dice-die[aria-pressed="true"]::before { background: var(--red); }
+.boggle-grid .dice-die[aria-pressed="true"]::after {
+  inset: 4px;
+  background: linear-gradient(to bottom, #ffd23f 50%, #b9a27a 50%);
+}
+.boggle-marking .dice-slot > .dice-die:not(.boggle-used-consonant, .boggle-used-vowel) { opacity: .4; }
+.boggle-marking .dice-die:is(.boggle-used-consonant, .boggle-used-vowel)::before { background: var(--red); }
+.boggle-marking .dice-die.boggle-used-consonant::after {
+  inset: 3px;
+  background: linear-gradient(to bottom, #ffd23f 50%, #b9a27a 50%);
+}
+.boggle-marking .dice-die.boggle-used-vowel::after {
+  inset: 3px;
+  background: linear-gradient(to bottom, #b9a27a 50%, #ffd23f 50%);
+}
+.boggle-table .boggle-marked { background: #10182018; }
 .boggle-summary .boggle-grid {
   flex: none;
   width: 9rem;
@@ -1149,8 +1184,13 @@ a {
 .boggle-table .boggle-wrong { color: #5d5648; }
 .boggle-table .boggle-wrong th { text-decoration: line-through; }
 @media (max-width:700px) {
-  .boggle-grid { width: min(100%, 24rem); }
-  .boggle-results { max-height: none; }
+  .boggle-grid { width: calc(.9 * min(100%, 24rem)); }
+  /* The page itself scrolls, so nothing in between may scroll. Otherwise the dice would not stay visible. */
+  .boggle-results { max-height: none; overflow: visible; }
+  .board-scroll:has(> .boggle-board) { overflow: visible; }
+  .boggle-table { font-size: .82rem; }
+  .boggle-table :is(th, td) { padding-right: .3rem; overflow-wrap: anywhere; }
+  .boggle-table :is(thead th, tbody th) { overflow-wrap: normal; }
   .boggle-entry form { flex-wrap: wrap; }
   .boggle-entry form input { flex-basis: 100%; }
   .boggle-entry .boggle-add { flex: 1; }
@@ -1886,7 +1926,6 @@ body>main>header { border-bottom: 0; }
   font-size: .95rem;
 }
 .rules-info-popup p {
-  margin: 0;
   font-size: .86rem;
   line-height: 1.35;
 }
@@ -1900,7 +1939,7 @@ body>main>header { border-bottom: 0; }
   font-size: 1.1rem;
 }
 @media (max-width:700px) {
-  .game-room-meta { flex: none; flex-wrap: wrap; width: 100%; gap: .5rem 1rem; }
+  .game-room-meta { flex: none; flex-wrap: wrap; justify-content: flex-start; width: 100%; gap: .5rem .6rem; }
   .game-room-meta>#connection { flex: none; }
   /* Turn and game information stand above the board, because the board is too small for them. */
   .game-stage { flex-flow: row wrap; }
@@ -2145,6 +2184,8 @@ button.tutorial-secondary:hover:not(:disabled) { background: #263944; }
   overflow: hidden;
 }
 .tutorial-dialog::backdrop { background: transparent; }
+/* Otherwise the dice would stay on top and cover the explained words on a phone. */
+body:has(> .tutorial-dialog) .boggle-summary { position: static; }
 /* The shadow darkens everything around the explained area. */
 .tutorial-spotlight {
   position: fixed;
@@ -2182,7 +2223,7 @@ button.tutorial-secondary:hover:not(:disabled) { background: #263944; }
   overflow-y: auto;
 }
 .tutorial-card h2 { margin: 0 0 .5rem; }
-.tutorial-card p { margin: 0; line-height: 1.45; }
+.tutorial-card p { line-height: 1.45; }
 .tutorial-card footer { display: flex; align-items: center; gap: .5rem; margin: 1rem 0 0; padding: 0; }
 .tutorial-card footer button { width: auto; margin: 0; }
 #tutorialProgress { flex: 1; color: var(--muted); font-size: .85rem; text-align: center; white-space: nowrap; }

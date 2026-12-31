@@ -27,14 +27,14 @@ async function showWordHints() {
   }
   const halfPoints = ruleValue(currentRulePayload(), 'hintHalfPoints') === 1;
   if (halfPoints && wordHintTurn !== turn && !window.confirm(uiText(
-    'Worthilfe verwenden? Werden Wörter gefunden, zählt dieser Zug nur die halben Punkte.',
+    'Worthilfe verwenden? Werden Worte gefunden, zählt dieser Zug nur die halben Punkte.',
     'Use the word help? If words are found, this turn only counts half of the points.'
   ))) return;
   const onTurn = () => run === sessionRun && session?.state.gameStatus === 'active'
     && currentTurnKey(session.state) === turn;
   const request = turnRequest = {run};
   updateTurnButton();
-  setMoveMessage(uiText('Wörter werden gesucht …', 'Searching for words …'));
+  setMoveMessage(uiText('Worte werden gesucht …', 'Searching for words …'));
   try {
     const hints = await findWordHints(current);
     if (!onTurn()) return;
@@ -130,8 +130,10 @@ function wordHintInstruction() {
     'Choose a word to place it on the board. You end the turn yourself.'
   );
   return uiText(
-    'Welches Wort ist es? Jeder Klick deckt einen Buchstaben auf. Ein vollständiges Wort legt der nächste Klick aufs Brett.',
-    'Which word is it? Each click reveals a letter. Once a word is complete, the next click places it on the board.'
+    'Welches Wort ist es? Jeder Klick deckt einen Buchstaben auf.\n'
+      + 'Ein vollständiges Wort legt der nächste Klick aufs Brett.',
+    'Which word is it? Each click reveals a letter.\n'
+      + 'Once a word is complete, the next click places it on the board.'
   );
 }
 
@@ -144,7 +146,7 @@ function openWordHintDialog(turn) {
     .join('');
   dialog.innerHTML = `<header><h2 id="wordHintTitle">${uiText('Worthilfe', 'Word help')}</h2>`
     + `<button type="button" class="word-hint-close">${uiText('Schließen', 'Close')}</button></header>`
-    + `<p class="hint">${wordHintInstruction()}</p><div class="npc-picker-list">${choices}</div>`;
+    + `<div class="hint paragraphs">${paragraphsMarkup(wordHintInstruction())}</div><div class="npc-picker-list">${choices}</div>`;
   dialog.addEventListener('close', () => dialog.remove());
   dialog.addEventListener('click', event => {
     const button = event.target.closest('button');

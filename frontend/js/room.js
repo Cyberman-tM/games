@@ -78,11 +78,18 @@ function ensureRoomControls() {
 }
 
 const wheelPauseMs = 500;
+const wheelMotionGapMs = 150;
 let lastWheelTurn = -Infinity;
+let lastWheelEvent = -Infinity;
+
+// A touchpad reports one motion as many small steps. A die has only two sides and would flip back and forth,
+// so only the first step turns it. keepPageStill runs after the handlers of the dice and notes the time.
+function startsWheelMotion(event) {return event.timeStamp - lastWheelEvent >= wheelMotionGapMs;}
 
 // The mouse wheel turns tiles and dice. The page must not scroll away when the mouse is just beside them:
 // never over the rack, and nowhere in the room for a moment after a turn.
 function keepPageStill(event) {
+  lastWheelEvent = event.timeStamp;
   // A tile or die that has turned has already stopped the scrolling.
   if (event.defaultPrevented) {
     lastWheelTurn = event.timeStamp;
@@ -335,6 +342,7 @@ function show(state) {
   }
   maybeRunNpcTurn(state, isLeader);
   markCurrentTurn(players, state);
+  markBoggleEndWishes(state);
   showBoggleWordCounts();
   renderFeed(state);
   renderAdminNotice(state);

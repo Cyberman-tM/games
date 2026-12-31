@@ -295,7 +295,7 @@ function npcCardMarkup(profile, state) {
     ? uiText('Nur Wortstämme', 'Word stems only')
     : pref.partsOfSpeech?.includes('noun')
       ? uiText('Nur Nomen', 'Nouns only')
-      : uiText('Alle Wörterbuchwörter', 'All dictionary words');
+      : uiText('Alle Worte im Wörterbuch', 'All dictionary words');
   const preferred = {
     noun: uiText('bevorzugt Nomen', 'prefers nouns'),
     verb: uiText('bevorzugt Verben', 'prefers verbs'),

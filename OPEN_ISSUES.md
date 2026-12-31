@@ -15,7 +15,7 @@ Erledigte Punkte hier löschen.
   die Meldung im Browser an? Ebenso die Limits für Chat und Reaktionen.
 - Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
-- Am echten Handy: Beide Tutorials zeigen in jedem Schritt Bereich, Pfeil und Text.
+- Am echten Handy: Alle drei Tutorials zeigen in jedem Schritt Bereich, Pfeil und Text.
 - Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
   auch nach einer gespeicherten Spieler-Reihenfolge.
 - Gegen Azure: Meldungen von beq im Chat und Reaktionen in der Historie, auch wenn
@@ -25,8 +25,9 @@ Erledigte Punkte hier löschen.
   offenem Browser und das Schließen nach zwei Stunden ohne Aktivität.
 - Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
   Historie.
-- Gegen Azure: [Boggle](docs/boggle.md) mit mehreren Browsern. Kommen Wörter aus den letzten
+- Gegen Azure: [Boggle](docs/boggle.md) mit mehreren Browsern. Kommen Worte aus den letzten
   Sekunden noch an, und erscheint die Auswertung bei allen? Sehen Zuschauer den Wortzähler?
+  Endet der Durchgang mit „Runde beenden“ bei allen gleichzeitig?
 - In größeren Testrunden: Passen bei Boggle Dauer, Punkte und Voreinstellungen? Sollen auch
   Spieler den Wortzähler sehen?
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
@@ -42,7 +43,7 @@ Erledigte Punkte hier löschen.
 
 ## Lücken
 
-- Für Boggle gibt es noch kein Tutorial und keine NPCs.
+- Für Boggle gibt es noch keine NPCs.
 - Eine lokale Testumgebung fehlt. Vorgesehen ist die echte API mit Azure
   Functions Core Tools und Azurite.
 - Missbrauchsschutz: Wer entfernt wurde, kann wieder beitreten. In Azure sind eine

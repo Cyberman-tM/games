@@ -115,7 +115,9 @@ public record RoomStateDto(
     int? DiceLeg = null,
     bool DiceLegFinished = false,
     bool IsPrivate = false,
-    IReadOnlyList<TileDto>? BoggleDice = null);
+    IReadOnlyList<TileDto>? BoggleDice = null,
+    IReadOnlyList<string>? BoggleEndIds = null);
+public record BoggleEndRequest(string GameId = "", int Leg = 0, bool WantsEnd = true);
 // The words a player has found in the current leg. The whole list is sent every time.
 public record BoggleWordsDto(string GameId = "", int Leg = 0, IReadOnlyList<string>? Words = null);
 public record CommentRequest(string Text = "");

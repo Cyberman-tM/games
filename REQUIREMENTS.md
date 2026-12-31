@@ -35,7 +35,7 @@ und deren Wartezustand `WaitingRoom`.
 - Wer weder ein gespeichertes Profil noch das Tutorial gesehen oder abgelehnt
   hat, bekommt es oben auf der Seite angeboten. In der Fußzeile lässt es sich
   jederzeit wieder starten, aber nicht in einem Raum.
-- Scrabble und Scrabble Dice haben je ein eigenes Tutorial, Boggle noch nicht. Vor dem Start wählt man das Spiel aus. Es
+- Jedes Spiel hat ein eigenes Tutorial. Vor dem Start wählt man das Spiel aus. Es
   führt durch einen erfundenen Raum. Er besteht nur im Browser, dafür geht keine
   Anfrage an die API.
 

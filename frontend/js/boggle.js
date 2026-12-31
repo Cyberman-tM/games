@@ -43,7 +43,8 @@ function boggleDiceTouch(first, second) {
   return first !== second && Math.abs(rows) <= 1 && Math.abs(columns) <= 1;
 }
 
-// The dice and their sides for the letters, or null. FitsBoggleDice in the API searches in the same way.
+// The dice and their sides for the letters, or null. The same die never comes twice in a row.
+// FitsBoggleDice in the API searches in the same way.
 function findBogglePath(letters, dice, {adjacent, once}) {
   const tried = new Set();
   const path = [];
@@ -55,6 +56,7 @@ function findBogglePath(letters, dice, {adjacent, once}) {
     if (tried.has(key)) return false;
     tried.add(key);
     for (let die = 0; die < dice.length; die++) {
+      if (die === previous) continue;
       const side = boggleSideOf(dice[die], letters[index]);
       const shownSide = (shown >> (die * 2)) & 3;
       if (!side || (shownSide && (once || shownSide !== side))) continue;
@@ -79,6 +81,7 @@ function boggleLetterOn({consonant, vowel}, side) {return side === boggleSides.v
 // Whether exactly these dice, in this order, are allowed as the beginning of a word.
 function isBogglePathAllowed(path, {adjacent, once}) {
   return path.every(({die, side}, index) => {
+    if (path[index - 1]?.die === die) return false;
     const earlier = path.slice(0, index).filter(step => step.die === die);
     if (earlier.length && (once || earlier[0].side !== side)) return false;
     return !adjacent || index === 0 || boggleDiceTouch(path[index - 1].die, die);
@@ -105,6 +108,7 @@ function renderBoggle(board, state) {
       setMoveMessage(''); // The evaluation is no longer pending.
     }
   }
+  if (phase === 'running' && !tutorialRunning()) setBoggleDeadline(boggleView, state.turnDeadline);
   setBoggleStatus(state);
   boggleView.setTexts();
   if (result) renderBoggleResult(boggleView, result.data);
@@ -134,8 +138,20 @@ function showBoggleWordCounts() {
     label.className = 'participant-word-count';
     label.textContent = count === 1
       ? uiText('1 Wort (ungeprüft)', '1 word (unchecked)')
-      : uiText(`${count} Wörter (ungeprüft)`, `${count} words (unchecked)`);
+      : uiText(`${count} Worte (ungeprüft)`, `${count} words (unchecked)`);
     row.querySelector('.participant-player-meta').append(label);
+  }
+}
+
+// Everyone sees who wants to end the set, so that the others know who is waiting for them.
+function markBoggleEndWishes({boggleEndIds}) {
+  if (!boggleEndIds?.length) return;
+  for (const row of document.querySelectorAll('#players .participant-row')) {
+    if (!boggleEndIds.includes(row.dataset.playerId)) continue;
+    const badge = document.createElement('span');
+    badge.className = 'current-turn-badge';
+    badge.textContent = uiText('Möchte beenden', 'Wants to end');
+    row.querySelector('.participant-turn-status')?.append(badge);
   }
 }
 
@@ -154,6 +170,7 @@ function createBoggleView(state, phase) {
     view.results = document.createElement('div');
     view.results.className = 'boggle-results';
     element.append(view.results);
+    bindBoggleResults(view);
     return view;
   }
   view.grid = createBoggleGrid(view.dice, phase === 'running');
@@ -204,6 +221,9 @@ function boggleTopSide(view, die) {
 
 function labelBoggleDice(view) {
   view.grid.setAttribute('aria-label', uiText('Boggle-Würfel', 'Boggle dice'));
+  view.actions[0].textContent = view.path?.length
+    ? uiText('Übrige drehen', 'Turn the rest')
+    : uiText('Würfel drehen', 'Turn dice');
   view.grid.querySelectorAll('.dice-die').forEach((element, index) => {
     const die = view.dice[index];
     const side = boggleTopSide(view, index);
@@ -257,6 +277,14 @@ function addBoggleEntry(view, state, guessing) {
   turnAll.addEventListener('click', () => turnBoggleDice(view, view.dice.keys()));
   $('rotateTile').after(turnAll);
   view.actions = [turnAll];
+  if (!guessing) {
+    view.endButton = document.createElement('button');
+    view.endButton.type = 'button';
+    view.endButton.className = 'boggle-end';
+    view.endButton.addEventListener('click', () => toggleBoggleEnd(view));
+    turnAll.after(view.endButton);
+    view.actions.push(view.endButton);
+  }
   view.setTexts = () => setBoggleEntryTexts(view);
 
   view.field.addEventListener('input', () => readBoggleField(view));
@@ -271,12 +299,48 @@ function addBoggleEntry(view, state, guessing) {
     if (button) removeBoggleWord(view, button.dataset.word);
   });
   bindBoggleDice(view);
-  const remaining = new Date(state.turnDeadline).getTime() - Date.now();
-  view.timers.end = setTimeout(() => closeBoggleEntry(view), Math.max(0, remaining));
   // On a touch screen this would open the keyboard on top of the dice.
   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && document.activeElement !== $('chatInput'))
     view.field.focus({preventScroll: true});
   if (!guessing) syncBoggleWords(view); // Gets the words that were found before a reload.
+}
+
+// The end moves forward when all players want to end the set.
+function setBoggleDeadline(view, deadline) {
+  if (view.closed || view.deadline === deadline) return;
+  view.deadline = deadline;
+  clearTimeout(view.timers.end);
+  const remaining = new Date(deadline).getTime() - Date.now();
+  view.timers.end = setTimeout(() => closeBoggleEntry(view), Math.max(0, remaining));
+}
+
+function wantsBoggleEnd() {return Boolean(session?.state.boggleEndIds?.includes(session.participantId));}
+
+async function toggleBoggleEnd(view) {
+  const {endButton, run, gameId, leg} = view;
+  if (view.closed || endButton.disabled) return;
+  endButton.disabled = true;
+  try {
+    const body = JSON.stringify({gameId, leg, wantsEnd: !wantsBoggleEnd()});
+    const state = await call(`/api/rooms/${view.session.roomCode}/boggle-end`, {method: 'POST', body}, view.session);
+    await applyRoomState(state, run);
+  } catch (error) {
+    // The set may have ended at the same moment. Then the evaluation follows anyway.
+    if (boggleView === view && error.message !== 'leg_finished') fail(error, run, {moveMessage: errorText(error)});
+  } finally {
+    if (!view.closed) endButton.disabled = false;
+  }
+}
+
+function setBoggleEndText({endButton}) {
+  const isWaiting = wantsBoggleEnd();
+  endButton.textContent = isWaiting ? uiText('Doch weiterspielen', 'Keep playing') : uiText('Runde beenden', 'End round');
+  endButton.title = isWaiting
+    ? uiText('Nimmt deinen Wunsch zurück, die Runde zu beenden.', 'Takes back your wish to end the round.')
+    : uiText(
+      'Die Runde endet vorzeitig, sobald alle Spieler das wollen. Bis dahin kannst du weitersuchen.',
+      'The round ends early as soon as all players want it. Until then you can go on looking for words.'
+    );
 }
 
 function setBoggleEntryTexts(view) {
@@ -288,12 +352,13 @@ function setBoggleEntryTexts(view) {
   back.title = uiText('Letzten Buchstaben löschen', 'Delete the last letter');
   back.setAttribute('aria-label', back.title);
   entry.querySelector('.boggle-add').textContent = uiText('Wort hinzufügen', 'Add word');
-  const [turnAll] = view.actions;
-  turnAll.textContent = uiText('Würfel drehen', 'Turn dice');
-  turnAll.title = uiText(
-    'Dreht alle Würfel, die nicht im aktuellen Wort sind. Einen einzelnen drehst du mit langem Drücken oder dem Mausrad.',
-    'Turns all dice that are not in the current word. Turn a single one with a long press or the mouse wheel.'
+  view.actions[0].title = uiText(
+    'Dreht alle Würfel, die nicht im aktuellen Wort sind.\n'
+      + 'Einen einzelnen drehst du mit langem Drücken oder dem Mausrad.',
+    'Turns all dice that are not in the current word.\n'
+      + 'Turn a single one with a long press or the mouse wheel.'
   );
+  if (view.endButton) setBoggleEndText(view);
   labelBoggleDice(view);
   renderBoggleWords(view);
 }
@@ -326,7 +391,7 @@ function bindBoggleDice(view) {
     press = {x: event.clientX, y: event.clientY};
     press.timer = setTimeout(() => {
       ignoreClick = true;
-      turnBoggleDice(view, [die]);
+      turnBoggleDie(view, die);
     }, BOGGLE_TURN_DELAY_MS);
   });
   grid.addEventListener('pointermove', event => {
@@ -339,14 +404,27 @@ function bindBoggleDice(view) {
     const die = dieAt(event);
     if (die < 0 || event.ctrlKey) return;
     event.preventDefault();
-    turnBoggleDice(view, [die]);
+    if (startsWheelMotion(event)) turnBoggleDie(view, die);
   }, {passive: false});
   grid.addEventListener('keydown', event => {
     if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.altKey || event.metaKey) return;
     event.preventDefault();
     event.stopPropagation(); // Otherwise it would be typed into the text field.
-    turnBoggleDice(view, [dieAt(event)]);
+    turnBoggleDie(view, dieAt(event));
   });
+}
+
+// Turns a single die, or says why it stays as it is.
+function turnBoggleDie(view, die) {
+  if (view.closed) return;
+  const isInWord = view.path?.some(step => step.die === die);
+  setMoveMessage(isInWord
+    ? uiText(
+      'Dieser Würfel gehört zum aktuellen Wort und lässt sich gerade nicht drehen.',
+      'This die is part of the current word and cannot be turned right now.'
+    )
+    : '');
+  turnBoggleDice(view, [die]);
 }
 
 // Dice of the current word keep their side, and those with a Trefoil have only one letter.
@@ -359,8 +437,13 @@ function turnBoggleDice(view, dice) {
   labelBoggleDice(view);
 }
 
+// A second click on the last die takes its letter back.
 function useBoggleDie(view, die) {
   if (view.closed) return;
+  if (view.path?.at(-1)?.die === die) {
+    removeBoggleLetter(view);
+    return;
+  }
   setMoveMessage('');
   const {dice, field, rules} = view;
   const step = {die, side: boggleTopSide(view, die)};
@@ -486,8 +569,8 @@ function renderBoggleWords({entry, words, closed, guessing}) {
       + `${closed ? ' disabled' : ''}>${text}</button></li>`;
   }).join('');
   const count = guessing
-    ? uiText(`Mitraten ohne Wertung, deine Wörter: ${words.length}`, `Guess along without scoring, your words: ${words.length}`)
-    : uiText(`Deine Wörter: ${words.length}`, `Your words: ${words.length}`);
+    ? uiText(`Mitraten ohne Wertung, deine Worte: ${words.length}`, `Guess along without scoring, your words: ${words.length}`)
+    : uiText(`Deine Worte: ${words.length}`, `Your words: ${words.length}`);
   const counter = entry.querySelector('.boggle-count');
   if (counter.textContent !== count) counter.textContent = count;
   const list = entry.querySelector('.boggle-words');
@@ -503,7 +586,7 @@ function boggleWordsRequest({gameId, leg}, words) {return JSON.stringify({gameId
 // Gets the stored words once and then sends the whole list after every change, one request at a time.
 async function syncBoggleWords(view) {
   clearTimeout(view.timers.send);
-  if (view.syncing) return;
+  if (view.syncing || tutorialRunning()) return; // The practice room exists only in the browser.
   view.syncing = true;
   const {run} = view;
   const isCurrent = () => boggleView === view && run === sessionRun;
@@ -532,7 +615,7 @@ async function syncBoggleWords(view) {
   }
 }
 
-// The time is up: nothing more can be added, and the last words are sent at once.
+// The time is up or everyone wants to end the set: nothing more can be added, and the last words are sent at once.
 function closeBoggleEntry(view) {
   if (boggleView !== view) return;
   view.closed = true;
@@ -542,7 +625,7 @@ function closeBoggleEntry(view) {
     ...view.actions
   ]) control.disabled = true;
   setBoggleText(view, '');
-  setMoveMessage(uiText('Zeit um, Auswertung läuft …', 'Time is up, evaluating …'));
+  setMoveMessage(uiText('Durchgang zu Ende, Auswertung läuft …', 'The set is over, evaluating …'));
   if (!view.guessing) syncBoggleWords(view);
 }
 
@@ -566,7 +649,7 @@ function renderBoggleResult(view, data) {
   const names = data.scores.map(score => score.displayName);
   const own = data.scores.findIndex(score => score.participantId === session?.participantId);
   const scores = data.scores.toSorted((a, b) => b.points - a.points).map(({displayName, points, words}) => {
-    const count = words === 1 ? uiText('1 Wort', '1 word') : uiText(`${words} Wörter`, `${words} words`);
+    const count = words === 1 ? uiText('1 Wort', '1 word') : uiText(`${words} Worte`, `${words} words`);
     return `<li><strong>${escapeHtml(displayName)}</strong> ${pointsText(points)} <small>(${count})</small></li>`;
   }).join('');
   const found = data.words.map(item => boggleResultRow(item, {
@@ -574,7 +657,7 @@ function renderBoggleResult(view, data) {
     isOwn: item.players.includes(own) || view.guesses.includes(item.word)
   })).join('');
   const missedTitle = uiText(
-    `Nicht gefunden, die besten ${data.missed.length} (möglich waren ${data.possible} Wörter)`,
+    `Nicht gefunden, die besten ${data.missed.length} (möglich waren ${data.possible} Worte)`,
     `Not found, the best ${data.missed.length} (${data.possible} words were possible)`
   );
   const missed = data.missed
@@ -583,15 +666,45 @@ function renderBoggleResult(view, data) {
   const markup = `<div class="boggle-summary">${createBoggleGrid(data.dice, false).outerHTML}<ul>${scores}</ul></div>`
     + boggleGuessesMarkup(view.guesses, data)
     + (found
-      ? boggleResultTable(uiText('Gefundene Wörter', 'Found words'), found, true)
+      ? boggleResultTable(uiText('Gefundene Worte', 'Found words'), found, true)
       : `<p>${uiText('Niemand hat ein Wort gefunden.', 'Nobody has found a word.')}</p>`)
     + (missed ? boggleResultTable(missedTitle, missed, false) : '');
   if (view.markup !== markup) {
     view.markup = markup;
     view.results.innerHTML = markup;
+    markBoggleResultWord(view, view.markedWord);
     requestAnimationFrame(syncFeedHeight);
   }
   loadBoggleMeanings(view, data);
+}
+
+// Pointing at a word marks its dice. On a touch screen the mark stays until another word is tapped.
+function bindBoggleResults(view) {
+  const markRow = event => {
+    const row = event.target.closest('tr[data-word]');
+    if (row) markBoggleResultWord(view, row.dataset.word);
+    else if (event.pointerType === 'mouse') markBoggleResultWord(view, null);
+  };
+  view.results.addEventListener('pointerover', markRow);
+  view.results.addEventListener('focusin', markRow);
+  view.results.addEventListener('focusout', () => markBoggleResultWord(view, null));
+  view.results.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') markBoggleResultWord(view, null);
+  });
+}
+
+// If a word can be formed in several ways, this shows one of them.
+function markBoggleResultWord(view, word) {
+  view.markedWord = word;
+  const path = word ? findBogglePath(splitKlingonLetters(word), view.dice, boggleRules()) ?? [] : [];
+  view.results.querySelector('.boggle-grid').classList.toggle('boggle-marking', path.length > 0);
+  view.results.querySelectorAll('.dice-die').forEach((element, index) => {
+    const side = path.find(step => step.die === index)?.side;
+    element.classList.toggle('boggle-used-consonant', side === boggleSides.consonant);
+    element.classList.toggle('boggle-used-vowel', side === boggleSides.vowel);
+  });
+  view.results.querySelectorAll('tr[data-word]').forEach(row =>
+    row.classList.toggle('boggle-marked', path.length > 0 && row.dataset.word === word));
 }
 
 // The words of a spectator, rated with the same rules as BoggleResult in the API.
@@ -617,7 +730,7 @@ function rateBoggleGuesses(guesses, data) {
 function boggleGuessesMarkup(guesses, data) {
   if (!guesses.length) return '';
   const rated = rateBoggleGuesses(guesses, data);
-  if (!rated) return `<p>${uiText('Deine Wörter werden geprüft …', 'Checking your words …')}</p>`;
+  if (!rated) return `<p>${uiText('Deine Worte werden geprüft …', 'Checking your words …')}</p>`;
   const total = rated.reduce((sum, item) => sum + item.points, 0);
   const rank = 1 + data.scores.filter(({points}) => points > total).length;
   const summary = uiText(
@@ -626,7 +739,7 @@ function boggleGuessesMarkup(guesses, data) {
   );
   const rows = rated.map(item => boggleResultRow(item, {})).join('');
   return `<p class="boggle-guess-result">${summary}</p>`
-    + boggleResultTable(uiText('Deine Wörter (ohne Wertung)', 'Your words (without scoring)'), rows, false);
+    + boggleResultTable(uiText('Deine Worte (ohne Wertung)', 'Your words (without scoring)'), rows, false);
 }
 
 function boggleResultTable(title, rows, withFinders) {
@@ -646,7 +759,7 @@ function boggleResultRow({word, points, valid}, {finders, isOwn}) {
     ? wordMeaningText(word, dictionary, false)
     : uiText('Dieses Wort gibt es nicht.', 'This word does not exist.');
   const classes = [!valid && 'boggle-wrong', isOwn && 'boggle-own'].filter(Boolean).join(' ');
-  return `<tr class="${classes}"><th scope="row">${name}</th><td>${escapeHtml(meaning)}</td>`
+  return `<tr class="${classes}" data-word="${escapeHtml(word)}"><th scope="row">${name}</th><td>${escapeHtml(meaning)}</td>`
     + `<td>${numberText(points)}</td>${finders === undefined ? '' : `<td>${escapeHtml(finders)}</td>`}</tr>`;
 }
 

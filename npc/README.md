@@ -14,7 +14,7 @@ Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer s
 | --- | --- |
 | `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Bei `null` kann der NPC das Spiel nicht. |
 | `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. Sie gelten für alle Spiele. |
-| `preferences.preferredPartsOfSpeech` | Bevorzugt `noun`, `verb` oder `transitiveVerb`, ohne andere Wörter auszuschließen. Sonst `[]`. |
+| `preferences.preferredPartsOfSpeech` | Bevorzugt `noun`, `verb` oder `transitiveVerb`, ohne andere Worte auszuschließen. Sonst `[]`. |
 | `preferences.verbPrefixes` | Welche [Verbpräfixe](#verbpräfixe) der NPC verwendet: `none`, `simple`, `moderate` oder `all`. |
 | `preferences.strategy` | `points`: Der NPC achtet auf Punkte. `tiles`: Er achtet auf die Zahl der Steine. |
 | `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Bei `0` nie. |

@@ -421,14 +421,16 @@ function ensureLandingAvatarPreview() {
   preview.id = 'landingAvatarPreview';
   preview.className = 'landing-avatar-preview';
   preview.setAttribute('aria-label', uiText('Avatar ändern', 'Change avatar'));
-  preview.addEventListener('click', openAvatarSettings);
+  preview.addEventListener('click', toggleAvatarSettings);
   nameLabel.after(preview);
 }
 
-function openAvatarSettings() {
-  $('extraProfile').open = true;
+function toggleAvatarSettings() {
+  const settings = $('extraProfile');
+  settings.open = !settings.open;
+  if (!settings.open) return;
   $('avatarType').focus({preventScroll: true});
-  $('extraProfile').scrollIntoView({block: 'nearest'});
+  settings.scrollIntoView({block: 'nearest'});
 }
 
 function updateLandingAvatarPreview() {

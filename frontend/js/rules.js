@@ -183,7 +183,7 @@ function ruleFields() {
     [
       'ruleMultipleWords',
       'multipleWords',
-      uiText('Mehrere Wörter pro Zug erlauben', 'Allow multiple words per turn'),
+      uiText('Mehrere Worte pro Zug erlauben', 'Allow multiple words per turn'),
       null,
       'multiple'
     ],
@@ -236,14 +236,14 @@ function ruleFields() {
     [
       'ruleSharedWords',
       'sharedWords',
-      uiText('Gemeinsame Wörter zählen nicht', 'Shared words do not count'),
+      uiText('Gemeinsame Worte zählen nicht', 'Shared words do not count'),
       null,
       'sharedWords'
     ],
     [
       'ruleWrongWords',
       'wrongWords',
-      uiText('Falsche Wörter', 'Wrong words'),
+      uiText('Falsche Worte', 'Wrong words'),
       uiText(['Kein Abzug', '1 Punkt Abzug', '2 Punkte Abzug'], ['No penalty', '1 point off', '2 points off']),
       'wrongWords'
     ],
@@ -479,87 +479,153 @@ function ruleInfoButton(key, label) {
     + ` aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`;
 }
 
+// Every "\n" starts a new paragraph.
 function ruleInfoText(key) {
   const texts = {
     hand: {
-      de: 'Legt fest, wie viele Spielsteine ein Spieler höchstens auf der Hand haben darf. Spielstandard verwendet die für diesen Spieltyp vorgesehene Größe.',
-      en: 'Sets the maximum number of tiles a player may hold. Game default uses the hand size defined for this game type.'
+      de: 'Legt fest, wie viele Spielsteine ein Spieler höchstens auf der Hand haben darf.\n'
+        + 'Spielstandard verwendet die für diesen Spieltyp vorgesehene Größe.',
+      en: 'Sets the maximum number of tiles a player may hold.\n'
+        + 'Game default uses the hand size defined for this game type.'
     },
     multiple: {
-      de: 'Bei ausgeschalteter Option müssen alle neu gelegten Steine zu einem Wort gehören. Weitere Wörter, die dabei senkrecht oder waagerecht entstehen, zählen ebenfalls.',
-      en: 'When disabled, all newly placed tiles must belong to one word. Additional words formed horizontally or vertically still count.'
+      de: 'Bei ausgeschalteter Option müssen alle neu gelegten Steine zu einem Wort gehören.\n'
+        + 'Weitere Worte, die dabei senkrecht oder waagerecht entstehen, zählen ebenfalls.',
+      en: 'When disabled, all newly placed tiles must belong to one word.\n'
+        + 'Additional words formed horizontally or vertically still count.'
     },
     scope: {
-      de: 'Legt fest, welche Steine eines Worts Punkte bringen. Geprüft wird immer das vollständige Wort.',
-      en: 'Sets which tiles in a word earn points. Every word is checked in full.'
+      de: 'Legt fest, welche Steine eines Worts Punkte bringen.\n'
+        + 'Geprüft wird immer das vollständige Wort.',
+      en: 'Sets which tiles in a word earn points.\n'
+        + 'Every word is checked in full.'
     },
     allPass: {
-      de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen. Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben. „Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
-      en: 'Sets what happens when all players pass one after another. For a redeal, all hands go back into the supply and are dealt again. “In a row” means that nobody placed a word in between.'
+      de: 'Legt fest, was passiert, wenn alle Spieler nacheinander passen.\n'
+        + 'Beim Neuverteilen kommen alle Hände zurück in den Vorrat und werden neu ausgegeben.\n'
+        + '„Hintereinander“ heißt, dass dazwischen niemand ein Wort gelegt hat.',
+      en: 'Sets what happens when all players pass one after another.\n'
+        + 'For a redeal, all hands go back into the supply and are dealt again.\n'
+        + '“In a row” means that nobody placed a word in between.'
     },
     enclosedVowel: {
-      de: 'Gilt, wenn ein Spieler in einem Zug direkt vor und direkt hinter einen Vokal legt, der schon auf dem Brett liegt, zum Beispiel SoS quer durch das o von SoS. Danach kann kaum noch jemand anlegen. Der Abzug nimmt höchstens die Punkte dieses Zugs weg.',
-      en: 'Applies when a player places dice directly before and after a vowel that is already on the board, for example SoS across the o of SoS. After that, hardly anyone can add a word. The penalty takes away the points of this turn at most.'
+      de: 'Gilt, wenn ein Spieler in einem Zug direkt vor und direkt hinter einen Vokal legt, '
+        + 'der schon auf dem Brett liegt, zum Beispiel SoS quer durch das o von SoS. '
+        + 'Danach kann kaum noch jemand anlegen.\n'
+        + 'Der Abzug nimmt höchstens die Punkte dieses Zugs weg.',
+      en: 'Applies when a player places dice directly before and after a vowel '
+        + 'that is already on the board, for example SoS across the o of SoS. '
+        + 'After that, hardly anyone can add a word.\n'
+        + 'The penalty takes away the points of this turn at most.'
     },
     minimumTwoDice: {
-      de: 'Wer keine zwei Würfel legen kann, muss passen. Mit nur einem Würfel in der Hand darf man einen legen.',
-      en: 'Players who cannot place two dice have to pass. With only one die in hand, one may be placed.'
+      de: 'Wer keine zwei Würfel legen kann, muss passen.\n'
+        + 'Mit nur einem Würfel in der Hand darf man einen legen.',
+      en: 'Players who cannot place two dice have to pass.\n'
+        + 'With only one die in hand, one may be placed.'
     },
     firstWordAllDice: {
-      de: 'Wer das erste Wort eines Durchgangs legt, muss alle drei Würfel verwenden oder passen. Damit liegt genug auf dem Brett, um anzulegen. Der Starterwürfel geht beim Passen an den nächsten Spieler.',
-      en: 'Whoever places the first word of a set has to use all three dice or pass. This leaves enough on the board to build on. When a player passes, the starter die goes to the next player.'
+      de: 'Wer das erste Wort eines Durchgangs legt, muss alle drei Würfel verwenden oder passen. '
+        + 'Damit liegt genug auf dem Brett, um anzulegen.\n'
+        + 'Der Starterwürfel geht beim Passen an den nächsten Spieler.',
+      en: 'Whoever places the first word of a set has to use all three dice or pass. '
+        + 'This leaves enough on the board to build on.\n'
+        + 'When a player passes, the starter die goes to the next player.'
     },
     fullHandBonus: {
-      de: 'Wer alle Steine der Hand in einem Zug legt, erhält für jeden Stein die eingestellten Punkte dazu. Das gilt nur, wenn die Hand vor dem Zug voll war.',
-      en: 'Players who place all tiles of their hand in one turn get the chosen points for each tile on top. This only applies if the hand was full before the turn.'
+      de: 'Wer alle Steine der Hand in einem Zug legt, erhält für jeden Stein die eingestellten Punkte dazu.\n'
+        + 'Das gilt nur, wenn die Hand vor dem Zug voll war.',
+      en: 'Players who place all tiles of their hand in one turn get the chosen points for each tile on top.\n'
+        + 'This only applies if the hand was full before the turn.'
     },
     leftoverTiles: {
-      de: 'Am Ende der Partie werden jedem Spieler die Punkte der Konsonanten abgezogen, die er noch auf der Hand hat, egal wodurch die Partie endet. Der Punktestand kann dabei negativ werden. Auf Wunsch bekommt der Spieler, der mit seinem letzten Zug die Hand geleert hat, die abgezogenen Punkte aller anderen.',
-      en: 'At the end of the game, each player loses the points of the consonants still in their hand, however the game ends. Scores may become negative. Optionally, the player who emptied their hand with the last turn gets the points taken from all others.'
+      de: 'Am Ende der Partie werden jedem Spieler die Punkte der Konsonanten abgezogen, '
+        + 'die er noch auf der Hand hat, egal wodurch die Partie endet. '
+        + 'Der Punktestand kann dabei negativ werden.\n'
+        + 'Auf Wunsch bekommt der Spieler, der mit seinem letzten Zug die Hand geleert hat, '
+        + 'die abgezogenen Punkte aller anderen.',
+      en: 'At the end of the game, each player loses the points of the consonants still in their hand, '
+        + 'however the game ends. Scores may become negative.\n'
+        + 'Optionally, the player who emptied their hand with the last turn '
+        + 'gets the points taken from all others.'
     },
     wordHint: {
-      de: 'Wer am Zug ist, kann sich mögliche Wörter mit Übersetzung zeigen lassen. Der Chat meldet das jedes Mal. Hier stellst du ein, welche der eigenen Buchstaben dabei zu sehen sind. Fehlende deckt man einzeln per Klick auf, das kostet nichts. Was schon auf dem Brett liegt, ist immer zu sehen.',
-      en: 'The player on turn can ask for possible words with their translation. The chat reports this every time. This sets which of their own letters are shown. Missing letters can be revealed one by one with a click at no cost. Letters already on the board are always shown.'
+      de: 'Wer am Zug ist, kann sich mögliche Worte mit Übersetzung zeigen lassen. '
+        + 'Der Chat meldet das jedes Mal.\n'
+        + 'Hier stellst du ein, welche der eigenen Buchstaben dabei zu sehen sind. '
+        + 'Fehlende deckt man einzeln per Klick auf, das kostet nichts.\n'
+        + 'Was schon auf dem Brett liegt, ist immer zu sehen.',
+      en: 'The player on turn can ask for possible words with their translation. '
+        + 'The chat reports this every time.\n'
+        + 'This sets which of their own letters are shown. '
+        + 'Missing letters can be revealed one by one with a click at no cost.\n'
+        + 'Letters already on the board are always shown.'
     },
     hintHalfPoints: {
-      de: 'Wer die Worthilfe verwendet, bekommt für diesen Zug nur die halben Punkte, auch wenn man ein anderes Wort legt. Findet die Hilfe nichts, kostet sie nichts.',
-      en: 'Players who use the word help only get half of the points for this turn, even if they place another word. If no word is found, it costs nothing.'
+      de: 'Wer die Worthilfe verwendet, bekommt für diesen Zug nur die halben Punkte, '
+        + 'auch wenn man ein anderes Wort legt.\n'
+        + 'Findet die Hilfe nichts, kostet sie nichts.',
+      en: 'Players who use the word help only get half of the points for this turn, '
+        + 'even if they place another word.\n'
+        + 'If no word is found, it costs nothing.'
     },
     refillDice: {
-      de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war. Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. Das passt für zwei oder drei Spieler.',
-      en: 'Off: A set ends after everyone has had one turn. On: New dice are dealt after each round until all dice are on the board. This suits two or three players.'
+      de: 'Aus: Ein Durchgang ist zu Ende, wenn jeder einmal dran war.\n'
+        + 'Ein: Nach jeder Runde gibt es neue Würfel, bis alle Würfel liegen. '
+        + 'Das passt für zwei oder drei Spieler.',
+      en: 'Off: A set ends after everyone has had one turn.\n'
+        + 'On: New dice are dealt after each round until all dice are on the board. '
+        + 'This suits two or three players.'
     },
     diceLimits: {
       de: 'Ist die Grenze erreicht, wird der laufende Durchgang noch zu Ende gespielt.',
       en: 'When the limit is reached, the current set is still played to its end.'
     },
     legs: {
-      de: 'Nach jedem Durchgang startet der Spielführer den nächsten. Dabei wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter. Es beginnt der nächste Spieler.',
-      en: 'After each set, the leader starts the next one. This clears the board and rolls all dice again. The scores continue. The next player begins.'
+      de: 'Nach jedem Durchgang startet der Spielführer den nächsten. '
+        + 'Dabei wird das Brett geleert und neu gewürfelt, die Punkte laufen weiter.\n'
+        + 'Es beginnt der nächste Spieler.',
+      en: 'After each set, the leader starts the next one. '
+        + 'This clears the board and rolls all dice again. The scores continue.\n'
+        + 'The next player begins.'
     },
     boggleLegs: {
-      de: 'Nach jedem Durchgang seht ihr die Auswertung. Dann startet der Spielführer den nächsten mit neu geworfenen Würfeln, die Punkte laufen weiter.',
-      en: 'After each set, you see the evaluation. Then the leader starts the next one with newly rolled dice. The scores continue.'
+      de: 'Nach jedem Durchgang seht ihr die Auswertung.\n'
+        + 'Dann startet der Spielführer den nächsten mit neu geworfenen Würfeln, die Punkte laufen weiter.',
+      en: 'After each set, you see the evaluation.\n'
+        + 'Then the leader starts the next one with newly rolled dice. The scores continue.'
     },
     adjacentDice: {
-      de: 'Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch über Eck. Hin und zurück ist erlaubt, zweimal hintereinander derselbe Würfel nicht.',
-      en: 'Consecutive letters must be on dice that touch each other, corners included. Going back and forth is allowed, using the same die twice in a row is not.'
+      de: 'Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch über Eck.\n'
+        + 'Hin und zurück ist erlaubt.',
+      en: 'Consecutive letters must be on dice that touch each other, corners included.\n'
+        + 'Going back and forth is allowed.'
     },
     eachDieOnce: {
-      de: 'Aus: Ein Würfel darf in einem Wort mehrmals vorkommen, aber immer mit derselben Seite. Aus q/e und b/a wird qaq, aber nicht baq. Ein: Jeder Würfel zählt nur für einen Buchstaben des Worts.',
-      en: 'Off: A die may appear several times in a word, but always with the same side. From q/e and b/a you can make qaq, but not baq. On: Each die counts for only one letter of the word.'
+      de: 'Aus: Ein Würfel darf in einem Wort mehrmals vorkommen, aber immer mit derselben Seite '
+        + 'und nie zweimal direkt hintereinander. Aus q/e und b/a wird qaq, aber nicht baq.\n'
+        + 'Ein: Jeder Würfel zählt nur für einen Buchstaben des Worts.',
+      en: 'Off: A die may appear several times in a word, but always with the same side '
+        + 'and never twice in a row. From q/e and b/a you can make qaq, but not baq.\n'
+        + 'On: Each die counts for only one letter of the word.'
     },
     derivedWords: {
-      de: 'Aus: Es zählen nur Wörter, die so im Wörterbuch stehen. Ein: Auch Wörter mit Präfixen und Suffixen zählen, zum Beispiel qoqDaq.',
-      en: 'Off: Only words that are in the dictionary count. On: Words with prefixes and suffixes count as well, for example qoqDaq.'
+      de: 'Aus: Es zählen nur Worte, die so im Wörterbuch stehen.\n'
+        + 'Ein: Auch Worte mit Präfixen und Suffixen zählen, zum Beispiel qoqDaq.',
+      en: 'Off: Only words that are in the dictionary count.\n'
+        + 'On: Words with prefixes and suffixes count as well, for example qoqDaq.'
     },
     sharedWords: {
-      de: 'Ein: Ein Wort, das mehrere Spieler gefunden haben, zählt für niemanden, wie beim klassischen Boggle. Aus: Es zählt für alle, die es gefunden haben.',
-      en: 'On: A word found by several players counts for nobody, as in classic Boggle. Off: It counts for everyone who found it.'
+      de: 'Aus: Ein Wort, das mehrere Spieler gefunden haben, zählt für alle, die es gefunden haben.\n'
+        + 'Ein: Es zählt für niemanden, wie beim klassischen Boggle.',
+      en: 'Off: A word found by several players counts for everyone who found it.\n'
+        + 'On: It counts for nobody, as in classic Boggle.'
     },
     wrongWords: {
-      de: 'Ob es ein Wort gibt, zeigt erst die Auswertung. Hier stellst du ein, ob jedes falsche Wort Punkte kostet. Der Punktestand kann dabei negativ werden.',
-      en: 'Only the evaluation shows whether a word exists. This sets whether each wrong word costs points. Scores may become negative.'
+      de: 'Ob es ein Wort gibt, zeigt erst die Auswertung.\n'
+        + 'Hier stellst du ein, ob jedes falsche Wort Punkte kostet. Der Punktestand kann dabei negativ werden.',
+      en: 'Only the evaluation shows whether a word exists.\n'
+        + 'This sets whether each wrong word costs points. Scores may become negative.'
     },
     refill: {
       de: 'Wenn diese Option aktiviert ist, werden nach einem gültigen Zug automatisch neue Steine aus dem Vorrat gezogen, bis die Handgröße erreicht ist oder der Vorrat leer ist.',
@@ -574,7 +640,7 @@ function showRulesInfo(key, source) {
   if (!popup) return;
   popup.dataset.ruleInfo = key;
   $('rulesInfoTitle').textContent = uiText('Regelhinweis', 'Rule information');
-  $('rulesInfoText').textContent = ruleInfoText(key);
+  $('rulesInfoText').innerHTML = paragraphsMarkup(ruleInfoText(key));
   popup.hidden = false;
   document
     .querySelectorAll('.rule-info-button')
@@ -615,7 +681,7 @@ function ensureRulesPanel() {
     <div id="rulesContent"></div>
     <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
       <button id="closeRulesInfo" type="button" aria-label="Regelhinweis schließen">×</button>
-      <h3 id="rulesInfoTitle"></h3><p id="rulesInfoText"></p>
+      <h3 id="rulesInfoTitle"></h3><div id="rulesInfoText" class="paragraphs"></div>
     </div>
     <div class="rules-code-editor">
       <label for="rulesCodeEditor">Regelcode</label>
@@ -735,10 +801,10 @@ function updateRulesPanel(state) {
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
     </div>`;
   else if (boggle) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
-    'Alle suchen gleichzeitig Wörter in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.',
+    'Alle suchen gleichzeitig Worte in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.',
     'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.'
   )}</p>
-    <div class="rules-group"><h3>${uiText('Wörter', 'Words')}</h3>
+    <div class="rules-group"><h3>${uiText('Worte', 'Words')}</h3>
       <ul>${renderFields(['adjacentDice', 'eachDieOnce', 'derivedWords', 'sharedWords', 'wrongWords'])}</ul>
     </div>
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
@@ -749,7 +815,7 @@ function updateRulesPanel(state) {
     <div class="rules-group"><h3>${uiText('Globale Regeln', 'Global rules')}</h3>
       <ul>
         <li>${uiText(
-    'Wörter verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.',
+    'Worte verlaufen horizontal oder vertikal. Diagonale Berührungen sind erlaubt.',
     'Words run horizontally or vertically. Diagonal contact is allowed.'
   )}</li>
         <li>${uiText(

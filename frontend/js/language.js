@@ -92,7 +92,7 @@ function applyGeneratedLanguage() {
   const tileRack = document.querySelector('.tile-rack');
   const rackLabel = {
     dice: uiText('Eigene Würfel', 'Own dice'),
-    boggle: uiText('Eigene Wörter', 'Own words')
+    boggle: uiText('Eigene Worte', 'Own words')
   }[session?.state?.gameKey] ?? uiText('Eigene Spielsteine', 'Own tiles');
   tileRack?.setAttribute('aria-label', rackLabel);
   const rackHeading = tileRack?.querySelector('h2');

@@ -79,13 +79,13 @@ Alle neu gebildeten zusammenhängenden waagerechten und senkrechten Folgen
 ab zwei Lautzeichen werden vollständig geprüft. Jeder neu gelegte Stein muss
 zu mindestens einem gebildeten Wort gehören. Ein neu gelegter Stein kann
 gleichzeitig ein waagerechtes und ein senkrechtes Wort bilden. Diagonale
-Berührungen sind erlaubt. Diagonale Folgen bilden keine Wörter.
+Berührungen sind erlaubt. Diagonale Folgen bilden keine Worte.
 
 Ist Bit `36` ausgeschaltet, müssen die neu gelegten Steine in einem gemeinsamen
-Wort liegen. Weitere Wörter, die dabei entstehen, zählen mit. Mit gesetztem
+Wort liegen. Weitere Worte, die dabei entstehen, zählen mit. Mit gesetztem
 Bit sind außerdem getrennte Wortgruppen in einem Zug möglich. Sie dürfen
 zum Beispiel an unterschiedlichen Stellen desselben Starterworts anliegen.
-Alle dabei gebildeten Wörter müssen die Wortprüfung bestehen.
+Alle dabei gebildeten Worte müssen die Wortprüfung bestehen.
 
 Beispiel: Beim senkrechten Starterwort `tlhIngan` kann man ein `Q`
 links neben `I` und ein `ch` links neben `a` anlegen. Mit gesetztem
@@ -93,7 +93,7 @@ Bit `36` sind `QI` und `cha` im selben Zug möglich. Beide Gruppen
 berühren einen Starterstein. Eine zusätzliche Wortgruppe frei an einer
 anderen Stelle des Bretts wäre in diesem Zug ungültig.
 
-Welche Wörter gelten, regelt die [Wortprüfung](word-validation.md).
+Welche Worte gelten, regelt die [Wortprüfung](word-validation.md).
 
 | Punkte | Sichtbare Würfelseite |
 | ---: | --- |
@@ -106,7 +106,7 @@ Der Server berechnet jedes Wort separat und addiert die Wortwerte zum Zugwert.
 Der [Punkteumfang](rule-code-format.md#punkteumfang) legt fest, ob zusätzlich
 zu den neu gelegten Steinen bereits liegende eigene, fremde oder Startersteine
 Punkte beitragen. Standardmäßig zählen nur die neu gelegten Steine. Ein Stein,
-der zu zwei gewerteten Wörtern gehört, kann in beide Wortwerte eingehen. Ein
+der zu zwei gewerteten Worten gehört, kann in beide Wortwerte eingehen. Ein
 neu gelegter Stein wird dabei einmal von der Hand abgezogen.
 
 Beispiel: Du legst ein `a` an ein bereits liegendes `ch`. Geprüft wird in
