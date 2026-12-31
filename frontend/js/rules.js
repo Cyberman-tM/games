@@ -443,10 +443,12 @@ function ruleCodeFromControls() {
 function updateRulesToggleLabel() {
   const button = $('rulesButton');
   if (!button) return;
-  button.textContent = $('rulesPanel')?.hidden
-    ? uiText('Regeln anzeigen', 'Show rules')
-    : uiText('Regeln ausblenden', 'Hide rules');
+  const open = !$('rulesPanel').hidden;
+  button.setAttribute('aria-expanded', open);
+  button.textContent = open ? uiText('Regeln ausblenden', 'Hide rules') : uiText('Regeln anzeigen', 'Show rules');
 }
+
+document.addEventListener('keydown', event => {if (event.key === 'Escape') hideRulesInfo();});
 
 document.addEventListener('click', event => {
   const popup = $('rulesInfoPopup');
@@ -596,9 +598,11 @@ function ruleInfoText(key) {
         + 'Then the leader starts the next one with newly rolled dice. The scores continue.'
     },
     adjacentDice: {
-      de: 'Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch über Eck.\n'
+      de: 'Aus: Die Lage der Würfel ist egal.\n'
+        + 'Ein: Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch diagonal. '
         + 'Hin und zurück ist erlaubt.',
-      en: 'Consecutive letters must be on dice that touch each other, corners included.\n'
+      en: 'Off: The position of the dice does not matter.\n'
+        + 'On: Consecutive letters must be on dice that touch each other, including diagonally. '
         + 'Going back and forth is allowed.'
     },
     eachDieOnce: {
@@ -646,11 +650,13 @@ function showRulesInfo(key, source) {
     .querySelectorAll('.rule-info-button')
     .forEach(button => button.setAttribute('aria-expanded', button === source ? 'true' : 'false'));
   source?.focus();
+  announce(textMarkup(ruleInfoText(key))); // The focus stays on the button.
 }
 
 function hideRulesInfo() {
   const popup = $('rulesInfoPopup');
-  if (!popup) return;
+  if (!popup || popup.hidden) return;
+  if (popup.contains(document.activeElement)) document.querySelector('.rule-info-button[aria-expanded="true"]')?.focus();
   popup.hidden = true;
   document.querySelectorAll('.rule-info-button').forEach(button => button.setAttribute('aria-expanded', 'false'));
 }
@@ -679,13 +685,13 @@ function ensureRulesPanel() {
       <select id="rulePreset"></select>
     </div>
     <div id="rulesContent"></div>
-    <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
+    <div id="rulesInfoPopup" class="rules-info-popup" role="note" aria-labelledby="rulesInfoTitle" hidden>
       <button id="closeRulesInfo" type="button" aria-label="Regelhinweis schließen">×</button>
       <h3 id="rulesInfoTitle"></h3><div id="rulesInfoText" class="paragraphs"></div>
     </div>
     <div class="rules-code-editor">
       <label for="rulesCodeEditor">Regelcode</label>
-      <div><input id="rulesCodeEditor" maxlength="20" autocapitalize="none" spellcheck="false">
+      <div><input id="rulesCodeEditor" type="text" maxlength="20" autocapitalize="none" spellcheck="false">
         <button id="applyRulesCode" type="button">Übernehmen</button><button id="copyRulesPanel" type="button">Code kopieren</button></div>
       <p id="rulesEditHint"></p>
     </div>`;
@@ -800,10 +806,15 @@ function updateRulesPanel(state) {
     <div class="rules-group"><h3>${uiText('Partieregeln', 'Game rules')}</h3>
       <ul>${renderFields(['roundCount', 'scoreTarget', 'totalTime', 'allPass'])}</ul>
     </div>`;
-  else if (boggle) content.innerHTML = `${nextGameHint}<p class="hint">${uiText(
-    'Alle suchen gleichzeitig Worte in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.',
-    'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.'
-  )}</p>
+  else if (boggle) content.innerHTML = `${nextGameHint}<div class="hint paragraphs">${paragraphsMarkup(uiText(
+    'Alle suchen gleichzeitig Worte in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.\n'
+      + 'Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen. Je nach Einstellung ist die Lage '
+      + 'der Würfel egal, oder aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, '
+      + 'auch diagonal.',
+    'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.\n'
+      + 'Unlike in Scrabble, the letters do not have to be in a line. Depending on the settings, the position of the '
+      + 'dice does not matter, or consecutive letters must be on dice that touch each other, including diagonally.'
+  ))}</div>
     <div class="rules-group"><h3>${uiText('Worte', 'Words')}</h3>
       <ul>${renderFields(['adjacentDice', 'eachDieOnce', 'derivedWords', 'sharedWords', 'wrongWords'])}</ul>
     </div>

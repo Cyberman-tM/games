@@ -7,7 +7,6 @@ function ensureGameResults() {
   panel.id = 'gameResults';
   panel.className = 'game-results';
   panel.hidden = true;
-  panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-labelledby', 'gameResultsTitle');
   panel.innerHTML = `
     <div class="game-results-header">

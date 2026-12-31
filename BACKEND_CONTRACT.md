@@ -124,6 +124,7 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die Hand des NPCs. |
 | `POST /rooms/{roomCode}/npcs/{npcId}/actions` | Spielführer zieht für den NPC. Eingabe und Prüfung wie bei `/actions`. |
+| `POST /rooms/{roomCode}/npcs/{npcId}/boggle-words` | Spielführer schickt die Worte des NPCs. Eingabe und Prüfung wie bei [`/boggle-words`](#boggle). |
 
 `words` ordnet jedem Wort seine Verwendung zu, zum Beispiel
 `{ "legh": "t", "maS": "nt", "wej": "n", "'ej": "" }`: `n` für Nomen, `t` für
@@ -410,8 +411,8 @@ immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
   `409 leg_finished`. Drei Sekunden nach `turnDeadline` wertet er aus.
 - **`boggleEndIds`:** Kennungen der Spieler, die beenden wollen, sonst `null`, wenn kein
   Durchgang läuft. Wollen es alle Spieler, die online sind, rückt `turnDeadline` auf zwei
-  Sekunden nach jetzt vor. Danach läuft alles wie beim Ende der Zeit, und `/boggle-end`
-  antwortet mit `409 leg_finished`.
+  Sekunden nach jetzt vor. NPCs zählen dabei nicht mit. Danach läuft alles wie beim Ende
+  der Zeit, und `/boggle-end` antwortet mit `409 leg_finished`.
 - **`boggleWordCounts`:** Nur Zuschauer bekommen es, in der Antwort von `/heartbeat` und
   solange der Durchgang läuft: `{ "<participantId>": 12 }`, die Zahl der ungeprüften Worte
   je Spieler. Sonst ist es `null`. Eine neue Raumversion gibt es für einzelne Worte nicht.

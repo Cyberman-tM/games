@@ -51,6 +51,18 @@
         <p>Nur lokale Daten dieser Anwendung werden gelöscht. Räume auf dem Server bleiben bestehen.</p>
         <button id="clearLocalData" type="button">Lokale Daten löschen</button>
       </details>
+      <h2>Mit Hilfe von KI gemacht.</h2>
+      <p>Wenn du jetzt denkst „Oh nein, KI-Slop“, dann bin ich beleidigt.</p>
+      <p>Denn auch wenn du vielleicht etwas anderes glaubst: In diesem Spiel gibt es nicht viel, das ich nicht entweder
+        ausdrücklich verlangt oder zumindest zur Kenntnis genommen und abgesegnet habe.</p>
+      <p>Ja, es ist eine Menge Slop im Umlauf, der mit KI gemacht wurde. Na und? Als ob wir noch ein Werkzeug gebraucht
+        hätten (und genau das ist KI – einfach ein Werkzeug), um Müll zu produzieren. Das schaffen wir schon lange ganz
+        gut ohne neue Werkzeuge.</p>
+      <p>Am Ende ist Slop eben Slop. Jemandem war das Ergebnis ziemlich egal, und das Ergebnis ist Slop.</p>
+      <p>Was ist an KI wirklich anders? Sie ist ein weiterer Weg, deine Ideen umzusetzen, mit niedrigeren Hürden als
+        bisher.</p>
+      <p>Noch ein Werkzeug, um etwas zu erschaffen. Noch ein Werkzeug, das man missbrauchen kann.</p>
+      <p>Nicht das Schwert trifft die schlechte Entscheidung, sondern die Hand, die es führt.</p>
       <p data-home-link><a href="index.html">Zur LandingPage</a></p>
     </section>
   </main>
@@ -68,7 +80,8 @@
           'What remains in the browser?',
           'Gravatar',
           'Flags and pIqaD font',
-          'What is not stored?'
+          'What is not stored?',
+          'Made with the use of AI.'
         ][index]);
       const paragraphs = [...document.querySelectorAll('.card>p')];
       const texts = [
@@ -84,7 +97,14 @@
         'The preview and the participant list load the avatar image directly from Gravatar. Gravatar therefore receives technical access data as with a normal image request. Gravatar is not an identity check.',
         'If anyone in the room has entered a country, the browser loads its flag from flagcdn.com. It loads the pIqaD font from klingonska.org as soon as text is shown in that font. These providers receive technical access data as with any normal request.',
         'No user accounts, passwords, or Discord credentials are created. The profile field for a Discord link is not in use yet. A link entered earlier only stays in your browser.',
-        'The application does not use a permanent IP assignment to a player for game operation. To protect against too many requests, the server briefly counts the requests per IP address in memory and does not store them.'
+        'The application does not use a permanent IP assignment to a player for game operation. To protect against too many requests, the server briefly counts the requests per IP address in memory and does not store them.',
+        'If you’re thinking “Oh no, AI slop” now, then I’ll be insulted.',
+        'Because despite what you may think, there is not much in this game that I did not either explicitly request, or at least acknowledge and approve of.',
+        'Yes, there is a lot of slop going around that was made with AI. So? It’s not as if we needed another tool (which AI is - simply a tool) to produce garbage. We’ve been doing that fine without new tools for a long time.',
+        'In the end, slop is slop. Someone didn’t care much about the end result, and the end result is slop.',
+        'What makes AI really different? It’s another way to implement your ideas, with lower barriers than before.',
+        'Another tool to create. Another tool to misuse.',
+        'It’s not the sword that makes the bad decision, it’s the hand that wields it.'
       ];
       paragraphs.forEach((paragraph, index) => {
         if (texts[index]) paragraph.textContent = texts[index];

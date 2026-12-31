@@ -44,7 +44,7 @@ function boggleDiceTouch(first, second) {
 }
 
 // The dice and their sides for the letters, or null. The same die never comes twice in a row.
-// FitsBoggleDice in the API searches in the same way.
+// FitsBoggleDice in the API and fitsDice in npc/boggle-npc.mjs search in the same way.
 function findBogglePath(letters, dice, {adjacent, once}) {
   const tried = new Set();
   const path = [];
@@ -180,10 +180,10 @@ function createBoggleView(state, phase) {
 
 function boggleDieMarkup({consonant, vowel}, playable) {
   const second = vowel
-    ? `<span class="dice-letter">${escapeHtml(vowel)}</span>`
+    ? `<span class="dice-letter" lang="tlh">${escapeHtml(vowel)}</span>`
     : '<span class="dice-letter dice-trefoil" aria-hidden="true"></span>';
   return `<div class="dice-slot"><button type="button" class="dice-die"${playable ? '' : ' disabled'}>`
-    + `<span class="dice-letter">${escapeHtml(consonant)}</span>${second}</button></div>`;
+    + `<span class="dice-letter" lang="tlh">${escapeHtml(consonant)}</span>${second}</button></div>`;
 }
 
 // Before the start there are no dice yet, only their places.
@@ -566,7 +566,7 @@ function renderBoggleWords({entry, words, closed, guessing}) {
   const markup = words.toReversed().map(word => {
     const text = escapeHtml(word);
     return `<li><button type="button" data-word="${text}" title="${hint}" aria-label="${text}, ${hint}"`
-      + `${closed ? ' disabled' : ''}>${text}</button></li>`;
+      + `${closed ? ' disabled' : ''}>${klingonMarkup(word)}</button></li>`;
   }).join('');
   const count = guessing
     ? uiText(`Mitraten ohne Wertung, deine Worte: ${words.length}`, `Guess along without scoring, your words: ${words.length}`)
@@ -756,10 +756,10 @@ function boggleResultRow({word, points, valid}, {finders, isOwn}) {
     ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(word)}</a>`
     : escapeHtml(word);
   const meaning = valid
-    ? wordMeaningText(word, dictionary, false)
+    ? wordMeaningMarkup(word, dictionary, false)
     : uiText('Dieses Wort gibt es nicht.', 'This word does not exist.');
   const classes = [!valid && 'boggle-wrong', isOwn && 'boggle-own'].filter(Boolean).join(' ');
-  return `<tr class="${classes}" data-word="${escapeHtml(word)}"><th scope="row">${name}</th><td>${escapeHtml(meaning)}</td>`
+  return `<tr class="${classes}" data-word="${escapeHtml(word)}"><th scope="row" lang="tlh">${name}</th><td>${meaning}</td>`
     + `<td>${numberText(points)}</td>${finders === undefined ? '' : `<td>${escapeHtml(finders)}</td>`}</tr>`;
 }
 

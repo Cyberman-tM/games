@@ -32,10 +32,13 @@ drehen, innerhalb eines Worts nicht. Mit den Würfeln `q`/`e`, `b`/`a` und `t`/`
 **Derselbe Würfel zählt nie zweimal direkt hintereinander.** Für das `tt` in `qettaH`
 braucht man also zwei Würfel mit `t`.
 
+Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen. Im Standardfall
+ist die Lage der Würfel egal.
+
 Zwei Regeln bestimmen, wie schwer die Suche ist. Sie sind unabhängig voneinander:
 
 - **Nur benachbarte Würfel** (im Standardfall aus): Aufeinanderfolgende Buchstaben
-  müssen auf Würfeln liegen, die sich berühren, auch über Eck. Hin und zurück ist
+  müssen auf Würfeln liegen, die sich berühren, auch diagonal. Hin und zurück ist
   erlaubt, `qaq` geht also auch hier.
 - **Jeder Würfel nur einmal pro Wort** (im Standardfall aus).
 
@@ -69,7 +72,11 @@ der Spielführer die Partie vorher, zählt der laufende Durchgang mit den bis da
 gefundenen Worten.
 
 Wer kurz offline ist, behält seine Worte. Wer den Raum verlässt oder Zuschauer wird,
-verliert die Worte des laufenden Durchgangs. NPCs spielen bei Boggle noch nicht mit.
+verliert die Worte des laufenden Durchgangs.
+
+[NPCs](../npc/README.md#boggle) suchen gleichzeitig mit. Je nach Stärke finden sie weniger
+und billigere Worte, und manche ihrer Worte gibt es gar nicht. Beim vorzeitigen Beenden
+werden sie nicht gefragt.
 
 ## Auswertung und Wertung
 
@@ -125,6 +132,5 @@ Eine Liste hat höchstens 300 Worte.
 
 ## Später
 
-- NPCs.
 - Ein Vokal- oder Jokerwürfel. Denkbar ist auch, dass das Trefoil für einen beliebigen
   Vokal steht.

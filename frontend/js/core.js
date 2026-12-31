@@ -32,9 +32,33 @@ function escapeHtml(value) {
   }[c]));
 }
 
+// Marks a text as Klingon, so that screen readers know that it is another language.
+function klingonMarkup(text) {return `<span lang="tlh">${escapeHtml(text)}</span>`;}
+
+// The Klingon words that appear in the texts of the page itself.
+const klingonWordsInTexts = /(?<![\w'])(Qapla'|qoqDaq|qaq|baq|SoS|be'|bom|Soj|Sogh|ma')(?![\w'])/;
+
+function textMarkup(text) {
+  // Because of the group in the expression, every second part is a Klingon word.
+  return text.split(klingonWordsInTexts)
+    .map((part, index) => index % 2 ? klingonMarkup(part) : escapeHtml(part))
+    .join('');
+}
+
 // Every line of the text becomes a paragraph. The element around them has the class "paragraphs".
 function paragraphsMarkup(text) {
-  return text.split('\n').map(line => `<p>${escapeHtml(line)}</p>`).join('');
+  return text.split('\n').map(line => `<p>${textMarkup(line)}</p>`).join('');
+}
+
+const MAX_ANNOUNCEMENTS = 20;
+
+// Reads something out in screen readers. Nothing of it is visible on the page.
+function announce(markup) {
+  const box = $('announcements');
+  const entry = document.createElement('p');
+  entry.innerHTML = markup;
+  box.append(entry);
+  while (box.children.length > MAX_ANNOUNCEMENTS) box.firstElementChild.remove();
 }
 
 function markInvalid(id) {

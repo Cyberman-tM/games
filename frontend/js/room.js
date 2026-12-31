@@ -257,6 +257,33 @@ function moveLeaveButtonToHeader() {
   meta.append(leave);
 }
 
+let announcedOwnTurn = false;
+
+// Scrabble Dice names the current player on the board, and in Boggle everyone plays at the same time.
+function announceOwnTurn(state) {
+  const players = state.participants.filter(person => person.role === 'player');
+  const current = state.currentTurnParticipantId ?? (players.length === 1 ? players[0].id : null);
+  const isOwnTurn = state.gameKey === 'scrabble' && state.gameStatus === 'active'
+    && current === session?.participantId && !tutorialRunning();
+  if (isOwnTurn && !announcedOwnTurn) announce(uiText('Du bist am Zug.', 'It is your turn.'));
+  announcedOwnTurn = isOwnTurn;
+}
+
+// The list of players is drawn again with every change. Open details stay open, and the focus stays where it was.
+function keepPlayerDetails(draw) {
+  const panel = $('participants');
+  const rowOf = id => panel.querySelector(`.participant-row[data-player-id="${CSS.escape(id)}"]`);
+  const openIds = [...panel.querySelectorAll('details[open]')]
+    .map(details => details.closest('.participant-row').dataset.playerId);
+  const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+  const focusedId = focused?.closest('.participant-row')?.dataset.playerId;
+  const action = focused?.getAttributeNames().find(name => name.startsWith('data-'));
+  draw();
+  for (const id of openIds) rowOf(id)?.querySelector('details').setAttribute('open', '');
+  const row = focusedId && rowOf(focusedId);
+  if (row) ((action && row.querySelector(`[${action}]:enabled`)) || row.querySelector('summary')).focus({preventScroll: true});
+}
+
 function show(state) {
   ensureRoomControls();
   ensureLeaderTools();
@@ -271,6 +298,7 @@ function show(state) {
   const gameHeader = document.querySelector('.game-room-header');
   if (gameHeader) gameHeader.dataset.gameTitle = gameOf(state).name.toUpperCase();
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
+  $('roomTitle').textContent = `${gameOf(state).name}, ${state.roomName || state.roomCode}`;
   $('roomPrivate').hidden = !state.isPrivate;
   $('roomPrivate').textContent = uiText('Privat', 'Private');
   $('roomPrivate').title = uiText('Steht nicht in der Raumliste', 'Not shown in the room list');
@@ -321,14 +349,16 @@ function show(state) {
   players.push(...(state.departedPlayers ?? []).map(player => ({...player, role: 'player', departed: true})));
   $('playersHeading').textContent = uiText('Spieler', 'Players');
   $('spectatorsHeading').textContent = uiText('Zuschauer', 'Spectators');
-  $('players').innerHTML = players.length
-    ? players
-      .map(player => participantMarkup(player, state.scoreTargetPoints))
-      .join('')
-    : `<li class="empty">${uiText('Keine aktiven Spieler', 'No active players')}</li>`;
-  $('spectators').innerHTML = spectators.length
-    ? spectators.map(player => participantMarkup(player)).join('')
-    : `<li class="empty">${uiText('Keine Zuschauer', 'No spectators')}</li>`;
+  keepPlayerDetails(() => {
+    $('players').innerHTML = players.length
+      ? players
+        .map(player => participantMarkup(player, state.scoreTargetPoints))
+        .join('')
+      : `<li class="empty">${uiText('Keine aktiven Spieler', 'No active players')}</li>`;
+    $('spectators').innerHTML = spectators.length
+      ? spectators.map(player => participantMarkup(player)).join('')
+      : `<li class="empty">${uiText('Keine Zuschauer', 'No spectators')}</li>`;
+  });
   document
     .querySelectorAll('[data-remove-npc]')
     .forEach(button => button.addEventListener('click', () => removeNpc(button.dataset.removeNpc)));
@@ -341,10 +371,12 @@ function show(state) {
     npcWordListCheckedRun = null;
   }
   maybeRunNpcTurn(state, isLeader);
+  runBoggleNpcs(state, isLeader);
   markCurrentTurn(players, state);
   markBoggleEndWishes(state);
   showBoggleWordCounts();
   renderFeed(state);
+  announceOwnTurn(state); // After the moves of the others.
   renderAdminNotice(state);
   renderGameResults(state);
   updateStartButtons(state);
@@ -531,6 +563,8 @@ function openRoom(nextSession) {
   setError('');
   startPolling(); // Before show, because it starts a new run and show may start the turn of an NPC in it.
   show(session.state);
+  // The button that was used is gone now. Boggle may already have put the focus into its input field.
+  if (!$('room').contains(document.activeElement)) $('roomTitle').focus({preventScroll: true});
 }
 
 // Returns to the room after a reload. Entering another room in the meantime ends the attempts.

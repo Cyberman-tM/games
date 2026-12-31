@@ -116,12 +116,12 @@ function wordHintMarkup(hint) {
     const complete = !tiles.some(tile => isHintLetterHidden(hint, tile));
     return {
       text: complete ? word : tiles.map(tile => isHintLetterHidden(hint, tile) ? '_' : tile.face).join(' '),
-      meaning: wordMeaningText(word, result.dictionaries[index], complete)
+      meaning: wordMeaningMarkup(word, result.dictionaries[index], complete)
     };
   });
   const meanings = words.map(({meaning}) => meaning).filter(Boolean).join('\n');
-  return `<strong>${escapeHtml(words.map(({text}) => text).join(' · '))}</strong>`
-    + `<span>${escapeHtml(pointsText(result.points, result))}</span><small>${escapeHtml(meanings)}</small>`;
+  return `<strong lang="tlh">${escapeHtml(words.map(({text}) => text).join(' · '))}</strong>`
+    + `<span>${escapeHtml(pointsText(result.points, result))}</span><small>${meanings}</small>`;
 }
 
 function wordHintInstruction() {
@@ -161,7 +161,7 @@ function openWordHintDialog(turn) {
     dialog.close();
     if (!hint || !session || currentTurnKey(session.state) !== turn || $('wordHint').disabled) return;
     placeMove(hint.tiles);
-    setMoveMessage(pointsText(hint.result.points, hint.result), moveMeaningText(hint.result));
+    setMoveMessage(pointsText(hint.result.points, hint.result), moveMeaningMarkup(hint.result));
   });
   document.body.append(dialog);
   dialog.showModal();

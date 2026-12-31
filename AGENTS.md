@@ -2,7 +2,10 @@
 
 - Änderungen klein und nachvollziehbar halten.
 - Keine Secrets, Verbindungszeichenfolgen oder privaten URLs committen.
-- REST-Verträge in Frontend und Azure-API synchron halten.
+- REST-Verträge in Frontend und Azure-API synchron halten. Den Testserver
+  `scripts/test-server.mjs` dabei mitziehen.
+- Zum Testen im Browser und für Aufnahmen den
+  [lokalen Testserver](README.md#lokal-testen) verwenden, nicht Azure.
 - Bis auf Widerruf ist keine Abwärtskompatibilität erforderlich; bestehende
   Daten- und API-Formate dürfen bei Änderungen angepasst werden.
 - Nach Änderungen mindestens `dotnet build api` und bei Frontend-Änderungen

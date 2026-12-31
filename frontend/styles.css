@@ -89,6 +89,8 @@ h1 {
   text-shadow: 2px 2px 0 #000;
   line-height: 1.2;
 }
+/* Only gets the focus from the script, so that screen readers start there. */
+h1:focus { outline: none; }
 #pageTitle.piqad {
   display: inline-block;
   transform: scale(.84);
@@ -135,6 +137,8 @@ input, select {
   background: #101820;
   color: var(--text);
 }
+/* Bright enough to be read, but clearly darker than text that was entered. */
+::placeholder { color: #8b959b; opacity: 1; }
 input:focus, select:focus, button:focus { outline: 2px solid var(--gold); outline-offset: 2px; }
 .invalid { border-color: #ff7f87; box-shadow: 0 0 0 2px #ff7f8744; }
 .check {
@@ -432,7 +436,7 @@ a { color: var(--gold); }
 }
 .game-stage>#gameInfo { left: auto; right: var(--shoulder-offset); }
 .game-stage>.room-shoulder-info strong { color: #243746; font-size: 1.12rem; }
-.game-stage>.room-shoulder-info .room-info-label { color: #8a5a00; font-size: .7rem; }
+.game-stage>.room-shoulder-info .room-info-label { color: #734a00; font-size: .7rem; }
 /* On a small board the name and the time get smaller, so that they stay in one line above the squares. */
 @media (min-width:701px) {
   .game-stage>.room-shoulder-info { container-type: inline-size; }
@@ -518,7 +522,7 @@ a { color: var(--gold); }
   background: transparent;
 }
 .participants-panel { display: grid; gap: 1rem; }
-.participant-group h3 {
+.participant-group h2 {
   margin: .75rem 0 .35rem;
   color: var(--gold);
   font-size: 1rem;
@@ -1638,6 +1642,7 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 }
 .game-room-header::after {
   content: attr(data-game-title);
+  content: attr(data-game-title) / ""; /* Screen readers get the name from the h1. Older browsers skip this line. */
   flex-shrink: 100; /* The title wraps before anything else in the header gets narrower. */
   order: 1;
   color: var(--gold);
@@ -1891,6 +1896,7 @@ body>main>header { border-bottom: 0; }
   font-size: 1.15rem;
 }
 .rule-info-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1907,6 +1913,8 @@ body>main>header { border-bottom: 0; }
   font: 600 .72rem/1 Arial,sans-serif;
   vertical-align: middle;
 }
+/* The circle is small, so the area that reacts to a finger is a bit larger. */
+.rule-info-button::after { content: ""; position: absolute; inset: -.3rem; }
 .rule-info-button:hover, .rule-info-button:focus-visible { border-color: var(--gold); color: var(--gold); }
 .rules-info-popup {
   position: absolute;
@@ -2025,6 +2033,7 @@ body>main>header { border-bottom: 0; }
 .participant-origin { display: flex; align-items: center; gap: .35rem; font-size: .82rem; line-height: 1.2; }
 .participant-origin .language-flag { width: 1.15rem; height: auto; vertical-align: middle; }
 .participant-turn-status .current-turn-badge { margin: 0; }
+.participant-cannot-play { color: #ff9d9d; font-size: .75rem; font-weight: 400; line-height: 1.2; }
 .participant-summary-content .participant-name { color: var(--text); }
 .participant-player-meta > .participant-name {
   font-weight: 600;

@@ -363,11 +363,11 @@ const tutorialBoggleSteps = {
       'Wer einen Raum erstellt, ist Spielführer und sieht diese Knöpfe.\n'
         + 'Damit startest und beendest du die Partie. Nach jeder Auswertung geht es erst weiter, '
         + 'wenn du auf „Nächster Durchgang“ klickst.\n'
-        + 'NPCs gibt es bei Boggle noch nicht, aber du kannst auch allein üben.',
+        + 'Vor dem Start kannst du NPCs als Mitspieler hinzufügen.',
       'Whoever creates a room is its leader and sees these buttons.\n'
         + 'Use them to start and end the game. After each evaluation, the game only continues '
         + 'when you click “Next set”.\n'
-        + 'There are no NPCs in Boggle yet, but you can also practice alone.'
+        + 'Before the start you can add NPCs as players.'
     )
   }
 };

@@ -63,11 +63,30 @@ public sealed partial class GameFunctions
     public async Task<HttpResponseData> BoggleWords(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", "post", Route = "rooms/{code}/boggle-words")] HttpRequestData req,
         string code)
+        => await ProcessBoggleWords(req, code, null);
+
+    // The browser of the leader looks for the words of the NPCs.
+    [Function("NpcBoggleWords")]
+    public async Task<HttpResponseData> NpcBoggleWords(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/npcs/{npcId}/boggle-words")] HttpRequestData req,
+        string code,
+        string npcId)
+        => await ProcessBoggleWords(req, code, npcId);
+
+    private async Task<HttpResponseData> ProcessBoggleWords(HttpRequestData req, string code, string? npcId)
     {
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
         var player = await Authenticate(req, code);
         if (player is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
+        if (npcId is not null)
+        {
+            if (Text(room, "OwnerParticipantId") != player.RowKey)
+                return Error(req, HttpStatusCode.Forbidden, "forbidden");
+            var npc = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), npcId);
+            if (!npc.HasValue || !IsNpc(npc.Value!)) return Error(req, HttpStatusCode.NotFound, "npc_not_found");
+            player = npc.Value!;
+        }
         if (Text(player, "Role") != "player") return Error(req, HttpStatusCode.Forbidden, "forbidden");
         if (RoomGameKey(room) != "boggle" || room.GetInt32("DiceLeg") is not int leg)
             return Error(req, HttpStatusCode.Conflict, "game_not_ready");
@@ -152,11 +171,11 @@ public sealed partial class GameFunctions
     }
 
     // Moves the end of the leg forward if all players want it. Everything after that is the same as when the time is up.
-    // Players who are offline do not hold up the others.
+    // Players who are offline do not hold up the others, and NPCs are not asked.
     private static bool EndBoggleLegIfAgreed(TableEntity room, List<TableEntity> players, DateTimeOffset now)
     {
         var ids = ReadBoggleEndIds(room);
-        var active = ActivePlayers(players);
+        var active = ActivePlayers(players).FindAll(player => !IsNpc(player));
         if (active.Count == 0 || !active.TrueForAll(player => ids.Contains(player.RowKey))) return false;
         room["BoggleEndedEarly"] = true;
         if (room.GetDateTimeOffset("TurnDeadline") > now + BoggleEarlyEnd) room["TurnDeadline"] = now + BoggleEarlyEnd;
@@ -199,7 +218,7 @@ public sealed partial class GameFunctions
 
     // Whether the word can be formed. Each die shows only one of its two sides within a word,
     // and there is always another die between two uses of the same one.
-    // frontend/js/boggle.js searches in the same way.
+    // frontend/js/boggle.js and frontend/npc/boggle-npc.mjs search in the same way.
     private static bool FitsBoggleDice(string word, IReadOnlyList<TileDto> dice, RuleOptions rules)
     {
         if (SplitLetters(word) is not { Count: >= 2 and <= MaxBoggleLetters } letters) return false;
