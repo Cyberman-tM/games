@@ -443,10 +443,12 @@ function ruleCodeFromControls() {
 function updateRulesToggleLabel() {
   const button = $('rulesButton');
   if (!button) return;
-  button.textContent = $('rulesPanel')?.hidden
-    ? uiText('Regeln anzeigen', 'Show rules')
-    : uiText('Regeln ausblenden', 'Hide rules');
+  const open = !$('rulesPanel').hidden;
+  button.setAttribute('aria-expanded', open);
+  button.textContent = open ? uiText('Regeln ausblenden', 'Hide rules') : uiText('Regeln anzeigen', 'Show rules');
 }
+
+document.addEventListener('keydown', event => {if (event.key === 'Escape') hideRulesInfo();});
 
 document.addEventListener('click', event => {
   const popup = $('rulesInfoPopup');
@@ -648,11 +650,13 @@ function showRulesInfo(key, source) {
     .querySelectorAll('.rule-info-button')
     .forEach(button => button.setAttribute('aria-expanded', button === source ? 'true' : 'false'));
   source?.focus();
+  announce(textMarkup(ruleInfoText(key))); // The focus stays on the button.
 }
 
 function hideRulesInfo() {
   const popup = $('rulesInfoPopup');
-  if (!popup) return;
+  if (!popup || popup.hidden) return;
+  if (popup.contains(document.activeElement)) document.querySelector('.rule-info-button[aria-expanded="true"]')?.focus();
   popup.hidden = true;
   document.querySelectorAll('.rule-info-button').forEach(button => button.setAttribute('aria-expanded', 'false'));
 }
@@ -681,13 +685,13 @@ function ensureRulesPanel() {
       <select id="rulePreset"></select>
     </div>
     <div id="rulesContent"></div>
-    <div id="rulesInfoPopup" class="rules-info-popup" role="dialog" aria-labelledby="rulesInfoTitle" hidden>
+    <div id="rulesInfoPopup" class="rules-info-popup" role="note" aria-labelledby="rulesInfoTitle" hidden>
       <button id="closeRulesInfo" type="button" aria-label="Regelhinweis schließen">×</button>
       <h3 id="rulesInfoTitle"></h3><div id="rulesInfoText" class="paragraphs"></div>
     </div>
     <div class="rules-code-editor">
       <label for="rulesCodeEditor">Regelcode</label>
-      <div><input id="rulesCodeEditor" type="text"maxlength="20" autocapitalize="none" spellcheck="false">
+      <div><input id="rulesCodeEditor" type="text" maxlength="20" autocapitalize="none" spellcheck="false">
         <button id="applyRulesCode" type="button">Übernehmen</button><button id="copyRulesPanel" type="button">Code kopieren</button></div>
       <p id="rulesEditHint"></p>
     </div>`;

@@ -20,12 +20,14 @@ function showLanding() {
   const rulesPanel = $('rulesPanel');
   if (rulesPanel) rulesPanel.hidden = true;
   hideRulesInfo();
+  const wasInRoom = !$('room').hidden;
   $('setup').hidden = false;
   $('room').hidden = true;
   $('roomName').value = '';
   $('joinRoomCode').value = '';
   document.querySelector('main').classList.remove('game-room-active');
   updatePageNavigation();
+  if (wasInRoom) $('pageTitle').focus({preventScroll: true});
   setError('', false);
   setError('', true);
   loadRooms();

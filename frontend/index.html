@@ -12,7 +12,7 @@
   <div id="announcements" class="sr-only" role="log"></div>
   <main>
     <header>
-      <h1 id="pageTitle" lang="tlh">tlhIngan Quj</h1>
+      <h1 id="pageTitle" lang="tlh" tabindex="-1">tlhIngan Quj</h1>
       <p class="subtitle">Gemeinsam spielen. <span id="klingonMotto" lang="tlh">Qapla'</span>!</p>
     </header>
     <section id="setup" class="landing">
@@ -27,7 +27,7 @@
       <div class="card landing-profile">
         <p class="revision">Revision: <strong id="appRevision"></strong></p>
         <div class="grid">
-          <label>Spielername <input id="name" type="text"maxlength="20" autocomplete="nickname"></label>
+          <label>Spielername <input id="name" type="text" maxlength="20" autocomplete="nickname"></label>
           <div class="language-row">
             <label>UI-Sprache <select id="uiLanguage">
               <option value="de">Deutsch</option>
@@ -61,7 +61,7 @@
             <details id="avatarCustomize">
               <summary>Avatar anpassen</summary>
               <div class="grid">
-                <label>Initialen <input id="initials" type="text"maxlength="12" placeholder="z.B. tlhngch"></label>
+                <label>Initialen <input id="initials" type="text" maxlength="12" placeholder="z.B. tlhngch"></label>
                 <label>Initialen-Schrift <select id="initialsFont">
                   <option value="normal">Normal</option>
                   <option value="lexend">Lexend</option>
@@ -95,7 +95,7 @@
           <div class="grid">
             <label>Discord-Link (noch ohne Funktion) <input id="discord" type="url" disabled></label>
             <div>
-              <label>Land <input id="country" type="text"maxlength="60" list="countryList" spellcheck="false"
+              <label>Land <input id="country" type="text" maxlength="60" list="countryList" spellcheck="false"
                 aria-describedby="countryHint"></label>
               <datalist id="countryList"></datalist>
               <p id="countryHint" class="hint country-hint" aria-live="polite"></p>
@@ -111,12 +111,12 @@
         <section class="card landing-room-panel" aria-labelledby="createRoomHeading">
           <h2 id="createRoomHeading">Neuen Raum erstellen</h2>
           <form id="createRoomForm">
-            <label>Raumname (optional) <input id="roomName" type="text"maxlength="60" placeholder="z. B. Abendrunde"></label>
+            <label>Raumname (optional) <input id="roomName" type="text" maxlength="60" placeholder="z. B. Abendrunde"></label>
             <label>Regeln <select id="createRules" aria-describedby="createRulesHint"></select></label>
             <p id="createRulesHint" class="hint" aria-live="polite"></p>
             <label>Spiel <select id="createGame"></select></label>
             <div id="createCodeArea" hidden>
-              <label>Regelcode <input id="rulesCode" type="text"maxlength="20" placeholder="XXXX-XXXX-XXXX"
+              <label>Regelcode <input id="rulesCode" type="text" maxlength="20" placeholder="XXXX-XXXX-XXXX"
                 autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="rulesCodeHint"></label>
               <p id="rulesCodeHint" class="hint" aria-live="polite"></p>
             </div>
@@ -136,7 +136,7 @@
           </ul>
           <form id="joinRoomForm" class="join-room-form">
             <label>Raumcode oder Name
-              <input id="joinRoomCode" type="text"maxlength="60" placeholder="z. B. 75QBA5" required></label>
+              <input id="joinRoomCode" type="text" maxlength="60" placeholder="z. B. 75QBA5" required></label>
             <label>Rolle <select id="joinRoomRole">
               <option value="player">Spieler</option>
               <option value="spectator">Zuschauer</option>
@@ -152,6 +152,7 @@
     </section>
     <section id="room" class="card game-room" hidden>
       <header class="game-room-header">
+        <h1 id="roomTitle" class="sr-only" tabindex="-1"></h1>
         <div>
           <p class="room-heading"><strong id="roomNameDisplay"></strong>
             <span id="roomPrivate" class="room-private" hidden>Privat</span>
@@ -177,11 +178,11 @@
       <aside class="room-players room-panel">
         <div id="participants" class="participants-panel">
           <section class="participant-group">
-            <h3 id="playersHeading">Spieler</h3>
+            <h2 id="playersHeading">Spieler</h2>
             <ul id="players"></ul>
           </section>
           <section class="participant-group">
-            <h3 id="spectatorsHeading">Zuschauer</h3>
+            <h2 id="spectatorsHeading">Zuschauer</h2>
             <ul id="spectators" class="spectator-list"></ul>
           </section>
         </div>
@@ -222,7 +223,7 @@
           </div>
           <form id="chatForm" class="chat-form">
             <label class="sr-only" for="chatInput">Nachricht</label>
-            <input id="chatInput" type="text"maxlength="500" placeholder="Nachricht">
+            <input id="chatInput" type="text" maxlength="500" placeholder="Nachricht">
             <button type="submit">Senden</button>
           </form>
         </section>

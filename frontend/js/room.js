@@ -298,6 +298,7 @@ function show(state) {
   const gameHeader = document.querySelector('.game-room-header');
   if (gameHeader) gameHeader.dataset.gameTitle = gameOf(state).name.toUpperCase();
   $('roomNameDisplay').textContent = state.roomName || state.roomCode;
+  $('roomTitle').textContent = `${gameOf(state).name}, ${state.roomName || state.roomCode}`;
   $('roomPrivate').hidden = !state.isPrivate;
   $('roomPrivate').textContent = uiText('Privat', 'Private');
   $('roomPrivate').title = uiText('Steht nicht in der Raumliste', 'Not shown in the room list');
@@ -562,6 +563,8 @@ function openRoom(nextSession) {
   setError('');
   startPolling(); // Before show, because it starts a new run and show may start the turn of an NPC in it.
   show(session.state);
+  // The button that was used is gone now. Boggle may already have put the focus into its input field.
+  if (!$('room').contains(document.activeElement)) $('roomTitle').focus({preventScroll: true});
 }
 
 // Returns to the room after a reload. Entering another room in the meantime ends the attempts.

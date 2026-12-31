@@ -8,7 +8,8 @@ function openHelpPage(event) {
   const title = escapeHtml(link.textContent);
   const dialog = document.createElement('dialog');
   dialog.className = 'help-dialog';
-  dialog.innerHTML = `<header><h2>${title}</h2>`
+  dialog.setAttribute('aria-labelledby', 'helpDialogTitle');
+  dialog.innerHTML = `<header><h2 id="helpDialogTitle">${title}</h2>`
     + `<button type="button">${uiText('Schließen', 'Close')}</button></header>`
     + `<iframe src="${escapeHtml(link.getAttribute('href'))}?embedded" title="${title}"></iframe>`;
   const frame = dialog.querySelector('iframe');

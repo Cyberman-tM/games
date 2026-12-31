@@ -331,7 +331,8 @@ async function addNpc() {
     if (!session || run !== sessionRun) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'npc-picker-dialog';
-    dialog.innerHTML = `<header><h2>${uiText('NPC auswählen', 'Choose an NPC')}</h2>`
+    dialog.setAttribute('aria-labelledby', 'npcPickerTitle');
+    dialog.innerHTML = `<header><h2 id="npcPickerTitle">${uiText('NPC auswählen', 'Choose an NPC')}</h2>`
       + `<button type="button" class="npc-picker-close">${uiText('Schließen', 'Close')}</button></header>`
       + npcLanguageMarkup()
       + `<div class="npc-picker-list"></div>`;
@@ -405,14 +406,14 @@ function npcCardMarkup(profile, state) {
   const abilityLabel = npcSkillName(ability) ?? uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
   const languageName = npcLanguages()[npc?.npcLanguage];
   const language = npc?.npcLanguage === 'tlh' ? klingonMarkup(languageName) : languageName;
-  const button = npcId
-    ? `<button type="button" data-npc-id="${escapeHtml(npcId)}">${uiText('Entfernen', 'Remove')}</button>`
-    : `<button type="button" ${!ability || full ? 'disabled' : ''}>`
-      + `${uiText('Hinzufügen', 'Add')}</button>`;
+  const name = escapeHtml(uiText(profile.name, profile.nameEn || profile.name));
+  const action = npcId ? uiText('Entfernen', 'Remove') : uiText('Hinzufügen', 'Add');
+  const attributes = npcId ? `data-npc-id="${escapeHtml(npcId)}"` : !ability || full ? 'disabled' : '';
+  const button = `<button type="button" aria-label="${action}: ${name}" ${attributes}>${action}</button>`;
   return `<article class="npc-picker-card" data-profile-id="${escapeHtml(profile.id)}">`
     + `<div class="npc-picker-avatar">${avatarMarkup({avatar: profile.avatar})}</div>`
     + `<div class="npc-picker-info">`
-    + `<strong>${escapeHtml(uiText(profile.name, profile.nameEn || profile.name))}</strong>`
+    + `<strong>${name}</strong>`
     + `<span>${abilityLabel}</span>`
     + `<small>${summary}</small>`
     + `${language ? `<small>${uiText('Chat-Sprache', 'Chat language')}: ${language}</small>` : ''}</div>`
