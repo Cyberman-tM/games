@@ -7,6 +7,8 @@ bindCreateRoom();
 bind('copyRoomLink', 'click', copyRoomLink);
 bind('chatTab', 'click', () => selectFeedTab('chat'));
 bind('historyTab', 'click', () => selectFeedTab('history'));
+bind('chatTab', 'keydown', switchFeedTabByKey);
+bind('historyTab', 'keydown', switchFeedTabByKey);
 bind('historyEntries', 'pointerover', positionHistoryPopups);
 bind('historyEntries', 'focusin', positionHistoryPopups);
 window.addEventListener('scroll', positionHistoryPopups, {capture: true, passive: true});

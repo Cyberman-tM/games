@@ -16,6 +16,9 @@ function updateFeedTabs() {
   $('historyTab').classList.toggle('active', !chatActive);
   $('chatTab').setAttribute('aria-selected', chatActive ? 'true' : 'false');
   $('historyTab').setAttribute('aria-selected', chatActive ? 'false' : 'true');
+  // The Tab key only stops at the active tab, the arrow keys switch between them.
+  $('chatTab').tabIndex = chatActive ? 0 : -1;
+  $('historyTab').tabIndex = chatActive ? -1 : 0;
   $('chatPanel').hidden = !chatActive;
   $('historyPanel').hidden = chatActive;
   for (const kind of ['chat', 'history']) {
@@ -528,6 +531,14 @@ function selectFeedTab(tab) {
   feedTab = tab;
   feedUnread[tab] = 0;
   updateFeedTabs();
+}
+
+function switchFeedTabByKey(event) {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.ctrlKey || event.altKey || event.metaKey) return;
+  event.preventDefault();
+  // There are only two tabs, so both keys lead to the other one.
+  selectFeedTab(feedTab === 'chat' ? 'history' : 'chat');
+  $(`${feedTab}Tab`).focus();
 }
 
 async function submitComment(event) {

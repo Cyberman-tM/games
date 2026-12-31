@@ -1896,6 +1896,7 @@ body>main>header { border-bottom: 0; }
   font-size: 1.15rem;
 }
 .rule-info-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1912,6 +1913,8 @@ body>main>header { border-bottom: 0; }
   font: 600 .72rem/1 Arial,sans-serif;
   vertical-align: middle;
 }
+/* The circle is small, so the area that reacts to a finger is a bit larger. */
+.rule-info-button::after { content: ""; position: absolute; inset: -.3rem; }
 .rule-info-button:hover, .rule-info-button:focus-visible { border-color: var(--gold); color: var(--gold); }
 .rules-info-popup {
   position: absolute;
