@@ -29,11 +29,14 @@ drehen, innerhalb eines Worts nicht. Mit den Würfeln `q`/`e`, `b`/`a` und `t`/`
 | `beb` | ja | Der zweite Würfel zeigt zweimal `b`. |
 | `baq` | nein | `b` und `a` sind zwei Seiten desselben Würfels. |
 
+**Derselbe Würfel zählt nie zweimal direkt hintereinander.** Für das `tt` in `qettaH`
+braucht man also zwei Würfel mit `t`.
+
 Zwei Regeln bestimmen, wie schwer die Suche ist. Sie sind unabhängig voneinander:
 
 - **Nur benachbarte Würfel** (im Standardfall aus): Aufeinanderfolgende Buchstaben
   müssen auf Würfeln liegen, die sich berühren, auch über Eck. Hin und zurück ist
-  erlaubt, `qaq` geht also auch hier. Zweimal hintereinander zählt derselbe Würfel nicht.
+  erlaubt, `qaq` geht also auch hier.
 - **Jeder Würfel nur einmal pro Wort** (im Standardfall aus).
 
 In 1000 zufälligen Feldern steckten im Mittel so viele Worte aus dem Wörterbuch:
@@ -86,8 +89,8 @@ Partie.
 Im Spielbereich steht nach dem Durchgang für jedes Wort die Übersetzung, die Punkte und
 wer es gefunden hat. Die Würfel sind verkleinert weiter zu sehen. Zeigt man auf ein Wort
 oder tippt es an, werden seine Würfel mit der verwendeten Seite markiert. Geht ein Wort auf
-mehrere Arten, ist es eine davon. Darunter stehen bis zu 10 Worte aus dem Wörterbuch, die niemand gefunden hat, die mit den meisten Punkten
-zuerst.
+mehrere Arten, ist es eine davon. Darunter stehen bis zu 10 Worte aus dem Wörterbuch, die
+niemand gefunden hat, die mit den meisten Punkten zuerst.
 
 ## Zuschauer
 
@@ -101,11 +104,15 @@ erreicht hätten. Ihre Worte bleiben im Browser und sind nach dem Neuladen weg.
 
 ## Bedienung
 
-- **Anklicken:** nimmt die Seite, die oben liegt. Ist der Würfel im Wort schon benutzt,
-  bleibt er auf dieser Seite.
+- **Anklicken:** nimmt die Seite, die oben liegt. Der Würfel bekommt einen roten Rand, die
+  benutzte Hälfte wird gelb. Bis das Wort fertig oder gelöscht ist, bleibt er auf dieser
+  Seite. Ein zweiter Klick auf den zuletzt benutzten Würfel nimmt den Buchstaben wieder
+  weg.
 - **Drehen:** etwa eine halbe Sekunde drücken oder Mausrad, bei einem mit der Tastatur
-  angesteuerten Würfel die Taste `R`. **Würfel drehen** dreht alle, die nicht im aktuellen
-  Wort sind.
+  angesteuerten Würfel die Taste `R`. Eine Scrollbewegung dreht genau einmal, auch am
+  Touchpad. **Würfel drehen** dreht alle. Ist ein Wort begonnen, heißt der Button **Übrige
+  drehen** und lässt die Würfel des Worts liegen. Versucht man einen davon einzeln zu
+  drehen, erklärt das eine Meldung.
 - **Tippen:** Das Spiel sucht die passenden Würfel und Seiten selbst. Es zählt die
   klingonische Schreibweise mit Groß- und Kleinbuchstaben.
 - **Korrigieren:** `⌫` oder `Rücktaste` nimmt den letzten Buchstaben weg, `Esc` das ganze

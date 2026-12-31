@@ -434,7 +434,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     const die = event.target.closest('.dice-die');
     if (!die?.dataset.alternate || die.disabled) return;
     event.preventDefault();
-    rotateDie(die);
+    if (startsWheelMotion(event)) rotateDie(die);
   }, {passive: false});
   onInteraction('keydown', event => {
     if (event.key === 'Escape') {

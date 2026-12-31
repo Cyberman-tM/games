@@ -43,7 +43,8 @@ function boggleDiceTouch(first, second) {
   return first !== second && Math.abs(rows) <= 1 && Math.abs(columns) <= 1;
 }
 
-// The dice and their sides for the letters, or null. FitsBoggleDice in the API searches in the same way.
+// The dice and their sides for the letters, or null. The same die never comes twice in a row.
+// FitsBoggleDice in the API searches in the same way.
 function findBogglePath(letters, dice, {adjacent, once}) {
   const tried = new Set();
   const path = [];
@@ -55,6 +56,7 @@ function findBogglePath(letters, dice, {adjacent, once}) {
     if (tried.has(key)) return false;
     tried.add(key);
     for (let die = 0; die < dice.length; die++) {
+      if (die === previous) continue;
       const side = boggleSideOf(dice[die], letters[index]);
       const shownSide = (shown >> (die * 2)) & 3;
       if (!side || (shownSide && (once || shownSide !== side))) continue;
@@ -79,6 +81,7 @@ function boggleLetterOn({consonant, vowel}, side) {return side === boggleSides.v
 // Whether exactly these dice, in this order, are allowed as the beginning of a word.
 function isBogglePathAllowed(path, {adjacent, once}) {
   return path.every(({die, side}, index) => {
+    if (path[index - 1]?.die === die) return false;
     const earlier = path.slice(0, index).filter(step => step.die === die);
     if (earlier.length && (once || earlier[0].side !== side)) return false;
     return !adjacent || index === 0 || boggleDiceTouch(path[index - 1].die, die);
@@ -218,6 +221,9 @@ function boggleTopSide(view, die) {
 
 function labelBoggleDice(view) {
   view.grid.setAttribute('aria-label', uiText('Boggle-Würfel', 'Boggle dice'));
+  view.actions[0].textContent = view.path?.length
+    ? uiText('Übrige drehen', 'Turn the rest')
+    : uiText('Würfel drehen', 'Turn dice');
   view.grid.querySelectorAll('.dice-die').forEach((element, index) => {
     const die = view.dice[index];
     const side = boggleTopSide(view, index);
@@ -346,9 +352,7 @@ function setBoggleEntryTexts(view) {
   back.title = uiText('Letzten Buchstaben löschen', 'Delete the last letter');
   back.setAttribute('aria-label', back.title);
   entry.querySelector('.boggle-add').textContent = uiText('Wort hinzufügen', 'Add word');
-  const [turnAll] = view.actions;
-  turnAll.textContent = uiText('Würfel drehen', 'Turn dice');
-  turnAll.title = uiText(
+  view.actions[0].title = uiText(
     'Dreht alle Würfel, die nicht im aktuellen Wort sind. Einen einzelnen drehst du mit langem Drücken oder dem Mausrad.',
     'Turns all dice that are not in the current word. Turn a single one with a long press or the mouse wheel.'
   );
@@ -385,7 +389,7 @@ function bindBoggleDice(view) {
     press = {x: event.clientX, y: event.clientY};
     press.timer = setTimeout(() => {
       ignoreClick = true;
-      turnBoggleDice(view, [die]);
+      turnBoggleDie(view, die);
     }, BOGGLE_TURN_DELAY_MS);
   });
   grid.addEventListener('pointermove', event => {
@@ -398,14 +402,27 @@ function bindBoggleDice(view) {
     const die = dieAt(event);
     if (die < 0 || event.ctrlKey) return;
     event.preventDefault();
-    turnBoggleDice(view, [die]);
+    if (startsWheelMotion(event)) turnBoggleDie(view, die);
   }, {passive: false});
   grid.addEventListener('keydown', event => {
     if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.altKey || event.metaKey) return;
     event.preventDefault();
     event.stopPropagation(); // Otherwise it would be typed into the text field.
-    turnBoggleDice(view, [dieAt(event)]);
+    turnBoggleDie(view, dieAt(event));
   });
+}
+
+// Turns a single die, or says why it stays as it is.
+function turnBoggleDie(view, die) {
+  if (view.closed) return;
+  const isInWord = view.path?.some(step => step.die === die);
+  setMoveMessage(isInWord
+    ? uiText(
+      'Dieser Würfel gehört zum aktuellen Wort und lässt sich gerade nicht drehen.',
+      'This die is part of the current word and cannot be turned right now.'
+    )
+    : '');
+  turnBoggleDice(view, [die]);
 }
 
 // Dice of the current word keep their side, and those with a Trefoil have only one letter.
@@ -418,8 +435,13 @@ function turnBoggleDice(view, dice) {
   labelBoggleDice(view);
 }
 
+// A second click on the last die takes its letter back.
 function useBoggleDie(view, die) {
   if (view.closed) return;
+  if (view.path?.at(-1)?.die === die) {
+    removeBoggleLetter(view);
+    return;
+  }
   setMoveMessage('');
   const {dice, field, rules} = view;
   const step = {die, side: boggleTopSide(view, die)};

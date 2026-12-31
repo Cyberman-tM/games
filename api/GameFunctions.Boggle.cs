@@ -197,7 +197,8 @@ public sealed partial class GameFunctions
     private static RuleOptions BoggleRules(TableEntity room) =>
         RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
 
-    // Whether the word can be formed. Each die shows only one of its two sides within a word.
+    // Whether the word can be formed. Each die shows only one of its two sides within a word,
+    // and there is always another die between two uses of the same one.
     // frontend/js/boggle.js searches in the same way.
     private static bool FitsBoggleDice(string word, IReadOnlyList<TileDto> dice, RuleOptions rules)
     {
@@ -211,6 +212,7 @@ public sealed partial class GameFunctions
             if (!tried.Add((index, previous, shown))) return false;
             for (var die = 0; die < dice.Count; die++)
             {
+                if (die == previous) continue;
                 var side = dice[die].Consonant == letters[index] ? 1 : dice[die].Vowel == letters[index] ? 2 : 0;
                 if (side == 0) continue;
                 var shownSide = (shown >> (die * 2)) & 3;

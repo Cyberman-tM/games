@@ -542,12 +542,12 @@ function ruleInfoText(key) {
       en: 'After each set, you see the evaluation. Then the leader starts the next one with newly rolled dice. The scores continue.'
     },
     adjacentDice: {
-      de: 'Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch über Eck. Hin und zurück ist erlaubt, zweimal hintereinander derselbe Würfel nicht.',
-      en: 'Consecutive letters must be on dice that touch each other, corners included. Going back and forth is allowed, using the same die twice in a row is not.'
+      de: 'Aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, auch über Eck. Hin und zurück ist erlaubt.',
+      en: 'Consecutive letters must be on dice that touch each other, corners included. Going back and forth is allowed.'
     },
     eachDieOnce: {
-      de: 'Aus: Ein Würfel darf in einem Wort mehrmals vorkommen, aber immer mit derselben Seite. Aus q/e und b/a wird qaq, aber nicht baq. Ein: Jeder Würfel zählt nur für einen Buchstaben des Worts.',
-      en: 'Off: A die may appear several times in a word, but always with the same side. From q/e and b/a you can make qaq, but not baq. On: Each die counts for only one letter of the word.'
+      de: 'Aus: Ein Würfel darf in einem Wort mehrmals vorkommen, aber immer mit derselben Seite und nie zweimal direkt hintereinander. Aus q/e und b/a wird qaq, aber nicht baq. Ein: Jeder Würfel zählt nur für einen Buchstaben des Worts.',
+      en: 'Off: A die may appear several times in a word, but always with the same side and never twice in a row. From q/e and b/a you can make qaq, but not baq. On: Each die counts for only one letter of the word.'
     },
     derivedWords: {
       de: 'Aus: Es zählen nur Worte, die so im Wörterbuch stehen. Ein: Auch Worte mit Präfixen und Suffixen zählen, zum Beispiel qoqDaq.',
