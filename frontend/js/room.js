@@ -335,6 +335,7 @@ function show(state) {
   }
   maybeRunNpcTurn(state, isLeader);
   markCurrentTurn(players, state);
+  showBoggleWordCounts();
   renderFeed(state);
   renderAdminNotice(state);
   renderGameResults(state);
@@ -649,6 +650,8 @@ async function heartbeat(run) {
       await applyRoomState(state, run);
     }
     if (run !== sessionRun) return;
+    boggleWordCounts = info.boggleWordCounts ?? null;
+    showBoggleWordCounts();
     setConnected(true);
   } catch (e) {failPolling(e, run);} finally {heartbeatPending = null;}
 }

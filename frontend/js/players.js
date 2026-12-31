@@ -329,7 +329,7 @@ function participantMarkup(p, scoreTarget) {
     + `<strong>${labelledName}</strong>${profileDetails}`
     + `${p.isNpc ? `<span>${uiText('Stärke', 'Skill')}: ${escapeHtml(npcDifficulty)}</span>` : ''}`
     + `${transfer}${manage}${removeNpc}</div></div>`;
-  return `<li class="participant-row participant-${escapeHtml(p.role)}"><details class="participant-details">`
+  return `<li class="participant-row participant-${escapeHtml(p.role)}" data-player-id="${escapeHtml(p.id)}"><details class="participant-details">`
     + `<summary>${summary}</summary>${popup}</details></li>`;
 }
 

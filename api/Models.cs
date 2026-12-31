@@ -182,6 +182,7 @@ public record SessionDto(
     RoomStateDto State,
     string ApiVersion,
     string BackendVersion);
+// BoggleWordCounts: participant id and number of words that have not been checked yet. Only spectators get it.
 public record HeartbeatDto(
     long RoomVersion,
     string RoomLifecycle,
@@ -191,7 +192,8 @@ public record HeartbeatDto(
     string ApiVersion,
     string BackendVersion,
     long CommentSequence = 0,
-    long HistorySequence = 0);
+    long HistorySequence = 0,
+    IReadOnlyDictionary<string, int>? BoggleWordCounts = null);
 public record RoomListItemDto(
     string RoomCode,
     string RoomName,

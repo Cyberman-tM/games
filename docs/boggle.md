@@ -83,6 +83,16 @@ wer es gefunden hat. Die Würfel sind verkleinert weiter zu sehen. Darunter steh
 20 Wörter aus dem Wörterbuch, die niemand gefunden hat, die mit den meisten Punkten
 zuerst.
 
+## Zuschauer
+
+Während des Durchgangs sehen Zuschauer in der Spielerliste, wie viele Wörter jeder Spieler
+schon hat. Ungeprüft heißt: Falsche Wörter zählen mit. Die Zahl ist einige Sekunden alt.
+Spieler sehen sie nicht, die Wörter selbst sieht niemand.
+
+Zuschauer können ohne Wertung mitraten, mit derselben Eingabe wie die Spieler. Nach der
+Auswertung sehen nur sie selbst ihre Wörter, die Punkte dafür und den Platz, den sie damit
+erreicht hätten. Ihre Wörter bleiben im Browser und sind nach dem Neuladen weg.
+
 ## Bedienung
 
 - **Anklicken:** nimmt die Seite, die oben liegt. Ist der Würfel im Wort schon benutzt,

@@ -18,6 +18,8 @@ const boggleLetterPattern = /n(?=gh)|tlh|ng|gh|ch|[bDHjlmnpqQrStvwy'aeIou]/gy;
 let boggleView = null; // What is shown now: the running set, its evaluation or the empty field before the start.
 const boggleMeanings = new Map(); // Word -> dictionary entry, for the evaluation.
 let boggleMeaningsPending = false;
+let boggleWordCounts = null; // Participant id -> number of words. Only spectators get it, with the heartbeat.
+let boggleGuesses = null; // {gameId, leg, words}: what a spectator found in the last set. It never leaves the browser.
 
 // ----- Words and dice -----
 
@@ -94,11 +96,14 @@ function renderBoggle(board, state) {
   const key = JSON.stringify([sessionRun, state.roomCode, state.gameId, state.diceLeg, phase, isPlayer]);
   if (boggleView?.key !== key || boggleView.element.parentElement !== board) {
     removeBoggle();
-    boggleView = createBoggleView(state, phase, isPlayer);
+    boggleView = createBoggleView(state, phase);
     boggleView.key = key;
     board.replaceChildren(boggleView.element);
-    if (phase === 'running' && isPlayer) addBoggleEntry(boggleView, state);
-    if (phase === 'result') setMoveMessage(''); // The evaluation is no longer pending.
+    if (phase === 'running') addBoggleEntry(boggleView, state, !isPlayer);
+    if (phase === 'result') {
+      boggleView.guesses = isPlayer ? [] : boggleGuessesOf(state);
+      setMoveMessage(''); // The evaluation is no longer pending.
+    }
   }
   setBoggleStatus(state);
   boggleView.setTexts();
@@ -111,9 +116,30 @@ function removeBoggle() {
   Object.values(timers).forEach(clearTimeout);
   for (const part of [element, entry, ...actions]) part?.remove();
   boggleView = null;
+  boggleWordCounts = null; // They belong to the set that was shown.
 }
 
-function createBoggleView(state, phase, isPlayer) {
+function boggleGuessesOf({gameId, diceLeg}) {
+  return boggleGuesses?.gameId === gameId && boggleGuesses.leg === diceLeg ? boggleGuesses.words : [];
+}
+
+// Added to the finished list of players, so that the open details of a player stay open.
+function showBoggleWordCounts() {
+  document.querySelectorAll('.participant-word-count').forEach(element => element.remove());
+  if (!boggleWordCounts || !boggleView?.guessing) return;
+  for (const row of document.querySelectorAll('#players .participant-row')) {
+    const count = boggleWordCounts[row.dataset.playerId];
+    if (count === undefined) continue;
+    const label = document.createElement('span');
+    label.className = 'participant-word-count';
+    label.textContent = count === 1
+      ? uiText('1 Wort (ungeprüft)', '1 word (unchecked)')
+      : uiText(`${count} Wörter (ungeprüft)`, `${count} words (unchecked)`);
+    row.querySelector('.participant-player-meta').append(label);
+  }
+}
+
+function createBoggleView(state, phase) {
   const element = document.createElement('div');
   element.className = `boggle boggle-${phase}`;
   // The time has its own element, so that screen readers do not read it out every second.
@@ -130,9 +156,8 @@ function createBoggleView(state, phase, isPlayer) {
     element.append(view.results);
     return view;
   }
-  view.grid = createBoggleGrid(view.dice, isPlayer && phase === 'running');
+  view.grid = createBoggleGrid(view.dice, phase === 'running');
   element.append(view.grid);
-  if (phase === 'running' && !isPlayer) view.setTexts = () => labelBoggleDice(view);
   return view;
 }
 
@@ -201,8 +226,10 @@ function labelBoggleDice(view) {
 
 // ----- Finding words -----
 
-function addBoggleEntry(view, state) {
+// guessing: spectators may look for words as well, but only for themselves. Nothing is sent to the server.
+function addBoggleEntry(view, state, guessing) {
   Object.assign(view, {
+    guessing,
     session,
     run: sessionRun,
     gameId: state.gameId,
@@ -210,7 +237,7 @@ function addBoggleEntry(view, state) {
     rules: boggleRules(),
     turned: view.dice.map(() => boggleSides.consonant),
     path: [],
-    words: [],
+    words: guessing ? boggleGuessesOf(state) : [],
     loaded: false,
     changed: false,
     syncing: false
@@ -249,7 +276,7 @@ function addBoggleEntry(view, state) {
   // On a touch screen this would open the keyboard on top of the dice.
   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && document.activeElement !== $('chatInput'))
     view.field.focus({preventScroll: true});
-  syncBoggleWords(view); // Gets the words that were found before a reload.
+  if (!guessing) syncBoggleWords(view); // Gets the words that were found before a reload.
 }
 
 function setBoggleEntryTexts(view) {
@@ -423,7 +450,7 @@ function addBoggleWord(view) {
     view.field.select();
     return;
   }
-  view.words.push(word);
+  view.words = [...view.words, word];
   setBoggleText(view, '');
   boggleWordsChanged(view);
 }
@@ -440,21 +467,27 @@ function removeBoggleWord(view, word) {
 }
 
 function boggleWordsChanged(view) {
-  view.changed = true;
   renderBoggleWords(view);
+  if (view.guessing) {
+    boggleGuesses = {gameId: view.gameId, leg: view.leg, words: view.words};
+    return;
+  }
+  view.changed = true;
   clearTimeout(view.timers.send);
   view.timers.send = setTimeout(() => syncBoggleWords(view), BOGGLE_SEND_DELAY_MS);
 }
 
 // The newest word comes first.
-function renderBoggleWords({entry, words, closed}) {
+function renderBoggleWords({entry, words, closed, guessing}) {
   const hint = uiText('streichen', 'remove');
   const markup = words.toReversed().map(word => {
     const text = escapeHtml(word);
     return `<li><button type="button" data-word="${text}" title="${hint}" aria-label="${text}, ${hint}"`
       + `${closed ? ' disabled' : ''}>${text}</button></li>`;
   }).join('');
-  const count = uiText(`Deine Wörter: ${words.length}`, `Your words: ${words.length}`);
+  const count = guessing
+    ? uiText(`Mitraten ohne Wertung, deine Wörter: ${words.length}`, `Guess along without scoring, your words: ${words.length}`)
+    : uiText(`Deine Wörter: ${words.length}`, `Your words: ${words.length}`);
   const counter = entry.querySelector('.boggle-count');
   if (counter.textContent !== count) counter.textContent = count;
   const list = entry.querySelector('.boggle-words');
@@ -510,7 +543,7 @@ function closeBoggleEntry(view) {
   ]) control.disabled = true;
   setBoggleText(view, '');
   setMoveMessage(uiText('Zeit um, Auswertung läuft …', 'Time is up, evaluating …'));
-  syncBoggleWords(view);
+  if (!view.guessing) syncBoggleWords(view);
 }
 
 // Typing works wherever the focus is, except in other fields and in dialogs.
@@ -538,14 +571,17 @@ function renderBoggleResult(view, data) {
   }).join('');
   const found = data.words.map(item => boggleResultRow(item, {
     finders: item.players.map(position => names[position]).join(', '),
-    isOwn: item.players.includes(own)
+    isOwn: item.players.includes(own) || view.guesses.includes(item.word)
   })).join('');
   const missedTitle = uiText(
     `Nicht gefunden, die besten ${data.missed.length} (möglich waren ${data.possible} Wörter)`,
     `Not found, the best ${data.missed.length} (${data.possible} words were possible)`
   );
-  const missed = data.missed.map(item => boggleResultRow({...item, valid: true}, {})).join('');
+  const missed = data.missed
+    .map(item => boggleResultRow({...item, valid: true}, {isOwn: view.guesses.includes(item.word)}))
+    .join('');
   const markup = `<div class="boggle-summary">${createBoggleGrid(data.dice, false).outerHTML}<ul>${scores}</ul></div>`
+    + boggleGuessesMarkup(view.guesses, data)
     + (found
       ? boggleResultTable(uiText('Gefundene Wörter', 'Found words'), found, true)
       : `<p>${uiText('Niemand hat ein Wort gefunden.', 'Nobody has found a word.')}</p>`)
@@ -556,6 +592,41 @@ function renderBoggleResult(view, data) {
     requestAnimationFrame(syncFeedHeight);
   }
   loadBoggleMeanings(view, data);
+}
+
+// The words of a spectator, rated with the same rules as BoggleResult in the API.
+// Null until the dictionary has answered for all words that are not part of the evaluation.
+function rateBoggleGuesses(guesses, data) {
+  const payload = currentRulePayload();
+  const allowsDerived = ruleValue(payload, 'derivedWords') === 1;
+  const sharedScoreNothing = ruleValue(payload, 'sharedWords') === 1;
+  const found = new Map(data.words.map(item => [item.word, item.valid]));
+  const missed = new Set(data.missed.map(item => item.word));
+  if (guesses.some(word => !found.has(word) && !missed.has(word) && !boggleMeanings.has(word))) return null;
+  return guesses.map(word => {
+    const entry = boggleMeanings.get(word);
+    const exists = missed.has(word) || entry?.known || (allowsDerived && entry?.analyses?.length > 0);
+    const valid = found.get(word) ?? Boolean(exists);
+    if (!valid) return {word, valid, points: 0 - ruleValue(payload, 'wrongWords')};
+    if (sharedScoreNothing && found.has(word)) return {word, valid, points: 0};
+    const letters = splitKlingonLetters(word).filter(letter => !tileVowels.includes(letter));
+    return {word, valid, points: letters.reduce((sum, consonant) => sum + tilePoints({consonant}), 0)};
+  }).sort((a, b) => b.valid - a.valid || b.points - a.points || (a.word < b.word ? -1 : 1));
+}
+
+function boggleGuessesMarkup(guesses, data) {
+  if (!guesses.length) return '';
+  const rated = rateBoggleGuesses(guesses, data);
+  if (!rated) return `<p>${uiText('Deine Wörter werden geprüft …', 'Checking your words …')}</p>`;
+  const total = rated.reduce((sum, item) => sum + item.points, 0);
+  const rank = 1 + data.scores.filter(({points}) => points > total).length;
+  const summary = uiText(
+    `Du hättest ${pointsText(total)}, das wäre Platz ${rank}.`,
+    `You would have ${pointsText(total)}, that would be place ${rank}.`
+  );
+  const rows = rated.map(item => boggleResultRow(item, {})).join('');
+  return `<p class="boggle-guess-result">${summary}</p>`
+    + boggleResultTable(uiText('Deine Wörter (ohne Wertung)', 'Your words (without scoring)'), rows, false);
 }
 
 function boggleResultTable(title, rows, withFinders) {
@@ -581,9 +652,10 @@ function boggleResultRow({word, points, valid}, {finders, isOwn}) {
 
 // The room only has the words. Their translations come from the dictionary, in several requests if there are many.
 async function loadBoggleMeanings(view, data) {
-  const missing = [...data.words.filter(item => item.valid), ...data.missed]
-    .map(item => item.word)
-    .filter(word => !boggleMeanings.has(word))
+  const wrong = new Set(data.words.filter(item => !item.valid).map(item => item.word));
+  const words = [...view.guesses, ...[...data.words, ...data.missed].map(item => item.word)];
+  const missing = [...new Set(words)]
+    .filter(word => !wrong.has(word) && !boggleMeanings.has(word))
     .slice(0, meaningsPerRequest);
   if (!missing.length || boggleMeaningsPending) return;
   boggleMeaningsPending = true;

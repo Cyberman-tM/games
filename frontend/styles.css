@@ -1121,6 +1121,8 @@ a {
   list-style: none;
 }
 .boggle-summary small { color: inherit; }
+.boggle-guess-result { margin: .9rem 0 0; font-weight: 700; }
+.participant-word-count { color: var(--gold); font-size: .82rem; line-height: 1.2; }
 .boggle-table {
   width: 100%;
   margin-top: .9rem;

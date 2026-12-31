@@ -407,6 +407,9 @@ immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
   `409 version_conflict` bei veralteter `gameId` oder `leg`.
 - **Zeit:** Listen nimmt er bis zwei Sekunden nach `turnDeadline` an, danach folgt
   `409 leg_finished`. Drei Sekunden nach `turnDeadline` wertet er aus.
+- **`boggleWordCounts`:** Nur Zuschauer bekommen es, in der Antwort von `/heartbeat` und
+  solange der Durchgang läuft: `{ "<participantId>": 12 }`, die Zahl der ungeprüften Wörter
+  je Spieler. Sonst ist es `null`. Eine neue Raumversion gibt es für einzelne Wörter nicht.
 - **`leg_result`:** die Auswertung, direkt vor `leg_end` (`reason: "time_expired"`) oder
   `game_end`. Bei `no_players` entfällt sie.
 

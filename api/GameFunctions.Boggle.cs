@@ -107,6 +107,18 @@ public sealed partial class GameFunctions
             ? JsonSerializer.Deserialize<string[]>(Text(player, "BoggleWordsJson") ?? "[]", JsonOptions) ?? []
             : [];
 
+    // How many words each player has so far, for the spectators. It goes with the heartbeat, because a new version
+    // of the room for every word would make all browsers load the whole room again.
+    private async Task<Dictionary<string, int>?> BoggleWordCounts(string code, TableEntity room)
+    {
+        if (RoomGameKey(room) != "boggle" || GameStatus(room) != "active" || DiceLegFinished(room)) return null;
+        var counts = new Dictionary<string, int>();
+        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
+            && x.GetString("Role") == "player"))
+            counts[player.RowKey] = ReadBoggleWords(room, player).Length;
+        return counts;
+    }
+
     private static RuleOptions BoggleRules(TableEntity room) =>
         RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
 

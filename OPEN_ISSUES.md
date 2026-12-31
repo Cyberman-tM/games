@@ -26,8 +26,9 @@ Erledigte Punkte hier löschen.
 - Gegen Azure: Worthilfe mit halben Punkten, samt Meldung im Chat und Abzug in der
   Historie.
 - Gegen Azure: [Boggle](docs/boggle.md) mit mehreren Browsern. Kommen Wörter aus den letzten
-  Sekunden noch an, und erscheint die Auswertung bei allen?
-- In größeren Testrunden: Passen bei Boggle Dauer, Punkte und Voreinstellungen?
+  Sekunden noch an, und erscheint die Auswertung bei allen? Sehen Zuschauer den Wortzähler?
+- In größeren Testrunden: Passen bei Boggle Dauer, Punkte und Voreinstellungen? Sollen auch
+  Spieler den Wortzähler sehen?
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
   und ihre Verteilung auf die Voreinstellungen?
 - Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
