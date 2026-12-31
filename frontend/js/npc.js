@@ -316,7 +316,7 @@ function npcLanguages() {
 function npcLanguageMarkup() {
   const chosen = npcLanguage ?? ownParticipant(session)?.profile?.language ?? 'de';
   const options = Object.entries(npcLanguages())
-    .map(([value, label]) => `<option value="${value}" ${value === chosen ? 'selected' : ''}>${label}</option>`)
+    .map(([value, label]) => `<option value="${value}" ${value === 'tlh' ? 'lang="tlh"' : ''} ${value === chosen ? 'selected' : ''}>${label}</option>`)
     .join('');
   return `<label class="npc-picker-language">${uiText('Chat-Sprache neuer NPCs', 'Chat language of new NPCs')}`
     + ` <select>${options}</select></label>`;
@@ -403,7 +403,8 @@ function npcCardMarkup(profile, state) {
     prefixes[pref.verbPrefixes]
   ].filter(Boolean).join(' · ');
   const abilityLabel = npcSkillName(ability) ?? uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
-  const language = npcLanguages()[npc?.npcLanguage];
+  const languageName = npcLanguages()[npc?.npcLanguage];
+  const language = npc?.npcLanguage === 'tlh' ? klingonMarkup(languageName) : languageName;
   const button = npcId
     ? `<button type="button" data-npc-id="${escapeHtml(npcId)}">${uiText('Entfernen', 'Remove')}</button>`
     : `<button type="button" ${!ability || full ? 'disabled' : ''}>`

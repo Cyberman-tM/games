@@ -126,6 +126,7 @@ function avatarForm(avatar = null) {
   const name = nameInput(avatar?.name ?? '', 20);
   const language = element('select');
   for (const [value, text] of Object.entries(languageNames)) language.append(new Option(text, value));
+  language.querySelector('[value="tlh"]').lang = 'tlh';
   language.value = avatar?.language ?? 'de';
   const file = fileInput(!avatar);
   const button = element('button', avatar ? 'Speichern' : 'Anlegen');

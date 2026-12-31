@@ -86,9 +86,12 @@ function applyGeneratedLanguage() {
     [...rack.options].forEach((option, index) => {option.textContent = labels[index];});
   }
   const move = $('moveMessage');
-  if (move) move.placeholder = session?.state?.gameKey === 'boggle'
-    ? uiText('Meldungen', 'Messages')
-    : uiText('Zugmeldung', 'Move message');
+  if (move) {
+    move.placeholder = session?.state?.gameKey === 'boggle'
+      ? uiText('Meldungen', 'Messages')
+      : uiText('Zugmeldung', 'Move message');
+    move.setAttribute('aria-label', move.placeholder);
+  }
   const tileRack = document.querySelector('.tile-rack');
   const rackLabel = {
     dice: uiText('Eigene Würfel', 'Own dice'),
@@ -149,6 +152,7 @@ function applyAvatarOptions() {
       const option = document.createElement('option');
       option.value = select.options[index]?.value || '';
       option.textContent = text;
+      if (text === 'pIqaD') option.lang = 'tlh';
       return option;
     }));
     if (id === 'avatarBackground') selectAvatarBackground(current);

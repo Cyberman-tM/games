@@ -687,7 +687,7 @@ function ensureRulesPanel() {
     </div>
     <div class="rules-code-editor">
       <label for="rulesCodeEditor">Regelcode</label>
-      <div><input id="rulesCodeEditor" maxlength="20" autocapitalize="none" spellcheck="false">
+      <div><input id="rulesCodeEditor" type="text"maxlength="20" autocapitalize="none" spellcheck="false">
         <button id="applyRulesCode" type="button">Übernehmen</button><button id="copyRulesPanel" type="button">Code kopieren</button></div>
       <p id="rulesEditHint"></p>
     </div>`;

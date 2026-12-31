@@ -25,8 +25,50 @@ function updateFeedTabs() {
   }
 }
 
+// NPCs may be set to Klingon. In which language people write is unknown.
+function commentTextMarkup({displayName, text}) {
+  const speaksKlingon = session.state.participants.some(person =>
+    person.isNpc && person.npcLanguage === 'tlh' && person.displayName === displayName);
+  return speaksKlingon ? klingonMarkup(text || '') : escapeHtml(text || '');
+}
+
+const maxAnnouncedEntries = 5; // Whoever comes back after a while should not have to listen to everything.
+
+// Reads out what the others have written and played. The own moves are reported by the move message.
+function announceFeed(kind, entries) {
+  const own = ownParticipant(session);
+  const texts = kind === 'chat'
+    ? entries
+      // The banner reports the end of a set.
+      .filter(item => item.event ? item.event.type !== 'leg_end' : item.displayName !== own?.displayName)
+      .map(item => [item.displayName, item.event ? escapeHtml(chatEventText(item.event)) : commentTextMarkup(item)])
+    : entries
+      .filter(item => ['word', 'empty_turn', 'timeout'].includes(item.type) && item.actorId !== own?.id)
+      .map(item => [item.displayName, item.type === 'word'
+        ? `${historyLabelMarkupWithoutLinks(item)} · ${escapeHtml(pointsText(recordedMovePoints(item), item.data))}`
+        : escapeHtml(historyLabel(item))]);
+  for (const [name, markup] of texts.slice(-maxAnnouncedEntries)) announce(`${escapeHtml(name || '')}: ${markup}`);
+}
+
+function historyLabelMarkupWithoutLinks({word, data}) {
+  const words = (data?.words ?? []).map(entry => entry.word).filter(Boolean);
+  return klingonMarkup(words.join(' · ') || data?.word || word || '');
+}
+
+// The entries are drawn again with every change. The focus goes back to the same link or button.
+function keepHistoryFocus(draw) {
+  const controls = entry => [...entry?.querySelectorAll('a, button') ?? []];
+  const focused = document.activeElement?.closest('.history-entry');
+  const index = controls(focused).indexOf(document.activeElement);
+  draw();
+  if (index < 0) return;
+  const entry = $('historyEntries').querySelector(`[data-sequence="${focused.dataset.sequence}"]`);
+  controls(entry)[index]?.focus({preventScroll: true});
+}
+
 function renderFeed(state) {
-  if (feedRoomCode !== state.roomCode) {
+  const isNewRoom = feedRoomCode !== state.roomCode;
+  if (isNewRoom) {
     feedRoomCode = state.roomCode;
     feedUnread = {chat: 0, history: 0};
     feedSequences = {chat: 0, history: 0};
@@ -37,6 +79,7 @@ function renderFeed(state) {
   const history = state.history ?? [];
   for (const [kind, entries] of [['chat', comments], ['history', history]]) {
     const newEntries = entries.filter(entry => entry.sequence > feedSequences[kind]);
+    if (!isNewRoom) announceFeed(kind, newEntries);
     if (feedTab !== kind) feedUnread[kind] += newEntries.length;
     if (newEntries.length) feedSequences[kind] = Math.max(...newEntries.map(entry => entry.sequence));
   }
@@ -53,10 +96,10 @@ function renderFeed(state) {
     }
     const color = /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : '';
     return `<p${color ? ` style="color:${color}"` : ''}>`
-      + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${escapeHtml(item.text || '')}</p>`;
+      + `<strong>${escapeHtml(item.displayName || '')}</strong>: ${commentTextMarkup(item)}</p>`;
   }).join('') : `<p class="empty">${uiText('Noch keine Chatnachrichten.', 'No chat messages yet.')}</p>`;
   const rounds = historyRounds(history);
-  historyBox.innerHTML = history.length ? history.map((item, index) => {
+  const historyMarkup = history.length ? history.map((item, index) => {
     const name = escapeHtml(item.displayName || '');
     const parts = [historyHeading(item), name].filter(Boolean);
     const label = historyLabelMarkup(item);
@@ -71,6 +114,7 @@ function renderFeed(state) {
       + `${reasons ? `<span class="history-entry-reasons">${escapeHtml(reasons)}</span>` : ''}`
       + `${reactionsMarkup(item)}</p>`;
   }).reverse().join('') : `<p class="empty">${uiText('Noch keine Historieneinträge.', 'No history entries yet.')}</p>`;
+  keepHistoryFocus(() => {historyBox.innerHTML = historyMarkup;});
   $('downloadGame').disabled = !history.length;
   updateFeedTabs();
   positionHistoryPopups();
@@ -351,37 +395,38 @@ function historyWordTiles(item) {
   return tiles.map(tile => ({...tile, isNew: newPositions.has(boardPosition(tile))}));
 }
 
-// The meanings of a word or of its parts, one line per reading. See dictionaries in BACKEND_CONTRACT.md.
+// The meanings of a word or of its parts as HTML, one line per reading. See dictionaries in BACKEND_CONTRACT.md.
 // Without showWord, the text does not give the word away.
-function wordMeaningText(word, dictionary, showWord = true) {
-  const translate = meaning => uiText(meaning.german, meaning.english) || '';
-  const partOfSpeech = meaning => (meaning.partOfSpeech ?? '').split(':')[0];
+function wordMeaningMarkup(word, dictionary, showWord = true) {
+  const translate = meaning => escapeHtml(uiText(meaning.german, meaning.english) || '');
+  const partOfSpeech = meaning => escapeHtml((meaning.partOfSpeech ?? '').split(':')[0]);
   return (dictionary?.analyses ?? []).map(parts => {
     if (parts.length === 1) {
       const meanings = parts[0].meanings.map(meaning => `${translate(meaning)} (${partOfSpeech(meaning)})`);
-      return `${showWord ? `${word}: ` : ''}${meanings.join(' / ')}`;
+      return `${showWord ? `${klingonMarkup(word)}: ` : ''}${meanings.join(' / ')}`;
     }
     const described = parts.map(part => {
       const meanings = part.meanings.map(translate).join(' / ');
-      return showWord ? `${part.text} (${meanings})` : meanings;
+      return showWord ? `${klingonMarkup(part.text)} (${meanings})` : meanings;
     });
-    return `${showWord ? `${word} = ` : ''}${described.join(' + ')}`;
+    return `${showWord ? `${klingonMarkup(word)} = ` : ''}${described.join(' + ')}`;
   }).join('\n');
 }
 
 // The meanings of all words of a move that the server has checked.
-function moveMeaningText({words, dictionaries}) {
-  return words.map(({word}, index) => wordMeaningText(word, dictionaries[index])).filter(Boolean).join('\n');
+function moveMeaningMarkup({words, dictionaries}) {
+  return words.map(({word}, index) => wordMeaningMarkup(word, dictionaries[index])).filter(Boolean).join('\n');
 }
 
 // markup: the word as HTML. It becomes a link to the wiki with the meaning as a popup.
 function wordLinkMarkup(word, markup, dictionary) {
+  const klingon = `<span lang="tlh">${markup}</span>`;
   const url = uiText(dictionary?.wikiUrlDe, dictionary?.wikiUrlEn);
-  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return markup;
-  const meaning = wordMeaningText(word, dictionary);
-  const popup = meaning ? `<span class="history-word-popup" role="tooltip">${escapeHtml(meaning)}</span>` : '';
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return klingon;
+  const meaning = wordMeaningMarkup(word, dictionary);
+  const popup = meaning ? `<span class="history-word-popup" role="tooltip">${meaning}</span>` : '';
   return `<a class="history-word-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">`
-    + `${markup}${popup}</a>`;
+    + `${klingon}${popup}</a>`;
 }
 
 function historyWordMarkup(item) {

@@ -231,7 +231,7 @@ function createRackTile(tileData) {
   tile._tileData = tileData;
   tile.dataset.consonant = tileData.consonant;
   tile.dataset.faceIndex = '0';
-  tile.innerHTML = '<span class="tile-face"></span><span class="tile-points"></span>';
+  tile.innerHTML = '<span class="tile-face" lang="tlh"></span><span class="tile-points"></span>';
   updateTileFace(tile);
   tile.addEventListener('wheel', event => {
     if (tile.classList.contains('committed-tile')) return;
@@ -265,25 +265,27 @@ function ensureRackControls() {
     + `<option value="manual">${uiText('Eigene Reihenfolge', 'Original order')}</option>`
     + `<option value="points">${uiText('Nach Punktewert', 'By point value')}</option>`
     + `<option value="alphabetical">${uiText('Alphabetisch', 'Alphabetically')}</select>`
-    + `<input id="moveMessage" type="text" readonly aria-live="polite" placeholder="${uiText('Zugmeldung', 'Move message')}">`;
+    + `<input id="moveMessage" type="text" readonly>`; // Its label and placeholder come from applyGeneratedLanguage.
   rack.insertBefore(tools, slots);
   const details = document.createElement('p');
   details.id = 'moveDetails';
   details.className = 'move-details';
-  details.setAttribute('aria-live', 'polite');
   details.hidden = true;
   rack.insertBefore(details, slots);
   $('rackSort').addEventListener('change', event => sortRack(event.target.value));
 }
 
-// details: more lines below the message, for example the translation of the checked words.
+// details: more lines below the message as HTML, for example the translation of the checked words.
 function setMoveMessage(message, details = '') {
   const field = $('moveMessage');
   if (!field) return;
   field.value = message || '';
+  // Screen readers do not notice when the value of a field changes.
+  if (message) announce([escapeHtml(message), details].filter(Boolean).join('\n'));
   const more = $('moveDetails');
-  if (more.textContent === details) return;
-  more.textContent = details;
+  if (more.dataset.shown === details) return;
+  more.dataset.shown = details;
+  more.innerHTML = details;
   more.hidden = !details;
   requestAnimationFrame(syncFeedHeight);
 }
@@ -638,7 +640,7 @@ async function checkTurn() {
     if (matchesMove())
       setMoveMessage(
         `${uiText('Zug ist gültig', 'Move is valid')} · ${pointsText(result.points, result)}`,
-        moveMeaningText(result)
+        moveMeaningMarkup(result)
       );
   } catch (error) {
     if (run !== sessionRun) return;

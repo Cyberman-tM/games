@@ -133,6 +133,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     for (const letter of alternate ? [consonant, alternate] : [consonant]) {
       const half = document.createElement('span');
       half.className = 'dice-letter';
+      half.lang = 'tlh';
       half.textContent = letter;
       die.append(half);
     }
@@ -212,7 +213,19 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
       const bottom = top === consonant ? alternate : consonant;
       label += en ? `, bottom ${bottom}` : `, unten ${bottom}`;
     }
-    die.setAttribute('aria-label', vowel ? label : `${label}, ${points} ${pointsLabel}`);
+    if (!vowel) label += `, ${points} ${pointsLabel}`;
+    const index = gridTargets.findIndex(target => target.parentElement === die.parentElement);
+    if (index >= 0) {
+      label = `${squareName(index)}, ${label}`;
+      if (!die.classList.contains('dice-committed')) label += en ? ', not confirmed yet' : ', noch nicht bestätigt';
+    }
+    die.setAttribute('aria-label', label);
+  }
+
+  function squareName(index) {
+    const row = Math.floor(index / dicePreviewColumns) + 1;
+    const column = index % dicePreviewColumns + 1;
+    return language === 'en' ? `Row ${row}, column ${column}` : `Reihe ${row}, Spalte ${column}`;
   }
 
   function setLanguage(nextLanguage) {
@@ -229,11 +242,7 @@ function createDicePreview(canMove, faces, placed, onChange, onReroll) {
     reroll.title = en
       ? 'Rolls the selected Trefoil die again'
       : 'Wirft den ausgewählten Trefoil-Würfel erneut';
-    gridTargets.forEach((target, index) => {
-      const row = Math.floor(index / dicePreviewColumns) + 1;
-      const column = index % dicePreviewColumns + 1;
-      target.setAttribute('aria-label', en ? `Row ${row}, column ${column}` : `Reihe ${row}, Spalte ${column}`);
-    });
+    gridTargets.forEach((target, index) => target.setAttribute('aria-label', squareName(index)));
     labelRackTargets();
     for (const area of [element, rack]) area.querySelectorAll('.dice-die').forEach(diceLabel);
   }

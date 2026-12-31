@@ -262,7 +262,7 @@ function showTutorialStep(index) {
   $('rulesPanel').hidden = true;
   updateRulesToggleLabel();
   prepare?.();
-  $('tutorialTitle').textContent = title();
+  $('tutorialTitle').innerHTML = textMarkup(title());
   $('tutorialText').innerHTML = paragraphsMarkup(text());
   $('tutorialProgress').textContent = `${index + 1} / ${steps.length}`;
   $('tutorialBack').hidden = index === 0;
