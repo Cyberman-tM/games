@@ -9,8 +9,9 @@ Tests im Browser und für Videoaufnahmen da und wird nicht veröffentlicht.
 | [scripts/replay.mjs](../scripts/replay.mjs) | Spielt eine exportierte Partie wieder ab |
 | [scripts/npc-game.mjs](../scripts/npc-game.mjs) | Beispiel: Partie zwischen zwei NPCs vorbereiten und speichern |
 
-Aufnahme, Schnitt, Kommentar und Ton gehören nicht hierher. Dafür gibt es die
-Schnittstelle unter [Partie wiedergeben](#partie-wiedergeben).
+Das optionale [Videowerkzeug](../scripts/video/README.md) nutzt die
+Schnittstelle unter [Partie wiedergeben](#partie-wiedergeben) für Aufnahme und Schnitt.
+Seine zusätzlichen Abhängigkeiten sind für den Testserver selbst nicht nötig.
 
 ## Starten und beenden
 
