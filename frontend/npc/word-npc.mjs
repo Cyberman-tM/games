@@ -1,3 +1,4 @@
+import {kindsOf, ownWords, readWords} from './vocabulary.mjs';
 import {fitsStem, hasKind, kindsOfForm, wordForms} from './word-forms.mjs';
 
 export const VOWELS = new Set(['a', 'e', 'I', 'o', 'u']);
@@ -26,8 +27,6 @@ const CONSONANTS = [
 ];
 const DIRECTIONS = [[0, 1], [1, 0]];
 const HALF_WIDTHS = [9, 10, 10, 10, 10, 10, 9, 8, 8, 7, 7, 4];
-// The letters the word list uses for each part of speech.
-const KINDS_BY_PART = {noun: 'n', verb: 'ti', transitiveVerb: 't'};
 
 // How close a move should come to the best one: 1 is the best move, 0.35 about a third of it.
 // In Boggle, words worth more than this share of the best one stay hidden from the NPC.
@@ -39,7 +38,8 @@ const MAX_MISSING_CONSONANTS = 1;
 const MAX_ATTEMPTS = 20;
 
 // strategy 'tiles' measures a move by its placed tiles, everything else by its points.
-// preferences.derivedChance: how often the NPC looks for a derived word. If there is none, it takes another one.
+// preferences.favoriteChance: how often the NPC looks for a word of its favorite topics.
+// preferences.derivedChance: how often it looks for a derived word. If there is none, it takes another one.
 // preferMoreTiles: among equally good moves, the ones with more tiles come first.
 export function selectMoves(
   moves,
@@ -47,13 +47,13 @@ export function selectMoves(
 ) {
   const tileCount = move => preferMoreTiles ? move.tiles.length : 0;
   const preferredKinds = kindsOf(preferences?.preferredPartsOfSpeech ?? []);
-  const atLeastOne = (list, others) => list.length ? list : others;
   const derivedChance = preferences?.derivedChance ?? null;
+  const wantsFavorite = random() < (preferences?.favoriteChance ?? 0);
   const wantsDerived = random() < derivedChance;
-  const suitable = derivedChance === null
-    ? moves
-    : atLeastOne(moves.filter(move => move.derived === wantsDerived), moves);
-  const pool = atLeastOne(suitable.filter(move => hasKind(move.kinds, preferredKinds)), suitable);
+  let pool = moves;
+  if (wantsFavorite) pool = preferring(pool, move => move.favorite);
+  if (derivedChance !== null) pool = preferring(pool, move => move.derived === wantsDerived);
+  pool = preferring(pool, move => hasKind(move.kinds, preferredKinds));
   const worth = move => preferences?.strategy === 'tiles' ? move.tiles.length : move.points;
   const best = pool.reduce((highest, move) => Math.max(highest, worth(move)), 0);
   const target = best * (SHARE_OF_BEST[difficulty] ?? SHARE_OF_BEST.easy);
@@ -86,59 +86,45 @@ export function selectHints(moves, {count, random = Math.random}) {
     .slice(0, MAX_ATTEMPTS);
 }
 
-// words: every word with its kinds, for example {legh: 't', maS: 'nt'}.
-export function readWords(words) {
-  const lexicon = new Map(Object.entries(words));
-  const ofKind = kinds => new Set([...lexicon.keys()].filter(word => hasKind(lexicon.get(word), kinds)));
-  return {
-    lexicon,
-    nouns: ofKind(KINDS_BY_PART.noun),
-    verbs: ofKind(KINDS_BY_PART.verb),
-    stems: ofKind(KINDS_BY_PART.noun + KINDS_BY_PART.verb)
-  };
+// The items that pass the test, or all of them if none does.
+export function preferring(list, test) {
+  const suitable = list.filter(test);
+  return suitable.length ? suitable : list;
 }
 
-export function kindsOf(partsOfSpeech) {
-  return partsOfSpeech.map(part => KINDS_BY_PART[part] ?? '').join('');
-}
-
-// The dictionary words an NPC uses. lists: the result of readWords.
-export function ownWords({words}, {lexicon, nouns, verbs, stems}) {
-  return {nouns, verbs, stems}[words] ?? lexicon;
-}
-
-export function createWordNpc({words}) {
-  const lists = readWords(words);
-  const {lexicon, stems} = lists;
+// dictionary: words and tags, see readWords.
+export function createWordNpc(dictionary) {
+  const lists = readWords(dictionary);
+  const {lexicon} = lists;
   const facesByWord = new Map([...lexicon.keys()].map(word => [word, tokenize(word)]));
 
   // boardTiles[].points and hand[].points are the points a tile adds to a word.
   // fullHandBonus: points for a move that uses the whole hand.
-  function findMoves({boardTiles = [], hand = [], preferences = {}, fullHandBonus = 0} = {}) {
+  function findMoves({boardTiles = [], hand = [], preferences = {}, npcId, fullHandBonus = 0} = {}) {
     const position = createPosition(boardTiles, hand);
-    const sourceWords = ownWords(preferences, lists);
+    const {words: sourceWords, stems, isFavorite} = ownWords(preferences, lists, npcId);
     const candidates = new Map();
-    for (const word of sourceWords.keys()) {
+    for (const [word, kinds] of sourceWords) {
       const faces = facesByWord.get(word);
       if (faces?.length >= 2 && lettersAvailable(faces, position))
-        candidates.set(word, {word, faces, derived: false, kinds: lexicon.get(word)});
+        candidates.set(word, {word, faces, derived: false, favorite: isFavorite(word), kinds});
     }
     const couldFit = faces => lettersAvailable(faces, position)
       && missingConsonants(faces, position.handCounts) <= MAX_MISSING_CONSONANTS;
     const forms = wordForms(preferences)
       .map(form => ({form, before: tokenize(form.prefix), after: tokenize(form.suffix)}))
       .filter(({before, after}) => couldFit([...before, ...after]));
-    for (const stem of forms.length ? stems : []) {
+    for (const [stem, kinds] of forms.length ? stems : []) {
       const stemFaces = facesByWord.get(stem);
       if (!stemFaces || !couldFit(stemFaces)) continue;
-      const kinds = lexicon.get(stem);
+      const favorite = isFavorite(stem);
       for (const {form, before, after} of forms) {
         if (!fitsStem(form, stem, kinds)) continue;
         const faces = [...before, ...stemFaces, ...after];
         if (!couldFit(faces)) continue;
         const word = form.prefix + stem + form.suffix;
         if (!sourceWords.has(word) && !candidates.has(word))
-          candidates.set(word, {word, faces, derived: true, kinds: kindsOfForm(form, kinds)});
+          candidates.set(word, {word, faces, derived: true, favorite, kinds: kindsOfForm(form, kinds)});
       }
     }
     const moves = [];

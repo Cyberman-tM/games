@@ -119,7 +119,7 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
 | `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben. |
-| `GET /dictionary/words` | Öffentlich. `{ version, words }` für die Zugsuche. |
+| `GET /dictionary/words` | Öffentlich. `{ version, words, tags }` für die Zugsuche. |
 | `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…", "language": "de" }`. Jedes Profil geht nur einmal pro Raum. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
 | `GET /rooms/{roomCode}/npcs/{npcId}/hand` | Spielführer erhält die Hand des NPCs. |
@@ -130,6 +130,9 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 `{ "legh": "t", "maS": "nt", "wej": "n", "'ej": "" }`: `n` für Nomen, `t` für
 transitive und `i` für intransitive Verben. Bei gleich geschriebenen Worten
 stehen mehrere Buchstaben, bei anderen Wortarten keiner.
+
+`tags` nennt zu jedem [Thema](npc/README.md#themen) die Worte, zum Beispiel
+`{ "klcp1": ["legh"], "food": ["qagh"] }`.
 
 `language` ist die Sprache, in der der NPC im Chat schreibt: `tlh`, `de`, `en` oder
 `none`, wenn er nichts schreiben soll. Ohne Angabe gilt `en`.

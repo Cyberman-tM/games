@@ -12,14 +12,18 @@ Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer s
 
 | Feld | Bedeutung |
 | --- | --- |
-| `id` | Eindeutige Kennung, bleibt für immer gleich. |
+| `id` | Eindeutige Kennung, bleibt für immer gleich. Von ihr hängt auch ab, welche Worte der NPC kennt. |
 | `isPublic` | `true`: Der Spielführer kann den NPC auswählen. |
 | `name`, `nameEn` | Name im Spiel und in der englischen Auswahl. |
 | `species`, `gender`, `notes` | Beschreibung, noch nicht im Spiel sichtbar. |
 | `avatar` | Bild, zum Beispiel `{ "type": "image", "url": "assets/avatars/chaqi.jpg" }`. Die Datei liegt in `frontend/assets/avatars/`. |
 | `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Bei `null` kann der NPC das Spiel nicht. |
 | `preferences` | Vorlieben der Suche. Sie gelten für alle Spiele. |
-| `preferences.words` | Grundwortschatz: `all` (das ganze Wörterbuch), `stems` (Nomen und Verben), `nouns` oder `verbs`. |
+| `preferences.words` | Wortarten im Grundwortschatz: `all` (alle), `stems` (Nomen und Verben), `nouns` oder `verbs`. |
+| `preferences.vocabularyCoverage` | Anteil des Wörterbuchs, den der NPC kennt, `0` bis `1`, siehe [Wortschatz](#wortschatz). |
+| `preferences.knownTags` | [Themen](#themen), deren Worte er immer kennt, zum Beispiel `["klcp1", "weap"]`. |
+| `preferences.favoriteTags` | Lieblingsthemen, zum Beispiel `["weap"]`. Sonst `[]`. |
+| `preferences.favoriteChance` | Wie oft der NPC ein Wort aus den Lieblingsthemen sucht, `0` bis `1`. |
 | `preferences.preferredPartsOfSpeech` | Bevorzugt `noun`, `verb` oder `transitiveVerb`. Bei Scrabble und Dice legt er andere Worte nur, wenn kein bevorzugtes geht. Sonst `[]`. |
 | `preferences.verbPrefixes`, `verbSuffixes`, `nounSuffixes` | Welche [Ableitungen](#ableitungen) der NPC bildet, jeweils `none`, `simple`, `moderate` oder `all`. |
 | `preferences.maxSuffixes` | Wie viele Suffixe ein Wort höchstens bekommt, `1` bis `3`. |
@@ -55,6 +59,10 @@ Alle Profile brauchen genau dieselben Felder. Vorlage mit den zulässigen Werten
     "wrongWordChance": 0.1,
     "thinkSeconds": 2,
     "words": "all",
+    "vocabularyCoverage": 0.25,
+    "knownTags": ["klcp1", "food"],
+    "favoriteTags": ["food"],
+    "favoriteChance": 0.3,
     "preferredPartsOfSpeech": [],
     "verbPrefixes": "simple",
     "verbSuffixes": "none",
@@ -74,8 +82,8 @@ Alle Profile brauchen genau dieselben Felder. Vorlage mit den zulässigen Werten
 Beim Einstellen hilft diese Trennung:
 
 - **Wie gut spielt er?** `abilities`, dazu `passChance` und bei Boggle `wrongWordChance`.
-- **Was kennt er?** `words`, die drei Ableitungsstufen und `maxSuffixes`.
-- **Was mag er?** `preferredPartsOfSpeech`, `derivedChance` und `strategy`.
+- **Was kennt er?** `words`, `vocabularyCoverage`, `knownTags`, die drei Ableitungsstufen und `maxSuffixes`.
+- **Was mag er?** `favoriteTags`, `favoriteChance`, `preferredPartsOfSpeech`, `derivedChance` und `strategy`.
 - **Wie wirkt er?** `thinkSeconds`, `messages` und das Bild.
 
 Darauf ist zu achten:
@@ -84,6 +92,10 @@ Darauf ist zu achten:
   legt der NPC fast nie eine Ableitung.
 - `words: "nouns"` passt nicht zu Verbstufen, `words: "verbs"` nicht zu `nounSuffixes`. Sie
   bleiben dann ohne Wirkung. Ausnahme: Nomensuffixe nach `-wI'` und `-ghach`.
+- Ein Lieblingsthema gehört auch in `knownTags`. Sonst kennt der NPC davon nur so viele
+  Worte wie vom übrigen Wörterbuch.
+- `vocabularyCoverage` wirkt vor allem zwischen `0` und `0.5`. Darüber merkt man kaum noch
+  einen Unterschied. Bei `1` hat `knownTags` keine Wirkung.
 - Mehr Ableitungen machen einen NPC auch stärker, weil er mehr und längere Züge findet.
 - Chat-Texte haben höchstens 500 Zeichen.
 - Ein Spiel bleibt `null`, bis der NPC dort auftreten soll.
@@ -118,6 +130,55 @@ in [word-npc.mjs](../frontend/npc/word-npc.mjs).
 
 Welche Worte ein NPC kennt, hängt nicht von der Stärke ab, sondern nur von den Vorlieben.
 
+## Wortschatz
+
+Ein NPC kennt alle Worte aus `knownTags` und vom übrigen Wörterbuch den Anteil
+`vocabularyCoverage`. `words` schränkt danach auf Wortarten ein.
+
+- Die Auswahl wird aus `id` und Wort berechnet. Derselbe NPC kennt deshalb in jeder Partie und
+  in jedem Spiel dieselben Worte, zwei NPCs kennen verschiedene.
+- Ein höherer Wert ergänzt Worte, ohne bekannte zu entfernen. Neue Worte im Wörterbuch sind
+  ohne weiteres Zutun dabei.
+- Gleich geschriebene Worte kennt er alle oder keines.
+- Ableitungen bildet er nur von bekannten Worten. So kann er auch auf ein Wort kommen, das er
+  als Eintrag im Wörterbuch nicht kennt.
+- Kreuzwörter prüft er gegen das ganze Wörterbuch, sonst fände er kaum Züge.
+
+Zur Einordnung, gemessen in Scrabble mit sieben Steinen und nur mit Grundworten:
+
+| Wortschatz | Worte | Mögliche Worte pro Zug | Punkte des besten Zugs |
+| --- | ---: | ---: | ---: |
+| nur `klcp1` | 482 | 47 | 6,6 |
+| `klcp1` und 25 % | 1447 | 90 | 9,0 |
+| `klcp1` und 50 % | 2432 | 136 | 9,6 |
+| ganzes Wörterbuch | 4283 | 222 | 9,9 |
+
+### Themen
+
+Die Kennzeichen stammen aus dem Wörterbuch und gelten für `knownTags` und `favoriteTags`.
+Die meisten Worte haben keines.
+
+| Kennzeichen | Bedeutung | Legbare Worte |
+| --- | --- | ---: |
+| `klcp1` | Grundwortschatz der ersten Stufe des Klingon Language Certification Program | 482 |
+| `being` | Wesen | 294 |
+| `place` | Orte | 292 |
+| `terran` | Irdisches | 286 |
+| `body` | Körperteile | 156 |
+| `anim` | Tiere | 135 |
+| `slang` | Umgangssprache | 88 |
+| `food` | Essen und Trinken | 63 |
+| `weap` | Waffen | 51 |
+| `archaic` | Alte Worte | 28 |
+| `reg` | Dialekt | 22 |
+
+`favoriteChance` bestimmt vor jedem Zug per Zufall, ob der NPC gezielt ein Wort aus seinen
+Lieblingsthemen sucht. Ableitungen solcher Worte zählen mit. Geht keines, legt er ein anderes.
+Bei Boggle entscheidet der Wert für jedes gefundene Wort. Bei kleinen Themen wiederholen sich
+die Worte schnell. Die Liste der Kennzeichen steht in `WordTags` in
+[KlingonDictionary.cs](../api/KlingonDictionary.cs), die Auswahl der Worte in
+[vocabulary.mjs](../frontend/npc/vocabulary.mjs).
+
 ## Ableitungen
 
 Präfixe und Suffixe sind nach Gebräuchlichkeit in Stufen geteilt. Jede Stufe enthält auch
@@ -132,14 +193,15 @@ bildet ein NPC keine Verbformen.
 
 | Stufe | Verbsuffixe | Nomensuffixe |
 | --- | --- | --- |
-| `simple` | `-be'`, `-qu'`, `-pu'`, `-taH`, `-laH`, `-choH`, `-nIS`, `-'a'`, `-wI'` | `-mey`, `-wIj`, `-lIj`, `-Daq` |
-| `moderate` | `-moH`, `-lu'`, `-'egh`, `-chuq`, `-Ha'`, `-Qo'`, `-qang`, `-qa'`, `-ta'`, `-lI'`, `-chu'`, `-bej`, `-law'`, `-DI'`, `-chugh`, `-mo'`, `-meH`, `-bogh`, `-pa'`, `-vIS` | `-Daj`, `-maj`, `-raj`, `-chaj`, `-vam`, `-vetlh`, `-vaD`, `-vo'`, `-mo'`, `-'e'`, `-'a'`, `-Hom` |
+| `simple` | `-be'`, `-qu'`, `-pu'`, `-taH`, `-laH`, `-choH`, `-nIS`, `-'a'`, `-wI'` | `-mey`, `-pu'`, `-Du'`, `-wIj`, `-lIj`, `-wI'`, `-lI'`, `-Daq` |
+| `moderate` | `-moH`, `-lu'`, `-'egh`, `-chuq`, `-Ha'`, `-Qo'`, `-qang`, `-qa'`, `-ta'`, `-lI'`, `-chu'`, `-bej`, `-law'`, `-DI'`, `-chugh`, `-mo'`, `-meH`, `-bogh`, `-pa'`, `-vIS` | `-Daj`, `-maj`, `-raj`, `-ma'`, `-ra'`, `-chaj`, `-vam`, `-vetlh`, `-vaD`, `-vo'`, `-mo'`, `-'e'`, `-'a'`, `-Hom` |
 | `all` | `-rup`, `-beH`, `-vIp`, `-luH`, `-la'`, `-ba'`, `-neS`, `-jaj`, `-ghach` | `-qoq`, `-Hey`, `-na'`, `-oy` |
 
 Nach `-wI'` und `-ghach` können Nomensuffixe folgen, wenn `maxSuffixes` es zulässt.
 
-Die Nomensuffixe `-pu'`, `-Du'`, `-wI'`, `-lI'`, `-ma'` und `-ra'` fehlen absichtlich. Sie
-passen nur zu Wesen oder Körperteilen, und die Wortliste sagt nicht, welche Nomen das sind.
+Die Mehrzahl richtet sich nach dem Nomen: `-pu'` für Wesen, `-Du'` für Körperteile, `-mey` für
+alles andere. Ebenso der Besitz: `-wI'`, `-lI'`, `-ma'` und `-ra'` für Wesen, `-wIj`, `-lIj`,
+`-maj` und `-raj` für alles andere. Nach dem Verbsuffix `-wI'` geht beides, aber nicht gemischt.
 
 Die NPCs beachten mehr Grammatik als die
 [Wortprüfung](../docs/word-validation.md#ableitungen), die jedes Affix an jedem passenden
@@ -215,4 +277,4 @@ Die Suche läuft in einem [Worker](../frontend/npc/word-npc-worker.mjs), damit d
 Oberfläche bedienbar bleibt. Die Wortliste liegt im `localStorage` und wird nur
 neu geladen, wenn sie fehlt oder veraltet ist. Sie nennt zu jedem Wort die
 [Verwendung](../BACKEND_CONTRACT.md#npcs) als Nomen, transitives oder
-intransitives Verb.
+intransitives Verb und zu jedem [Thema](#themen) die Worte.

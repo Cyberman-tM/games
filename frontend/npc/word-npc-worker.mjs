@@ -3,13 +3,13 @@ import {createDiceNpc} from './dice-npc.mjs';
 import {createBoggleNpc} from './boggle-npc.mjs';
 
 const createNpc = {scrabble: createWordNpc, dice: createDiceNpc, boggle: createBoggleNpc};
-let dictionary = {version: null, words: {}};
+let dictionary = {version: null, words: {}, tags: {}};
 let npcs = {};
 self.addEventListener('message', event => {
-  const {requestId, version, words, ...search} = event.data ?? {};
+  const {requestId, version, words, tags, ...search} = event.data ?? {};
   const {gameKey, difficulty, preferences} = search;
   if (dictionary.version !== version) {
-    dictionary = {version, words: words ?? {}};
+    dictionary = {version, words: words ?? {}, tags: tags ?? {}};
     npcs = {};
   }
   npcs[gameKey] ??= createNpc[gameKey](dictionary);
