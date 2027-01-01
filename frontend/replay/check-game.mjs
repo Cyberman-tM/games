@@ -235,7 +235,7 @@ const dictionary = object({
 const standings = list(object({
   displayName: name,
   totalPoints: points,
-  participantId: optional(id),
+  participantId: id,
   departed: optional(yesOrNo),
   leftoverPoints: optional(points)
 }), MAX_PEOPLE);
@@ -288,7 +288,7 @@ function eventData(gameKey) {
       dictionaries: optional(list(dictionary, 25))
     }),
     empty_turn: object({...turnFields, reason}),
-    timeout: object({...turnFields, reason, skippedParticipantId: id, skippedDisplayName: optional(name)}),
+    timeout: object({...turnFields, reason, skippedParticipantId: id, skippedDisplayName: name}),
     redeal: object({reason})
   };
   return gameKey === 'dice'
@@ -329,9 +329,8 @@ function checkPeople({participants, playerOrder, events, finalStandings, remaini
   requireUnique(playerOrder, 'playerOrder');
   const known = new Set(ids);
   const requireKnown = (person, place) => {if (!known.has(person)) refuse(place);};
-  const checkStandings = (entries, place) => entries?.forEach(({participantId}) => {
-    if (participantId) requireKnown(participantId, place);
-  });
+  const checkStandings = (entries, place) =>
+    entries?.forEach(({participantId}) => requireKnown(participantId, place));
   playerOrder.forEach(person => requireKnown(person, 'playerOrder'));
   Object.keys(remainingHands ?? {}).forEach(person => requireKnown(person, 'remainingHands'));
   checkStandings(finalStandings, 'finalStandings');

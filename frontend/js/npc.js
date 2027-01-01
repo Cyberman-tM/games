@@ -321,7 +321,11 @@ function npcLanguages() {
 function npcLanguageMarkup() {
   const chosen = npcLanguage ?? ownParticipant(session)?.profile?.language ?? 'de';
   const options = Object.entries(npcLanguages())
-    .map(([value, label]) => `<option value="${value}" ${value === 'tlh' ? 'lang="tlh"' : ''} ${value === chosen ? 'selected' : ''}>${label}</option>`)
+    .map(([value, label]) => {
+      const lang = value === 'tlh' ? ' lang="tlh"' : '';
+      const selected = value === chosen ? ' selected' : '';
+      return `<option value="${value}"${lang}${selected}>${label}</option>`;
+    })
     .join('');
   return `<label class="npc-picker-language">${uiText('Chat-Sprache neuer NPCs', 'Chat language of new NPCs')}`
     + ` <select>${options}</select></label>`;

@@ -53,8 +53,8 @@ public sealed partial class GameFunctions
             (options.RoundCountProfile == 6 && RoundLimit(room) is null))
             return Error(req, HttpStatusCode.BadRequest, "game_limit_required");
         var players = new List<TableEntity>();
-        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
-            && x.GetString("Role") == "player"))
+        await foreach (var participant in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "player"))
             players.Add(participant);
         var ordered = PlayersInTurnOrder(room, ActivePlayers(players));
         if (players.Any(player => IsNpc(player) && !CanNpcPlay(room, player)))
@@ -120,8 +120,8 @@ public sealed partial class GameFunctions
                 code,
                 room,
                 "starter",
-                Text(room, "GameKey") ?? "scrabble",
-                Text(room, "GameId") ?? "temporary",
+                RoomGameKey(room),
+                Text(room, "GameId"),
                 current.RowKey,
                 Text(current, "DisplayName"),
                 starterData,
@@ -173,7 +173,7 @@ public sealed partial class GameFunctions
             room,
             end.Type,
             RoomGameKey(room),
-            Text(room, "GameId") ?? "temporary",
+            Text(room, "GameId"),
             current.RowKey,
             Text(current, "DisplayName"),
             end.Data) is null)
@@ -313,17 +313,22 @@ public sealed partial class GameFunctions
         return await Json(req, HttpStatusCode.OK, await State(code, room));
     }
 
+    // Fields of the room that belong to a single game.
+    private static readonly string[] GameFields =
+    [
+        "StarterJson", "BagJson", "CurrentTurnParticipantId", "TurnDeadline", "StartedAt", "InitialHandRequiredTiles",
+        "InitialHandAvailableTiles", "StarterDieParticipantId", "DiceHandsJson", "DiceOrderJson", "DiceRound",
+        "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson", "FinalStandingsJson", "DicePassedIdsJson",
+        "DepartedPlayersJson", "ScrabblePassedIdsJson", "DiceLeg", "DiceLegOpenerId", "DiceLegFinishedAt",
+        "ScoreTargetReached", "AllPassCount", "RedealSequence", "ScrabbleRound", "NextRulesJson", "LastEventsJson",
+        "BoggleDiceJson", "BoggleEndIdsJson", "BoggleEndedEarly", "GameBeganAt", "DeparturesJson", "HintTurn",
+        "HintUsedAt"
+    ];
+
     private static void ResetGame(TableEntity room)
     {
         room["GameId"] = Guid.NewGuid().ToString("N");
-        foreach (var field in new[] { "StarterJson", "BagJson", "CurrentTurnParticipantId", "TurnDeadline", "StartedAt",
-                     "InitialHandRequiredTiles", "InitialHandAvailableTiles", "StarterDieParticipantId",
-                     "DiceHandsJson", "DiceOrderJson", "DiceRound", "DiceTurn", "DiceUsedIdsJson", "ScrabbleHandsJson",
-                     "FinalStandingsJson", "DicePassedIdsJson", "DepartedPlayersJson", "ScrabblePassedIdsJson",
-                     "DiceLeg", "DiceLegOpenerId", "DiceLegFinishedAt", "ScoreTargetReached", "AllPassCount",
-                     "RedealSequence", "ScrabbleRound", "NextRulesJson", "LastEventsJson", "BoggleDiceJson",
-                     "BoggleEndIdsJson", "BoggleEndedEarly", "GameBeganAt", "DeparturesJson", "HintTurn", "HintUsedAt" })
-            room.Remove(field);
+        foreach (var field in GameFields) room.Remove(field);
     }
 
     [Function("SetPlayerOrder")]

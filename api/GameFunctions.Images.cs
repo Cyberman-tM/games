@@ -20,7 +20,9 @@ public sealed partial class GameFunctions
     private const int MaxMotifNameLength = 40;
     private static readonly string[] BuiltInMotifs = ["trefoil", "bop", "fist", "book", "dice", "batleth"];
 
-    private readonly TableClient motifs = new(Environment.GetEnvironmentVariable("AzureWebJobsStorage"), "AvatarMotifs");
+    private readonly TableClient motifs = new(
+        Environment.GetEnvironmentVariable("AzureWebJobsStorage"),
+        "AvatarMotifs");
 
     // Browsers load the pictures directly from this container. It is created with the first upload.
     private readonly BlobContainerClient? images =
@@ -223,7 +225,8 @@ public sealed partial class GameFunctions
     private async Task<ParticipantProfile?> WithMotifImage(ParticipantProfile profile)
     {
         if (profile.Avatar is not { Type: "motif" } avatar) return profile;
-        if (BuiltInMotifs.Contains(avatar.Motif)) return profile with { Avatar = avatar with { Url = null, Tinted = null } };
+        if (BuiltInMotifs.Contains(avatar.Motif))
+            return profile with { Avatar = avatar with { Url = null, Tinted = null } };
         var row = await motifs.GetEntityIfExistsAsync<TableEntity>("motif", avatar.Motif!);
         return row.HasValue
             ? profile with
@@ -261,10 +264,12 @@ public sealed partial class GameFunctions
     private static string NewClaimCode() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
 
     // GAME_URL is the address of the landing page. Without it the admin page shows only the end of the link.
-    private static AdminClaimDto NewClaim(string id, string claimCode) => new(
-        id,
-        $"{Environment.GetEnvironmentVariable("GAME_URL")?.Trim()}#managed={Uri.EscapeDataString(id)}&claim={claimCode}",
-        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("GAME_URL")));
+    private static AdminClaimDto NewClaim(string id, string claimCode)
+    {
+        var gameUrl = Environment.GetEnvironmentVariable("GAME_URL")?.Trim();
+        var link = $"{gameUrl}#managed={Uri.EscapeDataString(id)}&claim={claimCode}";
+        return new(id, link, Complete: !string.IsNullOrEmpty(gameUrl));
+    }
 
     // Changes only the given columns. False if the row does not exist.
     private static async Task<bool> ChangeRow(TableClient table, TableEntity changes)
@@ -277,7 +282,8 @@ public sealed partial class GameFunctions
         catch (RequestFailedException ex) when (ex.Status == 404) { return false; }
     }
 
-    // The admin page converts every picture to a small PNG. Anything else is rejected, SVG as well, as it may hold scripts.
+    // The admin page converts every picture to a small PNG.
+    // Anything else is rejected, SVG as well, as it may hold scripts.
     private static byte[]? ReadPng(string? base64)
     {
         if (string.IsNullOrEmpty(base64) || base64.Length > MaxImageBytes * 4 / 3 + 4) return null;

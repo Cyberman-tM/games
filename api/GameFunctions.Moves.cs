@@ -18,7 +18,8 @@ public sealed partial class GameFunctions
 
     [Function("NpcGameAction")]
     public async Task<HttpResponseData> NpcGameAction(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/npcs/{npcId}/actions")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/npcs/{npcId}/actions")]
+        HttpRequestData req,
         string code,
         string npcId)
         => await ProcessGameAction(req, code, npcId);
@@ -52,7 +53,7 @@ public sealed partial class GameFunctions
         if (GameStatus(room) != "active") return Error(req, HttpStatusCode.Conflict, "game_not_active");
         if (ScrabbleTimeExpired(room, DateTimeOffset.UtcNow))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
-        if (!string.IsNullOrEmpty(input.GameId) && input.GameId != Text(room, "GameId"))
+        if (input.GameId != Text(room, "GameId"))
             return Error(req, HttpStatusCode.Conflict, "version_conflict");
         if (DiceLegFinished(room)) return Error(req, HttpStatusCode.Conflict, "leg_finished");
         if (dice && input.DiceTurn != room.GetInt64("DiceTurn"))
@@ -214,7 +215,7 @@ public sealed partial class GameFunctions
             room,
             type,
             RoomGameKey(room),
-            Text(room, "GameId") ?? "temporary",
+            Text(room, "GameId"),
             participant.RowKey,
             Text(participant, "DisplayName"),
             data,
@@ -226,7 +227,8 @@ public sealed partial class GameFunctions
     private async Task<HttpResponseData> UseHint(HttpRequestData req, string code, TableEntity room, TableEntity player)
     {
         var options = RuleCode.TryDecode(StoredRulesCode(room), out var rules) ? RuleCode.Options(rules) : default;
-        if (options.WordHintRule == WordHintRule.Forbidden) return Error(req, HttpStatusCode.Conflict, "hint_not_allowed");
+        if (options.WordHintRule == WordHintRule.Forbidden)
+            return Error(req, HttpStatusCode.Conflict, "hint_not_allowed");
         if (HintUsed(room, player.RowKey)) return await Json(req, HttpStatusCode.OK, await State(code, room));
         var usedAt = DateTimeOffset.UtcNow;
         room["HintTurn"] = HintTurn(room, player.RowKey);

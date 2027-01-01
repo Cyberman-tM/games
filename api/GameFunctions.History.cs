@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Azure;
 using Azure.Data.Tables;
 using Azure.Storage.Blobs;
@@ -200,23 +199,21 @@ public sealed partial class GameFunctions
         if (history is null) return Array.Empty<HistoryEventDto>();
         var result = new List<HistoryEventDto>();
         var gameId = Text(room, "GameId");
-        var prefix = gameId is null
-            ? $"{code.ToUpperInvariant()}/"
-            : $"{code.ToUpperInvariant()}/{RoomGameKey(room)}/{gameId}/";
+        var prefix = $"{code.ToUpperInvariant()}/{RoomGameKey(room)}/{gameId}/";
         try
         {
             await foreach (var blob in history.GetBlobsAsync(prefix: prefix))
             {
                 var response = await history.GetBlobClient(blob.Name).DownloadContentAsync();
                 var entry = response.Value.Content.ToObjectFromJson<HistoryEventDto>(JsonOptions);
-                if (entry is not null && entry.GameId == (gameId ?? "temporary")) result.Add(WithSystemAuthor(entry));
+                if (entry is not null) result.Add(entry);
             }
         }
         catch (Exception ex) when (IsStorageError(ex)) { throw new HistoryUnavailableException(ex); }
         // The last events can be missing because saving them failed or has not finished yet.
         var stored = result.Select(entry => entry.Sequence).ToHashSet();
         result.AddRange(LastEvents(room)
-            .Where(entry => entry.GameId == (gameId ?? "temporary") && !stored.Contains(entry.Sequence)));
+            .Where(entry => entry.GameId == gameId && !stored.Contains(entry.Sequence)));
         return result.OrderBy(item => item.Sequence).ToArray();
     }
 
@@ -254,8 +251,8 @@ public sealed partial class GameFunctions
     {
         if (!gameEnd.Data.TryGetProperty("standings", out var standings)) return [];
         return (standings.Deserialize<GameStandingDto[]>(JsonOptions) ?? [])
-            .Where(player => player.ParticipantId is not null && player.LeftoverPoints != 0)
-            .Select(player => (player.ParticipantId!, player.LeftoverPoints));
+            .Where(player => player.LeftoverPoints != 0)
+            .Select(player => (player.ParticipantId, player.LeftoverPoints));
     }
 
     // What the tiles left in the hands change at the end of the game. Players who left have no hand anymore.
@@ -288,7 +285,8 @@ public sealed partial class GameFunctions
         var leftovers = LeftoverPoints(room, lastTurn?.Type == "word" ? lastTurn.ActorId : null);
         var departed = ReadDepartedPlayers(room);
         var standings = new List<GameStandingDto>();
-        await foreach (var player in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        await foreach (var player in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code.ToUpperInvariant()))
         {
             var displayName = Text(player, "DisplayName") ?? "";
             if (Text(player, "Role") == "player")
@@ -311,23 +309,10 @@ public sealed partial class GameFunctions
         }, JsonOptions);
     }
 
-    private static HistoryEventDto WithSystemAuthor(HistoryEventDto entry)
-    {
-        if (entry.Type is not ("starter" or "timeout" or "redeal"
-            or "leg_start" or "leg_result" or "leg_end" or "game_end"))
-            return entry;
-        if (entry.Type == "timeout"
-            && entry.ActorId != SystemParticipant.Id
-            && entry.Data.ValueKind == JsonValueKind.Object &&
-            !entry.Data.TryGetProperty("skippedDisplayName", out _))
-        {
-            var data = JsonNode.Parse(entry.Data.GetRawText())!.AsObject();
-            data["skippedParticipantId"] ??= entry.ActorId;
-            data["skippedDisplayName"] = entry.DisplayName;
-            entry = entry with { Data = JsonSerializer.SerializeToElement(data, JsonOptions) };
-        }
-        return entry with { ActorId = SystemParticipant.Id, DisplayName = SystemParticipant.DisplayName };
-    }
+    private static HistoryEventDto WithSystemAuthor(HistoryEventDto entry) =>
+        entry.Type is "starter" or "timeout" or "redeal" or "leg_start" or "leg_result" or "leg_end" or "game_end"
+            ? entry with { ActorId = SystemParticipant.Id, DisplayName = SystemParticipant.DisplayName }
+            : entry;
 
     // The room and the history are stored separately. The room therefore also keeps the last events, so that hands,
     // bag and move are saved in one step. If the history then fails, ReadHistory and the next event make up for it.
@@ -348,7 +333,7 @@ public sealed partial class GameFunctions
     {
         foreach (var entry in entries)
         {
-            var name = $"{code.ToUpperInvariant()}/{entry.GameKey ?? "unknown"}/{entry.GameId ?? "unknown"}/{entry.Sequence}.json";
+            var name = $"{code.ToUpperInvariant()}/{entry.GameKey}/{entry.GameId}/{entry.Sequence}.json";
             try
             {
                 await history!

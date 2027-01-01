@@ -18,8 +18,10 @@ public sealed partial class GameFunctions
                 !entry.Data.TryGetProperty("tiles", out var tiles) || tiles.ValueKind != JsonValueKind.Array) continue;
             foreach (var tile in tiles.EnumerateArray())
                 if (TryGetBoardPosition(tile, out var position) &&
-                    tile.TryGetProperty("consonant", out var consonant) && consonant.ValueKind == JsonValueKind.String &&
-                    tile.TryGetProperty("face", out var face) && face.ValueKind == JsonValueKind.String)
+                    tile.TryGetProperty("consonant", out var consonant) &&
+                    consonant.ValueKind == JsonValueKind.String &&
+                    tile.TryGetProperty("face", out var face) &&
+                    face.ValueKind == JsonValueKind.String)
                     board[position] = new(tile, entry.ActorId, entry.Type == "starter", entry.Sequence);
         }
         return board;
@@ -39,7 +41,8 @@ public sealed partial class GameFunctions
         Dictionary<(int Row, int Column), BoardLetter> board, HashSet<(int Row, int Column)> placedPositions)
     {
         var remaining = new HashSet<(int Row, int Column)>(placedPositions);
-        var connected = new Queue<(int Row, int Column)>(placedPositions.Where(p => Neighbors(p).Any(board.ContainsKey)));
+        var connected = new Queue<(int Row, int Column)>(
+            placedPositions.Where(position => Neighbors(position).Any(board.ContainsKey)));
         while (connected.TryDequeue(out var position))
         {
             if (!remaining.Remove(position)) continue;
@@ -62,11 +65,21 @@ public sealed partial class GameFunctions
     {
         position = default;
         if (tile.ValueKind != JsonValueKind.Object ||
-            !tile.TryGetProperty("row", out var row) || row.ValueKind != JsonValueKind.Number || !row.TryGetInt32(out var r) ||
-            !tile.TryGetProperty("column", out var column) || column.ValueKind != JsonValueKind.Number || !column.TryGetInt32(out var c) ||
-            r is < 0 or > 11 || c is < 1 or > 21) return false;
-        position = (r, c);
+            !TryGetNumber(tile, "row", out var row) ||
+            !TryGetNumber(tile, "column", out var column) ||
+            row is < 0 or > 11 ||
+            column is < 1 or > 21)
+            return false;
+        position = (row, column);
         return true;
+    }
+
+    private static bool TryGetNumber(JsonElement tile, string name, out int number)
+    {
+        number = 0;
+        return tile.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt32(out number);
     }
 
     private static List<List<(int Row, int Column)>> FormedWords(

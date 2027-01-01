@@ -142,11 +142,13 @@ function openWordHintDialog(turn) {
   dialog.className = 'npc-picker-dialog';
   dialog.setAttribute('aria-labelledby', 'wordHintTitle');
   const choices = wordHints.hints
-    .map((hint, index) => `<button type="button" class="word-hint" data-hint="${index}">${wordHintMarkup(hint)}</button>`)
+    .map((hint, index) =>
+      `<button type="button" class="word-hint" data-hint="${index}">${wordHintMarkup(hint)}</button>`)
     .join('');
   dialog.innerHTML = `<header><h2 id="wordHintTitle">${uiText('Worthilfe', 'Word help')}</h2>`
     + `<button type="button" class="word-hint-close">${uiText('Schließen', 'Close')}</button></header>`
-    + `<div class="hint paragraphs">${paragraphsMarkup(wordHintInstruction())}</div><div class="npc-picker-list">${choices}</div>`;
+    + `<div class="hint paragraphs">${paragraphsMarkup(wordHintInstruction())}</div>`
+    + `<div class="npc-picker-list">${choices}</div>`;
   dialog.addEventListener('close', () => dialog.remove());
   dialog.addEventListener('click', event => {
     const button = event.target.closest('button');

@@ -53,9 +53,9 @@ function announceFeed(kind, entries) {
   for (const [name, markup] of texts.slice(-maxAnnouncedEntries)) announce(`${escapeHtml(name || '')}: ${markup}`);
 }
 
-function historyLabelMarkupWithoutLinks({word, data}) {
+function historyLabelMarkupWithoutLinks({data}) {
   const words = (data?.words ?? []).map(entry => entry.word).filter(Boolean);
-  return klingonMarkup(words.join(' · ') || data?.word || word || '');
+  return klingonMarkup(words.join(' · ') || data?.word || '');
 }
 
 // The entries are drawn again with every change. The focus goes back to the same link or button.
@@ -104,7 +104,6 @@ function renderFeed(state) {
   const rounds = historyRounds(history);
   const historyMarkup = history.length ? history.map((item, index) => {
     const name = escapeHtml(item.displayName || '');
-    const parts = [historyHeading(item), name].filter(Boolean);
     const label = historyLabelMarkup(item);
     const points = historyPointsMarkup(item);
     const reasons = pointReasons(item.data ?? {}).join(', ');
@@ -114,7 +113,7 @@ function renderFeed(state) {
     // Nobody else can have this name, the server refuses it.
     const systemClass = item.displayName === 'beq' ? ' history-system' : '';
     return `${heading}<p class="history-entry${systemClass}" data-sequence="${item.sequence}">`
-      + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
+      + `<span class="history-entry-main">${name ? `${name} -> ` : ''}${label}</span>`
       + `<span class="history-entry-points">${points}</span>`
       + `${reasons ? `<span class="history-entry-reasons">${escapeHtml(reasons)}</span>` : ''}`
       + `${reactionsMarkup(item)}</p>`;
@@ -358,11 +357,6 @@ function legPoints(history, leg) {
   return [...totals].sort((a, b) => b[1] - a[1]);
 }
 
-function historyHeading(item) {
-  const move = item.data?.move ?? item.move;
-  return move != null ? `<strong>${uiText('Zug', 'Turn')} ${escapeHtml(move)}</strong>` : '';
-}
-
 function recordedMovePoints(item) {return Number.isFinite(item.data?.points) ? item.data.points : 0;}
 
 // Reasons for extra or missing points are named behind the total.
@@ -377,7 +371,7 @@ function pointReasons({penalty = 0, bonus = 0, hintPenalty = 0, leftoverPoints =
     penalty > 0 && `${uiText('Vokal eingeschlossen', 'vowel enclosed')}: ${signedPoints(-penalty)}`,
     bonus > 0 && `${uiText('ganze Hand', 'whole hand')}: ${signedPoints(bonus)}`,
     hintPenalty > 0 && `${uiText('Worthilfe', 'word help')}: ${signedPoints(-hintPenalty)}`,
-    leftoverPoints !== 0 &&`${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
+    leftoverPoints !== 0 && `${uiText('Reststeine', 'leftover tiles')}: ${signedPoints(leftoverPoints)}`
   ].filter(Boolean);
 }
 
@@ -437,12 +431,10 @@ function wordLinkMarkup(word, markup, dictionary) {
 function historyWordMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   const line = historyWordTiles(item);
-  const plainWord = line.length ? line.map(tile => tile.face || '').join('') : String(data.word || item.word || '');
-  const word = line.length
-    ? line
-      .map(tile => `<span class="history-letter${tile.isNew ? '' : ' history-letter-existing'}">${escapeHtml(tile.face || '')}</span>`)
-      .join('')
-    : escapeHtml(plainWord);
+  const plainWord = line.length ? line.map(tile => tile.face || '').join('') : String(data.word || '');
+  const letterMarkup = ({isNew, face}) =>
+    `<span class="history-letter${isNew ? '' : ' history-letter-existing'}">${escapeHtml(face || '')}</span>`;
+  const word = line.length ? line.map(letterMarkup).join('') : escapeHtml(plainWord);
   return wordLinkMarkup(plainWord, word, data.dictionaries?.[0]);
 }
 
@@ -461,14 +453,14 @@ function historyLabelMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   if (item.type === 'leg_result') return escapeHtml(historyLabel(item)); // Its words belong to several players.
   if (Array.isArray(data.words) && data.words.length > 1) return historyMultipleWordMarkup(item);
-  if (item.type === 'starter' || item.word || data.word) return historyWordMarkup(item);
+  if (item.type === 'starter' || data.word) return historyWordMarkup(item);
   return escapeHtml(historyLabel(item));
 }
 
 function historyPointsMarkup(item) {
   const data = item.data && typeof item.data === 'object' ? item.data : {};
   if (item.type === 'starter') return uiText('Starterstein', 'Starter tile');
-  if (item.word || data.word) return pointsText(recordedMovePoints(item));
+  if (data.word) return pointsText(recordedMovePoints(item));
   return '';
 }
 
@@ -476,7 +468,8 @@ function historyLabel(item) {
   const data = item.data ?? {};
   if (item.type === 'word') {
     const words = Array.isArray(data.words) ? data.words.map(entry => entry.word).filter(Boolean).join(' · ') : '';
-    return `${words || data.word || item.word || uiText('Wortzug', 'Word turn')} · ${pointsText(recordedMovePoints(item), data)}`;
+    const label = words || data.word || uiText('Wortzug', 'Word turn');
+    return `${label} · ${pointsText(recordedMovePoints(item), data)}`;
   }
   if (item.type === 'starter') return `${uiText('Starterwort', 'Starter word')}: ${data.word ?? ''}`;
   if (item.type === 'timeout' && data.reason === 'player_offline')
@@ -484,10 +477,7 @@ function historyLabel(item) {
       `${data.skippedDisplayName} ist offline und wird übersprungen`,
       `${data.skippedDisplayName} is offline and is skipped`
     );
-  if (item.type === 'timeout') {
-    const label = uiText('Zeit abgelaufen', 'Time expired');
-    return data.skippedDisplayName ? `${label} (${data.skippedDisplayName})` : label;
-  }
+  if (item.type === 'timeout') return `${uiText('Zeit abgelaufen', 'Time expired')} (${data.skippedDisplayName})`;
   if (item.type === 'empty_turn') return uiText('Leerer Zug', 'Empty turn');
   if (item.type === 'redeal') return `${uiText('Alle haben gepasst', 'Everyone passed')}. ${redealText(item)}.`;
   if (item.type === 'leg_start' && !data.starter) // In Boggle, everyone starts at the same time.

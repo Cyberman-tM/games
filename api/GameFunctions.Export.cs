@@ -30,7 +30,8 @@ public sealed partial class GameFunctions
         if (history is null) return Error(req, HttpStatusCode.ServiceUnavailable, "history_unavailable");
 
         var people = new List<TableEntity>();
-        await foreach (var person in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        await foreach (var person in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code.ToUpperInvariant()))
             if (Text(person, "Role") is "player" or "spectator") people.Add(person);
 
         // During the game, the hands would tell the players what the others hold.

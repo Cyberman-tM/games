@@ -141,7 +141,7 @@ async function applyRoomState(next, run) {
     .filter(item => item.type === 'timeout')
     .map(item => item.sequence));
   const hasNewTimeout = (next.history || []).some(item => item.type === 'timeout'
-    && (item.data?.skippedParticipantId ?? item.actorId) === current.participantId
+    && item.data.skippedParticipantId === current.participantId
     && !previousTimeouts.has(item.sequence));
   if (next.gameStatus === 'ended' || hasNewTimeout) discardPendingMove();
   const wasPlayer = ownRole(session) === 'player';
@@ -230,9 +230,11 @@ function renderInitialHandNotice(state) {
   const message = shortage && (waiting || state.gameStatus === 'active')
     ? uiText(
       `Anfangshände: ${shortage.availableTiles} von ${shortage.requiredTiles} Steinen verfügbar. `
-        + `${waiting ? 'Es wird' : 'Es wurde'} in Zugreihenfolge ausgeteilt, bis der Vorrat leer ${waiting ? 'ist' : 'war'}.`,
+        + `${waiting ? 'Es wird' : 'Es wurde'} in Zugreihenfolge ausgeteilt, `
+        + `bis der Vorrat leer ${waiting ? 'ist' : 'war'}.`,
       `Starting hands: ${shortage.availableTiles} of ${shortage.requiredTiles} tiles available. `
-        + `${waiting ? 'Hands will be dealt' : 'Hands were dealt'} in turn order until the bag ${waiting ? 'runs' : 'ran'} out.`
+        + `${waiting ? 'Hands will be dealt' : 'Hands were dealt'} in turn order `
+        + `until the bag ${waiting ? 'runs' : 'ran'} out.`
     )
     : '';
   if (notice.textContent !== message) notice.textContent = message;
@@ -267,7 +269,9 @@ function keepPlayerDetails(draw) {
   draw();
   for (const id of openIds) rowOf(id)?.querySelector('details').setAttribute('open', '');
   const row = focusedId && rowOf(focusedId);
-  if (row) ((action && row.querySelector(`[${action}]:enabled`)) || row.querySelector('summary')).focus({preventScroll: true});
+  if (!row) return;
+  const control = action && row.querySelector(`[${action}]:enabled`);
+  (control || row.querySelector('summary')).focus({preventScroll: true});
 }
 
 function show(state) {
@@ -512,8 +516,14 @@ async function rejoin(roomCode, {profile, role}) {
     if (run !== sessionRun) return;
     openRoom({...joined, hand});
     setMoveMessage(ownRole(joined) === 'spectator'
-      ? uiText('Du warst zu lange offline und bist jetzt Zuschauer.', 'You were offline for too long and are now a spectator.')
-      : uiText('Du warst zu lange offline und bist neu beigetreten.', 'You were offline for too long and have joined again.'));
+      ? uiText(
+        'Du warst zu lange offline und bist jetzt Zuschauer.',
+        'You were offline for too long and are now a spectator.'
+      )
+      : uiText(
+        'Du warst zu lange offline und bist neu beigetreten.',
+        'You were offline for too long and have joined again.'
+      ));
   } catch (error) {
     fail(error, run);
   }

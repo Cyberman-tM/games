@@ -54,7 +54,9 @@ public sealed partial class GameFunctions
             return (null, "multiple_words_not_allowed");
         var words = formedWords
             .Select(word => word.Select(position => board[position].Tile).ToArray())
-            .Select(tiles => new MoveWord(string.Concat(tiles.Select(tile => tile.GetProperty("face").GetString())), tiles))
+            .Select(tiles => new MoveWord(
+                string.Concat(tiles.Select(tile => tile.GetProperty("face").GetString())),
+                tiles))
             .ToArray();
         if (words.Any(item => item.Word.Length > 200)) return (null, "payload_too_large");
         foreach (var item in words)

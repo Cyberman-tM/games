@@ -46,14 +46,16 @@ async function loadRooms() {
         <small>${code} · ${room.players}/${room.playerSlots} ${uiText('Spieler', 'players')}${spectators}</small></div>
         <div class="room-list-actions">
           <button type="button" data-join="${code}" data-role="player"
-            ${room.players >= room.playerSlots ? 'disabled' : ''}>${uiText('Als Spieler beitreten', 'Join as player')}</button>
+            ${room.players >= room.playerSlots ? 'disabled' : ''}
+            >${uiText('Als Spieler beitreten', 'Join as player')}</button>
           <button type="button" class="room-secondary-action" data-join="${code}"
             data-role="spectator">${uiText('Zuschauen', 'Watch')}</button>
         </div></li>`;
     }).join('') : `<li class="empty">${uiText('Keine offenen Räume', 'No open rooms')}</li>`;
   } catch {
     $('roomCount').textContent = '';
-    $('roomList').innerHTML = `<li class="empty">${uiText('Räume konnten nicht geladen werden', 'Rooms could not be loaded')}</li>`;
+    const message = uiText('Räume konnten nicht geladen werden', 'Rooms could not be loaded');
+    $('roomList').innerHTML = `<li class="empty">${message}</li>`;
   }
 }
 

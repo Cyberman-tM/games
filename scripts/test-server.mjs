@@ -29,13 +29,10 @@ const dictionaryDb = await (async () => {
   }
 })();
 const dictionaryLookup = word => {
-  if (!dictionaryDb)
-    return {known:false, partOfSpeech:null, english:null, german:null, wikiUrlEn:null, wikiUrlDe:null};
   const row = dictionaryDb
-    .prepare('SELECT part_of_speech, definition, definition_de FROM mem WHERE entry_name = ? LIMIT 1')
+    ?.prepare('SELECT part_of_speech, definition, definition_de FROM mem WHERE entry_name = ? LIMIT 1')
     .get(word);
-  if (!row)
-    return {known:false, partOfSpeech:null, english:null, german:null, wikiUrlEn:null, wikiUrlDe:null};
+  if (!row) return {known:false, analyses:[], wikiUrlEn:null, wikiUrlDe:null};
   const pageName = word
     .replaceAll('q', 'k')
     .replaceAll('Q', 'q')
@@ -49,9 +46,6 @@ const dictionaryLookup = word => {
       text:word,
       meanings:[{partOfSpeech:row.part_of_speech, english:row.definition, german:row.definition_de}]
     }]],
-    partOfSpeech:row.part_of_speech ?? null,
-    english:row.definition ?? null,
-    german:row.definition_de ?? null,
     wikiUrlEn:`https://klingon.wiki/Word/${encoded}`,
     wikiUrlDe:`https://klingon.wiki/Wort/${encoded}`
   };
@@ -124,9 +118,9 @@ const plainRuleCode = value => {
     return text.slice(0, 4) + text.slice(5, 9) + text.slice(10);
   return text;
 };
-const ruleCodeDefault = encodeRuleCode(0, 2, (1n << 18n) | (1n << 19n));
-const diceRuleCode = encodeRuleCode(1, 2, 1n | (2n << 13n) | (2n << 16n) | (1n << 19n) | (1n << 35n));
-const boggleRuleCode = encodeRuleCode(2, 2, 2n | (2n << 4n) | (3n << 13n) | (1n << 32n));
+const ruleCodeDefault = encodeRuleCode(0, 1, (1n << 18n) | (1n << 19n));
+const diceRuleCode = encodeRuleCode(1, 1, 1n | (2n << 13n) | (2n << 16n) | (1n << 19n) | (1n << 35n));
+const boggleRuleCode = encodeRuleCode(2, 1, 2n | (2n << 4n) | (3n << 13n) | (1n << 32n));
 const decodeRuleCode = value => {
   const codeValue = plainRuleCode(value) || ruleCodeDefault;
   if (codeValue.length !== 12) return null;
@@ -139,7 +133,7 @@ const decodeRuleCode = value => {
   const schemaVersion = Number(body >> 68n);
   const payload = (body >> 8n) & ((1n << 60n) - 1n);
   const gameId = Number(payload & 15n);
-  if (schemaVersion !== 2 || gameId === 15) return null;
+  if (schemaVersion !== 1 || gameId === 15) return null;
   if (Number(body & 255n) !== ruleCodeChecksum(gameId, schemaVersion, payload)) return null;
   return {gameId, schemaVersion, payload};
 };
@@ -204,7 +198,7 @@ const scoreTargetProfiles = [null, 50, 100, 150, 250, 500];
 const scoreTargetPoints = room => {
   const {scoreTargetProfile, dice} = ruleOptions(room.rulesCode);
   if (dice && scoreTargetProfile < 6) return [null,25,50,75,100,150][scoreTargetProfile];
-  return scoreTargetProfile === 6 ? room.customScoreTargetPoints ?? null : scoreTargetProfiles[scoreTargetProfile] ?? null;
+  return (scoreTargetProfile === 6 ? room.customScoreTargetPoints : scoreTargetProfiles[scoreTargetProfile]) ?? null;
 };
 const turnTimeSecondsForRules = (rulesCode, customMinutes) => {
   const {turnTimeProfile:profile, boggle} = ruleOptions(rulesCode);
@@ -223,7 +217,7 @@ const totalTimeLimitSeconds = room => {
 };
 const roundLimit = room => {
   const {roundCountProfile, dice, boggle} = ruleOptions(room.rulesCode);
-  if ((dice || boggle) &&roundCountProfile < 6) return roundCountProfile || null;
+  if ((dice || boggle) && roundCountProfile < 6) return roundCountProfile || null;
   return (roundCountProfile === 6 ? room.customRoundLimit : roundProfiles[roundCountProfile]) ?? null;
 };
 const reportEvent = (room, event) => room.comments.push({
@@ -248,8 +242,15 @@ const withoutExportData = ({hand, reactionTimes, hintUsedAt, ...entry}) => entry
 function appendSystemHistory(room, type, data, turn = {}) {
   const sequence = room.history.length + 1;
   room.history.push({
-    sequence, type, gameKey:room.gameKey || 'scrabble', gameId:room.gameId || 'temporary',
-    actorId:systemParticipant.id, displayName:systemParticipant.displayName, createdAt:new Date().toISOString(), data, ...turn
+    sequence,
+    type,
+    gameKey:room.gameKey,
+    gameId:room.gameId,
+    actorId:systemParticipant.id,
+    displayName:systemParticipant.displayName,
+    createdAt:new Date().toISOString(),
+    data,
+    ...turn
   });
   if (['leg_end','game_end'].includes(type)) reportEvent(room, room.history.at(-1));
   return sequence;
@@ -357,7 +358,10 @@ const expireTurn = room => {
     for (const p of playersInJoinOrder(room)) if (!p.isNpc && now() - p.lastSeen >= 60000) depart(room, p);
   if (room.gameStatus !== 'active') return false;
   const total = totalTimeLimitSeconds(room);
-  if (room.gameKey === 'scrabble' && total !== null && room.startedAt != null && now() >= room.startedAt + total * 1000) {
+  if (room.gameKey === 'scrabble'
+    && total !== null
+    && room.startedAt != null
+    && now() >= room.startedAt + total * 1000) {
     finishGame(room, 'total_time_expired');
     room.version++;
     return true;
@@ -396,7 +400,10 @@ const expireTurn = room => {
   if (room.gameKey === 'dice') {
     if (!offline) room.dicePassedIds.add(current.id);
     advanceDiceTurn(room, current.id, players.filter(isOnline));
-  } else advanceScrabbleTurn(room, players[(currentIndex + 1) % players.length].id, currentIndex === players.length - 1);
+  } else {
+    const next = players[(currentIndex + 1) % players.length];
+    advanceScrabbleTurn(room, next.id, currentIndex === players.length - 1);
+  }
   room.version++;
   return true;
 };
@@ -445,7 +452,6 @@ const isText = text => text.length <= 500 && text.isWellFormed()
 const textsOf = value => typeof value === 'string' ? [value]
   : !value || typeof value !== 'object' ? []
   : Object.entries(value).flatMap(([name, item]) => [name, ...textsOf(item)]);
-const profile = b => b.profile ?? {name:b.displayName ?? '', language:'de'};
 const validHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const validCountry = value => typeof value === 'string' && /^[a-z]{2}$/i.test(value);
 const valid = p => {
@@ -633,7 +639,9 @@ const starterTiles = word => {
   const faces = [];
   for (let position = 0; position < word.length;) {
     // "ngh" is n and gh, because there is no letter h.
-    const consonant = word.startsWith('ngh', position) ? 'n' : consonants.find(value => word.startsWith(value, position));
+    const consonant = word.startsWith('ngh', position)
+      ? 'n'
+      : consonants.find(value => word.startsWith(value, position));
     if (consonant) {
       faces.push({consonant, face:consonant});
       position += consonant.length;
@@ -676,7 +684,8 @@ function rollNormalDie(dieId) {
   const side = Math.floor(Math.random() * diceSet.vowels.length);
   return diceTile(diceSet.dice[dieId][side], dieId, diceSet.vowels[side]);
 }
-const diceExhausted = room => room.diceUsedIds.has('00') && Object.keys(diceSet.dice).every(id => room.diceUsedIds.has(id));
+const diceExhausted = room =>
+  room.diceUsedIds.has('00') && Object.keys(diceSet.dice).every(id => room.diceUsedIds.has(id));
 function unavailableDice(room, hands) {
   const unavailable = new Set(room.diceUsedIds);
   for (const hand of hands) for (const die of hand) unavailable.add(die.dieId);
@@ -734,7 +743,6 @@ function advanceDiceTurn(room, currentId, players) {
   if (all) {
     room.dicePassedIds.clear();
     room.diceHands = new Map();
-    room.starterFor = room.starterDieParticipantId;
   }
   const keepStarter = all && !room.diceUsedIds.has('00');
   dealDiceRound(room, room.diceOrder.filter(id => present.has(id)));
@@ -895,7 +903,7 @@ function buildBoard(history) {
 function resetGame(room) {
   Object.assign(room, {
     gameId:crypto.randomUUID(), gameHistoryStart:room.history.length, turnDeadline:null, startedAt:null,
-    currentTurnParticipantId:null, lastRoll:null, lastRoller:null, starter:null, starterDieParticipantId:null,
+    currentTurnParticipantId:null, starter:null, starterDieParticipantId:null,
     bag:null, initialHandShortage:null, diceRound:null, diceTurn:null, diceOrder:null, diceHands:null, diceUsedIds:null,
     finalStandings:null, dicePassedIds:null, scrabblePassedIds:null, redealSequence:null,
     scrabbleRound:null, nextRules:null, diceLeg:null, targetReached:false, allPassCount:0,
@@ -969,7 +977,7 @@ function state(room) {
   }));
   return {
     roomCode:room.code, roomName:room.name, isPrivate:room.isPrivate, version:room.version,
-    lastRoll:room.lastRoll ?? null, lastRoller:room.lastRoller ?? null, participants, departedPlayers,
+    participants, departedPlayers,
     playerOrder:playersInTurnOrder(room).map(player => player.id),
     roomLifecycle:room.lifecycle, gameStatus:room.gameStatus, gameId:room.gameId, gameKey:room.gameKey,
     rulesCode:room.rulesCode ?? ruleCodeDefault, currentTurnParticipantId:room.currentTurnParticipantId ?? null,
@@ -1016,7 +1024,13 @@ function exportGame(room) {
   const participants = people.map(({id, displayName, role, isNpc, npcCatalogId, npcDifficulty, profile}) => {
     const entry = npcCatalog.profiles.find(item => item.id === npcCatalogId);
     const npc = isNpc
-      ? {catalogId:npcCatalogId, difficulty:npcDifficulty, species:entry.species, gender:entry.gender, notes:entry.notes}
+      ? {
+        catalogId:npcCatalogId,
+        difficulty:npcDifficulty,
+        species:entry.species,
+        gender:entry.gender,
+        notes:entry.notes
+      }
       : null;
     const departed = room.departedPlayers.has(id);
     return {
@@ -1027,7 +1041,9 @@ function exportGame(room) {
   for (const [id, displayName] of room.departedPlayers) {
     if (people.some(person => person.id === id)) continue;
     const {at, profile} = room.departures.get(id);
-    participants.push({id, displayName, role:'player', departed:true, ...exportProfile(profile), npc:null, departedAt:at});
+    participants.push({
+      id, displayName, role:'player', departed:true, ...exportProfile(profile), npc:null, departedAt:at
+    });
   }
   return {
     formatVersion:1,exportedAt:new Date().toISOString(),
@@ -1105,7 +1121,9 @@ function saveImage(base64) {
   images.set(id, Buffer.from(base64, 'base64'));
   return `${imagesOrigin}/images/${id}.png`;
 }
-const managedAvatarOf = p => p.avatar?.type === 'managed' ? avatars.find(avatar => avatar.id === p.avatar.managedId) : null;
+const managedAvatarOf = p => p.avatar?.type === 'managed'
+  ? avatars.find(avatar => avatar.id === p.avatar.managedId)
+  : null;
 // Error code, or null after completing the address of an uploaded motif as Azure does.
 function avatarProblem(p) {
   if (p.avatar?.type === 'managed') {
@@ -1376,8 +1394,8 @@ const server = http.createServer(async (req,res) => {
       const gameKey = gameKeyForRules(rulesCode);
       if (!gameKey) return error(res,400,'invalid_rules_code');
       if (input.role === 'spectator') return error(res,400,'spectator_requires_existing_room');
-      const owner = {id:crypto.randomUUID(), token:token(), profile:profile(input), role:'player', lastSeen:now()};
-      if (!owner.profile.name?.trim()) return error(res,400,'display_name_required');
+      if (!input.profile?.name?.trim()) return error(res,400,'display_name_required');
+      const owner = {id:crypto.randomUUID(), token:token(), profile:input.profile, role:'player', lastSeen:now()};
       if (owner.profile.name.trim().length > maxDisplayNameLength) return error(res,400,'display_name_too_long');
       if (!valid(owner.profile) || (input.role && input.role !== 'player')) return error(res,400,'invalid_request');
       if (avatarProblem(owner.profile)) return error(res,409,avatarProblem(owner.profile));
@@ -1393,7 +1411,7 @@ const server = http.createServer(async (req,res) => {
         version:1, lifecycle:'open', gameStatus:'waiting',
         gameId:crypto.randomUUID(), gameKey, gameHistoryStart:0, rulesCode,
         turnTimeLimitSeconds:turnTimeSecondsForRules(rulesCode, 0), turnDeadline:null, startedAt:null,
-        lastRoll:null, lastRoller:null, leaderParticipantId:owner.id, participants:new Map([[owner.id,owner]]),
+        leaderParticipantId:owner.id, participants:new Map([[owner.id,owner]]),
         comments:[], history:[], departedPlayers:new Map()
       };
       rooms.set(roomCode,room);
@@ -1409,8 +1427,8 @@ const server = http.createServer(async (req,res) => {
       if (req.method === 'POST' && parts[3] === 'participants' && parts.length === 4) {
         const b = await body(req);
         const requestedRole = b.role ?? 'player';
-        const participantProfile = profile(b);
-        if (!participantProfile.name?.trim()) return error(res,400,'display_name_required');
+        const participantProfile = b.profile;
+        if (!participantProfile?.name?.trim()) return error(res,400,'display_name_required');
         if (participantProfile.name.trim().length > maxDisplayNameLength) return error(res,400,'display_name_too_long');
         if (!valid(participantProfile) || !['player','spectator'].includes(requestedRole))
           return error(res,400,'invalid_request');
@@ -1526,7 +1544,8 @@ const server = http.createServer(async (req,res) => {
           return error(res,409,'player_order_locked');
         if (input?.gameId !== room.gameId) return error(res,409,'version_conflict');
         const order = input.playerIds;
-        if (!Array.isArray(order) || order.some(id => typeof id !== 'string' || !id)) return error(res,400,'invalid_request');
+        if (!Array.isArray(order) || order.some(id => typeof id !== 'string' || !id))
+          return error(res,400,'invalid_request');
         const players = playersInJoinOrder(room);
         if (order.length !== players.length || new Set(order).size !== players.length
           || players.some(player => !order.includes(player.id)))
@@ -1584,7 +1603,8 @@ const server = http.createServer(async (req,res) => {
         if (!rulesCode || gameKeyForRules(rulesCode) !== room.gameKey) return error(res,400,'invalid_rules_code');
         const options = ruleOptions(rulesCode);
         const customTarget = options.scoreTargetProfile === 6;
-        if ((options.totalTimeProfile === 7 && totalMinutes === null) || (options.roundCountProfile === 6 && rounds === null))
+        if ((options.totalTimeProfile === 7 && totalMinutes === null)
+          || (options.roundCountProfile === 6 && rounds === null))
           return error(res,400,'game_limit_required');
         if (customTarget && target === null) return error(res,400,'score_target_required');
         const settings = {
@@ -1645,7 +1665,8 @@ const server = http.createServer(async (req,res) => {
         const players = playersInTurnOrder(room);
         if (players.some(player => player.isNpc && !player.npcAbilities?.[room.gameKey]))
           return error(res,409,'npc_game_unsupported');
-        if (dice && players.length * 2 > Object.keys(diceSet.dice).length) return error(res,409,'dice_too_many_players');
+        if (dice && players.length * 2 > Object.keys(diceSet.dice).length)
+          return error(res,409,'dice_too_many_players');
         if (rematch) {
           const nextStarter = room.starter;
           resetGame(room);
@@ -1687,8 +1708,7 @@ const server = http.createServer(async (req,res) => {
           appendSystemHistory(room, 'starter', {
             word:room.starter.word,
             points:0,
-            tiles:room.starter.tiles,
-            dictionary:room.starter.dictionary
+            tiles:room.starter.tiles
           });
           room.starter = null;
         }
@@ -1781,7 +1801,7 @@ const server = http.createServer(async (req,res) => {
         const dice = room.gameKey === 'dice';
         if (dice && room.diceRound == null) return error(res,409,'game_not_ready');
         if (room.gameStatus !== 'active') return error(res,409,'game_not_active');
-        if (b?.gameId && b.gameId !== room.gameId) return error(res,409,'version_conflict');
+        if (b?.gameId !== room.gameId) return error(res,409,'version_conflict');
         if (dice && b?.diceTurn !== room.diceTurn) return error(res,409,'version_conflict');
         if (dice && b?.type === 'reroll_die') {
           if (room.currentTurnParticipantId !== actor.id) return error(res,409,'not_your_turn');
@@ -1834,8 +1854,8 @@ const server = http.createServer(async (req,res) => {
           room.history.push({
             sequence:room.history.length + 1,
             type:'empty_turn',
-            gameKey:room.gameKey || 'scrabble',
-            gameId:room.gameId || 'temporary',
+            gameKey:room.gameKey,
+            gameId:room.gameId,
             actorId:actor.id,
             displayName:actor.profile.name,
             createdAt:new Date().toISOString(),
@@ -1916,7 +1936,8 @@ const server = http.createServer(async (req,res) => {
         }
         const wordPoints = lines.flat().reduce((total, position) => {
           const entry = board.get(position);
-          if (!placedPositions.has(position) && !scoresExistingTile(entry, actor.id, options.scoringScope)) return total;
+          if (!placedPositions.has(position) && !scoresExistingTile(entry, actor.id, options.scoringScope))
+            return total;
           const face = entry.tile.face;
           return total + (entry.tile.dieId === '00' ? 0 : Object.hasOwn(tilePoints, face) ? tilePoints[face] : 0);
         }, 0);
@@ -1944,8 +1965,8 @@ const server = http.createServer(async (req,res) => {
         room.history.push({
           sequence:room.history.length + 1,
           type:'word',
-          gameKey:room.gameKey || 'scrabble',
-          gameId:room.gameId || 'temporary',
+          gameKey:room.gameKey,
+          gameId:room.gameId,
           actorId:actor.id,
           displayName:actor.profile.name,
           createdAt:new Date().toISOString(),
@@ -1957,7 +1978,6 @@ const server = http.createServer(async (req,res) => {
             bonus,
             hintPenalty,
             tiles,
-            dictionary:dictionaries.length === 1 ? dictionaries[0] : null,
             dictionaries,
             round,
             leg
@@ -2030,27 +2050,6 @@ const server = http.createServer(async (req,res) => {
         p.lastSeen = now();
         expireTurn(room);
         room.replay?.seen();
-        return json(res,200,state(room));
-      }
-      if (req.method === 'POST' && parts[3] === 'roll') {
-        if (p.role !== 'player') return error(res,403,'forbidden');
-        if (room.gameKey === 'dice') return error(res,409,'game_not_ready');
-        if (room.lifecycle !== 'open' || room.gameStatus === 'ended') return error(res,410,'room_expired');
-        p.lastSeen = now();
-        const roll = Math.floor(Math.random() * 6) + 1;
-        room.version++;
-        room.lastRoll = roll;
-        room.lastRoller = p.profile.name;
-        room.history.push({
-          sequence:room.history.length + 1,
-          type:'roll',
-          gameKey:room.gameKey || 'temporary',
-          gameId:room.gameId || 'temporary',
-          actorId:p.id,
-          displayName:p.profile.name,
-          createdAt:new Date().toISOString(),
-          data:{move:room.history.length + 1, value:roll}
-        });
         return json(res,200,state(room));
       }
     }

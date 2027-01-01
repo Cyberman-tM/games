@@ -166,7 +166,8 @@ function avatarEntry(avatar) {
   const actions = element('div', '', 'actions');
   actions.append(
     actionButton('Neuer Link', `Neuen Link für ${avatar.name} erstellen`, async () => {
-      if (!window.confirm(`Neuen Link für „${avatar.name}“ erstellen? Der bisherige Link gilt dann nicht mehr.`)) return;
+      const question = `Neuen Link für „${avatar.name}“ erstellen? Der bisherige Link gilt dann nicht mehr.`;
+      if (!window.confirm(question)) return;
       show(await call(`${path}/link`, 'POST'));
       showMessage(`Neuer Link für „${avatar.name}“ erstellt.`);
     }),
@@ -181,7 +182,8 @@ function avatarEntry(avatar) {
       }
     ),
     actionButton('Löschen', `${avatar.name} löschen`, async () => {
-      const question = `„${avatar.name}“ samt Bildern endgültig löschen? Der Avatar lässt sich dann nicht mehr verwenden.`;
+      const question = `„${avatar.name}“ samt Bildern endgültig löschen? `
+        + 'Der Avatar lässt sich dann nicht mehr verwenden.';
       if (!window.confirm(question)) return;
       show(await call(path, 'DELETE'));
       showMessage(`„${avatar.name}“ ist gelöscht.`);

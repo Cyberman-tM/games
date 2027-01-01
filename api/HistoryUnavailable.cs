@@ -16,7 +16,8 @@ public sealed class HistoryUnavailableMiddleware : IFunctionsWorkerMiddleware
     public async Task Invoke(FunctionContext context, FunctionExecutionDelegate next)
     {
         try { await next(context); }
-        catch (Exception ex) when (ex is HistoryUnavailableException || ex.InnerException is HistoryUnavailableException)
+        catch (Exception ex)
+            when (ex is HistoryUnavailableException || ex.InnerException is HistoryUnavailableException)
         {
             if (await context.GetHttpRequestDataAsync() is not { } req) throw;
             context.GetLogger<HistoryUnavailableMiddleware>().LogError(ex, "The history could not be read completely.");

@@ -4,7 +4,7 @@
 
 export const TURN_TYPES = ['word', 'empty_turn', 'timeout'];
 export const EVENT_TYPES = [
-  ...TURN_TYPES, 'starter', 'redeal', 'leg_start', 'leg_result', 'leg_end', 'game_end', 'roll'
+  ...TURN_TYPES, 'starter', 'redeal', 'leg_start', 'leg_result', 'leg_end', 'game_end'
 ];
 
 export const timeOf = value => new Date(value).getTime();
@@ -12,7 +12,7 @@ const isTurn = event => TURN_TYPES.includes(event.type);
 
 // The player an event belongs to, null for the others. The author of a timeout is beq.
 function playerOf({type, actorId, data}) {
-  if (type === 'timeout') return data.skippedParticipantId ?? null;
+  if (type === 'timeout') return data.skippedParticipantId;
   return actorId === 'system-beq' ? null : actorId ?? null;
 }
 

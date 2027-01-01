@@ -16,7 +16,7 @@ function setRulesCodeError(error) {
   field.classList.add('rules-code-error');
 }
 
-const ruleSchemaVersion = 2;
+const ruleSchemaVersion = 1;
 // Not Base64: "~" replaces "-", so that a hyphen always separates the groups of a code.
 const ruleCodeAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789~_';
 const rulePayloadBits = 60n;
@@ -656,7 +656,8 @@ function showRulesInfo(key, source) {
 function hideRulesInfo() {
   const popup = $('rulesInfoPopup');
   if (!popup || popup.hidden) return;
-  if (popup.contains(document.activeElement)) document.querySelector('.rule-info-button[aria-expanded="true"]')?.focus();
+  if (popup.contains(document.activeElement))
+    document.querySelector('.rule-info-button[aria-expanded="true"]')?.focus();
   popup.hidden = true;
   document.querySelectorAll('.rule-info-button').forEach(button => button.setAttribute('aria-expanded', 'false'));
 }
@@ -692,7 +693,8 @@ function ensureRulesPanel() {
     <div class="rules-code-editor">
       <label for="rulesCodeEditor">Regelcode</label>
       <div><input id="rulesCodeEditor" type="text" maxlength="20" autocapitalize="none" spellcheck="false">
-        <button id="applyRulesCode" type="button">Übernehmen</button><button id="copyRulesPanel" type="button">Code kopieren</button></div>
+        <button id="applyRulesCode" type="button">Übernehmen</button
+        ><button id="copyRulesPanel" type="button">Code kopieren</button></div>
       <p id="rulesEditHint"></p>
     </div>`;
   $('roomFeed')?.append(panel);

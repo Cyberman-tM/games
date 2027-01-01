@@ -1,6 +1,5 @@
 // Startup: connects the controls and prepares the page. Loaded last.
 
-localStorage.removeItem('klingon-session');
 bind('joinRoomForm', 'submit', joinRoomFromForm);
 bind('joinRoomCode', 'input', () => clearInvalid('joinRoomCode'));
 bindCreateRoom();
@@ -147,7 +146,6 @@ $('gravatarEmail')?.addEventListener('change', async event => {
 });
 updateAvatarPreview();
 const storedPiqad = localStorage.getItem(PIQAD_KEY) === '1';
-$('avatarMotif')?.addEventListener('change', updateAvatarPreview);
 $('piqadDecoration').checked = storedPiqad;
 renderPiqadDecoration();
 startRoomListPolling();

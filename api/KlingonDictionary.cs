@@ -67,8 +67,10 @@ internal static class KlingonDictionary
     {
         // Every suffix is captured as "noun" or "verb". Their order in the word is the order of the parts.
         public IEnumerable<(string Text, string Condition)> Suffixes =>
-            Ending.Groups["noun"].Captures.Select(suffix => (Suffix: suffix, Condition: NounSuffixCondition))
-                .Concat(Ending.Groups["verb"].Captures.Select(suffix => (Suffix: suffix, Condition: VerbSuffixCondition)))
+            Ending.Groups["noun"].Captures
+                .Select(suffix => (Suffix: suffix, Condition: NounSuffixCondition))
+                .Concat(Ending.Groups["verb"].Captures
+                    .Select(suffix => (Suffix: suffix, Condition: VerbSuffixCondition)))
                 .OrderBy(item => item.Suffix.Index)
                 .Select(item => (item.Suffix.Value, item.Condition));
     }
@@ -126,7 +128,8 @@ internal static class KlingonDictionary
             using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = $"SELECT DISTINCT entry_name FROM mem WHERE {condition} ORDER BY entry_name COLLATE BINARY";
+            command.CommandText = $"SELECT DISTINCT entry_name FROM mem WHERE {condition} "
+                + "ORDER BY entry_name COLLATE BINARY";
             using var reader = command.ExecuteReader();
             var words = new List<string>();
             while (reader.Read()) words.Add(reader.GetString(0));

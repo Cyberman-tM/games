@@ -296,7 +296,8 @@ function participantMarkup(p, scoreTarget) {
     : p.role === 'player'
       ? `<span>${lastPointsLabel}: ${numberText(lastWordPoints)}</span>`
       : '';
-  const currentIsLeader = session?.state?.participants?.some(item => item.id === session.participantId && item.isLeader);
+  const currentIsLeader = session?.state?.participants
+    ?.some(item => item.id === session.participantId && item.isLeader);
   const transfer = currentIsLeader && p.role === 'player' && !p.isNpc && p.online && !p.isLeader && !p.departed
     ? `<button type="button" class="leader-transfer" data-transfer-leader="${escapeHtml(p.id)}">`
       + `${uiText('Anführer übertragen', 'Make leader')}</button>`
@@ -309,7 +310,8 @@ function participantMarkup(p, scoreTarget) {
   const manage = manageable ? manageParticipantMarkup(p) : '';
   const name = escapeHtml(p.displayName);
   const labelledName = p.isNpc ? `<span class="participant-npc-label">(NPC)</span> ${name}` : name;
-  const avatarSlot = `<span class="participant-summary-avatar${avatar && p.isLeader ? ' leader-avatar-frame' : ''}">${avatar}</span>`;
+  const avatarFrame = avatar && p.isLeader ? ' leader-avatar-frame' : '';
+  const avatarSlot = `<span class="participant-summary-avatar${avatarFrame}">${avatar}</span>`;
   const offline = p.departed ? departedPlayerMarkup(p.id) : p.online ? '' : offlinePlayerMarkup();
   const npcSkill = p.isNpc ? npcSkillName(p.npcDifficulty) : '';
   const cannotPlay = uiText('Kann dieses Spiel nicht', 'Cannot play this game');
@@ -328,7 +330,8 @@ function participantMarkup(p, scoreTarget) {
     + `<strong>${labelledName}</strong>${profileDetails}`
     + `${p.isNpc ? `<span>${npcSkill ? `${uiText('Stärke', 'Skill')}: ${npcSkill}` : cannotPlay}</span>` : ''}`
     + `${transfer}${manage}${removeNpc}</div></div>`;
-  return `<li class="participant-row participant-${escapeHtml(p.role)}" data-player-id="${escapeHtml(p.id)}"><details class="participant-details">`
+  return `<li class="participant-row participant-${escapeHtml(p.role)}" data-player-id="${escapeHtml(p.id)}">`
+    + '<details class="participant-details">'
     + `<summary>${summary}</summary>${popup}</details></li>`;
 }
 
@@ -341,6 +344,7 @@ function markCurrentTurn(players, state) {
     if (players[index]?.departed || players[index]?.id !== currentId) return;
     row.classList.add('participant-current-turn');
     const status = row.querySelector('.participant-turn-status');
-    status?.insertAdjacentHTML('afterbegin', `<span class="current-turn-badge">${uiText('Am Zug', 'Current turn')}</span>`);
+    const badge = `<span class="current-turn-badge">${uiText('Am Zug', 'Current turn')}</span>`;
+    status?.insertAdjacentHTML('afterbegin', badge);
   });
 }

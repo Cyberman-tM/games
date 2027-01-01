@@ -96,7 +96,8 @@ public sealed class DictionaryFunctions
             return response;
         }
         response.Headers.Add("Content-Type", "application/json; charset=utf-8");
-        await response.WriteStringAsync(JsonSerializer.Serialize(new { version, words = words.Kinds, tags = words.Tags }));
+        var content = JsonSerializer.Serialize(new { version, words = words.Kinds, tags = words.Tags });
+        await response.WriteStringAsync(content);
         return response;
     }
 }

@@ -128,7 +128,8 @@ public sealed partial class GameFunctions
 
     [Function("AdminRoomVisibility")]
     public async Task<HttpResponseData> AdminRoomVisibility(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/visibility")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/visibility")]
+        HttpRequestData req,
         string code)
     {
         var admin = await AuthenticateAdmin(req);
@@ -142,7 +143,8 @@ public sealed partial class GameFunctions
 
     [Function("AdminSpectatorLimit")]
     public async Task<HttpResponseData> AdminSpectatorLimit(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/spectators")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "manage/rooms/{code}/spectators")]
+        HttpRequestData req,
         string code)
     {
         var admin = await AuthenticateAdmin(req);

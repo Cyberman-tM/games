@@ -48,7 +48,8 @@ public sealed partial class GameFunctions
             .Deserialize<AvatarConfig>(JsonOptions) ?? new AvatarConfig("motif");
         var preferences = npcProfile.GetProperty("preferences").GetRawText();
         var playerCount = 0;
-        await foreach (var item in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code && x.GetString("Role") == "player"))
+        await foreach (var item in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code && x.GetString("Role") == "player"))
         {
             if (!OfflineTooLong(item)) playerCount++;
             if (Text(item, "NpcCatalogId") == input.CatalogId)
@@ -57,14 +58,21 @@ public sealed partial class GameFunctions
         if (playerCount >= PlayerSlots(room)) return Error(req, HttpStatusCode.Conflict, "player_slots_full");
         var id = $"npc-{Guid.NewGuid():N}";
         // The list of players shows this language, so it is empty for an NPC that says nothing.
-        var profile = new ParticipantProfile(profileName, Language: language == SilentNpc ? "" : language, Avatar: avatar);
+        var shownLanguage = language == SilentNpc ? "" : language;
+        var profile = new ParticipantProfile(profileName, Language: shownLanguage, Avatar: avatar);
         var name = profile.Name;
         await participants.AddEntityAsync(new TableEntity(code, id)
         {
-            ["DisplayName"] = name, ["Role"] = "player", ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions),
-            ["JoinedAt"] = DateTimeOffset.UtcNow, ["LastSeen"] = DateTimeOffset.UtcNow, ["IsNpc"] = true,
-            ["NpcCatalogId"] = input.CatalogId, ["NpcAbilitiesJson"] = abilities.GetRawText(),
-            ["NpcPreferencesJson"] = preferences, ["NpcLanguage"] = language
+            ["DisplayName"] = name,
+            ["Role"] = "player",
+            ["ProfileJson"] = JsonSerializer.Serialize(profile, JsonOptions),
+            ["JoinedAt"] = DateTimeOffset.UtcNow,
+            ["LastSeen"] = DateTimeOffset.UtcNow,
+            ["IsNpc"] = true,
+            ["NpcCatalogId"] = input.CatalogId,
+            ["NpcAbilitiesJson"] = abilities.GetRawText(),
+            ["NpcPreferencesJson"] = preferences,
+            ["NpcLanguage"] = language
         });
         room = await BumpRoom(code);
         await PublishSignal(code, Version(room));
@@ -73,7 +81,8 @@ public sealed partial class GameFunctions
 
     [Function("GetNpcHand")]
     public async Task<HttpResponseData> GetNpcHand(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms/{code}/npcs/{npcId}/hand")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rooms/{code}/npcs/{npcId}/hand")]
+        HttpRequestData req,
         string code,
         string npcId)
     {
@@ -132,18 +141,22 @@ public sealed partial class GameFunctions
         var winningScore = standings.Max(standing => standing.TotalPoints);
         var winners = standings.Where(standing => standing.TotalPoints == winningScore).ToArray();
         var eventName = winners.Length > 1 ? "gameTied" : "gameWon";
-        foreach (var winner in winners.Where(winner => !winner.Departed && winner.ParticipantId is not null))
+        foreach (var winner in winners.Where(winner => !winner.Departed))
         {
-            var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), winner.ParticipantId!);
+            var result = await participants.GetEntityIfExistsAsync<TableEntity>(
+                code.ToUpperInvariant(),
+                winner.ParticipantId);
             if (result.HasValue) await AppendNpcEventComment(code, result.Value!, eventName);
         }
         var losers = standings
-            .Where(standing => standing.TotalPoints < winningScore && !standing.Departed && standing.ParticipantId is not null)
+            .Where(standing => standing.TotalPoints < winningScore && !standing.Departed)
             .ToArray();
         Random.Shared.Shuffle(losers);
         foreach (var loser in losers)
         {
-            var result = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), loser.ParticipantId!);
+            var result = await participants.GetEntityIfExistsAsync<TableEntity>(
+                code.ToUpperInvariant(),
+                loser.ParticipantId);
             if (result.HasValue && await AppendNpcEventComment(code, result.Value!, "gameLost")) return;
         }
     }
