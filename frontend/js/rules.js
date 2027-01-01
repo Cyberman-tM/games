@@ -703,7 +703,9 @@ function ensureRulesPanel() {
   });
   $('gameSelection').addEventListener('change', selectGame);
   $('copyRulesPanel').addEventListener('click', copyRulesPanel);
-  $('applyRulesCode').addEventListener('click', applyRulesCode);
+  $('applyRulesCode').addEventListener('click', async () => {
+    if (await applyRulesCode()) closeRulesPanel();
+  });
   $('rulesContent').addEventListener('change', event => {
     if (!event.target.matches('select, input[type=checkbox]')) return;
     if ($('rulesCodeEditor').readOnly) {
@@ -727,6 +729,16 @@ function ensureRulesPanel() {
   });
   $('closeRulesInfo').addEventListener('click', hideRulesInfo);
   $('rulesCodeEditor').addEventListener('input', previewRulesCode);
+}
+
+function closeRulesPanel() {
+  const panel = $('rulesPanel');
+  const focused = document.activeElement;
+  // The apply button loses focus while saving. Do not take focus from a field outside the panel.
+  const moveFocus = focused === document.body || panel.contains(focused);
+  panel.hidden = true;
+  updateRulesToggleLabel();
+  if (moveFocus) $('rulesButton').focus({preventScroll: true});
 }
 
 function canConfigureGame(state) {
