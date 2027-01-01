@@ -388,7 +388,7 @@ function npcCardMarkup(profile, state) {
   const pref = profile.preferences || {};
   const ability = profile.abilities?.[state.gameKey];
   const scope = {
-    stems: uiText('Nur Wortstämme', 'Word stems only'),
+    stems: uiText('Nomen und Verben', 'Nouns and verbs'),
     nouns: uiText('Nur Nomen', 'Nouns only'),
     verbs: uiText('Nur Verben', 'Verbs only')
   }[pref.words] ?? uiText('Alle Wortarten', 'All kinds of words');

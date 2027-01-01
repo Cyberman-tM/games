@@ -118,7 +118,7 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben. |
+| `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben, mit allen [Feldern](npc/README.md#profile). |
 | `GET /dictionary/words` | Öffentlich. `{ version, words, tags }` für die Zugsuche. |
 | `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…", "language": "de" }`. Jedes Profil geht nur einmal pro Raum. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
