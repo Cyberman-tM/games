@@ -483,11 +483,17 @@ function applyTurnActionLanguage() {
   const texts = {
     rotateTile: [
       uiText('Stein drehen', 'Rotate tile'),
-      uiText('Dreht den ausgewählten Stein um eine Seite weiter (Taste R)', 'Turns the selected tile to its next side (R key)')
+      uiText(
+        'Dreht den ausgewählten Stein um eine Seite weiter (Taste R)',
+        'Turns the selected tile to its next side (R key)'
+      )
     ],
     recallTiles: [
       uiText('Zurückholen', 'Take back'),
-      uiText('Holt alles Unbestätigte vom Brett in die Ablage zurück', 'Returns everything you have not submitted to your rack')
+      uiText(
+        'Holt alles Unbestätigte vom Brett in die Ablage zurück',
+        'Returns everything you have not submitted to your rack'
+      )
     ],
     wordHint: [
       uiText('Worthilfe', 'Word help'),
@@ -542,7 +548,8 @@ function updateTurnButton() {
   dicePreviews.get($('result'))?.setBusy(!ready);
   const {empty} = turnPayload();
   $('passTurn').disabled = $('wordHint').disabled = !ready;
-  $('wordHint').hidden = wordHintRule() === wordHintKinds.none || !players.some(player => player.id === session?.participantId);
+  $('wordHint').hidden = wordHintRule() === wordHintKinds.none
+    || !players.some(player => player.id === session?.participantId);
   $('checkTurn').disabled = $('endTurn').disabled = !ready || empty;
   $('recallTiles').disabled = empty || pending;
 }

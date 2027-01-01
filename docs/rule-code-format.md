@@ -1,7 +1,7 @@
 # Regelcode-Format
 
 Der Regelcode transportiert die Regelprofile eines Raums. Der
-Scrabble-Standardcode `IAAA-AAAM-AABC` aktiviert die Handauffüllung, erlaubt die
+Scrabble-Standardcode `EAAA-AAAM-AACr` aktiviert die Handauffüllung, erlaubt die
 Worthilfe mit vollem Wort und verwendet die Standardwerte der übrigen Felder. Beim Punkteumfang ist das Profil `0`.
 
 ## Grundformat
@@ -72,7 +72,7 @@ Profilwerten sind ungültig.
 | 35 | 1 Bit | Erstes Wort mit allen Würfeln |
 | 36–59 | 24 Bit | Frei |
 
-Im Standardcode `IAAA-CAAK-QAEN` beginnt jeder Spieler zweimal, das erste Wort
+Im Standardcode `EAAA-CAAK-QAHk` beginnt jeder Spieler zweimal, das erste Wort
 braucht alle Würfel, die Passrunde hat den Wert `2` und die Worthilfe zeigt das volle Wort.
 Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 [Scrabble Dice](scrabble-dice.md).
@@ -89,7 +89,7 @@ Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 | 38–59 | 22 Bit | Frei |
 
 Aus dem gemeinsamen Teil verwendet Boggle nur Zugzeit, Punkteziel und Rundenzahl. Die
-Bits 7–9 und 16–31 müssen `0` sein. Im Standardcode `IAAA-AQAA-YCIN` dauert ein
+Bits 7–9 und 16–31 müssen `0` sein. Im Standardcode `EAAA-AQAA-YCLk` dauert ein
 Durchgang drei Minuten, die Partie hat drei Durchgänge, und es gelten nur benachbarte
 Würfel. Alles andere ist aus. Die Wirkung der Regeln steht unter [Boggle](boggle.md).
 
@@ -124,9 +124,9 @@ betreffenden Worts.
 
 ### Spielkennung
 
-- `0`: klingonisches Scrabble mit Standardcode `IAAA-AAAM-AABC`
-- `1`: Scrabble Dice mit Standardcode `IAAA-CAAK-QAEN`. Das Regelpanel zeigt den Code an.
-- `2`: Boggle mit Standardcode `IAAA-AQAA-YCIN`
+- `0`: klingonisches Scrabble mit Standardcode `EAAA-AAAM-AACr`
+- `1`: Scrabble Dice mit Standardcode `EAAA-CAAK-QAHk`. Das Regelpanel zeigt den Code an.
+- `2`: Boggle mit Standardcode `EAAA-AQAA-YCLk`
 - `3` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 
@@ -316,7 +316,7 @@ wird nicht separat codiert.
 ## Schema-Version
 
 Die Schema-Version beschreibt die Struktur des Regelcodes. Sie ist unabhängig
-von der Spielkennung. Aktuell gilt Schema-Version `2`. Codes
+von der Spielkennung. Aktuell gilt Schema-Version `1`. Codes
 mit anderen Versionen sind ungültig.
 
 Bei einer späteren Änderung der Bitaufteilung wird die Schema-Version erhöht,

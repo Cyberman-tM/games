@@ -66,7 +66,10 @@ public sealed partial class GameFunctions
         return ("game_end", JsonSerializer.SerializeToElement(new { reason }, JsonOptions));
     }
 
-    private static (string Type, JsonElement Data)? AdvanceScrabbleTurn(TableEntity room, string nextPlayerId, bool completedRound)
+    private static (string Type, JsonElement Data)? AdvanceScrabbleTurn(
+        TableEntity room,
+        string nextPlayerId,
+        bool completedRound)
     {
         if (completedRound)
         {
@@ -212,8 +215,8 @@ public sealed partial class GameFunctions
             code,
             room,
             "timeout",
-            Text(room, "GameKey") ?? "scrabble",
-            Text(room, "GameId") ?? "temporary",
+            RoomGameKey(room),
+            Text(room, "GameId"),
             currentId,
             Text(ordered[currentIndex], "DisplayName"),
             data,

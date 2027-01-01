@@ -142,7 +142,7 @@ public static class RuleCode
         | (MaxPayload & ~((1L << 38) - 1));
 
     public const int ExtendedGameId = 0xF;
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 1;
     // The defaults are the rules for beginners in frontend/js/rule-presets.js.
     public static string Default => Encode(
         0,

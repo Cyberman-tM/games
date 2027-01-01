@@ -62,7 +62,8 @@ public sealed partial class GameFunctions
                     Text(claim, "RoomCode") ?? "",
                     Text(claim, "ParticipantId") ?? "");
                 if (owner.HasValue
-                    && DateTimeOffset.UtcNow - (owner.Value!.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow)
+                    && DateTimeOffset.UtcNow - (owner.Value!.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue)
+                        < OnlineWindow)
                     return false;
                 try
                 {

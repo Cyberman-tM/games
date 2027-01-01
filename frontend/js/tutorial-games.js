@@ -190,7 +190,10 @@ const tutorialDiceSteps = {
   word: {
     prepare: () => placeTutorialMove(),
     // The whole word: the S is already on the board.
-    target: () => [3, 4, 5].map(row => document.querySelectorAll('.dice-grid .dice-slot')[row * dicePreviewColumns + 5]),
+    target: () => {
+      const slots = document.querySelectorAll('.dice-grid .dice-slot');
+      return [3, 4, 5].map(row => slots[row * dicePreviewColumns + 5]);
+    },
     title: () => uiText('Ein Wort legen', 'Placing a word'),
     text: () => uiText(
       'Ziehe einen Würfel auf ein Feld, oder klicke erst den Würfel und dann das Feld an.\n'
@@ -332,7 +335,8 @@ const tutorialBoggleSteps = {
   },
   missed: {
     prepare: () => showTutorialBoggleResult(),
-    // The word that does not exist and the table below it. The table comes first, so that all of it is scrolled into view.
+    // The word that does not exist and the table below it.
+    // The table comes first, so that all of it is scrolled into view.
     target: () => [
       boggleView.results.querySelector('.boggle-table:last-child'),
       boggleView.results.querySelector('.boggle-wrong')
@@ -421,7 +425,8 @@ function clickTutorialBoggleWord() {
 }
 
 function tutorialBoggleHistory(players) {
-  const scores = players.map(({id, displayName, totalPoints}) => ({participantId: id, displayName, points: totalPoints}));
+  const scores = players.map(({id, displayName, totalPoints}) =>
+    ({participantId: id, displayName, points: totalPoints}));
   return [
     {type: 'leg_result', data: {leg: 1, scores}},
     {type: 'leg_end', data: {leg: 1, reason: 'time_expired'}},
@@ -593,7 +598,10 @@ const tutorialGames = {
     state: {diceTurn: 3, diceLeg: 1, diceRound: 1, roundLimit: 2, remainingTiles: 6}
   },
   boggle: {
-    description: () => uiText('Alle suchen gleichzeitig Worte in neun Würfeln', 'Everyone looks for words in nine dice at once'),
+    description: () => uiText(
+      'Alle suchen gleichzeitig Worte in neun Würfeln',
+      'Everyone looks for words in nine dice at once'
+    ),
     steps: [
       tutorialSharedSteps.welcome,
       tutorialBoggleSteps.players,

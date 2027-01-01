@@ -23,7 +23,6 @@ public record ParticipantProfile(
     string Language = "de",
     string? Country = null);
 public record CreateRoomRequest(
-    string DisplayName = "",
     string Role = "player",
     ParticipantProfile? Profile = null,
     string RoomName = "",
@@ -272,7 +271,7 @@ public record NpcRequest(string CatalogId = "", string? Language = null);
 public record GameStandingDto(
     string DisplayName,
     long TotalPoints,
-    string? ParticipantId = null,
+    string ParticipantId,
     bool Departed = false,
     int LeftoverPoints = 0);
 public record DepartedPlayerDto(string Id, string DisplayName, long TotalPoints, int LastWordPoints);

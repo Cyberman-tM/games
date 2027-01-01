@@ -178,7 +178,8 @@ function verbForms(prefixLevel, allowedSuffixes, nounEndings, maxSuffixes) {
     if (!suffixesAgree(suffixes)) continue;
     const isNoun = NOMINALIZERS.includes(suffixes.at(-1));
     const endings = isNoun
-      ? nounEndings.filter(ending => suffixes.length + ending.length <= maxSuffixes && nounAgrees(suffixes.at(-1), ending))
+      ? nounEndings.filter(ending =>
+        suffixes.length + ending.length <= maxSuffixes && nounAgrees(suffixes.at(-1), ending))
       : [[]];
     for (const prefix of prefixes) {
       if ((!prefix.text && !suffixes.length) || !prefixAgrees(prefix, suffixes, isNoun)) continue;
@@ -232,7 +233,8 @@ function nounAgrees(nominalizer, ending) {
 function prefixAgrees({text, withObject}, suffixes, isNoun) {
   if (!text) return true;
   if (isNoun) return false;
-  if (IMPERATIVE_PREFIXES.includes(text) && !suffixes.every(suffix => IMPERATIVE_SUFFIXES.includes(suffix))) return false;
+  if (IMPERATIVE_PREFIXES.includes(text) && !suffixes.every(suffix => IMPERATIVE_SUFFIXES.includes(suffix)))
+    return false;
   if (suffixes.includes("'egh") && withObject) return false;
   if (suffixes.includes('chuq') && !PLURAL_PREFIXES.includes(text)) return false;
   return !suffixes.some(suffix => INDEFINITE_SUFFIXES.includes(suffix)) || INDEFINITE_PREFIXES.includes(text);

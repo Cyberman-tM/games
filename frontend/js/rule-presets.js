@@ -4,7 +4,8 @@
 // How long a game lasts is no question of experience, so a preset leaves these rules alone.
 const durationRules = ['totalTime', 'scoreTarget', 'roundCount'];
 
-// The numbers are the values from docs/rule-code-format.md. "shared" applies to every game that has no value of its own.
+// The numbers are the values from docs/rule-code-format.md.
+// "shared" applies to every game that has no value of its own.
 const rulePresets = {
   beginner: {
     name: () => uiText('Anfänger', 'Beginners'),

@@ -88,9 +88,12 @@ public sealed partial class GameFunctions
         if (current is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
         if (Text(room, "OwnerParticipantId") != current.RowKey)
             return Error(req, HttpStatusCode.Forbidden, "forbidden");
-        if (await ReadInput<LeaderTransferRequest>(req) is not { } input || string.IsNullOrWhiteSpace(input.ParticipantId))
+        if (await ReadInput<LeaderTransferRequest>(req) is not { } input
+            || string.IsNullOrWhiteSpace(input.ParticipantId))
             return Error(req, HttpStatusCode.BadRequest, "invalid_request");
-        var target = await participants.GetEntityIfExistsAsync<TableEntity>(code.ToUpperInvariant(), input.ParticipantId);
+        var target = await participants.GetEntityIfExistsAsync<TableEntity>(
+            code.ToUpperInvariant(),
+            input.ParticipantId);
         if (!target.HasValue || Text(target.Value!, "Role") != "player" || IsNpc(target.Value!))
             return Error(req, HttpStatusCode.BadRequest, "leader_must_be_player");
         room = await SetLeader(code, input.ParticipantId);
@@ -152,7 +155,8 @@ public sealed partial class GameFunctions
         var participant = await Authenticate(req, code, includeLeaving: true);
         if (participant is null) return Error(req, HttpStatusCode.Unauthorized, "invalid_session");
 
-        // Revoke normal access before changing the room. Keep this row for a retried leave until the room update succeeds.
+        // Revoke normal access before changing the room.
+        // Keep this row for a retried leave until the room update succeeds.
         if (Text(participant, "Role") != "leaving")
         {
             var beforeLeave = await FindRoom(code);
@@ -201,7 +205,8 @@ public sealed partial class GameFunctions
     {
         if (Lifecycle(room) != "open") return room;
         var expired = new List<TableEntity>();
-        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        await foreach (var participant in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code.ToUpperInvariant()))
             if (OfflineTooLong(participant)) expired.Add(participant);
         foreach (var participant in expired)
         {
@@ -244,33 +249,33 @@ public sealed partial class GameFunctions
             var wasPlayer = participant.GetBoolean("WasPlayer") == true;
             if (wasPlayer && (status == "active" ||
                 (status == "ended" && (Text(participant, "LeftGameId") == Text(room, "GameId") ||
-                    ReadFinalStandings(room)?.Any(player => player.ParticipantId == playerId ||
-                        (player.ParticipantId is null && player.DisplayName == displayName)) == true))))
+                    ReadFinalStandings(room)?.Any(player => player.ParticipantId == playerId) == true))))
             {
                 var departed = ReadDepartedPlayers(room);
                 departed[playerId] = displayName;
                 room["DepartedPlayersJson"] = JsonSerializer.Serialize(departed, JsonOptions);
-                if (Text(participant, "DepartureJson") is { } departure)
-                {
-                    var departures = ReadDepartures(room);
-                    departures[playerId] = JsonSerializer.Deserialize<DepartureDto>(departure, JsonOptions)!;
-                    room["DeparturesJson"] = JsonSerializer.Serialize(departures, JsonOptions);
-                }
+                var departures = ReadDepartures(room);
+                departures[playerId] = JsonSerializer.Deserialize<DepartureDto>(
+                    Text(participant, "DepartureJson")!,
+                    JsonOptions)!;
+                room["DeparturesJson"] = JsonSerializer.Serialize(departures, JsonOptions);
             }
             if (participant.GetBoolean("RemovedByLeader") == true) RememberRemoval(room, participant);
 
-            var wasLeader =Text(room, "OwnerParticipantId") == playerId;
+            var wasLeader = Text(room, "OwnerParticipantId") == playerId;
             var wasTurn = Text(room, "CurrentTurnParticipantId") == playerId;
             var players = new List<TableEntity>();
             var closeRoom = true;
-            await foreach (var remaining in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+            await foreach (var remaining in participants.QueryAsync<TableEntity>(
+                x => x.PartitionKey == code.ToUpperInvariant()))
             {
                 var role = Text(remaining, "Role");
                 if (remaining.RowKey == playerId || role is not ("player" or "spectator")) continue;
                 if (role == "player") players.Add(remaining);
                 if (!IsNpc(remaining) && IsOnline(remaining)) closeRoom = false;
             }
-            if (wasLeader) room["OwnerParticipantId"] = NextLeader(room, playerId, players.Append(participant))?.RowKey ?? "";
+            if (wasLeader)
+                room["OwnerParticipantId"] = NextLeader(room, playerId, players.Append(participant))?.RowKey ?? "";
             // Without a human player nobody could continue the game.
             var noPlayersLeft = wasPlayer && status == "active" && players.All(IsNpc);
             var active = ActivePlayers(players);
@@ -380,7 +385,8 @@ public sealed partial class GameFunctions
     private async Task RemoveAllParticipants(string code)
     {
         var remainingParticipants = new List<TableEntity>();
-        await foreach (var remaining in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        await foreach (var remaining in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code.ToUpperInvariant()))
             remainingParticipants.Add(remaining);
         foreach (var remaining in remainingParticipants)
         {
@@ -489,8 +495,7 @@ public sealed partial class GameFunctions
             : RuleCode.WithoutSeparators(input.RulesCode);
         var gameKey = RuleCode.TryDecode(rulesCode, out var initialRules) ? RuleCode.GameKey(initialRules) : null;
         if (code is null && gameKey is null) return Error(req, HttpStatusCode.BadRequest, "invalid_rules_code");
-        var profile = input.Profile ?? new ParticipantProfile(input.DisplayName);
-        if (string.IsNullOrWhiteSpace(profile.Name))
+        if (input.Profile is not { } profile || string.IsNullOrWhiteSpace(profile.Name))
             return Error(req, HttpStatusCode.BadRequest, "display_name_required");
         if (profile.Name.Trim().Length > MaxDisplayNameLength)
             return Error(req, HttpStatusCode.BadRequest, "display_name_too_long");
@@ -555,7 +560,7 @@ public sealed partial class GameFunctions
         }
         var room = await FindRoom(code);
         if (room is null) return Error(req, HttpStatusCode.NotFound, "room_not_found");
-        if (Lifecycle(room) is "expired" or "deleted")
+        if (Lifecycle(room) == "expired")
             return Error(req, HttpStatusCode.Gone, ClosedReason(room) ?? "room_expired");
         var participantId = Guid.NewGuid().ToString("N");
         if (await IsBlockedName(profile.Name, ClaimedManagedId(profile)))
@@ -612,13 +617,15 @@ public sealed partial class GameFunctions
     }
 
     // An offline player keeps the place until RemoveOfflinePlayers takes it away.
-    private async Task<(int players, int spectators, bool humanOnline, DateTimeOffset lastHumanSeen)> Counts(string code)
+    private async Task<(int players, int spectators, bool humanOnline, DateTimeOffset lastHumanSeen)> Counts(
+        string code)
     {
         var players = 0;
         var spectators = 0;
         var humanOnline = false;
         var lastHumanSeen = DateTimeOffset.MinValue;
-        await foreach (var participant in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()))
+        await foreach (var participant in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code.ToUpperInvariant()))
         {
             var online = IsOnline(participant);
             if (!IsNpc(participant))
@@ -660,8 +667,8 @@ public sealed partial class GameFunctions
     {
         var present = 0;
         var gone = new List<TableEntity>();
-        await foreach (var spectator in participants.QueryAsync<TableEntity>(x => x.PartitionKey == code.ToUpperInvariant()
-            && x.GetString("Role") == "spectator"))
+        await foreach (var spectator in participants.QueryAsync<TableEntity>(
+            x => x.PartitionKey == code.ToUpperInvariant() && x.GetString("Role") == "spectator"))
         {
             var seen = spectator.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue;
             if (DateTimeOffset.UtcNow - seen < OfflinePlayerTimeout) present++;

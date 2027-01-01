@@ -5,7 +5,7 @@
 // The format is described in BACKEND_CONTRACT.md under "Export".
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const FORMAT_VERSIONS = [1, 2];
+const FORMAT_VERSION = 1;
 const MAX_EVENTS = 5000;
 const MAX_PEOPLE = 300;
 const MAX_TEXT_LENGTH = 500; // As in the API.
@@ -213,10 +213,13 @@ function wikiUrl(value) {
   return origin === 'https://klingon.wiki' ? origin + pathname : null;
 }
 
+// A stem or an affix. Affixes are written with a hyphen, for example "yI-" or "-pu'".
+const wordPart = matching(/^-?[A-Za-z' ]{1,500}-?$/);
+
 const dictionary = object({
   known: yesOrNo,
   analyses: optional(list(list(object({
-    text: word,
+    text: wordPart,
     meanings: list(object({
       partOfSpeech: optional(text()),
       english: optional(text()),
@@ -232,7 +235,7 @@ const dictionary = object({
 const standings = list(object({
   displayName: name,
   totalPoints: points,
-  participantId: optional(id),
+  participantId: id,
   departed: optional(yesOrNo),
   leftoverPoints: optional(points)
 }), MAX_PEOPLE);
@@ -285,7 +288,7 @@ function eventData(gameKey) {
       dictionaries: optional(list(dictionary, 25))
     }),
     empty_turn: object({...turnFields, reason}),
-    timeout: object({...turnFields, reason, skippedParticipantId: id, skippedDisplayName: optional(name)}),
+    timeout: object({...turnFields, reason, skippedParticipantId: id, skippedDisplayName: name}),
     redeal: object({reason})
   };
   return gameKey === 'dice'
@@ -326,14 +329,18 @@ function checkPeople({participants, playerOrder, events, finalStandings, remaini
   requireUnique(playerOrder, 'playerOrder');
   const known = new Set(ids);
   const requireKnown = (person, place) => {if (!known.has(person)) refuse(place);};
-  const checkStandings = (entries, place) => entries?.forEach(({participantId}) => {
-    if (participantId) requireKnown(participantId, place);
-  });
+  const checkStandings = (entries, place) =>
+    entries?.forEach(({participantId}) => requireKnown(participantId, place));
   playerOrder.forEach(person => requireKnown(person, 'playerOrder'));
   Object.keys(remainingHands ?? {}).forEach(person => requireKnown(person, 'remainingHands'));
   checkStandings(finalStandings, 'finalStandings');
-  events.forEach(({type, actorId, data}, index) => {
+  participants.forEach(({departed, departedAt}, index) => {
+    if (departed && !departedAt) refuse(`participants[${index}].departedAt`);
+  });
+  events.forEach(({type, actorId, data, reactions, reactionTimes}, index) => {
     const place = `events[${index}]`;
+    for (const person of Object.keys(reactions ?? {}))
+      if (!reactionTimes?.[person]) refuse(`${place}.reactionTimes`);
     if (['word', 'empty_turn'].includes(type)) requireKnown(actorId, `${place}.actorId`);
     if (type === 'timeout') requireKnown(data.skippedParticipantId, `${place}.data`);
     if (type === 'leg_result') data.scores.forEach(score => requireKnown(score.participantId, `${place}.data.scores`));
@@ -387,15 +394,14 @@ export function readGameFile(content, {gameKeyOf, pictureOrigin}) {
     throw new GameFileError('replay_not_json');
   }
   if (!isObject(file) || !Object.hasOwn(file, 'formatVersion')) refuse('formatVersion');
-  if (!FORMAT_VERSIONS.includes(file.formatVersion)) throw new GameFileError('replay_unknown_format');
+  if (file.formatVersion !== FORMAT_VERSION) throw new GameFileError('replay_unknown_format');
 
   const gameKey = oneOf(['scrabble', 'dice', 'boggle'])(file.gameKey, 'gameKey');
   const gameId = optional(id)(file.gameId, 'gameId') ?? 'replay';
   const limit = optional(integer(1, 2_147_483_647));
   const fields = {
-    formatVersion: oneOf(FORMAT_VERSIONS),
     roomName: optional(text(60)),
-    startedAt: optional(time),
+    startedAt: time,
     rules: object({
       rulesCode: text(20),
       turnTimeLimitSeconds: optional(integer(0, 24 * 60 * 60)),

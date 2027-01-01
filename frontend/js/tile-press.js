@@ -77,7 +77,8 @@ document.addEventListener('pointermove', event => {
   if (press?.id !== event.pointerId) return;
   if (press.bar) {
     const active = letterOptionAt(event);
-    press.bar.querySelectorAll('.letter-option').forEach(option => option.classList.toggle('active', option === active));
+    for (const option of press.bar.querySelectorAll('.letter-option'))
+      option.classList.toggle('active', option === active);
     return;
   }
   if (!press.dragging) {

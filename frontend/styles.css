@@ -64,6 +64,7 @@
   --line: #536572;
   --muted: #c0c6c8;
   --text: #f5ead0;
+  --system: #7fd4e6; /* beq in the chat and the history. Gold is the default color of the players. */
 }
 * { box-sizing: border-box; }
 body {
@@ -679,7 +680,12 @@ a { color: var(--gold); }
   --board-active-field: #fff8d8;
   display: grid;
   grid-template-columns: minmax(210px,250px) minmax(560px,1fr) minmax(280px,340px);
-  grid-template-areas: "header header header" "players stage feed" "players stage feed" "players stage feed" "error error error";
+  grid-template-areas:
+    "header header header"
+    "players stage feed"
+    "players stage feed"
+    "players stage feed"
+    "error error error";
   gap: 1rem;
   padding: 1rem;
   margin-top: 0;
@@ -950,7 +956,11 @@ a {
   box-shadow: none;
 }
 .dice-selection .dice-target:not(:disabled)::before {
-  background: color-mix(in srgb, var(--dice-field-background, var(--board-field-background)) 55%, var(--board-active-field));
+  background: color-mix(
+    in srgb,
+    var(--dice-field-background, var(--board-field-background)) 55%,
+    var(--board-active-field)
+  );
 }
 .dice-slot > .dice-drop-target::before, .dice-slot > .dice-target:focus-visible::before { border-color: var(--red); }
 .dice-rack {
@@ -1012,7 +1022,12 @@ a {
 .dice-die::before { inset: 0; background: #9b733b; }
 .dice-die::after {
   inset: 1.5px;
-  background: linear-gradient(to bottom, #f8e6ab 0 calc(50% - .5px), #8a6537 calc(50% - .5px) calc(50% + .5px), #d0ad66 calc(50% + .5px));
+  background: linear-gradient(
+    to bottom,
+    #f8e6ab 0 calc(50% - .5px),
+    #8a6537 calc(50% - .5px) calc(50% + .5px),
+    #d0ad66 calc(50% + .5px)
+  );
 }
 .dice-die[data-starter]::before { background: #7a2f2a; }
 .dice-die[data-starter]::after {
@@ -1448,7 +1463,8 @@ a {
   box-shadow: 0 .15rem .35rem #0008;
 }
 .history-letter-existing { opacity: .48; }
-.chat-event { color: var(--gold); white-space: pre-line; }
+.chat-event, .history-system .history-entry-main { color: var(--system); }
+.chat-event { white-space: pre-line; }
 .chat-admin { padding: .35rem .5rem; border: 1px solid var(--gold); border-radius: .3rem; }
 .chat-admin strong, .admin-notice strong { color: var(--gold); }
 .admin-notice {
@@ -2159,7 +2175,7 @@ body>main>header { border-bottom: 0; }
 /* As large as the window allows, with the text below still in view. */
 .room-qr-dialog img {
   display: block;
-  width: min(100%, calc(100vh - 17rem));
+  width: min(100%, calc(100vh - 18.5rem));
   min-width: 10rem;
   margin: .8rem auto 0;
   border-radius: .3rem;

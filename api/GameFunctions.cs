@@ -61,7 +61,8 @@ public sealed partial class GameFunctions
             Avatar: new AvatarConfig(Type: "system", Url: "assets/avatar-beq.png")),
         IsSystem: true);
 
-    private static readonly IReadOnlyDictionary<string, int> TilePoints = new Dictionary<string, int>(StringComparer.Ordinal)
+    private static readonly IReadOnlyDictionary<string, int> TilePoints = new Dictionary<string, int>(
+        StringComparer.Ordinal)
     {
         ["n"] = 1, ["H"] = 1, ["'"] = 1, ["r"] = 2, ["q"] = 2, ["m"] = 2, ["p"] = 2, ["j"] = 2, ["S"] = 2, ["D"] = 2,
         ["l"] = 2, ["gh"] = 2, ["b"] = 3, ["tlh"] = 3, ["ch"] = 3, ["Q"] = 3, ["v"] = 3, ["ng"] = 3, ["y"] = 3,
@@ -171,7 +172,8 @@ public sealed partial class GameFunctions
 
     private static bool IsOnline(TableEntity participant)
         => IsNpc(participant)
-            || DateTimeOffset.UtcNow - (participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue) < OnlineWindow;
+            || DateTimeOffset.UtcNow - (participant.GetDateTimeOffset("LastSeen") ?? DateTimeOffset.MinValue)
+                < OnlineWindow;
 
     private static bool HumanOnline(IEnumerable<TableEntity> players) =>
         players.Any(player => !IsNpc(player) && IsOnline(player));

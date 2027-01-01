@@ -159,8 +159,8 @@ public sealed partial class GameFunctions
     private static void StartDiceLeg(TableEntity room, IReadOnlyList<string> order, IReadOnlyList<string> activeIds)
     {
         room["DiceOrderJson"] = JsonSerializer.Serialize(order, JsonOptions);
-        foreach (var field in new[] { "DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount" })
-            room.Remove(field);
+        string[] legFields = ["DiceHandsJson", "DiceUsedIdsJson", "DicePassedIdsJson", "DiceRound", "AllPassCount"];
+        foreach (var field in legFields) room.Remove(field);
         room["DiceLeg"] = (room.GetInt32("DiceLeg") ?? 0) + 1;
         room["DiceTurn"] = (room.GetInt64("DiceTurn") ?? 0) + 1;
         DealDiceRound(room, activeIds);

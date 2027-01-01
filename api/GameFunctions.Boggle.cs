@@ -61,14 +61,16 @@ public sealed partial class GameFunctions
     // GET returns the own words, for example after reloading the page. POST replaces them.
     [Function("BoggleWords")]
     public async Task<HttpResponseData> BoggleWords(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", "post", Route = "rooms/{code}/boggle-words")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", "post", Route = "rooms/{code}/boggle-words")]
+        HttpRequestData req,
         string code)
         => await ProcessBoggleWords(req, code, null);
 
     // The browser of the leader looks for the words of the NPCs.
     [Function("NpcBoggleWords")]
     public async Task<HttpResponseData> NpcBoggleWords(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/npcs/{npcId}/boggle-words")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "rooms/{code}/npcs/{npcId}/boggle-words")]
+        HttpRequestData req,
         string code,
         string npcId)
         => await ProcessBoggleWords(req, code, npcId);
@@ -170,7 +172,8 @@ public sealed partial class GameFunctions
         return players;
     }
 
-    // Moves the end of the leg forward if all players want it. Everything after that is the same as when the time is up.
+    // Moves the end of the leg forward if all players want it.
+    // Everything after that is the same as when the time is up.
     // Players who are offline do not hold up the others, and NPCs are not asked.
     private static bool EndBoggleLegIfAgreed(TableEntity room, List<TableEntity> players, DateTimeOffset now)
     {
@@ -249,7 +252,8 @@ public sealed partial class GameFunctions
         && Math.Abs(first / BoggleColumns - second / BoggleColumns) <= 1
         && Math.Abs(first % BoggleColumns - second % BoggleColumns) <= 1;
 
-    private static int BogglePoints(string word) => SplitLetters(word)!.Sum(letter => TilePoints.GetValueOrDefault(letter));
+    private static int BogglePoints(string word) =>
+        SplitLetters(word)!.Sum(letter => TilePoints.GetValueOrDefault(letter));
 
     private static bool IsBoggleWord(string word, RuleOptions rules) =>
         rules.AllowDerivedWords ? KlingonDictionary.WordError(word) is null : KlingonDictionary.IsEntry(word);

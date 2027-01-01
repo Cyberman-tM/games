@@ -29,13 +29,14 @@ function browserSession({roomCode, participantId, sessionToken, state}) {
 }
 
 const suffix = Date.now().toString(36).slice(-4); // Names have to be unique on the server.
-const leader = await call('POST', 'rooms', null, {displayName: `Regie ${suffix}`, roomName: 'Aufnahme'});
+const profileOf = name => ({name: `${name} ${suffix}`, language: 'de'});
+const leader = await call('POST', 'rooms', null, {profile: profileOf('Regie'), roomName: 'Aufnahme'});
 const room = `rooms/${leader.roomCode}`;
 if (gameKey !== 'scrabble') await call('POST', `${room}/game`, leader, {gameKey});
 const {profiles} = await call('GET', 'npc-catalog');
 for (const npc of profiles.filter(profile => profile.abilities?.[gameKey]).slice(0, 2))
   await call('POST', `${room}/npcs`, leader, {catalogId: npc.id, language: 'de'});
-const camera = await call('POST', `${room}/participants`, null, {displayName: `Kamera ${suffix}`, role: 'spectator'});
+const camera = await call('POST', `${room}/participants`, null, {profile: profileOf('Kamera'), role: 'spectator'});
 
 fs.writeFileSync('sessions.json', JSON.stringify({
   leader: browserSession(leader),

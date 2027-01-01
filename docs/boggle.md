@@ -4,7 +4,7 @@ Alle suchen gleichzeitig Worte in denselben neun Würfeln, auf Zeit und jeder f�
 Raum, Rollen und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Der Standardregelcode ist `IAAA-AQAA-YCIN`. Er entspricht der
+Der Standardregelcode ist `EAAA-AQAA-YCLk`. Er entspricht der
 [Voreinstellung](game-rules.md#voreinstellungen) **Anfänger**.
 
 ## Würfel

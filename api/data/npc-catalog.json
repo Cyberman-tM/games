@@ -7,7 +7,13 @@
       "nameEn": "chaqI'",
       "species": "Klingone",
       "gender": "female",
-      "notes": "chaqI', part of Gowrons crew. Science, weapons, navigation.",
+      "notes": "Hochgebildete, selbstbewusste Brückenoffizierin. Die Expertin unter den NPCs.",
+      "personality": [
+        "Hochgebildete Brückenoffizierin mit Schwerpunkt Wissenschaft sowie Kenntnissen in Navigation und Waffensystemen.",
+        "Sehr selbstbewusst und etwas hochnäsig, jedoch nicht aus Bosheit, sondern weil sie ihren eigenen Wert kennt. Sie analysiert Situationen gründlich und trifft überlegte Entscheidungen.",
+        "Verfügt über einen außergewöhnlich großen Wortschatz und umfassende Grammatikkenntnisse. Sie soll die Expertin unter den NPCs sein.",
+        "Ihre Kommentare sind sachlich, präzise und gelegentlich subtil herablassend. Sie hat es nicht nötig, andere direkt zu beleidigen."
+      ],
       "avatar": {
         "type": "image",
         "url": "assets/avatars/chaqi.jpg"
@@ -15,24 +21,24 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0,
-        "wrongWordChance": 0.05,
-        "thinkSeconds": 1.5,
+        "wrongWordChance": 0.01,
+        "thinkSeconds": 4.5,
         "words": "all",
-        "vocabularyCoverage": 0.4,
-        "knownTags": ["klcp1", "weap", "place"],
-        "favoriteTags": ["weap", "place"],
-        "favoriteChance": 0.3,
+        "vocabularyCoverage": 1,
+        "knownTags": ["klcp1"],
+        "favoriteTags": [],
+        "favoriteChance": 0,
         "preferredPartsOfSpeech": [],
-        "verbPrefixes": "simple",
-        "verbSuffixes": "simple",
-        "nounSuffixes": "simple",
-        "maxSuffixes": 1,
-        "derivedChance": 0.4
+        "verbPrefixes": "all",
+        "verbSuffixes": "all",
+        "nounSuffixes": "all",
+        "maxSuffixes": 3,
+        "derivedChance": 0.5
       },
       "abilities": {
-        "scrabble": "medium",
+        "scrabble": "strong",
         "dice": "strong",
-        "boggle": "medium"
+        "boggle": "strong"
       },
       "messages": {
         "tlh": {
@@ -57,55 +63,95 @@
         "de": {
           "gameWon": [
             "Erledigt.",
-            "Sieg."
+            "Sieg.",
+            "pItlh!",
+            "Wie erwartet.",
+            "Das Ergebnis überrascht mich nicht.",
+            "Eine durchaus zufriedenstellende Partie.",
+            "Bildung hat ihre Vorteile.",
+            "Ich hoffe, du hast etwas gelernt.",
+            "Das Ergebnis spricht für sich."
           ],
           "gameTied": [
             "Gleichstand. Akzeptabel.",
-            "Nächstes Mal gewinne ich."
+            "Nächstes Mal gewinne ich.",
+            "Interessant. Damit hatte ich nicht gerechnet.",
+            "Du bist besser, als ich angenommen hatte.",
+            "Offenbar habe ich dich unterschätzt."
           ],
           "gameLost": [
             "Du hast gewonnen. Dieses Mal.",
-            "Verloren. Das wird sich nicht wiederholen."
+            "Verloren. Das wird sich nicht wiederholen.",
+            "Offenbar war meine Analyse unvollständig.",
+            "Ich werde meine Strategie überdenken.",
+            "Bemerkenswert. Das muss ich anerkennen.",
+            "Ein Fehler, den ich nicht zweimal machen werde."
           ],
           "pass": [
             "Ich passe.",
             "Diese Steine nützen mir nichts.",
             "Nichts...",
             "Nutzlos...",
-            "Ich warte auf die nächste Runde..."
+            "Ich warte auf die nächste Runde.",
+            "Keine zufriedenstellende Kombination.",
+            "Das ist unter meinem Niveau.",
+            "Die Möglichkeiten sind ausgesprochen begrenzt."
           ]
         },
         "en": {
           "gameWon": [
             "Done.",
-            "Victory"
+            "Victory.",
+            "pItlh!",
+            "As expected.",
+            "The result does not surprise me.",
+            "A thoroughly satisfactory game.",
+            "Education has its advantages.",
+            "I hope you have learned something.",
+            "The result speaks for itself."
           ],
           "gameTied": [
             "A draw. Acceptable.",
-            "Next time, I win."
+            "Next time, I win.",
+            "Interesting. I did not expect that.",
+            "You are better than I had assumed.",
+            "Apparently I underestimated you."
           ],
           "gameLost": [
             "You win. This time.",
-            "I lost. It will not happen again."
+            "I lost. It will not happen again.",
+            "Apparently my analysis was incomplete.",
+            "I will reconsider my strategy.",
+            "Remarkable. I have to admit that.",
+            "A mistake I will not make twice."
           ],
           "pass": [
             "I pass.",
             "These tiles are of no use to me.",
-            "Useless...",
             "Nothing...",
-            "I'll wait for next round..."
+            "Useless...",
+            "I'll wait for the next round.",
+            "No satisfactory combination.",
+            "This is beneath me.",
+            "The possibilities are decidedly limited."
           ]
         }
       }
     },
     {
       "id": "qitar",
-      "isPublic": false,
+      "isPublic": true,
       "name": "qItar",
       "nameEn": "qItar",
       "species": "Klingone",
       "gender": "female",
-      "notes": "Mag klare, handfeste Nomen.",
+      "notes": "Zurückhaltende, aufmerksame Beobachterin mit breitem Allgemeinwissen.",
+      "personality": [
+        "Zurückhaltend, aber keineswegs unsicher oder schüchtern. Sie hält sich bewusst im Hintergrund, beobachtet aufmerksam und unterschätzt ihre Gegner nicht.",
+        "Besitzt ein breites, aber nicht besonders tiefgehendes Allgemeinwissen. Wenn es erforderlich ist, kann sie entschlossen und offensiv handeln.",
+        "Sie hat kein besonderes Bedürfnis, ihre Fähigkeiten zu demonstrieren.",
+        "Ihre Kommentare sind sachlich, ruhig und zurückhaltend. Bei einem Sieg ist sie nicht überrascht, da sie ihre eigenen Fähigkeiten kennt."
+      ],
       "avatar": {
         "type": "image",
         "url": "assets/avatars/qitar.jpg"
@@ -113,24 +159,24 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0,
-        "wrongWordChance": 0.1,
-        "thinkSeconds": 2,
-        "words": "nouns",
-        "vocabularyCoverage": 0.25,
+        "wrongWordChance": 0.05,
+        "thinkSeconds": 2.5,
+        "words": "all",
+        "vocabularyCoverage": 0.55,
         "knownTags": ["klcp1"],
         "favoriteTags": [],
         "favoriteChance": 0,
         "preferredPartsOfSpeech": [],
-        "verbPrefixes": "none",
-        "verbSuffixes": "none",
+        "verbPrefixes": "moderate",
+        "verbSuffixes": "moderate",
         "nounSuffixes": "moderate",
         "maxSuffixes": 2,
-        "derivedChance": 0.4
+        "derivedChance": 0.3
       },
       "abilities": {
         "scrabble": "medium",
-        "dice": null,
-        "boggle": null
+        "dice": "medium",
+        "boggle": "medium"
       },
       "messages": {
         "tlh": {
@@ -140,52 +186,116 @@
           "pass": []
         },
         "de": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Gut.",
+            "Das hat funktioniert.",
+            "Eine gute Partie.",
+            "Ich hatte auf diese Gelegenheit gewartet.",
+            "Es lief besser als erwartet.",
+            "Manchmal genügt es, aufmerksam zu sein.",
+            "Danke für das Spiel."
+          ],
+          "gameTied": [
+            "Ein gerechtes Ergebnis.",
+            "Damit kann ich leben.",
+            "Wir waren uns ebenbürtig.",
+            "Interessant. Keiner von uns konnte sich durchsetzen.",
+            "Eine ausgeglichene Partie."
+          ],
+          "gameLost": [
+            "Gut gespielt.",
+            "Du hast deine Möglichkeiten genutzt.",
+            "Ich hätte früher handeln sollen.",
+            "Das werde ich mir merken.",
+            "Ich habe zu lange gewartet.",
+            "Du hast verdient gewonnen."
+          ],
+          "pass": [
+            "Ich passe.",
+            "Noch nicht.",
+            "Keine brauchbare Möglichkeit.",
+            "Ich warte.",
+            "Vielleicht beim nächsten Zug.",
+            "Nicht diesmal.",
+            "Es ergibt sich sicher noch eine Gelegenheit."
+          ]
         },
         "en": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Good.",
+            "That worked.",
+            "A good game.",
+            "I had been waiting for this opportunity.",
+            "It went better than expected.",
+            "Sometimes it is enough to pay attention.",
+            "Thank you for the game."
+          ],
+          "gameTied": [
+            "A fair result.",
+            "I can live with that.",
+            "We were evenly matched.",
+            "Interesting. Neither of us could prevail.",
+            "A balanced game."
+          ],
+          "gameLost": [
+            "Well played.",
+            "You used your opportunities.",
+            "I should have acted sooner.",
+            "I will remember that.",
+            "I waited too long.",
+            "You deserved to win."
+          ],
+          "pass": [
+            "I pass.",
+            "Not yet.",
+            "No useful option.",
+            "I'll wait.",
+            "Perhaps next turn.",
+            "Not this time.",
+            "Another opportunity will surely come."
+          ]
         }
       }
     },
     {
       "id": "qorvaq",
-      "isPublic": false,
+      "isPublic": true,
       "name": "Qorvaq",
       "nameEn": "Qorvaq",
       "species": "Klingone",
       "gender": "male",
-      "notes": "Greift gern offensiv zu langen Worten.",
+      "notes": "Humorvoll und entspannt, spielt aus Freude und liebt Präfixe und Suffixe.",
+      "personality": [
+        "Humorvoll, sympathisch und entspannt. Nimmt das Spiel nicht übermäßig ernst und spielt hauptsächlich aus Freude am Spiel.",
+        "Besitzt gutes Allgemeinwissen und besonders gute Sprachkenntnisse. Bevorzugt Verben und verwendet gerne Präfixe und Suffixe, auch in komplexeren Kombinationen.",
+        "Denkt nicht übermäßig lange nach, da es für ihn letztlich nur ein Spiel ist.",
+        "Seine Kommentare sind humorvoll, gelegentlich selbstironisch und gesellig. Er kann auch über seine eigenen Niederlagen lachen."
+      ],
       "avatar": {
         "type": "image",
         "url": "assets/avatars/qorvaq.jpg"
       },
       "preferences": {
         "strategy": "points",
-        "passChance": 0,
-        "wrongWordChance": 0.1,
-        "thinkSeconds": 2,
+        "passChance": 0.05,
+        "wrongWordChance": 0.05,
+        "thinkSeconds": 1.5,
         "words": "all",
-        "vocabularyCoverage": 0.5,
-        "knownTags": ["klcp1", "weap"],
-        "favoriteTags": ["weap"],
-        "favoriteChance": 0.4,
-        "preferredPartsOfSpeech": ["transitiveVerb"],
+        "vocabularyCoverage": 0.65,
+        "knownTags": ["klcp1"],
+        "favoriteTags": [],
+        "favoriteChance": 0,
+        "preferredPartsOfSpeech": ["verb"],
         "verbPrefixes": "all",
         "verbSuffixes": "all",
-        "nounSuffixes": "all",
-        "maxSuffixes": 2,
-        "derivedChance": 0.6
+        "nounSuffixes": "moderate",
+        "maxSuffixes": 3,
+        "derivedChance": 0.75
       },
       "abilities": {
-        "scrabble": "strong",
-        "dice": null,
-        "boggle": null
+        "scrabble": "medium",
+        "dice": "strong",
+        "boggle": "medium"
       },
       "messages": {
         "tlh": {
@@ -195,16 +305,82 @@
           "pass": []
         },
         "de": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Ha! Das war unterhaltsam!",
+            "Und ich dachte, ich hätte heute kein Glück.",
+            "Offenbar kann ich mehr als nur reden.",
+            "Wer hätte das gedacht?",
+            "Sieg! Darauf trinken wir!",
+            "Worte sind eben auch Waffen.",
+            "Das sollten wir wiederholen.",
+            "Ich würde ja bescheiden bleiben, aber warum?"
+          ],
+          "gameTied": [
+            "Ha! Dann müssen wir uns den Ruhm teilen.",
+            "Zwei Sieger. Das gefällt mir.",
+            "Offenbar sind wir beide gleich gut. Oder gleich schlecht.",
+            "Dann brauchen wir wohl eine weitere Partie.",
+            "Ein Unentschieden? Das spart uns den Streit."
+          ],
+          "gameLost": [
+            "Ha! Gut gemacht!",
+            "Ich hatte trotzdem meinen Spaß.",
+            "Wenigstens muss ich jetzt keine Siegesrede halten.",
+            "Ich werde behaupten, dass ich dich gewinnen ließ.",
+            "Heute die Worte, morgen die Waffen!",
+            "Das nächste Mal bringe ich ein Wörterbuch mit.",
+            "Verloren? Dann trinken wir eben darauf.",
+            "Du hast gewonnen? Hah, dann zahlst du die nächste Runde!"
+          ],
+          "pass": [
+            "Selbst mir fehlen manchmal die Worte.",
+            "Das ist eine interessante Sammlung nutzloser Buchstaben.",
+            "Ich könnte ein Wort erfinden...",
+            "Nicht einmal ein ordentliches Suffix passt hier.",
+            "Ha! Die Steine haben sich gegen mich verschworen.",
+            "Ich überlasse dir großzügig den nächsten Zug.",
+            "Ich kenne ein paar Worte dafür. Keines davon kann ich legen.",
+            "Zeit für eine kleine Trinkpause."
+          ]
         },
         "en": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Ha! That was entertaining!",
+            "And I thought I was out of luck today.",
+            "Apparently I can do more than just talk.",
+            "Who would have thought?",
+            "Victory! Let's drink to that!",
+            "Words are weapons too, after all.",
+            "We should do this again.",
+            "I would stay modest, but why?"
+          ],
+          "gameTied": [
+            "Ha! Then we will have to share the glory.",
+            "Two winners. I like that.",
+            "Apparently we are equally good. Or equally bad.",
+            "Then I suppose we need another game.",
+            "A draw? That saves us the argument."
+          ],
+          "gameLost": [
+            "Ha! Well done!",
+            "I had fun anyway.",
+            "At least I don't have to give a victory speech now.",
+            "I will claim that I let you win.",
+            "Words today, weapons tomorrow!",
+            "Next time I'm bringing a dictionary.",
+            "I lost? Then we'll drink to that instead.",
+            "You won? Hah, then you are buying the next round!"
+          ],
+          "pass": [
+            "Even I am sometimes at a loss for words.",
+            "That is an interesting collection of useless letters.",
+            "I could make up a word...",
+            "Not even a decent suffix fits here.",
+            "Ha! The tiles have conspired against me.",
+            "I generously leave the next turn to you.",
+            "I know a few words for this. I can play none of them.",
+            "Time for a little drinking break."
+          ]
         }
       }
     },
@@ -215,27 +391,34 @@
       "nameEn": "Grobnar",
       "species": "Pakled",
       "gender": "male",
-      "notes": "Pakled. Need I say more?",
+      "notes": "Kapitän mit einfachem Wortschatz, der möglichst viele Steine loswerden will. Gegenstück zu chaqI'.",
+      "personality": [
+        "Kapitän eines Raumschiffs. Einfach gestrickt, aber keineswegs völlig unfähig. Bei konkreten, praktischen Problemen kann er durchaus intelligent und einfallsreich handeln.",
+        "Abstrakte Zusammenhänge und langfristige Planung liegen ihm weniger. Er bevorzugt unmittelbare, sichtbare und leicht verständliche Vorteile.",
+        "Beim Spielen versucht er, möglichst viele Steine loszuwerden, unabhängig von deren Punktwert. Er denkt vergleichsweise lange nach und besitzt nur eingeschränkte Sprach- und Grammatikkenntnisse.",
+        "Er ist stolz darauf, schlau zu sein. Seine Kommentare sind einfach und direkt, sollen ihn aber nicht ausschließlich als Trottel darstellen.",
+        "Er bildet bewusst das Gegenstück zur Expertin chaqI'."
+      ],
       "avatar": {
         "type": "image",
         "url": "assets/avatars/grobnar.jpg"
       },
       "preferences": {
         "strategy": "tiles",
-        "passChance": 0.2,
-        "wrongWordChance": 0.3,
-        "thinkSeconds": 4,
+        "passChance": 0.15,
+        "wrongWordChance": 0.25,
+        "thinkSeconds": 5,
         "words": "stems",
-        "vocabularyCoverage": 0,
-        "knownTags": ["klcp1", "food"],
-        "favoriteTags": ["food"],
-        "favoriteChance": 0.4,
+        "vocabularyCoverage": 0.05,
+        "knownTags": ["klcp1"],
+        "favoriteTags": [],
+        "favoriteChance": 0,
         "preferredPartsOfSpeech": ["noun"],
-        "verbPrefixes": "none",
+        "verbPrefixes": "simple",
         "verbSuffixes": "none",
-        "nounSuffixes": "none",
+        "nounSuffixes": "simple",
         "maxSuffixes": 1,
-        "derivedChance": 0
+        "derivedChance": 0.05
       },
       "abilities": {
         "scrabble": "easy",
@@ -264,54 +447,97 @@
         "de": {
           "gameWon": [
             "Ich gewonnen? He, ich gewonnen!",
-            "Ich bin schlau."
+            "Ich bin schlau.",
+            "Ich habe mehr Punkte. Das ist gut.",
+            "Ich kann Worte.",
+            "Grobnar ist ein guter Kapitän.",
+            "Viele Worte. Viele Punkte. Ich gewinne.",
+            "Ich habe gewonnen. Können wir nochmal spielen?",
+            "Ich wusste, dass ich schlau bin."
           ],
           "gameTied": [
             "Wir beide gewonnen? Gut.",
-            "Du bist auch schlau."
+            "Du bist auch schlau.",
+            "Gleich viele Punkte. Keiner hat mehr.",
+            "Wir sind beide Gewinner.",
+            "Ich muss noch schlauer werden."
           ],
           "gameLost": [
             "Ich verloren? Oh.",
-            "Du bist schlau. Ich will auch schlau sein."
+            "Du bist schlau. Ich will auch schlau sein.",
+            "Ich brauche bessere Steine.",
+            "Du hast mehr Punkte. Das ist schlecht.",
+            "Ich hatte viele Worte...",
+            "Nächstes Mal mache ich größere Worte.",
+            "Ich bin trotzdem Kapitän."
           ],
           "pass": [
             "Keine Worte. Ich passe.",
             "Du spielst jetzt.",
-            "Falsche Worte."
+            "Falsche Worte.",
+            "Die Steine machen keine Worte.",
+            "Ich brauche andere Buchstaben.",
+            "Ich kenne diese Buchstaben. Aber keine Worte.",
+            "Ich habe nachgedacht. Nichts.",
+            "Die passen nicht zusammen.",
+            "Kann ich andere Steine haben?"
           ]
         },
         "en": {
           "gameWon": [
             "I won? Heh, I won!",
-            "I am smart."
+            "I am smart.",
+            "I have more points. That is good.",
+            "I know words.",
+            "Grobnar is a good captain.",
+            "Many words. Many points. I win.",
+            "I won. Can we play again?",
+            "I knew I was smart."
           ],
           "gameTied": [
             "We both won? Good.",
-            "You are smart too."
+            "You are smart too.",
+            "Same points. Nobody has more.",
+            "We are both winners.",
+            "I must get even smarter."
           ],
           "gameLost": [
             "I lost? Oh.",
-            "You are smart. I want to be smart."
+            "You are smart. I want to be smart.",
+            "I need better tiles.",
+            "You have more points. That is bad.",
+            "I had many words...",
+            "Next time I make bigger words.",
+            "I am still captain."
           ],
           "pass": [
             "No words. I pass.",
             "You play now.",
             "Wrong words.",
-            "Platzhalter 8",
-            "Platzhalter 9",
-            "Platzhalter 10"
+            "The tiles make no words.",
+            "I need other letters.",
+            "I know these letters. But no words.",
+            "I thought about it. Nothing.",
+            "They do not go together.",
+            "Can I have other tiles?"
           ]
         }
       }
     },
     {
       "id": "qalon",
-      "isPublic": false,
+      "isPublic": true,
       "name": "Qa'lon",
       "nameEn": "Qa'lon",
       "species": "Klingone",
       "gender": "male",
-      "notes": "Bleibt ruhig und prüft das Brett aufmerksam.",
+      "notes": "Impulsiver, aggressiver Kämpfer, der schnell legt und ungern verliert.",
+      "personality": [
+        "Impulsiv, aggressiv und von seiner eigenen Überlegenheit überzeugt. Vertraut auf seine spontanen Einfälle und hält langes Nachdenken für Zeitverschwendung.",
+        "Betrachtet das Spiel als Wettkampf, den er gewinnen muss. Legt lieber schnell ein Wort, als nach einem besseren Zug zu suchen.",
+        "Besitzt insbesondere Kenntnisse über Waffen und bevorzugt Verben.",
+        "Seine Kommentare sind kurz, energisch, selbstbewusst und gelegentlich überheblich. Niederlagen akzeptiert er nur ungern."
+      ],
       "avatar": {
         "type": "image",
         "url": "assets/avatars/qalon.jpg"
@@ -319,79 +545,154 @@
       "preferences": {
         "strategy": "points",
         "passChance": 0.1,
-        "wrongWordChance": 0.1,
-        "thinkSeconds": 2,
+        "wrongWordChance": 0.15,
+        "thinkSeconds": 0.8,
         "words": "all",
-        "vocabularyCoverage": 1,
-        "knownTags": ["klcp1"],
-        "favoriteTags": [],
-        "favoriteChance": 0,
-        "preferredPartsOfSpeech": [],
-        "verbPrefixes": "none",
-        "verbSuffixes": "none",
-        "nounSuffixes": "none",
-        "maxSuffixes": 1,
-        "derivedChance": 0
+        "vocabularyCoverage": 0.3,
+        "knownTags": ["klcp1", "weap"],
+        "favoriteTags": ["weap"],
+        "favoriteChance": 0.5,
+        "preferredPartsOfSpeech": ["verb"],
+        "verbPrefixes": "moderate",
+        "verbSuffixes": "moderate",
+        "nounSuffixes": "simple",
+        "maxSuffixes": 2,
+        "derivedChance": 0.35
       },
       "abilities": {
         "scrabble": "easy",
-        "dice": null,
-        "boggle": null
+        "dice": "medium",
+        "boggle": "medium"
       },
       "messages": {
         "tlh": {
           "gameWon": [],
           "gameTied": [],
-          "gameLost": [],
+          "gameLost": [
+            "bortaS!"
+          ],
           "pass": []
         },
         "de": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Ha! Natürlich!",
+            "Was hast du erwartet?",
+            "Sieg!",
+            "Du hattest keine Chance.",
+            "Wer ist der Nächste?",
+            "Dafür musste ich nicht einmal nachdenken.",
+            "Das war alles?",
+            "Ich habe schon schwierigere Gegner gehabt."
+          ],
+          "gameTied": [
+            "Unentschieden? Das zählt nicht!",
+            "Noch eine Partie!",
+            "Das nächste Mal vernichte ich dich.",
+            "Ich war nicht schnell genug.",
+            "Wir sind hier noch nicht fertig."
+          ],
+          "gameLost": [
+            "Was?!",
+            "Nochmal!",
+            "bortaS!",
+            "Das war Glück!",
+            "Das akzeptiere ich nicht.",
+            "Beim nächsten Mal wirst du verlieren.",
+            "Ein Kampf entscheidet noch keinen Krieg.",
+            "Ich hätte nicht so lange warten sollen."
+          ],
+          "pass": [
+            "Bah!",
+            "Weiter!",
+            "Nutzloser Schrott.",
+            "Ich verschwende keine Zeit damit.",
+            "Was für erbärmliche Steine!",
+            "Dann eben nicht!",
+            "Mach schon!",
+            "Beim nächsten Zug!"
+          ]
         },
         "en": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Ha! Of course!",
+            "What did you expect?",
+            "Victory!",
+            "You never had a chance.",
+            "Who is next?",
+            "I didn't even have to think.",
+            "That was all?",
+            "I have faced tougher opponents."
+          ],
+          "gameTied": [
+            "A draw? That doesn't count!",
+            "Another game!",
+            "Next time I will destroy you.",
+            "I was not fast enough.",
+            "We are not finished here."
+          ],
+          "gameLost": [
+            "What?!",
+            "Again!",
+            "bortaS!",
+            "That was luck!",
+            "I do not accept this.",
+            "Next time, you will lose.",
+            "One battle does not decide a war.",
+            "I should not have waited so long."
+          ],
+          "pass": [
+            "Bah!",
+            "Move on!",
+            "Useless junk.",
+            "I won't waste my time on this.",
+            "What pathetic tiles!",
+            "Fine, then not!",
+            "Get on with it!",
+            "Next turn!"
+          ]
         }
       }
     },
     {
       "id": "tilaq",
-      "isPublic": false,
+      "isPublic": true,
       "name": "tIlaq",
       "nameEn": "tIlaq",
       "species": "Klingone",
       "gender": "male",
-      "notes": "Lässt sich nicht leicht beeindrucken.",
+      "notes": "Fordert seine Gegner heraus und respektiert, wer sich behauptet.",
+      "personality": [
+        "Aggressiv und herausfordernd. Testet bewusst die Grenzen anderer, provoziert seine Gegner und versucht, ihre Stärke einzuschätzen.",
+        "Respektiert es, wenn sich jemand gegen ihn behauptet. Ein starker Gegner gewinnt seinen Respekt, auch wenn dieser ihn besiegt.",
+        "Besitzt insbesondere Kenntnisse über Waffen und bevorzugt Nomen.",
+        "Seine Kommentare wechseln zwischen Provokation, Herausforderung und ehrlicher Anerkennung.",
+        "Im Gegensatz zu Qa'lon kann er eine Niederlage gegen einen würdigen Gegner akzeptieren."
+      ],
       "avatar": {
         "type": "image",
         "url": "assets/avatars/tilaq.jpg"
       },
       "preferences": {
         "strategy": "points",
-        "passChance": 0.1,
-        "wrongWordChance": 0.1,
-        "thinkSeconds": 2,
+        "passChance": 0,
+        "wrongWordChance": 0.08,
+        "thinkSeconds": 2.5,
         "words": "all",
-        "vocabularyCoverage": 1,
-        "knownTags": ["klcp1"],
-        "favoriteTags": [],
-        "favoriteChance": 0,
-        "preferredPartsOfSpeech": [],
-        "verbPrefixes": "none",
-        "verbSuffixes": "none",
-        "nounSuffixes": "none",
-        "maxSuffixes": 1,
-        "derivedChance": 0
+        "vocabularyCoverage": 0.4,
+        "knownTags": ["klcp1", "weap"],
+        "favoriteTags": ["weap"],
+        "favoriteChance": 0.4,
+        "preferredPartsOfSpeech": ["noun"],
+        "verbPrefixes": "simple",
+        "verbSuffixes": "simple",
+        "nounSuffixes": "all",
+        "maxSuffixes": 2,
+        "derivedChance": 0.45
       },
       "abilities": {
-        "scrabble": "easy",
-        "dice": null,
-        "boggle": null
+        "scrabble": "medium",
+        "dice": "medium",
+        "boggle": "medium"
       },
       "messages": {
         "tlh": {
@@ -401,52 +702,120 @@
           "pass": []
         },
         "de": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Das war deine beste Leistung?",
+            "Du musst dich mehr anstrengen.",
+            "Ich habe mehr Widerstand erwartet.",
+            "Ein Sieg ist ein Sieg.",
+            "Komm wieder, wenn du bereit bist.",
+            "Du hast gekämpft. Das erkenne ich an.",
+            "Vielleicht beim nächsten Mal."
+          ],
+          "gameTied": [
+            "Nicht schlecht.",
+            "Du kannst dich behaupten.",
+            "Offenbar bist du doch ein würdiger Gegner.",
+            "Gut. Jetzt wird es interessant.",
+            "Ich verlange eine Revanche."
+          ],
+          "gameLost": [
+            "Gut gekämpft.",
+            "Du hast meinen Respekt.",
+            "Ich habe dich unterschätzt.",
+            "Endlich ein würdiger Gegner!",
+            "Du hast dir diesen Sieg verdient.",
+            "Genieß deinen Sieg. Es wird nicht dein letzter Kampf sein.",
+            "Noch einmal. Ich will sehen, ob du das wiederholen kannst."
+          ],
+          "pass": [
+            "Diese Steine sind meiner nicht würdig.",
+            "Keine brauchbare Waffe.",
+            "Dein Zug. Nutze ihn.",
+            "Ich gebe dir eine Gelegenheit.",
+            "Zeig mir, was du kannst.",
+            "Eine vorübergehende Schwäche.",
+            "Das ändert nichts am Ergebnis."
+          ]
         },
         "en": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "That was your best effort?",
+            "You have to try harder.",
+            "I expected more resistance.",
+            "A victory is a victory.",
+            "Come back when you are ready.",
+            "You fought. I acknowledge that.",
+            "Maybe next time."
+          ],
+          "gameTied": [
+            "Not bad.",
+            "You can hold your own.",
+            "Apparently you are a worthy opponent after all.",
+            "Good. Now it gets interesting.",
+            "I demand a rematch."
+          ],
+          "gameLost": [
+            "Well fought.",
+            "You have my respect.",
+            "I underestimated you.",
+            "At last, a worthy opponent!",
+            "You have earned this victory.",
+            "Enjoy your victory. It will not be your last battle.",
+            "Once more. I want to see if you can do that again."
+          ],
+          "pass": [
+            "These tiles are not worthy of me.",
+            "No usable weapon.",
+            "Your turn. Use it.",
+            "I'm giving you an opportunity.",
+            "Show me what you can do.",
+            "A temporary weakness.",
+            "This changes nothing about the outcome."
+          ]
         }
       }
     },
     {
       "id": "tivar",
-      "isPublic": false,
+      "isPublic": true,
       "name": "tIvar",
       "nameEn": "tIvar",
       "species": "Klingone",
       "gender": "female",
-      "notes": "Lässt sich Zeit und beobachtet erst.",
+      "notes": "Geduldige, defensive Strategin, die vorausdenkt und ruhig bleibt.",
+      "personality": [
+        "Intelligente, geduldige und defensive Strategin. Bevorzugt vorausschauendes Handeln und betrachtet nicht nur den unmittelbaren Vorteil, sondern auch die Konsequenzen einer Entscheidung.",
+        "Besitzt sehr gutes Allgemeinwissen, aber keine besondere thematische Spezialisierung.",
+        "Denkt gründlich nach und bleibt unabhängig vom Spielstand ruhig und kontrolliert.",
+        "Während chaqI' aufgrund ihrer Bildung und analytischen Fähigkeiten besonders stark ist, liegt tIvars Stärke in der langfristigen Strategie.",
+        "Sie soll perspektivisch die strategisch beste klassische Scrabble-Spielerin sein.",
+        "Ihre Kommentare sind ruhig, überlegt und häufig auf Strategie, Geduld und Konsequenzen bezogen."
+      ],
       "avatar": {
         "type": "image",
         "url": "assets/avatars/tivar.jpg"
       },
       "preferences": {
         "strategy": "points",
-        "passChance": 0.1,
-        "wrongWordChance": 0.1,
-        "thinkSeconds": 2,
+        "passChance": 0,
+        "wrongWordChance": 0.02,
+        "thinkSeconds": 5,
         "words": "all",
-        "vocabularyCoverage": 1,
+        "vocabularyCoverage": 0.8,
         "knownTags": ["klcp1"],
         "favoriteTags": [],
         "favoriteChance": 0,
         "preferredPartsOfSpeech": [],
-        "verbPrefixes": "none",
-        "verbSuffixes": "none",
-        "nounSuffixes": "none",
-        "maxSuffixes": 1,
-        "derivedChance": 0
+        "verbPrefixes": "all",
+        "verbSuffixes": "moderate",
+        "nounSuffixes": "all",
+        "maxSuffixes": 2,
+        "derivedChance": 0.4
       },
       "abilities": {
-        "scrabble": "easy",
-        "dice": null,
-        "boggle": null
+        "scrabble": "strong",
+        "dice": "medium",
+        "boggle": "medium"
       },
       "messages": {
         "tlh": {
@@ -456,16 +825,74 @@
           "pass": []
         },
         "de": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "Wie geplant.",
+            "Geduld zahlt sich aus.",
+            "Eine erfolgreiche Strategie.",
+            "Nicht jeder gute Zug bringt viele Punkte.",
+            "Du hast mir zu viele Möglichkeiten gelassen.",
+            "Es bestand kein Grund zur Eile.",
+            "Die letzten Züge waren entscheidend."
+          ],
+          "gameTied": [
+            "Ein akzeptables Ergebnis.",
+            "Keiner von uns konnte einen entscheidenden Vorteil gewinnen.",
+            "Du hast mir wenig Spielraum gelassen.",
+            "Unsere Strategien waren offenbar gleichwertig.",
+            "Ich sehe noch Verbesserungsmöglichkeiten."
+          ],
+          "gameLost": [
+            "Du hast besser vorausgedacht.",
+            "Meine Strategie hatte eine Schwachstelle.",
+            "Ich habe eine Möglichkeit übersehen.",
+            "Gut gespielt. Ich werde daraus lernen.",
+            "Ich hätte meine Strategie früher ändern sollen.",
+            "Eine Niederlage liefert wertvolle Informationen."
+          ],
+          "pass": [
+            "Ich passe.",
+            "Kein sinnvoller Zug.",
+            "Nicht jede Gelegenheit sollte man nutzen.",
+            "Ich warte auf eine bessere Möglichkeit.",
+            "Ein schlechter Zug wäre schlimmer.",
+            "Geduld.",
+            "Es besteht kein Grund, etwas zu erzwingen."
+          ]
         },
         "en": {
-          "gameWon": [],
-          "gameTied": [],
-          "gameLost": [],
-          "pass": []
+          "gameWon": [
+            "As planned.",
+            "Patience pays off.",
+            "A successful strategy.",
+            "Not every good move scores many points.",
+            "You left me too many options.",
+            "There was no reason to hurry.",
+            "The last moves were decisive."
+          ],
+          "gameTied": [
+            "An acceptable result.",
+            "Neither of us could gain a decisive advantage.",
+            "You left me little room to maneuver.",
+            "Our strategies were apparently equal.",
+            "I still see room for improvement."
+          ],
+          "gameLost": [
+            "You thought further ahead.",
+            "My strategy had a weak point.",
+            "I overlooked an option.",
+            "Well played. I will learn from this.",
+            "I should have changed my strategy sooner.",
+            "A defeat provides valuable information."
+          ],
+          "pass": [
+            "I pass.",
+            "No sensible move.",
+            "Not every opportunity should be taken.",
+            "I'm waiting for a better option.",
+            "A bad move would be worse.",
+            "Patience.",
+            "There is no reason to force anything."
+          ]
         }
       }
     }

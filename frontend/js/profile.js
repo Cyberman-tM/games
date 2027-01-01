@@ -3,11 +3,7 @@
 // The saved profile holds the player's own name and avatar. If a managed avatar is chosen, managedId names it.
 function readStoredProfile() {
   try {
-    const stored = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-    if (stored?.avatar?.type !== 'managed') return stored;
-    // Older profiles contain the managed avatar itself instead of the player's own data.
-    rememberManagedAvatar(stored);
-    return {...stored, name: '', avatar: null, managedId: stored.avatar.managedId};
+    return JSON.parse(localStorage.getItem(PROFILE_KEY));
   } catch {
     localStorage.removeItem(PROFILE_KEY);
     return null;

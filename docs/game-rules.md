@@ -26,7 +26,7 @@ zu finden. Beitreten kann, wer den Raumcode kennt. Alle im Raum sehen neben dem
 Raumnamen **Privat**. Wird ein Raum privat, bleiben alle drin.
 
 Neben dem Raumcode öffnet ein Button den QR-Code für den Raum, groß und als Bild zum
-Speichern. Er enthält den Link zum Raum. Wer ihn scannt, findet den Raumcode auf der
+Speichern. Er enthält den Link zum Raum, der darunter steht und sich kopieren lässt. Wer ihn scannt, findet den Raumcode auf der
 Startseite schon eingetragen. Das gilt auch für private Räume, der Link verrät den Raumcode.
 
 ### Voreinstellungen

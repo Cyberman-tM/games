@@ -6,16 +6,27 @@ des Spielführers, der Server prüft sie wie die der Spieler.
 ## Profile
 
 Alle Profile stehen in [npc-catalog.json](../api/data/npc-catalog.json).
-Auswählbar sind nur solche mit `isPublic: true`, derzeit chaqI' und Grobnar.
-Spezies, Geschlecht und Notizen werden noch nicht angezeigt. Einige Stärken und
-Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer sind.
+Auswählbar sind nur solche mit `isPublic: true`, derzeit alle sieben. Sie spielen alle drei Spiele.
+Spezies, Geschlecht, Notizen und Persönlichkeit werden noch nicht angezeigt.
+Jedes Profil enthält alle Felder, auch wenn sie leer sind.
+
+| NPC | Charakter | Scrabble | Dice | Boggle |
+| --- | --- | --- | --- | --- |
+| chaqI' | Gebildete Expertin, kennt das ganze Wörterbuch | Experte | Experte | Experte |
+| qItar | Ruhige Beobachterin mit breitem Wissen | Fortgeschritten | Fortgeschritten | Fortgeschritten |
+| Qorvaq | Humorvoll, liebt Präfixe und Suffixe | Fortgeschritten | Experte | Fortgeschritten |
+| Grobnar | Einfacher Wortschatz, will Steine loswerden | Anfänger | Anfänger | Anfänger |
+| Qa'lon | Impulsiv, legt schnell, mag Waffen und Verben | Anfänger | Fortgeschritten | Fortgeschritten |
+| tIlaq | Herausfordernd, mag Waffen und Nomen | Fortgeschritten | Fortgeschritten | Fortgeschritten |
+| tIvar | Geduldige Strategin | Experte | Fortgeschritten | Fortgeschritten |
 
 | Feld | Bedeutung |
 | --- | --- |
 | `id` | Eindeutige Kennung, bleibt für immer gleich. Von ihr hängt auch ab, welche Worte der NPC kennt. |
 | `isPublic` | `true`: Der Spielführer kann den NPC auswählen. |
 | `name`, `nameEn` | Name im Spiel und in der englischen Auswahl. |
-| `species`, `gender`, `notes` | Beschreibung, noch nicht im Spiel sichtbar. |
+| `species`, `gender`, `notes` | Kurze Beschreibung, noch nicht im Spiel sichtbar. |
+| `personality` | Ausführliche Persönlichkeit, ein Eintrag je Absatz. Grundlage für Vorlieben und neue Chat-Texte, das Spiel wertet sie nicht aus. |
 | `avatar` | Bild, zum Beispiel `{ "type": "image", "url": "assets/avatars/chaqi.jpg" }`. Die Datei liegt in `frontend/assets/avatars/`. |
 | `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Bei `null` kann der NPC das Spiel nicht. |
 | `preferences` | Vorlieben der Suche. Sie gelten für alle Spiele. |
@@ -52,6 +63,7 @@ Alle Profile brauchen genau dieselben Felder. Vorlage mit den zulässigen Werten
   "species": "Klingone",
   "gender": "female",
   "notes": "Kurze Beschreibung des Charakters.",
+  "personality": ["Erster Absatz.", "Zweiter Absatz."],
   "avatar": { "type": "image", "url": "assets/avatars/beispiel.jpg" },
   "preferences": {
     "strategy": "points",
@@ -97,7 +109,7 @@ Darauf ist zu achten:
 - `vocabularyCoverage` wirkt vor allem zwischen `0` und `0.5`. Darüber merkt man kaum noch
   einen Unterschied. Bei `1` hat `knownTags` keine Wirkung.
 - Mehr Ableitungen machen einen NPC auch stärker, weil er mehr und längere Züge findet.
-- Chat-Texte haben höchstens 500 Zeichen.
+- Chat-Texte haben höchstens 500 Zeichen und passen zur `personality`.
 - Ein Spiel bleibt `null`, bis der NPC dort auftreten soll.
 
 ## Chat-Texte
@@ -117,6 +129,10 @@ Ereignis eine Liste, aus der zufällig gewählt wird. Bei `[]` schreibt der NPC 
 Die API liest die Texte erst beim Ereignis aus dem Katalog. Neue Texte gelten deshalb
 nach dem Veröffentlichen auch für NPCs, die schon in einem Raum sind. Ein neues Ereignis
 braucht zusätzlich einen Aufruf von `AppendNpcEventComment` in der API.
+
+Die klingonischen Texte sind noch unvollständig, einige NPCs schweigen in dieser Sprache deshalb
+oft oder immer. Entwürfe stehen in [klingonische-texte.md](klingonische-texte.md). Sie kommen erst
+nach einer sprachlichen Prüfung in den Katalog.
 
 ## Stärke
 
@@ -271,6 +287,19 @@ Die Worte stehen schon zu Beginn fest und hängen nur von Partie, Durchgang und 
 der Spielführer die Seite neu, geht es deshalb gleich weiter. Der Browser schickt alle fünf
 Sekunden, was bis dahin gefunden ist.
 
+### Suchdauer
+
+Die Ableitungen mit drei Suffixen kosten am meisten Zeit: rund 112.000 Kombinationen bei chaqI'.
+Gemessen auf einem PC in Scrabble mit sieben Steinen:
+
+| NPC | Meist | 90 % der Züge unter | Längste Suche |
+| --- | ---: | ---: | ---: |
+| chaqI' | 0,4 s | 0,9 s | 4,6 s |
+| Qorvaq | 0,3 s | 0,7 s | 2,1 s |
+
+Lange dauert nur der erste Zug auf leerem Brett, weil dort jedes Wort überall liegen könnte. Die
+Suche läuft während der Bedenkzeit. Nach 30 Sekunden bricht der Browser sie ab.
+
 ### Worker und Wortliste
 
 Die Suche läuft in einem [Worker](../frontend/npc/word-npc-worker.mjs), damit die
@@ -278,3 +307,15 @@ Oberfläche bedienbar bleibt. Die Wortliste liegt im `localStorage` und wird nur
 neu geladen, wenn sie fehlt oder veraltet ist. Sie nennt zu jedem Wort die
 [Verwendung](../BACKEND_CONTRACT.md#npcs) als Nomen, transitives oder
 intransitives Verb und zu jedem [Thema](#themen) die Worte.
+
+## Mögliche Erweiterungen
+
+Diese Eigenschaften stehen in den Persönlichkeiten, die Suche kann sie aber noch nicht abbilden:
+
+- **Qa'lon, Impulsivität:** Kurze Bedenkzeit und geringe Stärke in Scrabble deuten sie nur an.
+  Gesucht werden trotzdem alle Züge. Er könnte stattdessen einen der ersten brauchbaren nehmen.
+- **qItar, Offensive nach Lage:** Die Stärke ist fest. Sie könnte sich nach dem Spielstand richten,
+  etwa bei Rückstand oder gegen Ende der Partie.
+- **tIvar, defensive Strategie:** Bewertet wird nur der eigene Zug. Für eine Verteidigung müsste die
+  Suche auch zählen, welche Anschlüsse ein Zug den anderen öffnet. Damit könnte sie in Scrabble trotz
+  des kleineren Wortschatzes besser werden als chaqI'.

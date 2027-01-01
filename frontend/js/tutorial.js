@@ -54,7 +54,6 @@ function tutorialWordHistory({words, state}, players) {
       actorId: playerId,
       displayName: players.find(player => player.id === playerId).displayName,
       data: {
-        move: index + 1,
         round: 1,
         leg: state.diceLeg,
         word,
@@ -163,8 +162,9 @@ function chooseTutorial() {
       <strong>${gameCatalog[key].name}</strong>
       <span>${description()}</span>
     </button>`);
+  const title = uiText('Welches Spiel möchtest du kennenlernen?', 'Which game would you like to learn?');
   dialog.innerHTML = `
-    <h2 id="tutorialChoiceTitle">${uiText('Welches Spiel möchtest du kennenlernen?', 'Which game would you like to learn?')}</h2>
+    <h2 id="tutorialChoiceTitle">${title}</h2>
     <form method="dialog">
       ${games.join('')}
       <button class="tutorial-secondary" type="submit" value="">${uiText('Abbrechen', 'Cancel')}</button>

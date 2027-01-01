@@ -194,8 +194,10 @@ function applyAvatarColorLanguage() {
   panel.querySelector('[data-avatar-preset="crimson"]').textContent = uiText('Karmesin', 'Crimson');
   panel.querySelector('[data-avatar-preset="gold"]').textContent = uiText('Gold', 'Gold');
   panel.querySelector('[data-avatar-preset="void"]').textContent = uiText('Dunkel', 'Dark');
-  panel.querySelector('[data-avatar-color-target="background"]').textContent = uiText('Hintergrund ändern', 'Change background');
-  panel.querySelector('[data-avatar-color-target="foreground"]').textContent = uiText('Vordergrund ändern', 'Change foreground');
+  panel.querySelector('[data-avatar-color-target="background"]').textContent =
+    uiText('Hintergrund ändern', 'Change background');
+  panel.querySelector('[data-avatar-color-target="foreground"]').textContent =
+    uiText('Vordergrund ändern', 'Change foreground');
   $('avatarColorBackgroundPreview')?.setAttribute('aria-label', uiText('Hintergrundfarbe', 'Background color'));
   $('avatarColorTextPreview')?.setAttribute('aria-label', uiText('Vordergrundfarbe', 'Foreground color'));
   $('avatarColorPicker').setAttribute('aria-label', uiText('Avatarfarbe wählen', 'Choose avatar color'));

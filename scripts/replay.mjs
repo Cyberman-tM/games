@@ -4,7 +4,7 @@ import {EVENT_TYPES, buildSteps, createPicture, timeOf} from '../frontend/replay
 // Plays an exported game again on the local test server, so that it can be recorded. See docs/test-server.md.
 // The pictures of the room come from replay-core.mjs, which the page uses as well.
 
-const FORMAT_VERSIONS = [1, 2];
+const FORMAT_VERSION = 1;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_SPEED = 100;
 const CONNECTED_MS = 15000;
@@ -17,21 +17,25 @@ class ReplayError extends Error {
   }
 }
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isTime = value => typeof value === 'string' && Number.isFinite(timeOf(value));
 const invalidGame = () => new ReplayError(400, 'replay_invalid_game');
 
 // Only what the replay needs to run. The page checks files of strangers with check-game.mjs.
 function checkGame(game) {
   if (!isObject(game)) throw invalidGame();
-  if (!FORMAT_VERSIONS.includes(game.formatVersion)) throw new ReplayError(400, 'replay_unknown_format');
-  const {events, participants, rules} = game;
+  if (game.formatVersion !== FORMAT_VERSION) throw new ReplayError(400, 'replay_unknown_format');
+  const {events, participants, rules, startedAt} = game;
   if (!Array.isArray(events) || !events.length || !Array.isArray(participants) || !isObject(rules)) throw invalidGame();
+  if (!isTime(startedAt)) throw invalidGame();
   for (const event of events) {
     const isUsable = isObject(event) && EVENT_TYPES.includes(event.type) && Number.isInteger(event.sequence)
-      && isObject(event.data) && Number.isFinite(timeOf(event.createdAt));
+      && isObject(event.data) && isTime(event.createdAt)
+      && Object.keys(event.reactions ?? {}).every(id => isTime(event.reactionTimes?.[id]));
     if (!isUsable) throw invalidGame();
   }
-  if (!participants.every(person => typeof person?.id === 'string' && typeof person.displayName === 'string'))
-    throw invalidGame();
+  const isUsablePerson = person => typeof person?.id === 'string' && typeof person.displayName === 'string'
+    && (!person.departed || isTime(person.departedAt));
+  if (!participants.every(isUsablePerson)) throw invalidGame();
 }
 
 // When each step appears in the replay, in milliseconds at normal speed.

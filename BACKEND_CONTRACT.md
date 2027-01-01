@@ -118,7 +118,7 @@ ist, und kommt bei der Rückkehr nicht von selbst zurück.
 
 | Methode und Pfad | Eingabe und Ergebnis |
 | --- | --- |
-| `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben. |
+| `GET /npc-catalog` | Öffentlich. `{ profiles }` mit allen Profilen, die `isPublic: true` haben, mit allen [Feldern](npc/README.md#profile). |
 | `GET /dictionary/words` | Öffentlich. `{ version, words, tags }` für die Zugsuche. |
 | `POST /rooms/{roomCode}/npcs` | Spielführer fügt ein Profil hinzu: `{ "catalogId": "…", "language": "de" }`. Jedes Profil geht nur einmal pro Raum. |
 | `DELETE /rooms/{roomCode}/npcs/{npcId}` | Spielführer entfernt einen NPC. |
@@ -218,7 +218,7 @@ beendete Partie als JSON, solange der Raum besteht. Der Client speichert sie als
 
 | Feld | Bedeutung |
 | --- | --- |
-| `formatVersion`, `exportedAt` | Version des Formats (`2`) und Zeitpunkt des Exports. |
+| `formatVersion`, `exportedAt` | Version des Formats (`1`) und Zeitpunkt des Exports. |
 | `roomName`, `gameKey`, `gameId`, `gameStatus` | Wie im Raumzustand. `roomName` ist `null`, wenn er den Raumcode enthält, also bei Räumen ohne eigenen Namen. |
 | `startedAt` | Beginn der Partie. Anders als im Raumzustand verschiebt er sich nicht um die Pausen zwischen den Durchgängen. |
 | `rules` | `rulesCode`, seine Einstellungen mit Namen in `options` und die wirksamen Limits. |
@@ -287,8 +287,9 @@ Freie Werte speichert der Raum neben dem Regelcode:
 | `POST /rooms/{roomCode}/end` | Spielführer beendet die Partie. |
 | `POST /rooms/{roomCode}/next-leg` | Nur Dice und Boggle: Spielführer startet den nächsten Durchgang, vorher `409 leg_not_finished`. Ist das Limit der Durchgänge erreicht, weil jemand gegangen ist, endet die Partie. |
 
-Ein Wortzug nennt jeden neu gelegten Stein einmal, mit der `id` aus `/hand`,
-und die aktuelle `gameId`:
+`/actions` braucht immer die aktuelle `gameId`. Fehlt sie oder ist sie veraltet, folgt
+`409 version_conflict`. Ein Wortzug nennt jeden neu gelegten Stein einmal, mit der
+`id` aus `/hand`:
 
 ```json
 {
@@ -369,7 +370,7 @@ Rangliste in `data.standings` und einen dieser Gründe:
 
 ### Scrabble Dice
 
-Standardregelcode ist `IAAA-CAAK-QAEN`. `/starter` antwortet mit
+Standardregelcode ist `EAAA-CAAK-QAHk`. `/starter` antwortet mit
 `409 game_not_ready`, `/start` bei mehr als sechs Online-Spielern mit
 `409 dice_too_many_players`. Das Raster belegt die Reihen 0–6 und die Spalten
 1–13. Je nach Regeln lehnt `/actions` einen Zug mit `400 two_dice_required`,
@@ -397,7 +398,7 @@ beenden die Partie erst nach dem laufenden Durchgang. `roundLimit` zählt hier, 
 
 ### Boggle
 
-Standardregelcode ist `IAAA-AQAA-YCIN`. Niemand ist am Zug, `currentTurnParticipantId` ist
+Standardregelcode ist `EAAA-AQAA-YCLk`. Niemand ist am Zug, `currentTurnParticipantId` ist
 immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
 `diceLegFinished` gelten wie bei Dice, `turnDeadline` ist das Ende des Durchgangs und
 `roundLimit` die Zahl der Durchgänge.

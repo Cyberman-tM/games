@@ -159,7 +159,8 @@ function createBoggleView(state, phase) {
   const element = document.createElement('div');
   element.className = `boggle boggle-${phase}`;
   // The time has its own element, so that screen readers do not read it out every second.
-  element.innerHTML = '<span class="dice-preview-label"><span role="status"></span><span class="dice-time"></span></span>';
+  element.innerHTML = '<span class="dice-preview-label">'
+    + '<span role="status"></span><span class="dice-time"></span></span>';
   const view = {
     element,
     dice: state.boggleDice ?? [],
@@ -334,7 +335,9 @@ async function toggleBoggleEnd(view) {
 
 function setBoggleEndText({endButton}) {
   const isWaiting = wantsBoggleEnd();
-  endButton.textContent = isWaiting ? uiText('Doch weiterspielen', 'Keep playing') : uiText('Runde beenden', 'End round');
+  endButton.textContent = isWaiting
+    ? uiText('Doch weiterspielen', 'Keep playing')
+    : uiText('Runde beenden', 'End round');
   endButton.title = isWaiting
     ? uiText('Nimmt deinen Wunsch zurück, die Runde zu beenden.', 'Takes back your wish to end the round.')
     : uiText(
@@ -506,8 +509,9 @@ function removeBoggleLetter(view) {
 function handleBoggleFieldKey(view, event) {
   const {field} = view;
   const atEnd = field.selectionStart === field.selectionEnd && field.selectionEnd === field.value.length;
+  const withModifier = event.ctrlKey || event.altKey || event.metaKey;
   if (event.key === 'Escape') setBoggleText(view, '');
-  else if (event.key === 'Backspace' && atEnd && !event.ctrlKey && !event.altKey && !event.metaKey) removeBoggleLetter(view);
+  else if (event.key === 'Backspace' && atEnd && !withModifier) removeBoggleLetter(view);
   else return;
   event.preventDefault();
 }
@@ -521,7 +525,10 @@ function addBoggleWord(view) {
     `„${word}“ ist nicht klingonisch geschrieben. Achte auf Groß- und Kleinbuchstaben.`,
     `“${word}” is not Klingon spelling. Mind upper and lower case.`
   );
-  else if (letters.length < 2) refusal = uiText('Ein Wort hat mindestens zwei Buchstaben.', 'A word has at least two letters.');
+  else if (letters.length < 2) refusal = uiText(
+    'Ein Wort hat mindestens zwei Buchstaben.',
+    'A word has at least two letters.'
+  );
   else if (!view.path) refusal = uiText(
     `„${word}“ geht mit diesen Würfeln nicht.`,
     `“${word}” is not possible with these dice.`
@@ -569,7 +576,10 @@ function renderBoggleWords({entry, words, closed, guessing}) {
       + `${closed ? ' disabled' : ''}>${klingonMarkup(word)}</button></li>`;
   }).join('');
   const count = guessing
-    ? uiText(`Mitraten ohne Wertung, deine Worte: ${words.length}`, `Guess along without scoring, your words: ${words.length}`)
+    ? uiText(
+      `Mitraten ohne Wertung, deine Worte: ${words.length}`,
+      `Guess along without scoring, your words: ${words.length}`
+    )
     : uiText(`Deine Worte: ${words.length}`, `Your words: ${words.length}`);
   const counter = entry.querySelector('.boggle-count');
   if (counter.textContent !== count) counter.textContent = count;
@@ -761,7 +771,8 @@ function boggleResultRow({word, points, valid}, {finders, isOwn}) {
     ? wordMeaningMarkup(word, dictionary, false)
     : uiText('Dieses Wort gibt es nicht.', 'This word does not exist.');
   const classes = [!valid && 'boggle-wrong', isOwn && 'boggle-own'].filter(Boolean).join(' ');
-  return `<tr class="${classes}" data-word="${escapeHtml(word)}"><th scope="row" lang="tlh">${name}</th><td>${meaning}</td>`
+  return `<tr class="${classes}" data-word="${escapeHtml(word)}">`
+    + `<th scope="row" lang="tlh">${name}</th><td>${meaning}</td>`
     + `<td>${numberText(points)}</td>${finders === undefined ? '' : `<td>${escapeHtml(finders)}</td>`}</tr>`;
 }
 
