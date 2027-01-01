@@ -5,12 +5,6 @@ Regeln und offene Entscheidungen stehen in den Spielbeschreibungen für
 [Scrabble](scrabble-rules.md#offene-entscheidungen), [Scrabble Dice](scrabble-dice.md) und
 [Boggle](boggle.md#später).
 
-## Als Nächstes
-
-- Replay im Spiel selbst: auf der Startseite eine heruntergeladene Partie hochladen und
-  Schritt für Schritt ansehen. Nur im [Testserver](test-server.md#partie-wiedergeben) gibt
-  es das schon, den [Export](../BACKEND_CONTRACT.md#export) gibt es auch im Spiel.
-
 ## Spiele und Regeln
 
 - Konsonanten und Vokale aus den physischen Sets als konfigurierbare Buchstabenkombinationen.

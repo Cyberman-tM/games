@@ -231,7 +231,8 @@ der anderen. Im Raumzustand sind `hand`, `hintUsedAt` und `reactionTimes` immer 
 Der Chat fehlt im Export, ebenso Raumcode, Discord, Land und Gravatar-Kennung, weil die
 Datei weitergegeben werden kann.
 
-Der Testserver kann die Datei [wiedergeben](docs/test-server.md#partie-wiedergeben).
+Die Startseite spielt die Datei [wieder ab](docs/game-rules.md#partie-ansehen), der
+Testserver [ebenso](docs/test-server.md#partie-wiedergeben).
 
 ### Meldungen im Chat
 

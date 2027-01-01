@@ -84,6 +84,28 @@ Den QR-Code für einen Raum erzeugt [qr-code.js](frontend/js/qr-code.js) selbst.
 Webdienst bekäme sonst den Raumcode zu sehen, auch den privater Räume. Der Code deckt nur ab,
 was ein Link braucht: höchstens 106 Zeichen.
 
+## Wiedergabe im Browser
+
+Die Wiedergabe einer heruntergeladenen Partie läuft ganz im Browser. Ein Upload brächte
+fremde Dateien auf den Server, und dort müssten sie geprüft und wieder gelöscht werden.
+
+Jeder kann so eine Datei verändern oder erfinden und weitergeben. Deshalb baut
+[check-game.mjs](frontend/replay/check-game.mjs) die Partie neu auf, bevor die Seite etwas
+davon zeigt:
+
+- Übernommen werden nur bekannte Felder. Jedes hat einen erlaubten Typ und Bereich.
+- Ein falscher Wert, etwa HTML in einem Namen oder ein Stein neben dem Brett, macht die
+  ganze Datei ungültig. Die Meldung nennt die Stelle.
+- Bilder kommen nur aus dem Projekt und dem eigenen Speicher, Links nur von klingon.wiki.
+  Andere Adressen fallen weg, sonst könnte jemand sehen, wer die Datei öffnet.
+- Die Datei darf höchstens 5 MB groß sein.
+
+Die Prüfung verhindert, dass eine Datei Schaden anrichtet. Sie beweist nicht, dass die Partie
+echt ist. Dafür müsste der Server die Datei signieren.
+
+Seite und Testserver berechnen die Bilder mit demselben Kern,
+[replay-core.mjs](frontend/replay/replay-core.mjs).
+
 ## Änderungen während der Testphase
 
 Bis auf Widerruf dürfen REST-Payloads, Regelcodes und gespeicherte Spielzustände

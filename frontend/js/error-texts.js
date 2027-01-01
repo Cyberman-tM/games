@@ -189,6 +189,22 @@ const errorTexts = {
     de: 'Der Spielführer hat dich aus dem Raum entfernt.',
     en: 'The leader removed you from the room.'
   },
+  replay_invalid_game: {
+    de: 'Diese Datei ist beschädigt oder wurde verändert und wird deshalb nicht abgespielt.',
+    en: 'This file is damaged or has been changed, so it will not be played.'
+  },
+  replay_not_json: {
+    de: 'Das ist keine heruntergeladene Partie.',
+    en: 'This is not a downloaded game.'
+  },
+  replay_too_large: {
+    de: 'Diese Datei ist zu groß für eine gespeicherte Partie.',
+    en: 'This file is too large for a saved game.'
+  },
+  replay_unknown_format: {
+    de: 'Diese Partie hat ein unbekanntes Format. Vielleicht hilft es, die Seite neu zu laden.',
+    en: 'This game has an unknown format. Reloading the page may help.'
+  },
   role_change_locked: {
     de: 'Zuschauer können erst nach Partieende zu Spielern werden.',
     en: 'Spectators can only become players after the game ends.'

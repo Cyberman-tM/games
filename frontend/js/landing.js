@@ -3,6 +3,10 @@
 let roomListTimer = null;
 let landingChangelog = [];
 
+// The tutorial and the replay use the room view for themselves.
+// Somebody who is in a room or on the way back into it must not lose the place there.
+function hasNoRoom() {return !session && !sessionStorage.getItem(SESSION_KEY);}
+
 // Called when the room was left or no longer accepts the session.
 function showLanding() {
   sessionStorage.removeItem(SESSION_KEY);

@@ -29,6 +29,8 @@ und deren Wartezustand `WaitingRoom`.
 - Ein Link mit `?room=<Raumcode>`, etwa aus dem
   [QR-Code](docs/game-rules.md#raum-und-rollen), trägt den Raumcode ein und weist auf
   Name und **Beitreten** hin. Bei schmalen Ansichten steht dann Beitreten über Erstellen.
+- Unter Erstellen und Beitreten lässt sich eine heruntergeladene
+  [Partie ansehen](docs/game-rules.md#partie-ansehen). Die Datei bleibt im Browser.
 - Angezeigt werden die Änderungshistorie mit Zeitpunkt und Kurzfassung je Push
   und, während der Entwicklung, die Frontend-Revision.
 - Eine Datenschutzseite nennt gespeicherte und nicht gespeicherte Daten. Dort

@@ -1,8 +1,8 @@
 # Einstieg für einen neuen Chat
 
 Klingonisches Scrabble, Scrabble Dice und Boggle sind spielbar. Was offen ist, steht in
-[OPEN_ISSUES.md](../OPEN_ISSUES.md), was als Nächstes geplant ist, in den
-[möglichen Entwicklungen](possible-developments.md#als-nächstes).
+[OPEN_ISSUES.md](../OPEN_ISSUES.md), Ideen für später in den
+[möglichen Entwicklungen](possible-developments.md).
 
 Jeder Push auf `main` startet das Deployment nach Azure und GitHub Pages. Den
 [Status der Workflows](https://github.com/Cyberman-tM/games/actions) getrennt vom
@@ -68,6 +68,10 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [create-room.js](../frontend/js/create-room.js) | Formular für einen neuen Raum |
 | [tutorial.js](../frontend/js/tutorial.js) | Tutorial: Angebot, Auswahl des Spiels, Übungsraum, Ablauf |
 | [tutorial-games.js](../frontend/js/tutorial-games.js) | Tutorial: Schritte, Texte und Beispielzug je Spiel |
+| [replay.js](../frontend/js/replay.js) | Heruntergeladene Partie ansehen: Datei öffnen, abspielen, Steuerleiste |
+| [check-game.mjs](../frontend/replay/check-game.mjs) | Prüft die Datei und übernimmt nur, was erlaubt ist |
+| [replay-core.mjs](../frontend/replay/replay-core.mjs) | Schritte einer Partie und der Stand nach jedem Schritt, auch für den Testserver |
+| [room-state.mjs](../frontend/replay/room-state.mjs) | Macht aus einem Schritt einen Raumzustand wie von der API |
 | [leader-tools.js](../frontend/js/leader-tools.js) | Werkzeuge der Spielführung |
 | [room.js](../frontend/js/room.js) | Raum betreten, abfragen, anzeigen, starten, beenden |
 | [heartbeat-worker.js](../frontend/js/heartbeat-worker.js) | Takt für das Lebenszeichen, läuft auch in Hintergrund-Tabs |

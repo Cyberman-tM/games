@@ -188,7 +188,7 @@ function reactionsMarkup({sequence, reactions}) {
 async function handleReactionClick(event) {
   const add = event.target.closest('[data-reaction-picker]');
   const chosen = event.target.closest('[data-reaction]');
-  if (!session || (!add && !chosen)) return;
+  if (!session?.sessionToken || (!add && !chosen)) return;
   const sequence = Number(add ? add.dataset.reactionPicker : chosen.dataset.sequence);
   // Drawing the history again replaces the buttons, so the focus goes back to the one of this entry.
   const redraw = () => {
@@ -331,9 +331,9 @@ function renderLegBanner(state) {
   banner.hidden = !end;
   if (!end) return;
   const isLeader = state.participants.some(player => player.id === session?.participantId && player.isLeader);
-  const next = isLeader
-    ? `<button type="button">${uiText('Nächster Durchgang', 'Next set')}</button>`
-    : `<span>${uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.')}</span>`;
+  let next = `<span>${uiText('Der Spielführer startet den nächsten.', 'The leader starts the next one.')}</span>`;
+  if (isLeader) next = `<button type="button">${uiText('Nächster Durchgang', 'Next set')}</button>`;
+  if (replayRunning()) next = '';
   const points = legPoints(state.history, end.data.leg)
     .map(([name, total]) => `${name} ${pointsText(total)}`).join(' · ');
   const markup = `<strong>${escapeHtml(historyLabel(end))}</strong>`

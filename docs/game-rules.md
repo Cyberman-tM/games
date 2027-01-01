@@ -128,6 +128,22 @@ sind kräftig umrandet, die übrigen Steine der gebildeten Worte dünner.
 **Partie herunterladen** unter der Historie speichert die ganze Partie als JSON-Datei.
 Nach Partieende enthält sie auch, was jeder vor seinen Zügen auf der Hand hatte.
 
+### Partie ansehen
+
+Auf der Startseite spielt **Partie ansehen** eine heruntergeladene Datei noch einmal ab.
+Man sieht den Raum wie ein Zuschauer, dazu die Hand des Spielers, der am Zug ist. Wurde die
+Datei vor Partieende heruntergeladen, fehlen die Hände.
+
+- Die Leiste unter dem Brett hat **Abspielen** und **Pause**, einen Schritt vor und zurück,
+  einen Regler für die Stelle in der Partie und das Tempo. In **Echtzeit** dauert jeder Zug
+  so lange wie in der Partie.
+- Der Chat ist nicht in der Datei, nur die Meldungen von beq sind zu sehen. Statt eines
+  Gravatars erscheinen Initialen.
+- Die Datei wird nicht hochgeladen, und niemand sonst sieht die Wiedergabe.
+- Beschädigte oder veränderte Dateien spielt die Seite nicht ab, siehe
+  [Prüfung](../DECISIONS.md#wiedergabe-im-browser). Ob eine Partie wirklich so gespielt
+  wurde, kann sie nicht feststellen.
+
 ## Ergebnis und neue Partie
 
 Nach Partieende gewinnt die höchste Punktzahl. Punktgleiche Spieler teilen sich

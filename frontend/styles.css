@@ -1625,6 +1625,52 @@ main:has(> #setup:not([hidden])) > header, .landing-profile { max-width: calc(76
 .join-room-form label { margin: 0; min-width: 0; }
 #createRoomForm .hint { margin: .35rem 0 0; }
 #createRoomButton { margin-top: .4rem; }
+.landing-replay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  margin-top: 1rem;
+}
+.landing-replay > div { flex: 1 1 16rem; }
+.landing-replay h2 { margin-bottom: .3rem; }
+.landing-replay p { margin: 0; }
+.landing-replay button { width: auto; }
+.landing-replay .error { flex-basis: 100%; }
+.landing-replay .error:empty { display: none; }
+/* A replay shows the room without everything that somebody could do there. */
+.replay-active :is(
+  #connection, #chatForm, #downloadGame, .rack-tools, .move-details, .reaction-add, .feed-unread,
+  #copyRoomLink, #showRoomQr, .room-codes > :first-child, .game-actions > :not(#showGameResults)
+) { display: none; }
+.replay-active .tile-rack h2 { display: block; }
+.replay-active :is(.rack-slots, .reaction) { pointer-events: none; }
+.replay-active .rack-tile { cursor: default; }
+.replay-controls {
+  position: sticky;
+  bottom: .5rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: #15232c;
+}
+.replay-controls button { flex: none; width: 3.2rem; margin: 0; padding-inline: 0; }
+.replay-controls button[aria-disabled="true"] { opacity: .45; }
+.replay-controls input { flex: 1 1 8rem; min-width: 0; margin: 0; padding: 0; accent-color: var(--gold); }
+.replay-controls span { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.replay-controls :is(label, select) { width: auto; margin: 0; }
+@media (max-width: 700px) {
+  .replay-controls { flex-wrap: wrap; gap: .4rem .3rem; padding: .45rem; }
+  .replay-controls button { width: 2.5rem; }
+  .replay-controls input { order: 1; flex-basis: 100%; }
+  .replay-controls span { min-width: 3.4rem; font-size: .9rem; }
+  .replay-controls label { display: none; }
+  .replay-controls select { margin-left: auto; padding-inline: .35rem; font-size: .9rem; }
+}
 .landing-error:empty { display: none; }
 .country-hint { margin: .35rem 0 0; }
 .country-hint:empty { display: none; }

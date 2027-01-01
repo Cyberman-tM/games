@@ -39,7 +39,7 @@ function applyUiLanguage() {
   setLabelText('uiLanguage', uiText('UI-Sprache', 'UI language'));
   setLabelText('playerLanguage', uiText('Kommunikationssprache', 'Communication language'));
   applyRoomEntryLanguage();
-  $('leave').textContent = uiText('Raum verlassen', 'Leave room');
+  applyReplayLanguage();
   $('copyRoomLink').textContent = uiText('Raumcode kopieren', 'Copy room code');
   feedTabLabel('chatTab', uiText('Chat', 'Chat'));
   feedTabLabel('historyTab', uiText('Historie', 'History'));
@@ -95,10 +95,13 @@ function applyGeneratedLanguage() {
     move.setAttribute('aria-label', move.placeholder);
   }
   const tileRack = document.querySelector('.tile-rack');
-  const rackLabel = {
+  let rackLabel = {
     dice: uiText('Eigene Würfel', 'Own dice'),
     boggle: uiText('Eigene Worte', 'Own words')
   }[session?.state?.gameKey] ?? uiText('Eigene Spielsteine', 'Own tiles');
+  if (replayRunning()) rackLabel = session.handOwner
+    ? uiText(`Hand von ${session.handOwner}`, `Hand of ${session.handOwner}`)
+    : uiText('Gerade ist niemand am Zug', 'It is nobody’s turn right now');
   tileRack?.setAttribute('aria-label', rackLabel);
   const rackHeading = tileRack?.querySelector('h2');
   if (rackHeading) rackHeading.textContent = rackLabel;

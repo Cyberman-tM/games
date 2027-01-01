@@ -4,6 +4,7 @@ localStorage.removeItem('klingon-session');
 bind('joinRoomForm', 'submit', joinRoomFromForm);
 bind('joinRoomCode', 'input', () => clearInvalid('joinRoomCode'));
 bindCreateRoom();
+bindReplay();
 bind('copyRoomLink', 'click', copyRoomLink);
 bind('showRoomQr', 'click', openRoomQr);
 document.addEventListener('visibilitychange', updatePageTitle);

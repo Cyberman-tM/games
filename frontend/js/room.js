@@ -200,7 +200,7 @@ function renderRoomInfo(state) {
     if (state.gameStatus === 'active'
       && expiresAt <= Date.now()
       && roomTimerDeadlineRequested !== expiresAt
-      && session) {
+      && session?.sessionToken) { // Without a token the room exists only in the browser.
       roomTimerDeadlineRequested = expiresAt;
       const current = session;
       const run = sessionRun;
@@ -314,7 +314,8 @@ function show(state) {
   if (boggle) {
     renderBoggle($('result'), state);
   } else if (dice) {
-    renderDicePreview($('result'), state, session?.participantId, document.documentElement.lang, session?.hand, () => {
+    const handOwnerId = session?.handOwnerId ?? session?.participantId;
+    renderDicePreview($('result'), state, handOwnerId, document.documentElement.lang, session?.hand, () => {
       setMoveMessage('');
       updateTurnButton();
     }, rerollDice);
@@ -425,6 +426,10 @@ function startPolling() {
 }
 
 async function leaveRoom() {
+  if (replayRunning()) {
+    closeReplay();
+    return;
+  }
   const current = session;
   const button = $('leave');
   if (!current || button.disabled) return;

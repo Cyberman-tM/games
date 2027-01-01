@@ -225,13 +225,19 @@ Boggle: der Durchgänge) und Port.
 - Maßgeblich ist die API in `api/`, siehe
   [Eine Spiellogik](../DECISIONS.md#eine-spiellogik). Ändern sich dort Regeln, Endpunkte
   oder Raumzustand, den Testserver mitziehen.
-- Ändert sich das Exportformat, gehören vier Stellen zusammen:
-  `api/GameFunctions.Export.cs`, `exportGame` im Testserver, `scripts/replay.mjs` und der
-  Abschnitt [Export](../BACKEND_CONTRACT.md#export). Unverträgliche Änderungen erhöhen
-  `formatVersion`, und `FORMAT_VERSIONS` in `replay.mjs` nennt die lesbaren Formate.
-- Neue Ereignisse in `EVENT_TYPES` in `replay.mjs` eintragen, sonst lehnt `load` die Partie ab.
-- Neue Felder im Raumzustand, die das Frontend für Zuschauer braucht, muss `pictureOf` in
-  `replay.mjs` aus der Datei ableiten.
+- Die [Wiedergabe im Spiel](game-rules.md#partie-ansehen) verwendet denselben Kern
+  `frontend/replay/replay-core.mjs`.
+- Ändert sich das Exportformat, gehören fünf Stellen zusammen:
+  `api/GameFunctions.Export.cs`, `exportGame` im Testserver, `scripts/replay.mjs`,
+  `frontend/replay/check-game.mjs` und der Abschnitt [Export](../BACKEND_CONTRACT.md#export).
+  Unverträgliche Änderungen erhöhen `formatVersion`. Die lesbaren Formate stehen in
+  `replay.mjs` und `check-game.mjs`.
+- Neue Ereignisse und Felder in `check-game.mjs` eintragen, sonst lehnt das Spiel die Datei
+  ab oder lässt das Feld weg. Neue Ereignisse außerdem in `EVENT_TYPES` in `replay-core.mjs`,
+  sonst lehnt `load` die Partie ab.
+- Neue Felder im Raumzustand, die das Frontend für Zuschauer braucht, muss `createPicture` in
+  `replay-core.mjs` aus der Datei ableiten. Den Zustand bauen daraus der Testserver und
+  `frontend/replay/room-state.mjs`.
 - Die Befehle und Felder unter `/api/replay/` verwendet auch die Videoerstellung. Sie
   sollen gleich bleiben, das Innere darf sich ändern.
 

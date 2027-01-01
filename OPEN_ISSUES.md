@@ -35,7 +35,9 @@ Erledigte Punkte hier löschen.
   Spieler den Wortzähler sehen? Sind die [NPCs](npc/README.md#boggle) zu stark oder zu schwach?
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
   und ihre Verteilung auf die Voreinstellungen?
-- Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
+- Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen. Beide
+  Dateien auf der Startseite [ansehen](docs/game-rules.md#partie-ansehen), auch mit Managed
+  Avataren und hochgeladenen Motiven.
 - Gegen Azure: Der Timer `CleanUp` läuft jede volle Stunde. Unter „Überwachen“ steht
   kein Fehler, und Verlauf und Chat geschlossener Räume sind danach weg.
 - Mehrbrowser-Abnahmetest gegen Azure.
