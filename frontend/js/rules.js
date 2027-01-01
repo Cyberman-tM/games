@@ -986,16 +986,7 @@ async function copyRulesCode() {
   const code = formatRulesCode(session?.state?.rulesCode);
   if (!code) return;
   try {
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(code); else {
-      const field = document.createElement('textarea');
-      field.value = code;
-      field.style.position = 'fixed';
-      field.style.opacity = '0';
-      document.body.append(field);
-      field.select();
-      document.execCommand('copy');
-      field.remove();
-    }
+    await copyText(code);
     showCopySuccess('copyRulesCode');
   } catch {
     setError(uiText('Der Regelcode konnte nicht kopiert werden.', 'The rules code could not be copied.'), true);

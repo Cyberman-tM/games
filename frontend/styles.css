@@ -2161,7 +2161,7 @@ body>main>header { border-bottom: 0; }
 /* As large as the window allows, with the text below still in view. */
 .room-qr-dialog img {
   display: block;
-  width: min(100%, calc(100vh - 17rem));
+  width: min(100%, calc(100vh - 18.5rem));
   min-width: 10rem;
   margin: .8rem auto 0;
   border-radius: .3rem;

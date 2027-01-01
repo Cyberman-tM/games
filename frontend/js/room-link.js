@@ -43,11 +43,23 @@ function openRoomQr() {
     <img src="${image}" alt="${title}">
     <p><strong>${escapeHtml(roomName || roomCode)}</strong><br>
       ${uiText('Raumcode:', 'Room code:')} <code>${escapeHtml(roomCode)}</code></p>
-    <p class="room-qr-link">${escapeHtml(link)}</p>
+    <p><span class="room-qr-link">${escapeHtml(link)}</span> <button id="copyRoomUrl" type="button"></button></p>
     <a class="room-qr-save" href="${image}" download="tlhIngan-Quj-${escapeHtml(roomCode)}.png">${
       uiText('Bild speichern', 'Save image')}</a>`;
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => dialog.remove());
   document.body.append(dialog);
+  $('copyRoomUrl').addEventListener('click', () => copyRoomUrl(link));
+  iconifyCopyButtons();
   dialog.showModal();
+}
+
+async function copyRoomUrl(link) {
+  try {
+    await copyText(link);
+    showCopySuccess('copyRoomUrl');
+  } catch {
+    // The dialog covers the error message of the page, so the link is selected for copying by hand.
+    getSelection().selectAllChildren(document.querySelector('.room-qr-link'));
+  }
 }

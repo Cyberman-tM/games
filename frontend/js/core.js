@@ -127,8 +127,25 @@ function iconifyCopyButton(id, label) {
   button.title = label;
 }
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  // While a dialog is open, nothing outside of it can be selected.
+  (document.querySelector('dialog[open]') ?? document.body).append(field);
+  field.select();
+  document.execCommand('copy');
+  field.remove();
+}
+
 function iconifyCopyButtons() {
   iconifyCopyButton('copyRoomLink', uiText('Raumcode kopieren', 'Copy room code'));
+  iconifyCopyButton('copyRoomUrl', uiText('Link kopieren', 'Copy link'));
   iconifyCopyButton('copyRulesPanel', uiText('Regelcode kopieren', 'Copy rules code'));
   iconifyCopyButton('copyRulesCode', uiText('Regelcode kopieren', 'Copy rules code'));
 }

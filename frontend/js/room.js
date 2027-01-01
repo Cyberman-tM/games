@@ -13,19 +13,8 @@ let lastContact = 0;
 
 async function copyRoomLink() {
   if (!session) return;
-  const button = $('copyRoomLink');
   try {
-    const value = session.roomCode;
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value); else {
-      const field = document.createElement('textarea');
-      field.value = value;
-      field.style.position = 'fixed';
-      field.style.opacity = '0';
-      document.body.append(field);
-      field.select();
-      document.execCommand('copy');
-      field.remove();
-    }
+    await copyText(session.roomCode);
     showCopySuccess('copyRoomLink');
   } catch {
     setError(uiText('Der Raumcode konnte nicht kopiert werden.', 'The room code could not be copied.'), true);
