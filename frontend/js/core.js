@@ -14,6 +14,7 @@ const MANAGED_AVATARS_KEY = 'klingon-managed-avatars';
 const NPC_WORDS_KEY= 'klingon-npc-words';
 const PIQAD_KEY = 'klingon-piqad-decoration';
 const UI_LANGUAGE_KEY = 'klingon-ui-language';
+const TURN_SOUND_KEY = 'klingon-turn-sound';
 let session = null;
 let sessionRun = 0;
 const $ = id => document.getElementById(id);

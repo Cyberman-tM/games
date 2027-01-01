@@ -5,7 +5,8 @@
 Die pIqaD-Option der LandingPage stellt Seitentitel und Motto in der
 Schriftart `KApIqaDRoman` dar. Beim Kopieren dieser Elemente erhält man
 die Xifan-Hol-Zeichen, die der Font als pIqaD darstellt. Die Einstellung
-bleibt im Browser. Initialen-Avatare haben eine eigene Schriftwahl.
+bleibt im Browser. Initialen-Avatare haben eine eigene Schriftwahl und verwenden für
+pIqaD dieselbe Schrift.
 
 Vor der Darstellung wird klingonischer Text in die Eingabezeichen der
 verwendeten Schrift umgesetzt. Die Mehrbuchstaben-Zeichen werden zuerst

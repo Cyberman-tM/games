@@ -397,7 +397,9 @@ const expireTurn = room => {
   room.version++;
   return true;
 };
-const code = () => crypto.randomBytes(4).toString('base64url').slice(0, 6).toUpperCase();
+// The same characters as in the API, without 0, 1, I and O.
+const roomCodeCharacters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const code = () => Array.from({length: 6}, () => roomCodeCharacters[crypto.randomInt(32)]).join('');
 const token = () => crypto.randomBytes(32).toString('base64url');
 const json = (res, status, value) => {
   res.writeHead(status, {'content-type':'application/json', 'access-control-allow-origin':'*'});

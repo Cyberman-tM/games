@@ -25,6 +25,10 @@ Ein privater Raum steht nicht in der Raumliste und ist auch über seinen Namen n
 zu finden. Beitreten kann, wer den Raumcode kennt. Alle im Raum sehen neben dem
 Raumnamen **Privat**. Wird ein Raum privat, bleiben alle drin.
 
+Neben dem Raumcode öffnet ein Button den QR-Code für den Raum, groß und als Bild zum
+Speichern. Er enthält den Link zum Raum. Wer ihn scannt, findet den Raumcode auf der
+Startseite schon eingetragen. Das gilt auch für private Räume, der Link verrät den Raumcode.
+
 ### Voreinstellungen
 
 Beim Erstellen und im Regelpanel lassen sich die Regeln auf einmal einstellen. Danach
@@ -58,7 +62,7 @@ Trennstrich die Werkzeuge, die zu einem einzelnen Spiel gehören.
 | Partie starten | ja | ja | ja | vor dem Start und nach Partieende |
 | Partie beenden | ja | ja | ja | während der Partie |
 | Spieler-Reihenfolge | ja | ja | ja | vor dem Start und nach Partieende |
-| NPC hinzufügen | ja | ja | nein | vor dem Start und nach Partieende |
+| NPC hinzufügen | ja | ja | ja | vor dem Start und nach Partieende |
 | Raum privat oder öffentlich machen | ja | ja | ja | jederzeit |
 | Starterstein setzen | ja | nein | nein | vor dem Start und nach Partieende |
 | Nächster Durchgang | nein | ja | ja | wenn ein Durchgang beendet ist |
@@ -97,6 +101,15 @@ sortieren. Die Übersicht links zeigt dieselbe Reihenfolge.
 eigenen Zug immer, nach einer Rückfrage. Was schon auf dem Brett liegt, kommt dabei
 zurück auf die Hand. **Zurückholen** nimmt alles Unbestätigte vom Brett, ohne den Zug
 zu beenden. **Zug prüfen** zeigt auch die Übersetzung der gebildeten Worte.
+
+### Hinweis im Hintergrund
+
+Ist man am Zug und sieht gerade einen anderen Tab, steht im Titel des Spiel-Tabs **Du bist
+am Zug**, bei einem laufenden Durchgang in Boggle **Die Zeit läuft**. Zurück im Spiel
+verschwindet der Hinweis. Zuschauer bekommen keinen.
+
+Dazu lässt sich auf der Startseite unter **Avatar, Farbe und Land** ein leiser Ton
+einschalten. Er kommt einmal zu Beginn des Zugs und nie, während das Spiel zu sehen ist.
 
 ## Chat und Reaktionen
 

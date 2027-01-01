@@ -15,6 +15,9 @@ Erledigte Punkte hier löschen.
   die Meldung im Browser an? Ebenso die Limits für Chat und Reaktionen.
 - Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
+- Am echten Handy: QR-Code eines Raums scannen und beitreten, Bild speichern.
+- Mit echtem Tab im Hintergrund: Kommen Titel und Ton beim eigenen Zug, auch nach längerer
+  Zeit?
 - Am echten Handy: Alle drei Tutorials zeigen in jedem Schritt Bereich, Pfeil und Text.
 - Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
   auch nach einer gespeicherten Spieler-Reihenfolge.

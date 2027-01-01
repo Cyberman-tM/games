@@ -17,9 +17,8 @@ function setCheckText(id, text) {
 }
 
 function updatePageNavigation() {
-  const inRoom = !$('room').hidden;
-  $('tutorialButton').hidden = inRoom; // The tour needs the room view for itself.
-  document.title = inRoom ? 'tlhIngan Quj wIQuj' : 'tlhIngan Quj';
+  $('tutorialButton').hidden = !$('room').hidden; // The tour needs the room view for itself.
+  updatePageTitle();
 }
 
 function applyStaticLanguage() {
@@ -70,6 +69,9 @@ function applyGeneratedLanguage() {
   applyTurnActionLanguage();
   text($('roomCodeLabel'), 'Raumcode:', 'Room code:');
   text($('rulesCodeLabel'), 'Regelcode:', 'Rules code:');
+  const qrLabel = uiText('QR-Code für den Raum anzeigen', 'Show QR code for the room');
+  $('showRoomQr').title = qrLabel;
+  $('showRoomQr').setAttribute('aria-label', qrLabel);
   updateRulesToggleLabel();
   $('roomFeed')?.setAttribute('aria-label', uiText('Chat und Historie', 'Chat and history'));
   text($('chatForm')?.querySelector('button'), 'Senden', 'Send');
@@ -134,6 +136,10 @@ function applyAvatarLanguage() {
     uiText('Profildaten in diesem Browser merken', 'Remember profile data in this browser')
   );
   setCheckText('piqadDecoration', uiText('Dekorative pIqaD-Schrift verwenden', 'Use decorative pIqaD font'));
+  setCheckText('turnSound', uiText(
+    'Leiser Ton, wenn ich am Zug bin und der Tab im Hintergrund ist',
+    'Soft sound when it’s my turn and the tab is in the background'
+  ));
 }
 
 function applyAvatarOptions() {

@@ -9,9 +9,9 @@ Schnittstelle.
 ## Regelentscheidungen festhalten
 
 Eine Spielregel steht verbindlich in der Doku des jeweiligen Spieltyps. Bitwerte und
-technische Übertragung stehen in den verlinkten Fachdokumenten. Der
-Entwicklungsplan enthält Vorschläge. [Offene Punkte](OPEN_ISSUES.md) enthält
-Lücken und zurückgestellte Arbeiten.
+technische Übertragung stehen in den verlinkten Fachdokumenten. Vorschläge sammeln
+die [möglichen Entwicklungen](docs/possible-developments.md),
+[Offene Punkte](OPEN_ISSUES.md) enthält Lücken und ausstehende Tests.
 
 Bei einer Regeländerung gehört die Entscheidung in dieselbe Änderung wie
 der Code. Ist ihre Wirkung noch nicht eingebaut, bleibt die Entscheidung
@@ -77,6 +77,12 @@ Browserprofil wird über die Option „Profildaten in diesem Browser merken“ g
 [Managed Avatars](docs/managed-avatars.md) aktiviert die Option und speichert
 das Profil direkt. Übernommene Managed Avatare merkt sich der Browser getrennt
 vom Profil, damit man zwischen ihnen und dem eigenen Avatar wechseln kann. Die Avatar-Vorschau wird im Client aufgebaut.
+
+## QR-Code im Browser
+
+Den QR-Code für einen Raum erzeugt [qr-code.js](frontend/js/qr-code.js) selbst. Ein
+Webdienst bekäme sonst den Raumcode zu sehen, auch den privater Räume. Der Code deckt nur ab,
+was ein Link braucht: höchstens 106 Zeichen.
 
 ## Änderungen während der Testphase
 

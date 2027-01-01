@@ -1,7 +1,8 @@
 # Einstieg für einen neuen Chat
 
 Klingonisches Scrabble, Scrabble Dice und Boggle sind spielbar. Was offen ist, steht in
-[OPEN_ISSUES.md](../OPEN_ISSUES.md). Eine nächste Aufgabe ist nicht festgelegt.
+[OPEN_ISSUES.md](../OPEN_ISSUES.md), was als Nächstes geplant ist, in den
+[möglichen Entwicklungen](possible-developments.md#als-nächstes).
 
 Jeder Push auf `main` startet das Deployment nach Azure und GitHub Pages. Den
 [Status der Workflows](https://github.com/Cyberman-tM/games/actions) getrennt vom
@@ -14,7 +15,8 @@ Nur lesen, was die Aufgabe berührt.
 | Thema | Dokument |
 | --- | --- |
 | Arbeitsanweisungen und Git | [AGENTS.md](../AGENTS.md) |
-| Spiel lokal testen, exportierte Partien wiedergeben und aufnehmen | [test-server.md](test-server.md) |
+| Spiel lokal testen, exportierte Partien wiedergeben | [test-server.md](test-server.md) |
+| Videos aus exportierten Partien | [scripts/video/README.md](../scripts/video/README.md) |
 | Gemeinsames Verhalten aller Spiele, Räume, Verbindungsabbruch | [game-rules.md](game-rules.md) |
 | Scrabble | [scrabble-rules.md](scrabble-rules.md) |
 | Scrabble Dice | [scrabble-dice.md](scrabble-dice.md) |
@@ -28,6 +30,9 @@ Nur lesen, was die Aufgabe berührt.
 | Offene Tests und Lücken | [OPEN_ISSUES.md](../OPEN_ISSUES.md) |
 | Ideen für später | [possible-developments.md](possible-developments.md) |
 | Startseite, Profile, Avatare | [REQUIREMENTS.md](../REQUIREMENTS.md) |
+| Managed Avatare: Speicherung, Link, Sperren | [managed-avatars.md](managed-avatars.md) |
+| Gesperrte und reservierte Namen | [name-moderation.md](name-moderation.md) |
+| pIqaD-Schrift | [piqad.md](piqad.md) |
 
 ## Einstieg in den Code
 
@@ -57,6 +62,9 @@ Das Frontend liegt in `frontend/js/`, nach Themen getrennt:
 | [results.js](../frontend/js/results.js) | Endstand und neue Partie |
 | [help.js](../frontend/js/help.js) | Datenschutz und Spielanleitung als Popup |
 | [landing.js](../frontend/js/landing.js) | Raumliste und Änderungshistorie |
+| [qr-code.js](../frontend/js/qr-code.js) | QR-Code berechnen und als Bild ausgeben |
+| [room-link.js](../frontend/js/room-link.js) | Link zum Raum: Popup mit QR-Code, Hinweis auf der Startseite |
+| [turn-notice.js](../frontend/js/turn-notice.js) | Seitentitel, Hinweis und Ton beim eigenen Zug im Hintergrund |
 | [create-room.js](../frontend/js/create-room.js) | Formular für einen neuen Raum |
 | [tutorial.js](../frontend/js/tutorial.js) | Tutorial: Angebot, Auswahl des Spiels, Übungsraum, Ablauf |
 | [tutorial-games.js](../frontend/js/tutorial-games.js) | Tutorial: Schritte, Texte und Beispielzug je Spiel |

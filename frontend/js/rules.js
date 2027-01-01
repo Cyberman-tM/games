@@ -978,7 +978,7 @@ function ensureRulesCodeDisplay() {
     + '<span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code>'
     + ' <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';
   heading.append(row);
-  if (roomButton) row.firstElementChild.append(roomButton);
+  if (roomButton) row.firstElementChild.append(roomButton, $('showRoomQr'));
   $('copyRulesCode').addEventListener('click', copyRulesCode);
 }
 

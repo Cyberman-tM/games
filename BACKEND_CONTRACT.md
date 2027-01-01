@@ -498,7 +498,6 @@ Erklärung:
   normalerweise 20. Das trifft auch, wer in eine laufende Partie kommt. Wer eine Minute
   offline war, verliert seinen Platz, sobald ihn jemand anderer braucht. Der Wechsel vom
   Spieler zum Zuschauer geht immer.
-
 - `unknown_word`: gültige Silben, aber weder bekanntes Wort noch erlaubte
   Ableitung.
 - `invalid_w_coda`: Nur ein `w` oder `w'` nach `o` oder `u` am Silbenende macht

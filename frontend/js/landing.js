@@ -3,15 +3,11 @@
 let roomListTimer = null;
 let landingChangelog = [];
 
-function prepareRoomLink() {
-  const linkedRoom = new URLSearchParams(location.search).get('room')?.trim();
-  if (linkedRoom) $('joinRoomCode').value = linkedRoom;
-}
-
 // Called when the room was left or no longer accepts the session.
 function showLanding() {
   sessionStorage.removeItem(SESSION_KEY);
   if ($('playerOrderDialog')?.open) $('playerOrderDialog').close();
+  $('roomQrDialog')?.close();
   clearTileSelection();
   placedTiles = [];
   rackTiles = [];

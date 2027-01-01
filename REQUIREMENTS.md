@@ -26,6 +26,9 @@ und deren Wartezustand `WaitingRoom`.
 - Beitritt geht auch über Raumname oder sechsstelligen Raumcode. Die Rolle wird
   dann am Eingabefeld gewählt. Haben mehrere Räume den Namen, verweist eine
   Meldung auf Liste und Raumcode. Private Räume findet nur der Raumcode.
+- Ein Link mit `?room=<Raumcode>`, etwa aus dem
+  [QR-Code](docs/game-rules.md#raum-und-rollen), trägt den Raumcode ein und weist auf
+  Name und **Beitreten** hin. Bei schmalen Ansichten steht dann Beitreten über Erstellen.
 - Angezeigt werden die Änderungshistorie mit Zeitpunkt und Kurzfassung je Push
   und, während der Entwicklung, die Frontend-Revision.
 - Eine Datenschutzseite nennt gespeicherte und nicht gespeicherte Daten. Dort
@@ -54,6 +57,9 @@ und deren Wartezustand `WaitingRoom`.
 - Übernommene Managed Avatare bleiben unabhängig von dieser Option im Browser,
   bis man sie dort entfernt. Sie stehen mit ihrem Namen in der Avatar-Auswahl.
   Beim Wechsel zurück kommen der eigene Name und Avatar wieder.
+- UI-Sprache, dekorative pIqaD-Schrift und der
+  [Ton beim eigenen Zug](docs/game-rules.md#hinweis-im-hintergrund) bleiben unabhängig
+  davon im Browser gespeichert.
 - Session-Tokens werden nie dauerhaft gespeichert. Der Tab merkt sie sich im
   `sessionStorage`, bis man den Raum verlässt oder den Tab schließt.
 
