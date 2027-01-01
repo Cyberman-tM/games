@@ -156,11 +156,11 @@ public static class RuleCode
             | ((long)AllPassRule.EndGameOnSecondInARow << AllPassShift)
             | ((long)WordHintRule.FullWord << WordHintShift)
             | (1L << FirstWordAllDiceShift));
-    // Three legs of three minutes.
+    // Three legs of three minutes, and consecutive letters need neighboring dice.
     public static string BoggleDefault => Encode(
         BoggleGameId,
         CurrentSchemaVersion,
-        BoggleGameId | (2L << TurnTimeShift) | (3L << RoundCountShift));
+        BoggleGameId | (2L << TurnTimeShift) | (3L << RoundCountShift) | (1L << AdjacentDiceShift));
 
     private const int BoggleGameId = 2;
 

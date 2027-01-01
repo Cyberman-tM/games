@@ -1131,22 +1131,17 @@ a {
   padding-bottom: .4rem;
   background: var(--board-background);
 }
-/* The dice of a word: a red edge, and the side that the word uses is bright.
-   While looking for words the used side is always on top. In the evaluation it may be either one. */
+/* The dice of a word: a red edge, and the side that the word uses is on top and bright. */
 .boggle-grid .dice-die[aria-pressed="true"]::before { background: var(--red); }
 .boggle-grid .dice-die[aria-pressed="true"]::after {
   inset: 4px;
   background: linear-gradient(to bottom, #ffd23f 50%, #b9a27a 50%);
 }
-.boggle-marking .dice-slot > .dice-die:not(.boggle-used-consonant, .boggle-used-vowel) { opacity: .4; }
-.boggle-marking .dice-die:is(.boggle-used-consonant, .boggle-used-vowel)::before { background: var(--red); }
-.boggle-marking .dice-die.boggle-used-consonant::after {
+.boggle-marking .dice-slot > .dice-die:not(.boggle-used) { opacity: .4; }
+.boggle-marking .dice-die.boggle-used::before { background: var(--red); }
+.boggle-marking .dice-die.boggle-used::after {
   inset: 3px;
   background: linear-gradient(to bottom, #ffd23f 50%, #b9a27a 50%);
-}
-.boggle-marking .dice-die.boggle-used-vowel::after {
-  inset: 3px;
-  background: linear-gradient(to bottom, #b9a27a 50%, #ffd23f 50%);
 }
 .boggle-table .boggle-marked { background: #10182018; }
 .boggle-summary .boggle-grid {

@@ -693,6 +693,7 @@ function bindBoggleResults(view) {
   });
 }
 
+// Turns the dice so that the letters of the word are on top. The others lie with the consonant on top.
 // If a word can be formed in several ways, this shows one of them.
 function markBoggleResultWord(view, word) {
   view.markedWord = word;
@@ -700,8 +701,8 @@ function markBoggleResultWord(view, word) {
   view.results.querySelector('.boggle-grid').classList.toggle('boggle-marking', path.length > 0);
   view.results.querySelectorAll('.dice-die').forEach((element, index) => {
     const side = path.find(step => step.die === index)?.side;
-    element.classList.toggle('boggle-used-consonant', side === boggleSides.consonant);
-    element.classList.toggle('boggle-used-vowel', side === boggleSides.vowel);
+    element.classList.toggle('boggle-used', side !== undefined);
+    element.classList.toggle('dice-flipped', side === boggleSides.vowel);
   });
   view.results.querySelectorAll('tr[data-word]').forEach(row =>
     row.classList.toggle('boggle-marked', path.length > 0 && row.dataset.word === word));

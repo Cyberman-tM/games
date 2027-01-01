@@ -89,9 +89,9 @@ Alles andere ist aus oder unbegrenzt. Die Wirkung der Regeln steht unter
 | 38–59 | 22 Bit | Frei |
 
 Aus dem gemeinsamen Teil verwendet Boggle nur Zugzeit, Punkteziel und Rundenzahl. Die
-Bits 7–9 und 16–31 müssen `0` sein. Im Standardcode `IAAA-AAAA-YCIM` dauert ein
-Durchgang drei Minuten, die Partie hat drei Durchgänge, alles andere ist aus. Die Wirkung
-der Regeln steht unter [Boggle](boggle.md).
+Bits 7–9 und 16–31 müssen `0` sein. Im Standardcode `IAAA-AQAA-YCIN` dauert ein
+Durchgang drei Minuten, die Partie hat drei Durchgänge, und es gelten nur benachbarte
+Würfel. Alles andere ist aus. Die Wirkung der Regeln steht unter [Boggle](boggle.md).
 
 ### Einzelne Regeln
 
@@ -126,7 +126,7 @@ betreffenden Worts.
 
 - `0`: klingonisches Scrabble mit Standardcode `IAAA-AAAM-AABC`
 - `1`: Scrabble Dice mit Standardcode `IAAA-CAAK-QAEN`. Das Regelpanel zeigt den Code an.
-- `2`: Boggle mit Standardcode `IAAA-AAAA-YCIM`
+- `2`: Boggle mit Standardcode `IAAA-AQAA-YCIN`
 - `3` bis `14`: Platz für weitere Spielvarianten
 - `15`: reservierter Spezialfall für ein später erweitertes Spielformat
 

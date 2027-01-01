@@ -38,8 +38,8 @@ ist jede Regel einzeln änderbar, das Regelpanel zeigt dann **Angepasst**.
 | Scrabble: Bonus für die ganze Hand | nein | 2 Punkte je Stein | 2 Punkte je Stein |
 | Scrabble: Minuspunkte für Reststeine | nein | Abzug | Abzug, wer fertig ist, bekommt die Punkte |
 | Dice: Vokal einschließen | erlaubt | 2 Punkte Abzug | verboten |
-| Boggle: Nur benachbarte Würfel | nein | ja | ja |
-| Boggle: Jeder Würfel nur einmal pro Wort | nein | nein | ja |
+| Boggle: Jeder Würfel nur einmal pro Wort | nein | ja | ja |
+| Boggle: Falsche Worte | kein Abzug | 1 Punkt Abzug | 2 Punkte Abzug |
 
 Alles andere entspricht den Standardregeln des Spiels. Gesamtzeit, Punkteziel und
 Runden gehören nicht dazu, im Regelpanel bleiben sie beim Wechsel erhalten. Die

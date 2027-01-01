@@ -38,7 +38,7 @@ const gameCatalog = {
     hasStarterTile: false,
     hasLegs: true,
     supportsNpcs: true,
-    baseRules: {roundCount: 3},
+    baseRules: {roundCount: 3, adjacentDice: 1},
     limits: {
       scoreTarget: [50, 100, 150, 250, 500],
       totalTime: [],

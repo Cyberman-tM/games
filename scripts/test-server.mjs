@@ -123,7 +123,7 @@ const plainRuleCode = value => {
 };
 const ruleCodeDefault = encodeRuleCode(0, 2, (1n << 18n) | (1n << 19n));
 const diceRuleCode = encodeRuleCode(1, 2, 1n | (2n << 13n) | (2n << 16n) | (1n << 19n) | (1n << 35n));
-const boggleRuleCode = encodeRuleCode(2, 2, 2n | (2n << 4n) | (3n << 13n));
+const boggleRuleCode = encodeRuleCode(2, 2, 2n | (2n << 4n) | (3n << 13n) | (1n << 32n));
 const decodeRuleCode = value => {
   const codeValue = plainRuleCode(value) || ruleCodeDefault;
   if (codeValue.length !== 12) return null;

@@ -4,7 +4,7 @@ Alle suchen gleichzeitig Worte in denselben neun Würfeln, auf Zeit und jeder f�
 Raum, Rollen und Verbindungsabbruch stehen in den gemeinsamen
 [Spielregeln](game-rules.md).
 
-Der Standardregelcode ist `IAAA-AAAA-YCIM`. Er entspricht der
+Der Standardregelcode ist `IAAA-AQAA-YCIN`. Er entspricht der
 [Voreinstellung](game-rules.md#voreinstellungen) **Anfänger**.
 
 ## Würfel
@@ -32,14 +32,13 @@ drehen, innerhalb eines Worts nicht. Mit den Würfeln `q`/`e`, `b`/`a` und `t`/`
 **Derselbe Würfel zählt nie zweimal direkt hintereinander.** Für das `tt` in `qettaH`
 braucht man also zwei Würfel mit `t`.
 
-Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen. Im Standardfall
-ist die Lage der Würfel egal.
+Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen.
 
 Zwei Regeln bestimmen, wie schwer die Suche ist. Sie sind unabhängig voneinander:
 
-- **Nur benachbarte Würfel** (im Standardfall aus): Aufeinanderfolgende Buchstaben
+- **Nur benachbarte Würfel** (im Standardfall ein): Aufeinanderfolgende Buchstaben
   müssen auf Würfeln liegen, die sich berühren, auch diagonal. Hin und zurück ist
-  erlaubt, `qaq` geht also auch hier.
+  erlaubt, `qaq` geht also auch hier. Ohne diese Regel ist die Lage der Würfel egal.
 - **Jeder Würfel nur einmal pro Wort** (im Standardfall aus).
 
 In 1000 zufälligen Feldern steckten im Mittel so viele Worte aus dem Wörterbuch:
@@ -95,8 +94,8 @@ Partie.
 
 Im Spielbereich steht nach dem Durchgang für jedes Wort die Übersetzung, die Punkte und
 wer es gefunden hat. Die Würfel sind verkleinert weiter zu sehen. Zeigt man auf ein Wort
-oder tippt es an, werden seine Würfel mit der verwendeten Seite markiert. Geht ein Wort auf
-mehrere Arten, ist es eine davon. Darunter stehen bis zu 10 Worte aus dem Wörterbuch, die
+oder tippt es an, werden seine Würfel markiert und so gedreht, dass die verwendete Seite
+oben liegt. Geht ein Wort auf mehrere Arten, ist es eine davon. Darunter stehen bis zu 10 Worte aus dem Wörterbuch, die
 niemand gefunden hat, die mit den meisten Punkten zuerst.
 
 ## Zuschauer
