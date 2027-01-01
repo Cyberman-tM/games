@@ -97,6 +97,7 @@ h1:focus { outline: none; }
   transform: scale(.84);
   transform-origin: center;
 }
+/* The font turns tlh, ch, gh and ng into one letter each (ligatures). Any letter spacing would switch that off. */
 .piqad { font-family: "KApIqaDRoman",serif; letter-spacing: 0; }
 .subtitle { color: var(--muted); margin: 0; }
 .card {
@@ -213,7 +214,15 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .avatar-font-normal { font-family: var(--ui-font); }
 .avatar-font-lexend { font-family: "Lexend",sans-serif; }
-.avatar-font-piqad { font-family: "KApIqaDRoman",serif; font-size: 1rem; letter-spacing: 0; }
+.avatar-font-piqad {
+  font-family: "KApIqaDRoman",serif;
+  font-size: 1rem;
+  letter-spacing: 0;
+  container-type: inline-size;
+}
+/* Several pIqaD letters depend on the width of the circle, otherwise wide ones like tlh, ng and ch are cut off. */
+.avatar-two-letters { font-size: min(1em, 34cqw); }
+.avatar-three-letters { font-size: 26cqw; }
 .avatar-bg-steel { background: #536572; }
 .avatar-bg-crimson { background: #9f263d; }
 .avatar-bg-gold { background: #a87918; }

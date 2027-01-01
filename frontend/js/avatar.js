@@ -61,54 +61,34 @@ function selectedMotif() {
   return {motif: id, url: uploaded?.url ?? null, tinted: uploaded ? Boolean(uploaded.tinted) : null};
 }
 
-function toXifanHol(text) {
-  let converted = text;
-  // "ngh" is n and gh, because there is no letter h.
-  for (const [source, replacement] of [[/tlh/g, 'x'], [/ch/g, 'c'], [/ng(?!h)/g, 'f'], [/gh/g, 'g']])
-    converted = converted.replace(source, replacement);
-  const singles = {
-    q: 'k',
-    u: 'u',
-    j: 'j',
-    a: 'a',
-    "'": 'z',
-    Q: 'q',
-    m: 'm',
-    I: 'i',
-    o: 'o',
-    e: 'e',
-    H: 'h',
-    D: 'd',
-    v: 'v',
-    l: 'l',
-    t: 't',
-    b: 'b',
-    S: 's',
-    p: 'p',
-    y: 'y',
-    r: 'r',
-    w: 'w',
-    n: 'n'
-  };
-  return [...converted].map(character => singles[character] ?? character).join('');
-}
-
-function klingonToPiqad(text) {return toXifanHol(text);}
-
 const klingonInitialLetters = new Set("quja'QmIoeHDvltbSpyrwn");
 const klingonInitialDigraphs = ['tlh', 'ch', 'gh', 'ng'];
 
-function validKlingonInitials(value) {
+// 0 if the text contains anything else than Klingon letters.
+function countKlingonLetters(value) {
   let rest = value;
   let count = 0;
   while (rest) {
     const digraphs = rest.startsWith('ngh') ? [] : klingonInitialDigraphs; // "ngh" is n and gh.
     const letter = digraphs.find(item => rest.startsWith(item)) ??
       (klingonInitialLetters.has(rest[0]) ? rest[0] : null);
-    if (!letter || ++count > 3) return false;
+    if (!letter) return 0;
+    count++;
     rest = rest.slice(letter.length);
   }
-  return count > 0;
+  return count;
+}
+
+function validKlingonInitials(value) {
+  const count = countKlingonLetters(value);
+  return count > 0 && count <= 3;
+}
+
+function initialsMarkup(initials, font) {
+  const text = escapeHtml(initials);
+  const count = font === 'piqad' ? countKlingonLetters(initials) : 0;
+  if (count < 2) return text;
+  return `<span class="${count === 2 ? 'avatar-two-letters' : 'avatar-three-letters'}">${text}</span>`;
 }
 
 function suggestAvatarInitials(name, font) {
@@ -142,12 +122,8 @@ function updateAvatarInitials() {
 
 function renderPiqadDecoration() {
   const enabled = $('piqadDecoration').checked;
-  const title = $('pageTitle');
-  const motto = $('klingonMotto');
-  title.textContent = enabled ? klingonToPiqad('tlhIngan Quj') : 'tlhIngan Quj';
-  motto.textContent = enabled ? klingonToPiqad("Qapla'") : "Qapla'";
-  title.classList.toggle('piqad', enabled);
-  motto.classList.toggle('piqad', enabled);
+  // The text stays the same, the font itself knows how to draw tlh, ch, gh and ng.
+  for (const id of ['pageTitle', 'klingonMotto']) $(id).classList.toggle('piqad', enabled);
 }
 
 async function gravatarHash(email) {
@@ -373,7 +349,7 @@ function avatarMarkup(profile) {
     : (preset?.text || avatarColorPresets.steel.text);
   const content = avatar.type === 'motif'
     ? motifMarkup(avatar)
-    : escapeHtml(font === 'piqad' ? klingonToPiqad(avatar.initials || '') : avatar.initials || '');
+    : initialsMarkup(avatar.initials || '', font);
   return `<span class="avatar-badge ${backgrounds.includes(background) ? `avatar-bg-${background}` : ''}`
     + ` ${avatar.type === 'motif' ? 'avatar-motif' : ''} avatar-font-${font}"`
     + ` style="color:${color};background:${backgroundColor}">${content}</span>`;
