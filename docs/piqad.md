@@ -3,25 +3,19 @@
 ## Dekorative Darstellung
 
 Die pIqaD-Option der LandingPage stellt Seitentitel und Motto in der
-Schriftart `KApIqaDRoman` dar. Beim Kopieren dieser Elemente erhält man
-die Xifan-Hol-Zeichen, die der Font als pIqaD darstellt. Die Einstellung
-bleibt im Browser. Initialen-Avatare haben eine eigene Schriftwahl und verwenden für
-pIqaD dieselbe Schrift.
+Schriftart `KApIqaDRoman` dar. Die Einstellung bleibt im Browser.
+Initialen-Avatare haben eine eigene Schriftwahl und verwenden für
+pIqaD dieselbe Schrift. Deutsche und englische UI-Texte bleiben in normaler
+Schrift.
 
-Vor der Darstellung wird klingonischer Text in die Eingabezeichen der
-verwendeten Schrift umgesetzt. Die Mehrbuchstaben-Zeichen werden zuerst
-behandelt:
+Der Text bleibt dabei die normale lateinische Umschrift, auch beim Kopieren.
+Die Schrift enthält selbst die Regeln (Ligaturen), mit denen der Browser `tlh`,
+`ch`, `gh` und `ng` als je ein Zeichen zeichnet. `ngh` zeichnet sie als n und gh.
 
-```text
-tlh → x
-ch  → c
-gh  → g
-ng  → f
-```
-
-Danach folgen die Einzelzeichen gemäß der KApIqaDRoman-Zuordnung.
-`Qapla'` wird zu `qaplaz` und `tlhIngan` zu `xifan`. Deutsche und
-englische UI-Texte bleiben in normaler Schrift.
+- **Nicht nach Xifan Hol umsetzen:** Die Schrift zeigt `q` immer als q und nur `Q`
+  als Q. Aus `qaplaz` würde deshalb ein Wort mit q statt Q.
+- **Kein Buchstabenabstand:** Mit einem `letter-spacing` ungleich 0 schaltet der
+  Browser die Ligaturen ab, und `tlh` erscheint als drei Zeichen.
 
 ```css
 @font-face {
@@ -32,6 +26,7 @@ englische UI-Texte bleiben in normaler Schrift.
 
 .piqad {
   font-family: "KApIqaDRoman", serif;
+  letter-spacing: 0;
 }
 ```
 
