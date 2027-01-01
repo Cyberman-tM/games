@@ -188,8 +188,6 @@ Fehler kommen als `{ "error": "…" }`.
   oder `pause` springt sie mit dem nächsten Schritt auf die richtige Zeit.
 - Die Seite fragt nach einem neuen Bild etwa eine Sekunde lang nicht nach. Liegen
   Schritte näher beisammen, erscheinen sie gemeinsam.
-- Dateien im alten Format `1` gehen auch. Dort erscheinen Reaktionen sofort mit dem Ereignis,
-  und Ausgeschiedene gehen gleich nach ihrem letzten Zug, ohne Farbe und Avatar.
 - Managed Avatare und eigene Motive lädt die Seite aus dem Internet.
 
 ## Neue Partie zwischen NPCs
@@ -230,8 +228,8 @@ Boggle: der Durchgänge) und Port.
 - Ändert sich das Exportformat, gehören fünf Stellen zusammen:
   `api/GameFunctions.Export.cs`, `exportGame` im Testserver, `scripts/replay.mjs`,
   `frontend/replay/check-game.mjs` und der Abschnitt [Export](../BACKEND_CONTRACT.md#export).
-  Unverträgliche Änderungen erhöhen `formatVersion`. Die lesbaren Formate stehen in
-  `replay.mjs` und `check-game.mjs`.
+  Bis zur offiziellen Veröffentlichung bleibt `formatVersion` auf `1`, ältere Dateien müssen nicht
+  lesbar bleiben.
 - Neue Ereignisse und Felder in `check-game.mjs` eintragen, sonst lehnt das Spiel die Datei
   ab oder lässt das Feld weg. Neue Ereignisse außerdem in `EVENT_TYPES` in `replay-core.mjs`,
   sonst lehnt `load` die Partie ab.

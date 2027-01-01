@@ -11,7 +11,7 @@ namespace KlingonGames.Api;
 public sealed partial class GameFunctions
 {
     // scripts/replay.mjs and frontend/replay/check-game.mjs read this format as well.
-    private const int ExportFormatVersion = 2;
+    private const int ExportFormatVersion = 1;
 
     // Writes the rules as names instead of numbers, so that the file explains itself.
     private static readonly JsonSerializerOptions ExportRuleOptions = new(JsonOptions)
@@ -103,22 +103,22 @@ public sealed partial class GameFunctions
                 profile?.Avatar,
                 IsNpc(person) ? ExportNpc(room, person, catalog!.RootElement) : null,
                 profile?.Language,
-                hasDeparted ? departures.GetValueOrDefault(person.RowKey)?.At : null);
+                hasDeparted ? departures[person.RowKey].At : null);
         }).ToList();
         result.AddRange(departed
             .Where(player => !people.Exists(person => person.RowKey == player.Key))
             .Select(player =>
             {
-                var departure = departures.GetValueOrDefault(player.Key);
+                var departure = departures[player.Key];
                 return new ExportParticipantDto(
                     player.Key,
                     player.Value,
                     "player",
                     Departed: true,
-                    departure?.Color,
-                    departure?.Avatar,
-                    Language: departure?.Language,
-                    DepartedAt: departure?.At);
+                    departure.Color,
+                    departure.Avatar,
+                    Language: departure.Language,
+                    DepartedAt: departure.At);
             }));
         return result;
     }

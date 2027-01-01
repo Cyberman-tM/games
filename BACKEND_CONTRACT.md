@@ -218,7 +218,7 @@ beendete Partie als JSON, solange der Raum besteht. Der Client speichert sie als
 
 | Feld | Bedeutung |
 | --- | --- |
-| `formatVersion`, `exportedAt` | Version des Formats (`2`) und Zeitpunkt des Exports. |
+| `formatVersion`, `exportedAt` | Version des Formats (`1`) und Zeitpunkt des Exports. |
 | `roomName`, `gameKey`, `gameId`, `gameStatus` | Wie im Raumzustand. `roomName` ist `null`, wenn er den Raumcode enthält, also bei Räumen ohne eigenen Namen. |
 | `startedAt` | Beginn der Partie. Anders als im Raumzustand verschiebt er sich nicht um die Pausen zwischen den Durchgängen. |
 | `rules` | `rulesCode`, seine Einstellungen mit Namen in `options` und die wirksamen Limits. |

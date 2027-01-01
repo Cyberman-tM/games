@@ -18,14 +18,6 @@ function playerOf({type, actorId, data}) {
 
 // ----- The course of the game as a list of steps -----
 
-// Format 1 only has a start that was moved by the pauses between the legs.
-function startOf(game) {
-  const first = timeOf(game.events[0].createdAt);
-  if (!game.startedAt) return first;
-  const start = timeOf(game.startedAt) - (game.formatVersion === 1 ? pausesUntil(game.events) : 0);
-  return Math.min(start, first);
-}
-
 // The clock of the game stands still between two legs.
 function pausesUntil(events) {
   let pauses = 0;
@@ -42,7 +34,7 @@ function pausesUntil(events) {
 // Every step changes the picture: the start, an event, a reaction, a used word help or a player who leaves.
 // Steps at the same time are sorted by their order.
 export function buildSteps(game) {
-  const start = startOf(game);
+  const start = Math.min(timeOf(game.startedAt), timeOf(game.events[0].createdAt));
   const steps = [{type: 'game_start', at: start, order: -2}];
   let previous = start;
   game.events.forEach((event, index) => {
@@ -55,10 +47,9 @@ export function buildSteps(game) {
     }
     steps.push({type: event.type, at, order: index * 4 + 1, sequence, participantId: player, event});
     for (const [participantId, reaction] of Object.entries(event.reactions ?? {})) {
-      const reactedAt = event.reactionTimes?.[participantId];
       steps.push({
         type: 'reaction',
-        at: reactedAt ? Math.max(at, timeOf(reactedAt)) : at,
+        at: Math.max(at, timeOf(event.reactionTimes[participantId])),
         order: index * 4 + 2,
         sequence,
         participantId,
@@ -84,13 +75,12 @@ function departureSteps(game, steps) {
   const end = steps.find(step => step.type === 'game_end')?.at ?? Infinity;
   return game.participants
     .filter(person => person.departed)
-    .map(({id, departedAt}) => {
-      const departure = {type: 'departure', participantId: id};
-      if (departedAt) return {...departure, at: Math.max(steps[0].at, timeOf(departedAt)), order: -1};
-      // Format 1 does not know the time, so the player leaves right after the last own turn.
-      const last = steps.findLast(step => step.event && step.participantId === id) ?? steps[0];
-      return {...departure, at: last.at, order: last.order < 0 ? -1 : last.order + 2};
-    })
+    .map(({id, departedAt}) => ({
+      type: 'departure',
+      at: Math.max(steps[0].at, timeOf(departedAt)),
+      order: -1,
+      participantId: id
+    }))
     .filter(step => step.at <= end);
 }
 

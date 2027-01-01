@@ -244,18 +244,16 @@ public sealed partial class GameFunctions
             var wasPlayer = participant.GetBoolean("WasPlayer") == true;
             if (wasPlayer && (status == "active" ||
                 (status == "ended" && (Text(participant, "LeftGameId") == Text(room, "GameId") ||
-                    ReadFinalStandings(room)?.Any(player => player.ParticipantId == playerId ||
-                        (player.ParticipantId is null && player.DisplayName == displayName)) == true))))
+                    ReadFinalStandings(room)?.Any(player => player.ParticipantId == playerId) == true))))
             {
                 var departed = ReadDepartedPlayers(room);
                 departed[playerId] = displayName;
                 room["DepartedPlayersJson"] = JsonSerializer.Serialize(departed, JsonOptions);
-                if (Text(participant, "DepartureJson") is { } departure)
-                {
-                    var departures = ReadDepartures(room);
-                    departures[playerId] = JsonSerializer.Deserialize<DepartureDto>(departure, JsonOptions)!;
-                    room["DeparturesJson"] = JsonSerializer.Serialize(departures, JsonOptions);
-                }
+                var departures = ReadDepartures(room);
+                departures[playerId] = JsonSerializer.Deserialize<DepartureDto>(
+                    Text(participant, "DepartureJson")!,
+                    JsonOptions)!;
+                room["DeparturesJson"] = JsonSerializer.Serialize(departures, JsonOptions);
             }
             if (participant.GetBoolean("RemovedByLeader") == true) RememberRemoval(room, participant);
 

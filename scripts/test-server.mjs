@@ -1030,7 +1030,7 @@ function exportGame(room) {
     participants.push({id, displayName, role:'player', departed:true, ...exportProfile(profile), npc:null, departedAt:at});
   }
   return {
-    formatVersion:2, exportedAt:new Date().toISOString(),
+    formatVersion:1,exportedAt:new Date().toISOString(),
     roomName:room.name.includes(room.code) ? null : room.name, gameKey:room.gameKey, gameId:room.gameId,
     gameStatus:room.gameStatus, startedAt:room.gameBeganAt ? new Date(room.gameBeganAt).toISOString() : null,
     rules:{
