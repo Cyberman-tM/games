@@ -213,10 +213,13 @@ function wikiUrl(value) {
   return origin === 'https://klingon.wiki' ? origin + pathname : null;
 }
 
+// A stem or an affix. Affixes are written with a hyphen, for example "yI-" or "-pu'".
+const wordPart = matching(/^-?[A-Za-z' ]{1,500}-?$/);
+
 const dictionary = object({
   known: yesOrNo,
   analyses: optional(list(list(object({
-    text: word,
+    text: wordPart,
     meanings: list(object({
       partOfSpeech: optional(text()),
       english: optional(text()),
