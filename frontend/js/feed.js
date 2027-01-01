@@ -111,7 +111,9 @@ function renderFeed(state) {
     // The newest entry is shown first, so the heading goes above the last entry of a round.
     const startsRound = rounds[index] !== '' && rounds[index] !== rounds[index + 1];
     const heading = startsRound ? `<p class="history-round">${escapeHtml(rounds[index])}</p>` : '';
-    return `${heading}<p class="history-entry" data-sequence="${item.sequence}">`
+    // Nobody else can have this name, the server refuses it.
+    const systemClass = item.displayName === 'beq' ? ' history-system' : '';
+    return `${heading}<p class="history-entry${systemClass}" data-sequence="${item.sequence}">`
       + `<span class="history-entry-main">${parts.length ? `${parts.join(' · ')}${name ? ' -> ' : ' · '}` : ''}${label}</span>`
       + `<span class="history-entry-points">${points}</span>`
       + `${reasons ? `<span class="history-entry-reasons">${escapeHtml(reasons)}</span>` : ''}`

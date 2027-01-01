@@ -64,6 +64,7 @@
   --line: #536572;
   --muted: #c0c6c8;
   --text: #f5ead0;
+  --system: #7fd4e6; /* beq in the chat and the history. Gold is the default color of the players. */
 }
 * { box-sizing: border-box; }
 body {
@@ -1448,7 +1449,8 @@ a {
   box-shadow: 0 .15rem .35rem #0008;
 }
 .history-letter-existing { opacity: .48; }
-.chat-event { color: var(--gold); white-space: pre-line; }
+.chat-event, .history-system .history-entry-main { color: var(--system); }
+.chat-event { white-space: pre-line; }
 .chat-admin { padding: .35rem .5rem; border: 1px solid var(--gold); border-radius: .3rem; }
 .chat-admin strong, .admin-notice strong { color: var(--gold); }
 .admin-notice {
