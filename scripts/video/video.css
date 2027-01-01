@@ -1,0 +1,54 @@
+#videoIntro, #videoCaption {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 9999;
+  padding: 18px;
+  background: #101b23;
+  color: #ffbd40;
+  text-align: center;
+  font: bold 34px/1.3 system-ui;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#videoIntro {
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 48px;
+  padding: 80px;
+  font-size: 46px;
+}
+
+#videoIntro div:first-child {
+  font-size: 92px;
+  text-transform: uppercase;
+}
+
+#videoIntro div:nth-child(2) {
+  color: white;
+}
+
+.video-word .current-turn-badge,
+.video-word .dice-preview-label,
+.video-word #turnInfo,
+.room-heading {
+  visibility: hidden;
+}
+
+#players .video-active {
+  outline: 2px solid #ffbd40;
+}
+
+.board-cell.video-active {
+  outline: 3px solid #008b85;
+  outline-offset: -2px;
+}
+
+.dice-grid .dice-die.video-active::before {
+  background: #00c6ba;
+}
+
+.dice-grid .dice-die.video-active::after {
+  inset: 4px;
+}
