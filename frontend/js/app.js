@@ -4,7 +4,10 @@ localStorage.removeItem('klingon-session');
 bind('joinRoomForm', 'submit', joinRoomFromForm);
 bind('joinRoomCode', 'input', () => clearInvalid('joinRoomCode'));
 bindCreateRoom();
+bindReplay();
 bind('copyRoomLink', 'click', copyRoomLink);
+bind('showRoomQr', 'click', openRoomQr);
+document.addEventListener('visibilitychange', updatePageTitle);
 bind('chatTab', 'click', () => selectFeedTab('chat'));
 bind('historyTab', 'click', () => selectFeedTab('history'));
 bind('chatTab', 'keydown', switchFeedTabByKey);
@@ -108,8 +111,11 @@ $('uiLanguage').onchange = event => {
   applyAvatarColorLanguage();
   updateAvatarConfigurationVisibility();
   loadRooms();
+  showRoomLinkHint();
   if (session) show(session.state);
 };
+$('turnSound').checked = localStorage.getItem(TURN_SOUND_KEY) === '1';
+$('turnSound').onchange = event => localStorage.setItem(TURN_SOUND_KEY, event.target.checked ? '1' : '0');
 $('piqadDecoration').onchange = event => {
   localStorage.setItem(PIQAD_KEY, event.target.checked ? '1' : '0');
   renderPiqadDecoration();

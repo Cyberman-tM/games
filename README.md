@@ -8,9 +8,10 @@ neue Partie mit den zuletzt gespeicherten Regeln starten.
 
 ## Status
 
-Die PoC-Implementierung ist nach Azure deploybar. Die Azure-Functions-API
-nutzt Azure Table Storage und Blob Storage. Ein formaler
-Mehrbrowser-Abnahmetest gegen Azure steht noch aus.
+Alle drei Spiele sind online spielbar, auch gegen [NPCs](npc/README.md). Das Projekt ist
+in der internen Testphase. Jeder Push auf `main` veröffentlicht das Frontend auf GitHub
+Pages und die API auf Azure Functions, mit Table Storage und Blob Storage. Ein formaler
+Mehrbrowser-Abnahmetest gegen Azure [steht noch aus](OPEN_ISSUES.md).
 
 ## Lokal testen
 
@@ -80,6 +81,8 @@ Partiehistorie verfügbar.
 - [NPCs](npc/README.md) – Profile, Stärken und Zugsuche
 - [Regelcode-Format](docs/rule-code-format.md) – Bitbelegung und Status der Profile
 - [docs/piqad.md](docs/piqad.md) – pIqaD-Darstellungsvarianten
+- [Testserver](docs/test-server.md) – lokal testen, Partien wiedergeben
+- [Videowerkzeug](scripts/video/README.md) – Filme aus heruntergeladenen Partien
 - [Verwaltung](docs/admin.md) – Admin-Seite einrichten und bedienen
 - [Managed Avatars](docs/managed-avatars.md) – Bereitstellung, Import und aktuelles Verhalten
 - [docs/name-moderation.md](docs/name-moderation.md) – gesperrte Namen und Wortlisten

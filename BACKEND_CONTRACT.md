@@ -231,7 +231,8 @@ der anderen. Im Raumzustand sind `hand`, `hintUsedAt` und `reactionTimes` immer 
 Der Chat fehlt im Export, ebenso Raumcode, Discord, Land und Gravatar-Kennung, weil die
 Datei weitergegeben werden kann.
 
-Der Testserver kann die Datei [wiedergeben](docs/test-server.md#partie-wiedergeben).
+Die Startseite spielt die Datei [wieder ab](docs/game-rules.md#partie-ansehen), der
+Testserver [ebenso](docs/test-server.md#partie-wiedergeben).
 
 ### Meldungen im Chat
 
@@ -498,7 +499,6 @@ Erklärung:
   normalerweise 20. Das trifft auch, wer in eine laufende Partie kommt. Wer eine Minute
   offline war, verliert seinen Platz, sobald ihn jemand anderer braucht. Der Wechsel vom
   Spieler zum Zuschauer geht immer.
-
 - `unknown_word`: gültige Silben, aber weder bekanntes Wort noch erlaubte
   Ableitung.
 - `invalid_w_coda`: Nur ein `w` oder `w'` nach `o` oder `u` am Silbenende macht

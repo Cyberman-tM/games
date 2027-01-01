@@ -978,7 +978,7 @@ function ensureRulesCodeDisplay() {
     + '<span id="rulesCodeLabel">Regelcode:</span> <code id="rulesCodeDisplay"></code>'
     + ' <button id="copyRulesCode" type="button">Regelcode kopieren</button></span>';
   heading.append(row);
-  if (roomButton) row.firstElementChild.append(roomButton);
+  if (roomButton) row.firstElementChild.append(roomButton, $('showRoomQr'));
   $('copyRulesCode').addEventListener('click', copyRulesCode);
 }
 
@@ -1002,10 +1002,12 @@ async function copyRulesCode() {
   }
 }
 
-function configuredHandSize() {
-  const additionalTiles = ruleValue(currentRulePayload(), 'handSize');
+function handSizeOf(payload) {
+  const additionalTiles = ruleValue(payload, 'handSize');
   return Math.min(16, Math.max(2, additionalTiles ? additionalTiles + 1 : 7));
 }
+
+function configuredHandSize() {return handSizeOf(currentRulePayload());}
 
 function currentRulePayload() {return decodeRulesCode(session?.state?.rulesCode || ruleCodeDefault)?.payload ?? 0n;}
 

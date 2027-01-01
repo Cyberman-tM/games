@@ -9,9 +9,9 @@ Schnittstelle.
 ## Regelentscheidungen festhalten
 
 Eine Spielregel steht verbindlich in der Doku des jeweiligen Spieltyps. Bitwerte und
-technische Übertragung stehen in den verlinkten Fachdokumenten. Der
-Entwicklungsplan enthält Vorschläge. [Offene Punkte](OPEN_ISSUES.md) enthält
-Lücken und zurückgestellte Arbeiten.
+technische Übertragung stehen in den verlinkten Fachdokumenten. Vorschläge sammeln
+die [möglichen Entwicklungen](docs/possible-developments.md),
+[Offene Punkte](OPEN_ISSUES.md) enthält Lücken und ausstehende Tests.
 
 Bei einer Regeländerung gehört die Entscheidung in dieselbe Änderung wie
 der Code. Ist ihre Wirkung noch nicht eingebaut, bleibt die Entscheidung
@@ -77,6 +77,34 @@ Browserprofil wird über die Option „Profildaten in diesem Browser merken“ g
 [Managed Avatars](docs/managed-avatars.md) aktiviert die Option und speichert
 das Profil direkt. Übernommene Managed Avatare merkt sich der Browser getrennt
 vom Profil, damit man zwischen ihnen und dem eigenen Avatar wechseln kann. Die Avatar-Vorschau wird im Client aufgebaut.
+
+## QR-Code im Browser
+
+Den QR-Code für einen Raum erzeugt [qr-code.js](frontend/js/qr-code.js) selbst. Ein
+Webdienst bekäme sonst den Raumcode zu sehen, auch den privater Räume. Der Code deckt nur ab,
+was ein Link braucht: höchstens 106 Zeichen.
+
+## Wiedergabe im Browser
+
+Die Wiedergabe einer heruntergeladenen Partie läuft ganz im Browser. Ein Upload brächte
+fremde Dateien auf den Server, und dort müssten sie geprüft und wieder gelöscht werden.
+
+Jeder kann so eine Datei verändern oder erfinden und weitergeben. Deshalb baut
+[check-game.mjs](frontend/replay/check-game.mjs) die Partie neu auf, bevor die Seite etwas
+davon zeigt:
+
+- Übernommen werden nur bekannte Felder. Jedes hat einen erlaubten Typ und Bereich.
+- Ein falscher Wert, etwa HTML in einem Namen oder ein Stein neben dem Brett, macht die
+  ganze Datei ungültig. Die Meldung nennt die Stelle.
+- Bilder kommen nur aus dem Projekt und dem eigenen Speicher, Links nur von klingon.wiki.
+  Andere Adressen fallen weg, sonst könnte jemand sehen, wer die Datei öffnet.
+- Die Datei darf höchstens 5 MB groß sein.
+
+Die Prüfung verhindert, dass eine Datei Schaden anrichtet. Sie beweist nicht, dass die Partie
+echt ist. Dafür müsste der Server die Datei signieren.
+
+Seite und Testserver berechnen die Bilder mit demselben Kern,
+[replay-core.mjs](frontend/replay/replay-core.mjs).
 
 ## Änderungen während der Testphase
 

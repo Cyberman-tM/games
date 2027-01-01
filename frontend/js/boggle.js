@@ -102,13 +102,13 @@ function renderBoggle(board, state) {
     boggleView = createBoggleView(state, phase);
     boggleView.key = key;
     board.replaceChildren(boggleView.element);
-    if (phase === 'running') addBoggleEntry(boggleView, state, !isPlayer);
+    if (phase === 'running' && !replayRunning()) addBoggleEntry(boggleView, state, !isPlayer);
     if (phase === 'result') {
-      boggleView.guesses = isPlayer ? [] : boggleGuessesOf(state);
+      boggleView.guesses = isPlayer || replayRunning() ? [] : boggleGuessesOf(state);
       setMoveMessage(''); // The evaluation is no longer pending.
     }
   }
-  if (phase === 'running' && !tutorialRunning()) setBoggleDeadline(boggleView, state.turnDeadline);
+  if (phase === 'running' && !tutorialRunning() && !replayRunning()) setBoggleDeadline(boggleView, state.turnDeadline);
   setBoggleStatus(state);
   boggleView.setTexts();
   if (result) renderBoggleResult(boggleView, result.data);
@@ -173,7 +173,7 @@ function createBoggleView(state, phase) {
     bindBoggleResults(view);
     return view;
   }
-  view.grid = createBoggleGrid(view.dice, phase === 'running');
+  view.grid = createBoggleGrid(view.dice, phase === 'running' && !replayRunning());
   element.append(view.grid);
   return view;
 }
@@ -646,6 +646,7 @@ document.addEventListener('keydown', event => {
 // ----- Evaluation -----
 
 function renderBoggleResult(view, data) {
+  view.result = data;
   const names = data.scores.map(score => score.displayName);
   const own = data.scores.findIndex(score => score.participantId === session?.participantId);
   const scores = data.scores.toSorted((a, b) => b.points - a.points).map(({displayName, points, words}) => {
@@ -784,5 +785,6 @@ async function loadBoggleMeanings(view, data) {
   } finally {
     boggleMeaningsPending = false;
   }
-  if (boggleView === view) renderBoggleResult(view, data);
+  // In a replay, another evaluation may be shown by now. It had to wait for this request.
+  if (boggleView?.result) renderBoggleResult(boggleView, boggleView.result);
 }

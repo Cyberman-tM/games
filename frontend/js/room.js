@@ -200,7 +200,7 @@ function renderRoomInfo(state) {
     if (state.gameStatus === 'active'
       && expiresAt <= Date.now()
       && roomTimerDeadlineRequested !== expiresAt
-      && session) {
+      && session?.sessionToken) { // Without a token the room exists only in the browser.
       roomTimerDeadlineRequested = expiresAt;
       const current = session;
       const run = sessionRun;
@@ -261,12 +261,9 @@ let announcedOwnTurn = false;
 
 // Scrabble Dice names the current player on the board, and in Boggle everyone plays at the same time.
 function announceOwnTurn(state) {
-  const players = state.participants.filter(person => person.role === 'player');
-  const current = state.currentTurnParticipantId ?? (players.length === 1 ? players[0].id : null);
-  const isOwnTurn = state.gameKey === 'scrabble' && state.gameStatus === 'active'
-    && current === session?.participantId && !tutorialRunning();
-  if (isOwnTurn && !announcedOwnTurn) announce(uiText('Du bist am Zug.', 'It is your turn.'));
-  announcedOwnTurn = isOwnTurn;
+  const ownTurn = state.gameKey === 'scrabble' && isOwnTurn(state) && !tutorialRunning();
+  if (ownTurn && !announcedOwnTurn) announce(uiText('Du bist am Zug.', 'It is your turn.'));
+  announcedOwnTurn = ownTurn;
 }
 
 // The list of players is drawn again with every change. Open details stay open, and the focus stays where it was.
@@ -317,7 +314,8 @@ function show(state) {
   if (boggle) {
     renderBoggle($('result'), state);
   } else if (dice) {
-    renderDicePreview($('result'), state, session?.participantId, document.documentElement.lang, session?.hand, () => {
+    const handOwnerId = session?.handOwnerId ?? session?.participantId;
+    renderDicePreview($('result'), state, handOwnerId, document.documentElement.lang, session?.hand, () => {
       setMoveMessage('');
       updateTurnButton();
     }, rerollDice);
@@ -428,6 +426,10 @@ function startPolling() {
 }
 
 async function leaveRoom() {
+  if (replayRunning()) {
+    closeReplay();
+    return;
+  }
   const current = session;
   const button = $('leave');
   if (!current || button.disabled) return;

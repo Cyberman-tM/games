@@ -104,6 +104,7 @@
           <label class="check"><input id="rememberProfile" type="checkbox"> Profildaten in diesem Browser merken
             <span class="hint">(Session wird nicht dauerhaft gespeichert)</span></label>
           <label class="check"><input id="piqadDecoration" type="checkbox"> Dekorative pIqaD-Schrift verwenden</label>
+          <label class="check"><input id="turnSound" type="checkbox"> Leiser Ton, wenn ich am Zug bin</label>
         </details>
       </div>
       <p id="landingError" class="error landing-error" role="alert"></p>
@@ -145,6 +146,15 @@
           </form>
         </section>
       </div>
+      <section class="card landing-room-panel landing-replay" aria-labelledby="replayHeading">
+        <div>
+          <h2 id="replayHeading">Partie ansehen</h2>
+          <p id="replayHint" class="hint"></p>
+        </div>
+        <button id="chooseReplay" type="button" aria-describedby="replayHint">Datei auswählen</button>
+        <input id="replayFile" type="file" accept=".json,application/json" hidden>
+        <p id="replayError" class="error" role="alert"></p>
+      </section>
       <details id="landingChangelog" class="landing-changelog" hidden>
         <summary id="landingChangelogTitle">Änderungshistorie</summary>
         <ol id="landingChangelogEntries"></ol>
@@ -156,7 +166,13 @@
         <div>
           <p class="room-heading"><strong id="roomNameDisplay"></strong>
             <span id="roomPrivate" class="room-private" hidden>Privat</span>
-            <button id="copyRoomLink" type="button">Link kopieren</button></p>
+            <button id="copyRoomLink" type="button">Link kopieren</button>
+            <button id="showRoomQr" class="icon-button" type="button">
+              <svg viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M1.5 1.5h4v4h-4zM8.5 1.5h4v4h-4zM1.5 8.5h4v4h-4z"/>
+                <path class="qr-icon-dots" d="M8 8h2v2H8zM11 8h2v2h-2zM9.5 10.5h2v2h-2z"/>
+              </svg>
+            </button></p>
         </div>
         <div class="game-room-meta">
           <span id="connection" role="status" hidden>
@@ -209,6 +225,20 @@
         <div class="game-actions">
           <button id="leave" type="button">Raum verlassen</button>
         </div>
+        <section id="replayControls" class="replay-controls" hidden>
+          <button id="replayBack" type="button">❙◀</button>
+          <button id="replayPlay" type="button">▶</button>
+          <button id="replayForward" type="button">▶❙</button>
+          <input id="replayPosition" type="range" min="0" value="0">
+          <span id="replayProgress"></span>
+          <label id="replaySpeedLabel" for="replaySpeed">Tempo</label>
+          <select id="replaySpeed">
+            <option value="slow">Langsam</option>
+            <option value="normal" selected>Normal</option>
+            <option value="fast">Schnell</option>
+            <option value="real">Echtzeit</option>
+          </select>
+        </section>
       </section>
       <aside id="roomFeed" class="room-feed room-panel" aria-label="Chat und Historie">
         <div class="feed-tabs" role="tablist">
@@ -265,11 +295,15 @@
   <script src="js/results.js?v=__BUILD_REVISION__"></script>
   <script src="js/help.js?v=__BUILD_REVISION__"></script>
   <script src="js/landing.js?v=__BUILD_REVISION__"></script>
+  <script src="js/qr-code.js?v=__BUILD_REVISION__"></script>
+  <script src="js/room-link.js?v=__BUILD_REVISION__"></script>
+  <script src="js/turn-notice.js?v=__BUILD_REVISION__"></script>
   <script src="js/create-room.js?v=__BUILD_REVISION__"></script>
   <script src="js/leader-tools.js?v=__BUILD_REVISION__"></script>
   <script src="js/room.js?v=__BUILD_REVISION__"></script>
   <script src="js/tutorial-games.js?v=__BUILD_REVISION__"></script>
   <script src="js/tutorial.js?v=__BUILD_REVISION__"></script>
+  <script src="js/replay.js?v=__BUILD_REVISION__"></script>
   <script src="js/app.js?v=__BUILD_REVISION__"></script>
 </body>
 </html>

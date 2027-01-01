@@ -17,9 +17,8 @@ function setCheckText(id, text) {
 }
 
 function updatePageNavigation() {
-  const inRoom = !$('room').hidden;
-  $('tutorialButton').hidden = inRoom; // The tour needs the room view for itself.
-  document.title = inRoom ? 'tlhIngan Quj wIQuj' : 'tlhIngan Quj';
+  $('tutorialButton').hidden = !$('room').hidden; // The tour needs the room view for itself.
+  updatePageTitle();
 }
 
 function applyStaticLanguage() {
@@ -40,7 +39,7 @@ function applyUiLanguage() {
   setLabelText('uiLanguage', uiText('UI-Sprache', 'UI language'));
   setLabelText('playerLanguage', uiText('Kommunikationssprache', 'Communication language'));
   applyRoomEntryLanguage();
-  $('leave').textContent = uiText('Raum verlassen', 'Leave room');
+  applyReplayLanguage();
   $('copyRoomLink').textContent = uiText('Raumcode kopieren', 'Copy room code');
   feedTabLabel('chatTab', uiText('Chat', 'Chat'));
   feedTabLabel('historyTab', uiText('Historie', 'History'));
@@ -70,6 +69,9 @@ function applyGeneratedLanguage() {
   applyTurnActionLanguage();
   text($('roomCodeLabel'), 'Raumcode:', 'Room code:');
   text($('rulesCodeLabel'), 'Regelcode:', 'Rules code:');
+  const qrLabel = uiText('QR-Code für den Raum anzeigen', 'Show QR code for the room');
+  $('showRoomQr').title = qrLabel;
+  $('showRoomQr').setAttribute('aria-label', qrLabel);
   updateRulesToggleLabel();
   $('roomFeed')?.setAttribute('aria-label', uiText('Chat und Historie', 'Chat and history'));
   text($('chatForm')?.querySelector('button'), 'Senden', 'Send');
@@ -93,10 +95,13 @@ function applyGeneratedLanguage() {
     move.setAttribute('aria-label', move.placeholder);
   }
   const tileRack = document.querySelector('.tile-rack');
-  const rackLabel = {
+  let rackLabel = {
     dice: uiText('Eigene Würfel', 'Own dice'),
     boggle: uiText('Eigene Worte', 'Own words')
   }[session?.state?.gameKey] ?? uiText('Eigene Spielsteine', 'Own tiles');
+  if (replayRunning()) rackLabel = session.handOwner
+    ? uiText(`Hand von ${session.handOwner}`, `Hand of ${session.handOwner}`)
+    : uiText('Gerade ist niemand am Zug', 'It is nobody’s turn right now');
   tileRack?.setAttribute('aria-label', rackLabel);
   const rackHeading = tileRack?.querySelector('h2');
   if (rackHeading) rackHeading.textContent = rackLabel;
@@ -134,6 +139,10 @@ function applyAvatarLanguage() {
     uiText('Profildaten in diesem Browser merken', 'Remember profile data in this browser')
   );
   setCheckText('piqadDecoration', uiText('Dekorative pIqaD-Schrift verwenden', 'Use decorative pIqaD font'));
+  setCheckText('turnSound', uiText(
+    'Leiser Ton, wenn ich am Zug bin und der Tab im Hintergrund ist',
+    'Soft sound when it’s my turn and the tab is in the background'
+  ));
 }
 
 function applyAvatarOptions() {

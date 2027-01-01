@@ -15,6 +15,9 @@ Erledigte Punkte hier löschen.
   die Meldung im Browser an? Ebenso die Limits für Chat und Reaktionen.
 - Am echten Handy: langes Drücken auf einen Stein öffnet die Buchstabenleiste ohne
   das Browser-Menü, und das Brett lässt sich flüssig wischen.
+- Am echten Handy: QR-Code eines Raums scannen und beitreten, Bild speichern.
+- Mit echtem Tab im Hintergrund: Kommen Titel und Ton beim eigenen Zug, auch nach längerer
+  Zeit?
 - Am echten Handy: Alle drei Tutorials zeigen in jedem Schritt Bereich, Pfeil und Text.
 - Gegen Azure: Wird ein Zuschauer wieder Spieler, steht er am Ende der Reihenfolge,
   auch nach einer gespeicherten Spieler-Reihenfolge.
@@ -32,7 +35,9 @@ Erledigte Punkte hier löschen.
   Spieler den Wortzähler sehen? Sind die [NPCs](npc/README.md#boggle) zu stark oder zu schwach?
 - In größeren Testrunden: Passen die Stufen der [Worthilfe](docs/rule-code-format.md#worthilfe)
   und ihre Verteilung auf die Voreinstellungen?
-- Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen.
+- Gegen Azure: Partie herunterladen, während der Partie ohne und danach mit den Händen. Beide
+  Dateien auf der Startseite [ansehen](docs/game-rules.md#partie-ansehen), auch mit Managed
+  Avataren und hochgeladenen Motiven.
 - Gegen Azure: Der Timer `CleanUp` läuft jede volle Stunde. Unter „Überwachen“ steht
   kein Fehler, und Verlauf und Chat geschlossener Räume sind danach weg.
 - Mehrbrowser-Abnahmetest gegen Azure.

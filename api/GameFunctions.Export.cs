@@ -10,7 +10,7 @@ namespace KlingonGames.Api;
 // The current or last game as a file, for replays, statistics and the like.
 public sealed partial class GameFunctions
 {
-    // scripts/replay.mjs reads this format as well.
+    // scripts/replay.mjs and frontend/replay/check-game.mjs read this format as well.
     private const int ExportFormatVersion = 2;
 
     // Writes the rules as names instead of numbers, so that the file explains itself.

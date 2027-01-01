@@ -129,9 +129,6 @@ function showTutorialRoom(state) {
   if (state.turnDeadline) clearInterval(roomClockTimer);
 }
 
-// Somebody who is in a room or on the way back into it must not lose the place there.
-function tutorialPossible() {return !session && !sessionStorage.getItem(SESSION_KEY);}
-
 function applyTutorialLanguage() {
   $('tutorialOfferTitle').textContent = uiText('Neu hier?', 'New here?');
   $('tutorialOfferText').textContent = uiText(
@@ -157,7 +154,7 @@ function rememberTutorial() {
 
 // Asks for the game first, because every game has its own tour.
 function chooseTutorial() {
-  if (!tutorialPossible()) return;
+  if (!hasNoRoom()) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'tutorial-choice';
   dialog.setAttribute('aria-labelledby', 'tutorialChoiceTitle');
@@ -181,7 +178,7 @@ function chooseTutorial() {
 }
 
 function startTutorial(gameKey) {
-  if (!tutorialPossible()) return;
+  if (!hasNoRoom()) return;
   tutorialGameKey = gameKey;
   stopPolling();
   tutorialLandingInputs = ['roomName', 'joinRoomCode'].map(id => [id, $(id).value]);
