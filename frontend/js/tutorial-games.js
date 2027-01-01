@@ -246,10 +246,12 @@ const tutorialBoggleSteps = {
     title: () => uiText('Ein Wort anklicken', 'Clicking a word'),
     text: () => uiText(
       'Klicke die Würfel der Reihe nach an. Es gilt der Buchstabe, der oben steht.\n'
+        + 'Der nächste Würfel muss den vorigen berühren, auch diagonal.\n'
         + 'Mit dem Mausrad oder durch langes Drücken drehst du einen Würfel.\n'
         + 'Hier entsteht „Qapla\'“ (Erfolg). Die Würfel des Worts sind rot umrandet, der benutzte Buchstabe ist gelb.\n'
         + 'Ein zweiter Klick auf den letzten Würfel nimmt den Buchstaben zurück.',
       'Click the dice one after the other. The letter at the top is the one that counts.\n'
+        + 'Each die must touch the one before it, diagonally is fine as well.\n'
         + 'Turn a die with the mouse wheel or a long press.\n'
         + 'Here “Qapla\'” (success) is formed. The dice of the word have a red border, the letter in use is yellow.\n'
         + 'A second click on the last die takes the letter back.'
@@ -264,12 +266,12 @@ const tutorialBoggleSteps = {
         + 'Dieser hier liefert beide a von „Qapla\'“.\n'
         + '„ma\'“ geht hier nicht, denn m und a sind zwei Seiten desselben Würfels.\n'
         + 'Direkt hintereinander zählt derselbe Würfel nie.\n'
-        + 'Schwieriger wird es mit den Regeln „Nur benachbarte Würfel“ und „Jeder Würfel nur einmal pro Wort“.',
+        + 'Schwieriger wird es mit der Regel „Jeder Würfel nur einmal pro Wort“.',
       'A die may appear several times in a word, but always with the same side. '
         + 'This one provides both letters a of “Qapla\'”.\n'
         + '“ma\'” is not possible here, because m and a are two sides of the same die.\n'
         + 'The same die never counts twice in a row.\n'
-        + 'It gets harder with the rules for neighboring dice only and for using each die only once per word.'
+        + 'It gets harder with the rule “Each die only once per word”.'
     )
   },
   entry: {
@@ -372,15 +374,16 @@ const tutorialBoggleSteps = {
   }
 };
 
-const tutorialBoggleWord = [0, 1, 2, 3, 1, 4]; // The dice of "Qapla'".
-const tutorialBoggleSharedDie = 1; // Provides both letters a.
+const tutorialBoggleWord = [1, 4, 7, 3, 4, 0]; // The dice of "Qapla'".
+const tutorialBoggleSharedDie = 4; // Provides both letters a.
 const tutorialBoggleOwnWords = ['batlh', "be'", 'HoS']; // Found before the tour begins.
 
 // The set of the tour: [consonant, vowel, number of the die], row by row.
+// All found and missed words fit with neighboring dice only, as in the rules for beginners.
 const tutorialBoggleDice = [
-  ['Q', 'e', '09'], ['m', 'a', '12'], ['p', 'o', '10'],
-  ['l', 'u', '04'], ["'", 'I', '08'], ['b', 'u', '02'],
-  ['tlh', null, '06'], ['H', 'I', '11'], ['S', 'o', '07']
+  ["'", 'I', '08'], ['Q', 'e', '09'], ['b', 'u', '02'],
+  ['l', 'u', '04'], ['m', 'a', '12'], ['S', 'o', '07'],
+  ['tlh', null, '06'], ['p', 'o', '10'], ['H', 'I', '11']
 ].map(([consonant, vowel, dieId]) => ({consonant, vowel, dieId}));
 
 // Found words: [word, points, positions of the finders in the player order, part of speech, German, English].
@@ -393,16 +396,15 @@ const tutorialBoggleFound = [
   ["be'", 4, [0, 2], 'n', 'Frau', 'woman'],
   ['loS', 4, [1], 'v', 'warten (auf)', 'wait (for)'],
   ['HoS', 3, [0], 'v', 'stark sein', 'be strong'],
-  ['Sob', 0, [2]]
+  ['Sel', 0, [2]]
 ];
 
 // The best words of these dice that nobody found: [word, points, part of speech, German, English].
 const tutorialBoggleMissed = [
-  ['bIQSIp', 10, 'n', 'Wasserstoff', 'hydrogen'],
-  ["lo'laHbe'", 10, 'v', 'wertlos sein', 'be worthless'],
-  ['tlhombuS', 10, 'n', 'Nahrungssorte', 'type of food']
+  ['QopmoH', 8, 'v', 'abnutzen', 'wear out'],
+  ['leSpal', 8, 'n', 'Saiteninstrument', 'type of stringed instrument']
 ];
-const tutorialBogglePossible = 375;
+const tutorialBogglePossible = 181;
 
 function resetTutorialBoggle() {
   removeBoggle(); // Otherwise the dice would stay turned.

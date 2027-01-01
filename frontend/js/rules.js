@@ -820,12 +820,12 @@ function updateRulesPanel(state) {
     </div>`;
   else if (boggle) content.innerHTML = `${nextGameHint}<div class="hint paragraphs">${paragraphsMarkup(uiText(
     'Alle suchen gleichzeitig Worte in denselben neun Würfeln. In einem Wort zeigt jeder Würfel nur eine Seite.\n'
-      + 'Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen. Je nach Einstellung ist die Lage '
-      + 'der Würfel egal, oder aufeinanderfolgende Buchstaben müssen auf Würfeln liegen, die sich berühren, '
+      + 'Anders als bei Scrabble müssen die Buchstaben nicht in einer Reihe liegen. Mit der Regel '
+      + '„Nur benachbarte Würfel“ müssen aufeinanderfolgende Buchstaben auf Würfeln liegen, die sich berühren, '
       + 'auch diagonal.',
     'Everyone looks for words in the same nine dice at the same time. Within a word, each die shows only one side.\n'
-      + 'Unlike in Scrabble, the letters do not have to be in a line. Depending on the settings, the position of the '
-      + 'dice does not matter, or consecutive letters must be on dice that touch each other, including diagonally.'
+      + 'Unlike in Scrabble, the letters do not have to be in a line. With the rule “Only neighboring dice”, '
+      + 'consecutive letters must be on dice that touch each other, including diagonally.'
   ))}</div>
     <div class="rules-group"><h3>${uiText('Worte', 'Words')}</h3>
       <ul>${renderFields(['adjacentDice', 'eachDieOnce', 'derivedWords', 'sharedWords', 'wrongWords'])}</ul>

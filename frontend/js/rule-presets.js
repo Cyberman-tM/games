@@ -14,8 +14,8 @@ const rulePresets = {
     boggle: {wordHint: wordHintKinds.none, turnTime: 2},
     description: {
       boggle: () => uiText(
-        'Alle Würfel sind frei kombinierbar und dürfen in einem Wort mehrmals vorkommen.',
-        'All dice can be combined freely and may appear several times in a word.'
+        'Nur benachbarte Würfel, sie dürfen in einem Wort mehrmals vorkommen.',
+        'Only neighboring dice, they may appear several times in a word.'
       ),
       scrabble: () => uiText(
         'Worthilfe zeigt das volle Wort, kein Zeitlimit, keine Minuspunkte.',
@@ -32,11 +32,11 @@ const rulePresets = {
     shared: {turnTime: 3},
     scrabble: {wordHint: wordHintKinds.consonants, fullHandBonus: 2, leftoverTiles: 1},
     dice: {wordHint: wordHintKinds.translation, enclosedVowel: 1},
-    boggle: {turnTime: 2, adjacentDice: 1},
+    boggle: {turnTime: 2, eachDieOnce: 1, wrongWords: 1},
     description: {
       boggle: () => uiText(
-        'Nur benachbarte Würfel, sie dürfen in einem Wort mehrmals vorkommen.',
-        'Only neighboring dice, they may appear several times in a word.'
+        'Nur benachbarte Würfel, jeder nur einmal pro Wort, 1 Punkt Abzug für falsche Worte.',
+        'Only neighboring dice, each only once per word, 1 point off for wrong words.'
       ),
       scrabble: () => uiText(
         'Worthilfe zeigt nur Konsonanten, 5 Minuten pro Zug, Bonus für die ganze Hand, Minuspunkte für Reststeine.',
@@ -53,11 +53,11 @@ const rulePresets = {
     shared: {wordHint: wordHintKinds.none, turnTime: 2},
     scrabble: {fullHandBonus: 2, leftoverTiles: 2},
     dice: {enclosedVowel: 3},
-    boggle: {turnTime: 2, adjacentDice: 1, eachDieOnce: 1},
+    boggle: {turnTime: 2, eachDieOnce: 1, wrongWords: 2},
     description: {
       boggle: () => uiText(
-        'Nur benachbarte Würfel, jeder nur einmal pro Wort.',
-        'Only neighboring dice, each only once per word.'
+        'Nur benachbarte Würfel, jeder nur einmal pro Wort, 2 Punkte Abzug für falsche Worte.',
+        'Only neighboring dice, each only once per word, 2 points off for wrong words.'
       ),
       scrabble: () => uiText(
         'Keine Worthilfe, 2 Minuten pro Zug, Bonus für die ganze Hand. '

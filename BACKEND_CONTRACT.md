@@ -393,7 +393,7 @@ beenden die Partie erst nach dem laufenden Durchgang. `roundLimit` zählt hier, 
 
 ### Boggle
 
-Standardregelcode ist `IAAA-AAAA-YCIM`. Niemand ist am Zug, `currentTurnParticipantId` ist
+Standardregelcode ist `IAAA-AQAA-YCIN`. Niemand ist am Zug, `currentTurnParticipantId` ist
 immer `null` und `/actions` antwortet mit `400 invalid_request`. `diceLeg` und
 `diceLegFinished` gelten wie bei Dice, `turnDeadline` ist das Ende des Durchgangs und
 `roundLimit` die Zahl der Durchgänge.
