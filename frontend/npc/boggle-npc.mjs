@@ -1,15 +1,5 @@
-import {
-  SHARE_OF_BEST,
-  VOWELS,
-  hasKind,
-  kindsOf,
-  nounSuffixes,
-  ownWords,
-  readWords,
-  tokenize,
-  verbKinds,
-  verbPrefixes
-} from './word-npc.mjs';
+import {fitsStem, hasKind, kindsOfForm, wordForms} from './word-forms.mjs';
+import {SHARE_OF_BEST, VOWELS, kindsOf, ownWords, readWords, tokenize} from './word-npc.mjs';
 
 const COLUMNS = 3;
 // How many words an NPC writes down. shareOfPool: at most this part of the words it is able to find.
@@ -28,7 +18,7 @@ const LAST_WORD_AT = 0.95;
 
 export function createBoggleNpc({words}) {
   const lists = readWords(words);
-  const {lexicon, nouns, verbs} = lists;
+  const {lexicon, stems} = lists;
 
   // All words the NPC will write down in this leg, each with its time: at is 0 for the start and 1 for the end.
   // The same seed gives the same words, so the plan survives a reload of the page.
@@ -37,7 +27,7 @@ export function createBoggleNpc({words}) {
     const random = seededRandom(seed);
     const {wordsPerMinute, shareOfPool} = PACE[difficulty] ?? PACE.easy;
     const worth = letters => letters.reduce((sum, letter) => sum + (points[letter] ?? 0), 0);
-    const possible = findWords(dice, rules, difficulty, preferences)
+    const possible = findWords(dice, rules, preferences)
       .map(word => ({...word, points: worth(word.letters)}));
     const best = possible.reduce((highest, word) => Math.max(highest, word.points), 0);
     // A weak player does not see the valuable words.
@@ -59,29 +49,30 @@ export function createBoggleNpc({words}) {
   }
 
   // Every word the NPC knows that can be formed with the dice.
-  function findWords(dice, rules, difficulty, preferences) {
+  function findWords(dice, rules, preferences) {
     const found = new Map();
-    const add = (word, kinds) => {
+    const add = (word, kinds, derived) => {
       if (found.has(word)) return;
       const letters = tokenize(word);
-      if (letters?.length >= 2 && fitsDice(letters, dice, rules)) found.set(word, {word, letters, kinds});
+      if (letters?.length >= 2 && fitsDice(letters, dice, rules)) found.set(word, {word, letters, kinds, derived});
     };
-    for (const word of ownWords(preferences, lists).keys()) add(word, lexicon.get(word));
+    for (const word of ownWords(preferences, lists).keys()) add(word, lexicon.get(word), false);
     if (!rules.derived) return [...found.values()];
 
-    // A longer word only fits if its stem does.
-    const fittingStems = stems => [...stems].filter(stem => {
-      const letters = tokenize(stem);
-      return letters && fitsDice(letters, dice, rules);
-    });
-    const suffixes = preferences.allowNounSuffixes ? nounSuffixes(difficulty) : [];
-    for (const stem of suffixes.length ? fittingStems(nouns) : [])
-      for (const suffix of suffixes) add(stem + suffix, 'n');
-    const prefixes = verbPrefixes(preferences);
-    for (const stem of prefixes.length ? fittingStems(verbs) : []) {
+    // A longer word only fits if each of its parts does.
+    const partFits = new Map([['', true]]);
+    const fits = part => {
+      if (!partFits.has(part)) {
+        const letters = tokenize(part);
+        partFits.set(part, Boolean(letters) && fitsDice(letters, dice, rules));
+      }
+      return partFits.get(part);
+    };
+    const forms = wordForms(preferences).filter(({prefix, suffix}) => fits(prefix) && fits(suffix));
+    for (const stem of forms.length ? [...stems].filter(fits) : []) {
       const kinds = lexicon.get(stem);
-      for (const prefix of prefixes)
-        if (hasKind(kinds, prefix.stemKinds)) add(prefix.text + stem, verbKinds(kinds, prefix));
+      for (const form of forms)
+        if (fitsStem(form, stem, kinds)) add(form.prefix + stem + form.suffix, kindsOfForm(form, kinds), true);
     }
     return [...found.values()];
   }
@@ -110,14 +101,23 @@ export function createBoggleNpc({words}) {
   return {planWords};
 }
 
-function pickWords(pool, count, {preferredPartsOfSpeech = []}, random) {
+function pickWords(pool, count, {preferredPartsOfSpeech = [], derivedChance = null}, random) {
   const preferred = kindsOf(preferredPartsOfSpeech);
   // Drawing without putting back: the higher the weight, the closer the number is to 1.
-  return pool
-    .map(({word, kinds}) => ({word, order: random() ** (hasKind(kinds, preferred) ? 1 / PREFERRED_WEIGHT : 1)}))
-    .sort((a, b) => b.order - a.order)
-    .slice(0, count)
-    .map(({word}) => word);
+  const ranked = pool
+    .map(entry => ({...entry, order: random() ** (hasKind(entry.kinds, preferred) ? 1 / PREFERRED_WEIGHT : 1)}))
+    .sort((a, b) => b.order - a.order);
+  if (derivedChance === null) return ranked.slice(0, count).map(({word}) => word);
+
+  // Each word is either derived or not. If one kind runs out, the other one fills the gap.
+  const derived = ranked.filter(entry => entry.derived);
+  const others = ranked.filter(entry => !entry.derived);
+  const picked = [];
+  while (picked.length < count && derived.length + others.length) {
+    const [first, second] = random() < derivedChance ? [derived, others] : [others, derived];
+    picked.push((first.shift() ?? second.shift()).word);
+  }
+  return picked;
 }
 
 // Whether the dice can form the word. findBogglePath in js/boggle.js and FitsBoggleDice in the API
