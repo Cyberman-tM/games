@@ -220,12 +220,15 @@ export function createPicture(game, steps, rules) {
     const used = past.flatMap(event => event.data.tiles ?? []).map(tile => tile.dieId);
     // Whoever passes before the first word hands the starter die on, so several of the coming hands have it.
     const hasStarterDie = event => event.hand?.some(die => die.dieId === '00');
-    const ownerTurn = coming.find(hasStarterDie) ?? past.findLast(hasStarterDie);
-    const leftOver = Object.keys(game.remainingHands ?? {}).find(id => hasStarterDie({hand: game.remainingHands[id]}));
+    // The last one to get it may have had no more turn before the game ended.
+    const comingTurn = coming.find(hasStarterDie);
+    const lastTurn = past.findLast(hasStarterDie);
+    const leftOver = isLastLeg
+      && Object.keys(game.remainingHands ?? {}).find(id => hasStarterDie({hand: game.remainingHands[id]}));
     return {
       diceHands: hands,
       diceUsedIds: new Set(used),
-      starterDieParticipantId: ownerTurn ? playerOf(ownerTurn) : (isLastLeg && leftOver) || null
+      starterDieParticipantId: comingTurn ? playerOf(comingTurn) : leftOver || (lastTurn ? playerOf(lastTurn) : null)
     };
   }
 

@@ -59,7 +59,7 @@ public sealed class DictionaryFunctions
         return response;
     }
 
-    private sealed record WordList(IReadOnlyDictionary<string, string> Words, string Version);
+    private sealed record WordList(KlingonWordList Words, string Version);
 
     private static volatile WordList? cachedWordList;
 
@@ -67,9 +67,9 @@ public sealed class DictionaryFunctions
     private static WordList? ReadWordList()
     {
         if (cachedWordList is { } cached) return cached;
-        var words = KlingonDictionary.WordKinds();
-        if (words.Count == 0) return null;
-        var material = string.Join("\n", words.Select(entry => $"{entry.Key}\t{entry.Value}"));
+        if (KlingonDictionary.WordList() is not { } words) return null;
+        var material = string.Join("\n", words.Kinds.Select(entry => $"{entry.Key}\t{entry.Value}")
+            .Concat(words.Tags.Select(entry => $"{entry.Key}\t{string.Join('\t', entry.Value)}")));
         var version = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material))).ToLowerInvariant();
         return cachedWordList = new(words, version);
     }
@@ -96,7 +96,7 @@ public sealed class DictionaryFunctions
             return response;
         }
         response.Headers.Add("Content-Type", "application/json; charset=utf-8");
-        await response.WriteStringAsync(JsonSerializer.Serialize(new { version, words }));
+        await response.WriteStringAsync(JsonSerializer.Serialize(new { version, words = words.Kinds, tags = words.Tags }));
         return response;
     }
 }

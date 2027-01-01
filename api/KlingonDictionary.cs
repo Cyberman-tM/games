@@ -18,6 +18,14 @@ public sealed record KlingonWordMatch(
     string? WikiUrlEn,
     string? WikiUrlDe);
 
+// The words for the search of the NPCs.
+// Kinds: every entry with the ways it can be used: n = noun, t = transitive verb, i = intransitive verb.
+// Homographs combine their letters, other parts of speech have none.
+// Tags: the words of each topic, see WordTags.
+internal sealed record KlingonWordList(
+    IReadOnlyDictionary<string, string> Kinds,
+    IReadOnlyDictionary<string, SortedSet<string>> Tags);
+
 internal static class KlingonDictionary
 {
     private const string EntryCondition = "entry_name <> ''";
@@ -30,6 +38,10 @@ internal static class KlingonDictionary
     private const string NounSuffixCondition = "part_of_speech LIKE 'n:%suff%'";
     private const string VerbPrefixCondition = "part_of_speech LIKE 'v:pref%'";
     private const string VerbSuffixCondition = "part_of_speech LIKE 'v:suff%'";
+    // The marks in part_of_speech that NPC profiles can use. klcp1 is the basic vocabulary of the first
+    // level of the Klingon Language Certification Program.
+    private static readonly string[] WordTags =
+        ["klcp1", "anim", "food", "weap", "body", "being", "place", "terran", "slang", "archaic", "reg"];
     private const int MaxAnalyses = 3;
     private const int MaxMeanings = 3;
     // Example: "their (noun type 4)". The suffix type is of no use to players.
@@ -63,12 +75,12 @@ internal static class KlingonDictionary
     private static readonly Lazy<WordEndings> Endings = new(LoadEndings);
     private static readonly ConcurrentDictionary<string, HashSet<string>> StemCache = new();
 
-    // Every entry with the ways it can be used: n = noun, t = transitive verb, i = intransitive verb.
-    // Homographs combine their letters, other parts of speech have none.
-    public static IReadOnlyDictionary<string, string> WordKinds()
+    // Null if the dictionary cannot be read.
+    public static KlingonWordList? WordList()
     {
+        if (!File.Exists(DatabasePath)) return null;
         var kinds = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        if (!File.Exists(DatabasePath)) return kinds;
+        var tags = WordTags.ToDictionary(tag => tag, _ => new SortedSet<string>(StringComparer.Ordinal));
         try
         {
             using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
@@ -79,23 +91,27 @@ internal static class KlingonDictionary
             while (reader.Read())
             {
                 var word = reader.GetString(0);
-                var added = reader.IsDBNull(1) ? "" : Kinds(reader.GetString(1));
-                var letters = kinds.GetValueOrDefault(word, "") + added;
+                var flags = reader.IsDBNull(1) ? [] : reader.GetString(1).Split(':', ',');
+                var letters = kinds.GetValueOrDefault(word, "") + Kinds(flags);
                 kinds[word] = string.Concat("nti".Where(letter => letters.Contains(letter)));
+                if (IsAffix(flags)) continue;
+                foreach (var tag in WordTags.Intersect(flags)) tags[tag].Add(word);
             }
-            return kinds;
+            return kinds.Count > 0 ? new(kinds, tags) : null;
         }
         catch (Exception)
         {
-            return new Dictionary<string, string>();
+            return null;
         }
     }
 
-    // Examples: "n:klcp1", "v:2,t_c,slang", "v:is". The suffix _c marks confirmed transitivity.
-    private static string Kinds(string partOfSpeech)
+    private static bool IsAffix(string[] flags) => flags.Contains("pref") || flags.Contains("suff");
+
+    // flags: part_of_speech in its parts. Examples: "n:klcp1", "v:2,t_c,slang", "v:is".
+    // The suffix _c marks confirmed transitivity.
+    private static string Kinds(string[] flags)
     {
-        var flags = partOfSpeech.Split(':', ',');
-        if (flags.Contains("pref") || flags.Contains("suff")) return "";
+        if (flags.Length == 0 || IsAffix(flags)) return "";
         if (flags[0] == "n") return "n";
         if (flags[0] != "v") return "";
         if (flags.Contains("ambi")) return "ti";

@@ -12,11 +12,9 @@ const VERB_PREFIXES = {
   all: {withoutObject: [], withObject: ['nu', 'ju', 'tu', 'che', 'Sa', 'pI', 're', 'lI', 'nI', 'gho', 'tI']}
 };
 
-// Left out because the word list does not say which nouns are beings or parts of the body:
-// -pu', -Du', -wI', -lI', -ma' and -ra'.
 const NOUN_SUFFIXES = {
-  simple: ['mey', 'wIj', 'lIj', 'Daq'],
-  moderate: ['Daj', 'maj', 'raj', 'chaj', 'vam', 'vetlh', 'vaD', "vo'", "mo'", "'e'", "'a'", 'Hom'],
+  simple: ['mey', "pu'", "Du'", 'wIj', 'lIj', "wI'", "lI'", 'Daq'],
+  moderate: ['Daj', 'maj', 'raj', "ma'", "ra'", 'chaj', 'vam', 'vetlh', 'vaD', "vo'", "mo'", "'e'", "'a'", 'Hom'],
   all: ['qoq', 'Hey', "na'", 'oy']
 };
 const VERB_SUFFIXES = {
@@ -31,9 +29,9 @@ const VERB_SUFFIXES = {
 // The order of the suffixes in a word, with at most one of each group.
 const NOUN_GROUPS = [
   ["'a'", 'Hom', 'oy'],
-  ['mey'],
+  ['mey', "pu'", "Du'"],
   ['qoq', 'Hey', "na'"],
-  ['wIj', 'lIj', 'maj', 'raj', 'Daj', 'chaj', 'vam', 'vetlh'],
+  ['wIj', 'lIj', 'maj', 'raj', "wI'", "lI'", "ma'", "ra'", 'Daj', 'chaj', 'vam', 'vetlh'],
   ['Daq', "vo'", "mo'", 'vaD', "'e'"]
 ];
 const VERB_GROUPS = [
@@ -49,6 +47,9 @@ const VERB_GROUPS = [
   ["Qo'"],
   ["DI'", 'chugh', "pa'", 'vIS', "mo'", 'bogh', 'meH', "'a'", 'jaj', "wI'", 'ghach']
 ];
+// Beings, parts of the body and things have different suffixes for the plural and for "my" and "your".
+const BEING_SUFFIXES = ["pu'", "wI'", "lI'", "ma'", "ra'"];
+const THING_SUFFIXES = ['mey', "Du'", 'wIj', 'lIj', 'maj', 'raj'];
 const GROUP_AFTER_HA = 1;
 const GROUP_OF_QO = 9;
 const ROVERS = ["be'", "qu'"]; // Can follow the stem and every suffix before -Qo'.
@@ -68,13 +69,15 @@ export function hasKind(wordKinds, kinds) {
 }
 
 // Every combination of a prefix and suffixes that suits the preferences, without the bare stem.
-// stemKinds: the kinds of stems it fits (n = noun, t = transitive verb, i = intransitive verb).
+// stemKinds: the kinds of stems it fits (n = noun, b = being, p = part of the body, t = transitive verb,
+// i = intransitive verb). excludedKinds: the kinds it does not fit, even if the stem has one of the others.
 // kinds: the kinds of the new word, null if it keeps those of its stem.
 export function wordForms(preferences = {}) {
   const {words, verbPrefixes, verbSuffixes, nounSuffixes, maxSuffixes = 1} = preferences;
   const key = JSON.stringify([words, verbPrefixes, verbSuffixes, nounSuffixes, maxSuffixes]);
   if (!formsByPreferences.has(key)) {
-    const nounEndings = suffixChains(NOUN_GROUPS, upTo(nounSuffixes, NOUN_SUFFIXES), maxSuffixes);
+    const nounEndings = suffixChains(NOUN_GROUPS, upTo(nounSuffixes, NOUN_SUFFIXES), maxSuffixes)
+      .filter(ending => !(isForBeings(ending) && isForThings(ending)));
     formsByPreferences.set(key, [
       ...words === 'verbs' ? [] : nounForms(nounEndings),
       ...words === 'nouns' ? [] : verbForms(verbPrefixes, upTo(verbSuffixes, VERB_SUFFIXES), nounEndings, maxSuffixes)
@@ -83,8 +86,10 @@ export function wordForms(preferences = {}) {
   return formsByPreferences.get(key);
 }
 
-export function fitsStem({stemKinds, afterConsonant}, stem, kinds) {
-  return hasKind(kinds, stemKinds) && !(afterConsonant && /[aeIou]$/.test(stem));
+export function fitsStem({stemKinds, excludedKinds = '', afterConsonant}, stem, kinds) {
+  return hasKind(kinds, stemKinds)
+    && !hasKind(kinds, excludedKinds)
+    && !(afterConsonant && /[aeIou]$/.test(stem));
 }
 
 // A verb that is also a noun is only a verb with a prefix.
@@ -92,17 +97,24 @@ export function kindsOfForm({stemKinds, kinds}, kindsOfStem) {
   return kinds ?? [...stemKinds].filter(kind => kindsOfStem.includes(kind)).join('');
 }
 
-// Returns a function that gives the kinds of a derived word, or null if the NPC would not build it.
-export function createFormReader(lexicon, preferences) {
-  const forms = new Map(wordForms(preferences).map(form => [`${form.prefix}-${form.suffix}`, form]));
+// Returns a function that gives the stem and the kinds of a derived word, or null if the NPC would not build it.
+// stems: the stems it knows, each with its kinds.
+export function createFormReader(stems, preferences) {
+  // Some suffixes exist for nouns and verbs, such as -pu' and -mo'.
+  const forms = new Map();
+  for (const form of wordForms(preferences)) {
+    const key = `${form.prefix}-${form.suffix}`;
+    forms.set(key, [...(forms.get(key) ?? []), form]);
+  }
   const known = new Map();
   const read = word => {
     for (let start = 0; start < word.length; start++) {
       for (let end = word.length; end > start; end--) {
-        const form = forms.get(`${word.slice(0, start)}-${word.slice(end)}`);
         const stem = word.slice(start, end);
-        const kinds = form && lexicon.get(stem);
-        if (kinds && fitsStem(form, stem, kinds)) return kindsOfForm(form, kinds);
+        const kinds = stems.get(stem);
+        const form = kinds && forms.get(`${word.slice(0, start)}-${word.slice(end)}`)
+          ?.find(candidate => fitsStem(candidate, stem, kinds));
+        if (form) return {stem, kinds: kindsOfForm(form, kinds)};
       }
     }
     return null;
@@ -134,11 +146,20 @@ function suffixChains(groups, allowed, most) {
   return chains;
 }
 
+function isForBeings(ending) {
+  return ending.some(suffix => BEING_SUFFIXES.includes(suffix));
+}
+
+function isForThings(ending) {
+  return ending.some(suffix => THING_SUFFIXES.includes(suffix));
+}
+
 function nounForms(endings) {
   return endings.filter(ending => ending.length).map(ending => ({
     prefix: '',
     suffix: ending.join(''),
-    stemKinds: 'n',
+    stemKinds: ending.includes("Du'") ? 'p' : isForBeings(ending) ? 'b' : 'n',
+    excludedKinds: (isForThings(ending) ? 'b' : '') + (ending.includes('mey') ? 'p' : ''),
     kinds: 'n',
     afterConsonant: ending[0] === 'oy'
   }));
@@ -156,7 +177,9 @@ function verbForms(prefixLevel, allowedSuffixes, nounEndings, maxSuffixes) {
   for (const suffixes of verbChains(allowedSuffixes, maxSuffixes)) {
     if (!suffixesAgree(suffixes)) continue;
     const isNoun = NOMINALIZERS.includes(suffixes.at(-1));
-    const endings = isNoun ? nounEndings.filter(({length}) => suffixes.length + length <= maxSuffixes) : [[]];
+    const endings = isNoun
+      ? nounEndings.filter(ending => suffixes.length + ending.length <= maxSuffixes && nounAgrees(suffixes.at(-1), ending))
+      : [[]];
     for (const prefix of prefixes) {
       if ((!prefix.text && !suffixes.length) || !prefixAgrees(prefix, suffixes, isNoun)) continue;
       // -moH gives every verb an object.
@@ -199,6 +222,11 @@ function suffixesAgree(suffixes) {
   if (has("be'") && has("Qo'")) return false;
   if (has('ghach') && suffixes.length === 1) return false;
   return !(hasAny(NOMINALIZERS) && hasAny(INDEFINITE_SUFFIXES));
+}
+
+// -wI' makes a being or a thing, -ghach always a thing.
+function nounAgrees(nominalizer, ending) {
+  return !ending.includes("Du'") && !(nominalizer === 'ghach' && isForBeings(ending));
 }
 
 function prefixAgrees({text, withObject}, suffixes, isNoun) {

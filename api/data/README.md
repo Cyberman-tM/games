@@ -18,8 +18,9 @@ exception, or a known stem combined with affixes from
 `GET /api/dictionary/words` serves the distinct, binary-sorted `entry_name`
 values for the client NPC search, each marked as noun, transitive or intransitive
 verb. The marks come from `part_of_speech`: `t` and `t_c` are transitive, `i`, `i_c`
-and `is` intransitive, `ambi` is both. The `version` is a SHA-256 hash of the words
-and marks, so the browser cache changes only when the served data changes. The
+and `is` intransitive, `ambi` is both. It also lists the words of each
+[topic](../../npc/README.md#themen), such as `klcp1` or `food`, from the same column. The
+`version` is a SHA-256 hash of the words, marks and topics, so the browser cache changes only when the served data changes. The
 upstream database snapshot does not expose a standalone release field in its
 SQLite schema; this content hash versions the exact data used by the NPC.
 

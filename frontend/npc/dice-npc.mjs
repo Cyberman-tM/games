@@ -1,5 +1,6 @@
+import {ownWords, readWords} from './vocabulary.mjs';
 import {createFormReader} from './word-forms.mjs';
-import {VOWELS, ownWords, readWords} from './word-npc.mjs';
+import {VOWELS} from './word-npc.mjs';
 
 const ROWS = 7;
 const COLUMNS = 13;
@@ -8,17 +9,17 @@ const DIRECTIONS = [[0, 1], [1, 0]];
 const OPENING_CELL = {row: 3, column: 6};
 
 // A hand has at most three dice, so every arrangement of them can be tried.
-export function createDiceNpc({words}) {
-  const lists = readWords(words);
+export function createDiceNpc(dictionary) {
+  const lists = readWords(dictionary);
   const {lexicon} = lists;
 
   // boardTiles[].points and hand[].points are the points a die adds to a word.
   // enclosedVowelPenalty: points lost for enclosing a vowel, null if that is forbidden.
-  function findMoves({boardTiles = [], hand = [], preferences = {}, rules = {}} = {}) {
+  function findMoves({boardTiles = [], hand = [], preferences = {}, npcId, rules = {}} = {}) {
     const {minimumTwoDice = false, firstWordAllDice = false, enclosedVowelPenalty = 0} = rules;
     const board = new Map(boardTiles.map(tile => [key(tile.row, tile.column), tile]));
-    const sourceWords = ownWords(preferences, lists);
-    const derivedKinds = createFormReader(lexicon, preferences);
+    const {words: sourceWords, stems, isFavorite} = ownWords(preferences, lists, npcId);
+    const readForm = createFormReader(stems, preferences);
     const allDice = firstWordAllDice && !board.size;
     const fewestDice = allDice ? hand.length : minimumTwoDice && hand.length >= 2 ? 2 : 1;
     const sequences = diceSequences(hand).filter(dice => dice.length >= fewestDice);
@@ -36,8 +37,8 @@ export function createDiceNpc({words}) {
           // The NPC chooses the main word itself. Words it forms on the side only have to exist.
           const [main, ...crossings] = formed;
           const derived = !sourceWords.has(main.word);
-          const kinds = derived ? derivedKinds(main.word) : lexicon.get(main.word);
-          if (kinds === null) continue;
+          const form = derived ? readForm(main.word) : {stem: main.word, kinds: sourceWords.get(main.word)};
+          if (!form) continue;
           if (!crossings.every(({word}) => lexicon.has(word))) continue;
           const enclosing = enclosesVowel(placed, boardTiles);
           if (enclosing && enclosedVowelPenalty === null) continue;
@@ -49,7 +50,8 @@ export function createDiceNpc({words}) {
           moves.set(moveKey, {
             word: main.word,
             derived,
-            kinds,
+            favorite: isFavorite(form.stem),
+            kinds: form.kinds,
             tiles,
             points: Math.max(0, wordPoints - (enclosing ? enclosedVowelPenalty : 0))
           });

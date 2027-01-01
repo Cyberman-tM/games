@@ -16,13 +16,15 @@ const NPC_BOGGLE_INTERVAL_MS = 5000;
 let npcBoggleLeg = null; // The running set in which this browser looks for the words of the NPCs.
 let npcLanguage = null; // The last choice for new NPCs. Until then, the preferred language of the leader.
 
-// words maps every word to its kinds, for example {"legh": "t"}. See BACKEND_CONTRACT.md.
+// words maps every word to its kinds, for example {"legh": "t"}, and tags every topic to its words, for example
+// {"food": ["qagh"]}. See BACKEND_CONTRACT.md.
 function isNpcWordList(data) {
+  const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   return typeof data?.version === 'string'
-    && data.words !== null
-    && typeof data.words === 'object'
-    && !Array.isArray(data.words)
-    && Object.values(data.words).every(kinds => typeof kinds === 'string');
+    && isObject(data.words)
+    && Object.values(data.words).every(kinds => typeof kinds === 'string')
+    && isObject(data.tags)
+    && Object.values(data.tags).every(Array.isArray);
 }
 
 function readNpcWordCache() {
@@ -101,6 +103,7 @@ function findNpcMoves(dictionary, search) {
       requestId,
       version: dictionary.version,
       words: known ? null : dictionary.words,
+      tags: known ? null : dictionary.tags,
       ...search
     });
     npcWorkerVersion = dictionary.version;
@@ -199,7 +202,8 @@ async function playNpcTurn(npc, run, giveUp) {
   const search = hand => findNpcMoves(dictionary, {
     ...moveSearch(session.state, npc.id, hand),
     difficulty: npc.npcDifficulty ?? 'easy',
-    preferences: npc.npcPreferences
+    preferences: npc.npcPreferences,
+    npcId: npc.npcCatalogId
   });
   let hand = privateHand.tiles ?? [];
   let moves = await search(hand);
@@ -299,6 +303,7 @@ async function planBoggleNpcWords(leg, npc) {
     minutes: leg.duration / 60000,
     difficulty: npc.npcDifficulty ?? 'easy',
     preferences: npc.npcPreferences,
+    npcId: npc.npcCatalogId,
     seed: `${leg.gameId}:${leg.leg}:${npc.id}`
   });
 }
@@ -386,7 +391,28 @@ function npcCardMarkup(profile, state) {
     stems: uiText('Nur Wortstämme', 'Word stems only'),
     nouns: uiText('Nur Nomen', 'Nouns only'),
     verbs: uiText('Nur Verben', 'Verbs only')
-  }[pref.words] ?? uiText('Alle Worte im Wörterbuch', 'All dictionary words');
+  }[pref.words] ?? uiText('Alle Wortarten', 'All kinds of words');
+  const coverage = pref.vocabularyCoverage ?? 1;
+  const vocabulary = coverage >= 1 ? uiText('ganzes Wörterbuch', 'whole dictionary')
+    : coverage >= 0.4 ? uiText('großer Wortschatz', 'large vocabulary')
+    : coverage >= 0.15 ? uiText('mittlerer Wortschatz', 'medium vocabulary')
+    : uiText('kleiner Wortschatz', 'small vocabulary');
+  const topics = {
+    klcp1: uiText('Grundwortschatz', 'basic words'),
+    anim: uiText('Tiere', 'animals'),
+    food: uiText('Essen', 'food'),
+    weap: uiText('Waffen', 'weapons'),
+    body: uiText('Körperteile', 'parts of the body'),
+    being: uiText('Wesen', 'beings'),
+    place: uiText('Orte', 'places'),
+    terran: uiText('Irdisches', 'things from Earth'),
+    slang: uiText('Umgangssprache', 'slang'),
+    archaic: uiText('alte Worte', 'archaic words'),
+    reg: uiText('Dialekt', 'regional words')
+  };
+  const favorites = pref.favoriteChance > 0
+    ? (pref.favoriteTags ?? []).map(tag => topics[tag]).filter(Boolean).join(', ')
+    : '';
   const preferred = {
     noun: uiText('bevorzugt Nomen', 'prefers nouns'),
     verb: uiText('bevorzugt Verben', 'prefers verbs'),
@@ -402,6 +428,8 @@ function npcCardMarkup(profile, state) {
   };
   const summary = [
     scope,
+    vocabulary,
+    favorites && uiText(`mag ${favorites}`, `likes ${favorites}`),
     ...(pref.preferredPartsOfSpeech ?? []).map(part => preferred[part]),
     affixes(pref.verbPrefixes, 'Verbpräfixe', 'verb prefixes'),
     affixes(pref.verbSuffixes, 'Verbsuffixe', 'verb suffixes'),

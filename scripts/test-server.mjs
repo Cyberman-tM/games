@@ -67,32 +67,35 @@ const dictionaryNounStems = dictionaryDb
     + 'ORDER BY entry_name COLLATE BINARY')
   .all()
   .map(row => row.entry_name) ?? [];
-const dictionaryVerbStems = dictionaryDb
-  ?.prepare("SELECT DISTINCT entry_name FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' "
-    + "AND (part_of_speech = 'v' OR part_of_speech LIKE 'v:%' OR part_of_speech LIKE 'v,%') "
-    + 'ORDER BY entry_name COLLATE BINARY')
-  .all()
-  .map(row => row.entry_name) ?? [];
 const allowedNounSuffixes = ["'a'",'Hom','qoq','Hey',"na'",'vam','vetlh','Daq',"mo'",'vaD',"vo'","'e'"];
 const knownNounWithAllowedSuffix = word => dictionaryNounStems.some(stem =>
   word.startsWith(stem) && allowedNounSuffixes.includes(word.slice(stem.length)));
-const kindsOf = pos => {
-  const flags = String(pos ?? '').split(/[:,]/);
-  if (flags.includes('pref') || flags.includes('suff')) return '';
+const isAffix = flags => flags.includes('pref') || flags.includes('suff');
+const kindsOf = flags => {
+  if (isAffix(flags)) return '';
   if (flags[0] === 'n') return 'n';
   if (flags[0] !== 'v') return '';
   return flags.includes('ambi') ? 'ti' : flags.includes('t') || flags.includes('t_c') ? 't' : 'i';
 };
+const wordTags = ['klcp1', 'anim', 'food', 'weap', 'body', 'being', 'place', 'terran', 'slang', 'archaic', 'reg'];
 const dictionaryKinds = {};
+const taggedWords = new Map(wordTags.map(tag => [tag, new Set()]));
 for (const row of dictionaryDb
-  ?.prepare("SELECT entry_name, part_of_speech FROM mem WHERE entry_name IS NOT NULL AND entry_name <> ''")
+  ?.prepare("SELECT entry_name, part_of_speech FROM mem WHERE entry_name IS NOT NULL AND entry_name <> '' "
+    + 'ORDER BY entry_name COLLATE BINARY')
   .all() ?? []) {
-  const letters = (dictionaryKinds[row.entry_name] ?? '') + kindsOf(row.part_of_speech);
+  const flags = String(row.part_of_speech ?? '').split(/[:,]/);
+  const letters = (dictionaryKinds[row.entry_name] ?? '') + kindsOf(flags);
   dictionaryKinds[row.entry_name] = [...'nti'].filter(letter => letters.includes(letter)).join('');
+  if (isAffix(flags)) continue;
+  for (const tag of wordTags) if (flags.includes(tag)) taggedWords.get(tag).add(row.entry_name);
 }
+const dictionaryTags = Object.fromEntries([...taggedWords].map(([tag, words]) => [tag, [...words]]));
 const dictionaryVersion = crypto.createHash('sha256')
-  .update(`${dictionaryWords.join('\n')}\n--NOUN-STEMS--\n${dictionaryNounStems.join('\n')}\n--VERB-STEMS--\n${
-    dictionaryVerbStems.join('\n')}`)
+  .update([
+    ...Object.entries(dictionaryKinds).map(([word, kinds]) => `${word}\t${kinds}`),
+    ...Object.entries(dictionaryTags).map(([tag, words]) => `${tag}\t${words.join('\t')}`)
+  ].join('\n'))
   .digest('hex');
 const rooms = new Map();
 const maxDisplayNameLength = 20;
@@ -1300,7 +1303,7 @@ const server = http.createServer(async (req,res) => {
         res.writeHead(304);
         return res.end();
       }
-      return json(res,200,{version:dictionaryVersion,words:dictionaryKinds});
+      return json(res,200,{version:dictionaryVersion,words:dictionaryKinds,tags:dictionaryTags});
     }
     if (req.method === 'GET' && u.pathname === '/api/dictionary/meanings') {
       const words = (u.searchParams.get('words') ?? '').split(',').filter(Boolean).slice(0, 50);
