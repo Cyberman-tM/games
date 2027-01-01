@@ -12,10 +12,18 @@ Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer s
 
 | Feld | Bedeutung |
 | --- | --- |
+| `id` | Eindeutige Kennung, bleibt für immer gleich. |
+| `isPublic` | `true`: Der Spielführer kann den NPC auswählen. |
+| `name`, `nameEn` | Name im Spiel und in der englischen Auswahl. |
+| `species`, `gender`, `notes` | Beschreibung, noch nicht im Spiel sichtbar. |
+| `avatar` | Bild, zum Beispiel `{ "type": "image", "url": "assets/avatars/chaqi.jpg" }`. Die Datei liegt in `frontend/assets/avatars/`. |
 | `abilities` | Stärke je Spiel, zum Beispiel `{ "scrabble": "medium", "dice": "strong" }`. Bei `null` kann der NPC das Spiel nicht. |
-| `preferences` | Vorlieben der Suche: nur Nomen oder nur Stämme, Nomensuffixe erlaubt oder nicht. Sie gelten für alle Spiele. |
-| `preferences.preferredPartsOfSpeech` | Bevorzugt `noun`, `verb` oder `transitiveVerb`, ohne andere Worte auszuschließen. Sonst `[]`. |
-| `preferences.verbPrefixes` | Welche [Verbpräfixe](#verbpräfixe) der NPC verwendet: `none`, `simple`, `moderate` oder `all`. |
+| `preferences` | Vorlieben der Suche. Sie gelten für alle Spiele. |
+| `preferences.words` | Grundwortschatz: `all` (das ganze Wörterbuch), `stems` (Nomen und Verben), `nouns` oder `verbs`. |
+| `preferences.preferredPartsOfSpeech` | Bevorzugt `noun`, `verb` oder `transitiveVerb`. Bei Scrabble und Dice legt er andere Worte nur, wenn kein bevorzugtes geht. Sonst `[]`. |
+| `preferences.verbPrefixes`, `verbSuffixes`, `nounSuffixes` | Welche [Ableitungen](#ableitungen) der NPC bildet, jeweils `none`, `simple`, `moderate` oder `all`. |
+| `preferences.maxSuffixes` | Wie viele Suffixe ein Wort höchstens bekommt, `1` bis `3`. |
+| `preferences.derivedChance` | Wie oft der NPC eine Ableitung legt, `0` bis `1`, siehe [Häufigkeit](#häufigkeit). |
 | `preferences.strategy` | `points`: Der NPC achtet auf Punkte. `tiles`: Er achtet auf die Zahl der Steine. |
 | `preferences.passChance` | Wahrscheinlichkeit, dass der NPC passt, obwohl er legen könnte, zum Beispiel `0.2`. Bei `0` nie. |
 | `preferences.wrongWordChance` | Nur Boggle: Anteil der Worte, die es nicht gibt, zum Beispiel `0.3`. Bei `0` keine. |
@@ -23,6 +31,62 @@ Notizen sind vorläufig. Jedes Profil enthält alle Felder, auch wenn sie leer s
 | `messages` | [Chat-Texte](#chat-texte) je Sprache und Ereignis. |
 
 `strategy`, `passChance` und `thinkSeconds` wirken bei Boggle nicht.
+
+Stärken und Vorlieben werden beim Hinzufügen übernommen. Änderungen gelten für NPCs, die
+schon in einem Raum sind, erst nach Entfernen und neuem Hinzufügen.
+
+### Ein Profil einrichten
+
+Alle Profile brauchen genau dieselben Felder. Vorlage mit den zulässigen Werten:
+
+```json
+{
+  "id": "beispiel",
+  "isPublic": false,
+  "name": "Beispiel",
+  "nameEn": "Example",
+  "species": "Klingone",
+  "gender": "female",
+  "notes": "Kurze Beschreibung des Charakters.",
+  "avatar": { "type": "image", "url": "assets/avatars/beispiel.jpg" },
+  "preferences": {
+    "strategy": "points",
+    "passChance": 0.1,
+    "wrongWordChance": 0.1,
+    "thinkSeconds": 2,
+    "words": "all",
+    "preferredPartsOfSpeech": [],
+    "verbPrefixes": "simple",
+    "verbSuffixes": "none",
+    "nounSuffixes": "simple",
+    "maxSuffixes": 1,
+    "derivedChance": 0.3
+  },
+  "abilities": { "scrabble": "medium", "dice": "easy", "boggle": null },
+  "messages": {
+    "tlh": { "gameWon": [], "gameTied": [], "gameLost": [], "pass": [] },
+    "de": { "gameWon": [], "gameTied": [], "gameLost": [], "pass": [] },
+    "en": { "gameWon": [], "gameTied": [], "gameLost": [], "pass": [] }
+  }
+}
+```
+
+Beim Einstellen hilft diese Trennung:
+
+- **Wie gut spielt er?** `abilities`, dazu `passChance` und bei Boggle `wrongWordChance`.
+- **Was kennt er?** `words`, die drei Ableitungsstufen und `maxSuffixes`.
+- **Was mag er?** `preferredPartsOfSpeech`, `derivedChance` und `strategy`.
+- **Wie wirkt er?** `thinkSeconds`, `messages` und das Bild.
+
+Darauf ist zu achten:
+
+- Ohne Ableitungsstufen (`none`) hat `derivedChance` keine Wirkung, bei `derivedChance: 0`
+  legt der NPC fast nie eine Ableitung.
+- `words: "nouns"` passt nicht zu Verbstufen, `words: "verbs"` nicht zu `nounSuffixes`. Sie
+  bleiben dann ohne Wirkung. Ausnahme: Nomensuffixe nach `-wI'` und `-ghach`.
+- Mehr Ableitungen machen einen NPC auch stärker, weil er mehr und längere Züge findet.
+- Chat-Texte haben höchstens 500 Zeichen.
+- Ein Spiel bleibt `null`, bis der NPC dort auftreten soll.
 
 ## Chat-Texte
 
@@ -52,24 +116,53 @@ in gelegten Steinen. Unter gleich guten Zügen entscheidet der Zufall, bei Dice
 zuerst die größere Zahl der Würfel. Die Werte stehen in `SHARE_OF_BEST`
 in [word-npc.mjs](../frontend/npc/word-npc.mjs).
 
-Anfänger verwenden nur Wörterbucheinträge. Fortgeschrittene dürfen `-'a'` oder
-`-Hom` an ein Nomen anfügen, Experten bis zu zwei Nomensuffixe.
+Welche Worte ein NPC kennt, hängt nicht von der Stärke ab, sondern nur von den Vorlieben.
 
-## Verbpräfixe
+## Ableitungen
 
-Verbpräfixe sind eine Vorliebe und hängen nicht von der Stärke ab. Jede Stufe
-enthält auch die Präfixe der vorherigen.
+Präfixe und Suffixe sind nach Gebräuchlichkeit in Stufen geteilt. Jede Stufe enthält auch
+die vorherige. Abgeleitet wird nur von Worten aus dem Grundwortschatz: Mit `words: "nouns"`
+bildet ein NPC keine Verbformen.
 
-| Stufe | Für jedes Verb | Nur für transitive Verben |
+| Stufe | Präfixe für jedes Verb | Präfixe nur für transitive Verben |
 | --- | --- | --- |
 | `simple` | `jI-`, `bI-`, `ma-`, `yI-` | `vI-`, `Da-`, `qa-` |
 | `moderate` | `Su-`, `pe-` | `wI-`, `DI-`, `bo-`, `lu-`, `cho-`, `mu-`, `Du-`, `HI-` |
 | `all` | | `nu-`, `ju-`, `tu-`, `che-`, `Sa-`, `pI-`, `re-`, `lI-`, `nI-`, `gho-`, `tI-` |
 
-Die NPCs beachten damit mehr als die
-[Wortprüfung](../docs/word-validation.md#ableitungen), die jedes Präfix an jedem
-Verb erlaubt. Die Gruppen stehen in `VERB_PREFIX_GROUPS` in
-[word-npc.mjs](../frontend/npc/word-npc.mjs).
+| Stufe | Verbsuffixe | Nomensuffixe |
+| --- | --- | --- |
+| `simple` | `-be'`, `-qu'`, `-pu'`, `-taH`, `-laH`, `-choH`, `-nIS`, `-'a'`, `-wI'` | `-mey`, `-wIj`, `-lIj`, `-Daq` |
+| `moderate` | `-moH`, `-lu'`, `-'egh`, `-chuq`, `-Ha'`, `-Qo'`, `-qang`, `-qa'`, `-ta'`, `-lI'`, `-chu'`, `-bej`, `-law'`, `-DI'`, `-chugh`, `-mo'`, `-meH`, `-bogh`, `-pa'`, `-vIS` | `-Daj`, `-maj`, `-raj`, `-chaj`, `-vam`, `-vetlh`, `-vaD`, `-vo'`, `-mo'`, `-'e'`, `-'a'`, `-Hom` |
+| `all` | `-rup`, `-beH`, `-vIp`, `-luH`, `-la'`, `-ba'`, `-neS`, `-jaj`, `-ghach` | `-qoq`, `-Hey`, `-na'`, `-oy` |
+
+Nach `-wI'` und `-ghach` können Nomensuffixe folgen, wenn `maxSuffixes` es zulässt.
+
+Die Nomensuffixe `-pu'`, `-Du'`, `-wI'`, `-lI'`, `-ma'` und `-ra'` fehlen absichtlich. Sie
+passen nur zu Wesen oder Körperteilen, und die Wortliste sagt nicht, welche Nomen das sind.
+
+Die NPCs beachten mehr Grammatik als die
+[Wortprüfung](../docs/word-validation.md#ableitungen), die jedes Affix an jedem passenden
+Stamm erlaubt:
+
+- **Objekt:** `-moH` macht jedes Verb transitiv. `-'egh` und `-chuq` brauchen ein transitives
+  Verb und ein Präfix ohne Objekt, `-chuq` außerdem eines in der Mehrzahl.
+- **Unbestimmtes Subjekt:** `-lu'`, `-la'` und `-luH` gehen nur ohne Präfix oder mit `vI-`,
+  `Da-`, `wI-`, `bo-` und `lu-`.
+- **Befehle:** Sie werden mit `-Qo'` verneint, nie mit `-be'`, und haben keine Nebensatzsuffixe.
+- **Einzelne Suffixe:** `-vIS` nur mit `-taH`, `-jaj` nie mit `-pu'`, `-ta'`, `-taH` oder `-lI'`,
+  `-ghach` nie direkt am Stamm, `-wI'` und `-ghach` nie mit Präfix.
+
+Stufen und Regeln stehen in [word-forms.mjs](../frontend/npc/word-forms.mjs).
+
+### Häufigkeit
+
+Es gibt viel mehr Ableitungen als Grundworte. Ohne Bremse würde ein NPC in Scrabble fast nur
+Ableitungen legen. `derivedChance` bestimmt deshalb vor jedem Zug per Zufall, ob er eine
+Ableitung oder ein Wort aus dem Grundwortschatz sucht: Bei `0.4` ist es in etwa 40 % der Züge
+eine Ableitung. Geht kein Zug der gewünschten Art, nimmt er einen der anderen. Bei Dice sind
+Ableitungen wegen der wenigen Würfel deshalb seltener als eingestellt. Erst danach wirken
+bevorzugte Wortarten und Stärke. Bei Boggle entscheidet der Wert für jedes gefundene Wort.
 
 ## Zugsuche
 
@@ -77,7 +170,8 @@ Verb erlaubt. Die Gruppen stehen in `VERB_PREFIX_GROUPS` in
 Wortliste. `selectMoves` wählt nach Stärke höchstens 20 davon aus. Der Browser
 schickt sie nacheinander als Zug an den Server, bis dieser einen annimmt.
 Kreuzwörter müssen im Wörterbuch stehen, damit spielt der NPC
-vorsichtiger, als der Server verlangt. Ist kein Zug gültig, passt er. Bei
+vorsichtiger, als der Server verlangt. Bei Ableitungen darf höchstens ein Konsonant
+vom Brett kommen, damit die Suche schnell bleibt. Ist kein Zug gültig, passt er. Bei
 Netzfehlern und Konflikten versucht er es alle drei Sekunden erneut und passt
 nach fünf Fehlversuchen, damit die Partie weitergeht.
 

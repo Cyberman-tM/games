@@ -382,26 +382,30 @@ function npcCardMarkup(profile, state) {
   const full = players.length >= maxPlayers;
   const pref = profile.preferences || {};
   const ability = profile.abilities?.[state.gameKey];
-  const scope = pref.wordScope === 'stems'
-    ? uiText('Nur Wortstämme', 'Word stems only')
-    : pref.partsOfSpeech?.includes('noun')
-      ? uiText('Nur Nomen', 'Nouns only')
-      : uiText('Alle Worte im Wörterbuch', 'All dictionary words');
+  const scope = {
+    stems: uiText('Nur Wortstämme', 'Word stems only'),
+    nouns: uiText('Nur Nomen', 'Nouns only'),
+    verbs: uiText('Nur Verben', 'Verbs only')
+  }[pref.words] ?? uiText('Alle Worte im Wörterbuch', 'All dictionary words');
   const preferred = {
     noun: uiText('bevorzugt Nomen', 'prefers nouns'),
     verb: uiText('bevorzugt Verben', 'prefers verbs'),
     transitiveVerb: uiText('bevorzugt transitive Verben', 'prefers transitive verbs')
   };
-  const prefixes = {
-    simple: uiText('einfache Verbpräfixe', 'simple verb prefixes'),
-    moderate: uiText('gängige Verbpräfixe', 'common verb prefixes'),
-    all: uiText('alle Verbpräfixe', 'all verb prefixes')
+  const affixes = (level, nameDe, nameEn) => {
+    const text = {
+      simple: uiText(`einfache ${nameDe}`, `simple ${nameEn}`),
+      moderate: uiText(`gängige ${nameDe}`, `common ${nameEn}`),
+      all: uiText(`alle ${nameDe}`, `all ${nameEn}`)
+    };
+    return text[level];
   };
   const summary = [
     scope,
     ...(pref.preferredPartsOfSpeech ?? []).map(part => preferred[part]),
-    pref.allowNounSuffixes ? uiText('Nominal-Suffixe', 'noun suffixes') : '',
-    prefixes[pref.verbPrefixes]
+    affixes(pref.verbPrefixes, 'Verbpräfixe', 'verb prefixes'),
+    affixes(pref.verbSuffixes, 'Verbsuffixe', 'verb suffixes'),
+    affixes(pref.nounSuffixes, 'Nomensuffixe', 'noun suffixes')
   ].filter(Boolean).join(' · ');
   const abilityLabel = npcSkillName(ability) ?? uiText('Für dieses Spiel nicht verfügbar', 'Unavailable for this game');
   const languageName = npcLanguages()[npc?.npcLanguage];

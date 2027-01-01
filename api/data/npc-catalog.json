@@ -17,13 +17,13 @@
         "passChance": 0,
         "wrongWordChance": 0.05,
         "thinkSeconds": 1.5,
-        "wordScope": "dictionary",
+        "words": "all",
         "preferredPartsOfSpeech": [],
-        "partsOfSpeech": [
-          "any"
-        ],
-        "allowNounSuffixes": true,
-        "verbPrefixes": "simple"
+        "verbPrefixes": "simple",
+        "verbSuffixes": "simple",
+        "nounSuffixes": "simple",
+        "maxSuffixes": 1,
+        "derivedChance": 0.4
       },
       "abilities": {
         "scrabble": "medium",
@@ -111,13 +111,13 @@
         "passChance": 0,
         "wrongWordChance": 0.1,
         "thinkSeconds": 2,
-        "wordScope": "dictionary",
+        "words": "nouns",
         "preferredPartsOfSpeech": [],
-        "partsOfSpeech": [
-          "noun"
-        ],
-        "allowNounSuffixes": true,
-        "verbPrefixes": "none"
+        "verbPrefixes": "none",
+        "verbSuffixes": "none",
+        "nounSuffixes": "moderate",
+        "maxSuffixes": 2,
+        "derivedChance": 0.4
       },
       "abilities": {
         "scrabble": "medium",
@@ -162,13 +162,13 @@
         "passChance": 0,
         "wrongWordChance": 0.1,
         "thinkSeconds": 2,
-        "wordScope": "dictionary",
+        "words": "all",
         "preferredPartsOfSpeech": ["transitiveVerb"],
-        "partsOfSpeech": [
-          "any"
-        ],
-        "allowNounSuffixes": true,
-        "verbPrefixes": "all"
+        "verbPrefixes": "all",
+        "verbSuffixes": "all",
+        "nounSuffixes": "all",
+        "maxSuffixes": 2,
+        "derivedChance": 0.6
       },
       "abilities": {
         "scrabble": "strong",
@@ -213,16 +213,13 @@
         "passChance": 0.2,
         "wrongWordChance": 0.3,
         "thinkSeconds": 4,
-        "wordScope": "stems",
-        "preferredPartsOfSpeech": [
-          "noun"
-        ],
-        "partsOfSpeech": [
-          "noun",
-          "verb"
-        ],
-        "allowNounSuffixes": false,
-        "verbPrefixes": "none"
+        "words": "stems",
+        "preferredPartsOfSpeech": ["noun"],
+        "verbPrefixes": "none",
+        "verbSuffixes": "none",
+        "nounSuffixes": "none",
+        "maxSuffixes": 1,
+        "derivedChance": 0
       },
       "abilities": {
         "scrabble": "easy",
@@ -308,13 +305,13 @@
         "passChance": 0.1,
         "wrongWordChance": 0.1,
         "thinkSeconds": 2,
-        "wordScope": "dictionary",
+        "words": "all",
         "preferredPartsOfSpeech": [],
-        "partsOfSpeech": [
-          "any"
-        ],
-        "allowNounSuffixes": false,
-        "verbPrefixes": "none"
+        "verbPrefixes": "none",
+        "verbSuffixes": "none",
+        "nounSuffixes": "none",
+        "maxSuffixes": 1,
+        "derivedChance": 0
       },
       "abilities": {
         "scrabble": "easy",
@@ -359,13 +356,13 @@
         "passChance": 0.1,
         "wrongWordChance": 0.1,
         "thinkSeconds": 2,
-        "wordScope": "dictionary",
+        "words": "all",
         "preferredPartsOfSpeech": [],
-        "partsOfSpeech": [
-          "any"
-        ],
-        "allowNounSuffixes": false,
-        "verbPrefixes": "none"
+        "verbPrefixes": "none",
+        "verbSuffixes": "none",
+        "nounSuffixes": "none",
+        "maxSuffixes": 1,
+        "derivedChance": 0
       },
       "abilities": {
         "scrabble": "easy",
@@ -410,13 +407,13 @@
         "passChance": 0.1,
         "wrongWordChance": 0.1,
         "thinkSeconds": 2,
-        "wordScope": "dictionary",
+        "words": "all",
         "preferredPartsOfSpeech": [],
-        "partsOfSpeech": [
-          "any"
-        ],
-        "allowNounSuffixes": false,
-        "verbPrefixes": "none"
+        "verbPrefixes": "none",
+        "verbSuffixes": "none",
+        "nounSuffixes": "none",
+        "maxSuffixes": 1,
+        "derivedChance": 0
       },
       "abilities": {
         "scrabble": "easy",

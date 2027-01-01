@@ -1,3 +1,5 @@
+import {fitsStem, hasKind, kindsOfForm, wordForms} from './word-forms.mjs';
+
 export const VOWELS = new Set(['a', 'e', 'I', 'o', 'u']);
 const CONSONANTS = [
   'tlh',
@@ -24,43 +26,20 @@ const CONSONANTS = [
 ];
 const DIRECTIONS = [[0, 1], [1, 0]];
 const HALF_WIDTHS = [9, 10, 10, 10, 10, 10, 9, 8, 8, 7, 7, 4];
-const GENERAL_NOUN_SUFFIXES = ["'a'", 'Hom'];
-const EXPERT_SUFFIX_GROUPS = [
-  GENERAL_NOUN_SUFFIXES,
-  ['qoq', 'Hey', "na'"],
-  ['vam', 'vetlh'],
-  ['Daq', "mo'", 'vaD', "vo'", "'e'"]
-];
-
-// Prefixes without an object fit every verb, the others need a transitive one.
-// yI- can also stand for an object, but fits every verb.
-const VERB_PREFIX_GROUPS = [
-  {
-    level: 'simple',
-    withoutObject: ['jI', 'bI', 'ma', 'yI'],
-    withObject: ['vI', 'Da', 'qa']
-  },
-  {
-    level: 'moderate',
-    withoutObject: ['Su', 'pe'],
-    withObject: ['wI', 'DI', 'bo', 'lu', 'cho', 'mu', 'Du', 'HI']
-  },
-  {
-    level: 'all',
-    withoutObject: [],
-    withObject: ['nu', 'ju', 'tu', 'che', 'Sa', 'pI', 're', 'lI', 'nI', 'gho', 'tI']
-  }
-];
 // The letters the word list uses for each part of speech.
 const KINDS_BY_PART = {noun: 'n', verb: 'ti', transitiveVerb: 't'};
 
 // How close a move should come to the best one: 1 is the best move, 0.35 about a third of it.
 // In Boggle, words worth more than this share of the best one stay hidden from the NPC.
 export const SHARE_OF_BEST = {easy: 0.35, medium: 0.65, strong: 1};
+// Consonants of a derived word that may be missing in the hand and come from the board. Words that need more
+// hardly ever fit, and leaving them out keeps the search fast.
+const MAX_MISSING_CONSONANTS = 1;
 // Moves offered for the server check. Usually the first one is accepted.
 const MAX_ATTEMPTS = 20;
 
 // strategy 'tiles' measures a move by its placed tiles, everything else by its points.
+// preferences.derivedChance: how often the NPC looks for a derived word. If there is none, it takes another one.
 // preferMoreTiles: among equally good moves, the ones with more tiles come first.
 export function selectMoves(
   moves,
@@ -68,8 +47,13 @@ export function selectMoves(
 ) {
   const tileCount = move => preferMoreTiles ? move.tiles.length : 0;
   const preferredKinds = kindsOf(preferences?.preferredPartsOfSpeech ?? []);
-  const preferred = moves.filter(move => hasKind(move.kinds, preferredKinds));
-  const pool = preferred.length ? preferred : moves;
+  const atLeastOne = (list, others) => list.length ? list : others;
+  const derivedChance = preferences?.derivedChance ?? null;
+  const wantsDerived = random() < derivedChance;
+  const suitable = derivedChance === null
+    ? moves
+    : atLeastOne(moves.filter(move => move.derived === wantsDerived), moves);
+  const pool = atLeastOne(suitable.filter(move => hasKind(move.kinds, preferredKinds)), suitable);
   const worth = move => preferences?.strategy === 'tiles' ? move.tiles.length : move.points;
   const best = pool.reduce((highest, move) => Math.max(highest, worth(move)), 0);
   const target = best * (SHARE_OF_BEST[difficulty] ?? SHARE_OF_BEST.easy);
@@ -114,56 +98,47 @@ export function readWords(words) {
   };
 }
 
-export function hasKind(wordKinds, kinds) {
-  return [...kinds].some(kind => wordKinds?.includes(kind));
-}
-
 export function kindsOf(partsOfSpeech) {
   return partsOfSpeech.map(part => KINDS_BY_PART[part] ?? '').join('');
 }
 
 // The dictionary words an NPC uses. lists: the result of readWords.
-export function ownWords(preferences, {lexicon, nouns, stems}) {
-  if (preferences.wordScope === 'stems') return stems;
-  return preferences.partsOfSpeech?.includes('noun') ? nouns : lexicon;
+export function ownWords({words}, {lexicon, nouns, verbs, stems}) {
+  return {nouns, verbs, stems}[words] ?? lexicon;
 }
 
 export function createWordNpc({words}) {
   const lists = readWords(words);
-  const {lexicon, nouns, verbs} = lists;
+  const {lexicon, stems} = lists;
   const facesByWord = new Map([...lexicon.keys()].map(word => [word, tokenize(word)]));
 
   // boardTiles[].points and hand[].points are the points a tile adds to a word.
   // fullHandBonus: points for a move that uses the whole hand.
-  function findMoves({boardTiles = [], hand = [], difficulty = 'easy', preferences = {}, fullHandBonus = 0} = {}) {
+  function findMoves({boardTiles = [], hand = [], preferences = {}, fullHandBonus = 0} = {}) {
     const position = createPosition(boardTiles, hand);
     const sourceWords = ownWords(preferences, lists);
     const candidates = new Map();
-    const addDerived = (word, faces, kinds) => {
-      if (!sourceWords.has(word) && !candidates.has(word) && lettersAvailable(faces, position))
-        candidates.set(word, {word, faces, derived: true, kinds});
-    };
     for (const word of sourceWords.keys()) {
       const faces = facesByWord.get(word);
       if (faces?.length >= 2 && lettersAvailable(faces, position))
         candidates.set(word, {word, faces, derived: false, kinds: lexicon.get(word)});
     }
-    const suffixes = !preferences.allowNounSuffixes ? [] : nounSuffixes(difficulty)
-      .map(text => ({text, faces: tokenize(text)}))
-      .filter(suffix => lettersAvailable(suffix.faces, {...position, boardCounts: new Map(), boardSize: 0}));
-    for (const stem of suffixes.length ? nouns : []) {
+    const couldFit = faces => lettersAvailable(faces, position)
+      && missingConsonants(faces, position.handCounts) <= MAX_MISSING_CONSONANTS;
+    const forms = wordForms(preferences)
+      .map(form => ({form, before: tokenize(form.prefix), after: tokenize(form.suffix)}))
+      .filter(({before, after}) => couldFit([...before, ...after]));
+    for (const stem of forms.length ? stems : []) {
       const stemFaces = facesByWord.get(stem);
-      if (!stemFaces || !lettersAvailable(stemFaces, position)) continue;
-      for (const suffix of suffixes) addDerived(stem + suffix.text, [...stemFaces, ...suffix.faces], 'n');
-    }
-    const prefixes = verbPrefixes(preferences).map(prefix => ({...prefix, faces: tokenize(prefix.text)}));
-    for (const stem of prefixes.length ? verbs : []) {
-      const stemFaces = facesByWord.get(stem);
-      if (!stemFaces || !lettersAvailable(stemFaces, position)) continue;
+      if (!stemFaces || !couldFit(stemFaces)) continue;
       const kinds = lexicon.get(stem);
-      for (const prefix of prefixes) {
-        if (hasKind(kinds, prefix.stemKinds))
-          addDerived(prefix.text + stem, [...prefix.faces, ...stemFaces], verbKinds(kinds, prefix));
+      for (const {form, before, after} of forms) {
+        if (!fitsStem(form, stem, kinds)) continue;
+        const faces = [...before, ...stemFaces, ...after];
+        if (!couldFit(faces)) continue;
+        const word = form.prefix + stem + form.suffix;
+        if (!sourceWords.has(word) && !candidates.has(word))
+          candidates.set(word, {word, faces, derived: true, kinds: kindsOfForm(form, kinds)});
       }
     }
     const moves = [];
@@ -180,29 +155,6 @@ export function createWordNpc({words}) {
     return moves;
   }
   return {findMoves};
-}
-
-// The prefixes an NPC likes to use. Each level includes the ones before it.
-// stemKinds: the kinds of verbs a prefix fits.
-export function verbPrefixes({verbPrefixes: level = 'none'} = {}) {
-  const lastGroup = VERB_PREFIX_GROUPS.findIndex(group => group.level === level);
-  return VERB_PREFIX_GROUPS.slice(0, lastGroup + 1).flatMap(({withoutObject, withObject}) => [
-    ...withoutObject.map(text => ({text, stemKinds: KINDS_BY_PART.verb})),
-    ...withObject.map(text => ({text, stemKinds: KINDS_BY_PART.transitiveVerb}))
-  ]);
-}
-
-// The kinds of a verb that remain with this prefix, without a noun of the same spelling.
-export function verbKinds(kinds, {stemKinds}) {
-  return [...stemKinds].filter(kind => kinds.includes(kind)).join('');
-}
-
-// What a player of this skill may append to a noun.
-export function nounSuffixes(difficulty) {
-  if (difficulty === 'easy') return [];
-  return difficulty === 'medium'
-    ? GENERAL_NOUN_SUFFIXES
-    : expertSuffixCombinations().map(combination => combination.join(''));
 }
 
 // Everything the search needs to know about board and hand, prepared once per turn.
@@ -233,18 +185,6 @@ function createPosition(boardTiles, hand) {
   };
 }
 
-function expertSuffixCombinations() {
-  const combinations = [];
-  function extend(start, suffixes) {
-    if (suffixes.length) combinations.push(suffixes);
-    if (suffixes.length === 2) return;
-    for (let group = start; group < EXPERT_SUFFIX_GROUPS.length; group++)
-      for (const suffix of EXPERT_SUFFIX_GROUPS[group]) extend(group + 1, [...suffixes, suffix]);
-  }
-  extend(0, []);
-  return combinations;
-}
-
 function countBy(items, letter) {
   const counts = new Map();
   for (const item of items) counts.set(letter(item), (counts.get(letter(item)) ?? 0) + 1);
@@ -256,6 +196,15 @@ function lettersAvailable(faces, {hand, handCounts, boardCounts, boardSize}) {
   if (faces.length > hand.length + boardSize) return false;
   return faces.every((face, index) => VOWELS.has(face)
     || occurrences(faces, face, index) <= (handCounts.get(face) ?? 0) + (boardCounts.get(face) ?? 0));
+}
+
+function missingConsonants(faces, handCounts) {
+  let missing = 0;
+  for (let index = 0; index < faces.length; index++) {
+    const face = faces[index];
+    if (!VOWELS.has(face) && occurrences(faces, face, index) > (handCounts.get(face) ?? 0)) missing++;
+  }
+  return missing;
 }
 
 // Counts a face up to and including the given index.
